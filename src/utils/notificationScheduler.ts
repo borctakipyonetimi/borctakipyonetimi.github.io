@@ -47,6 +47,38 @@ import {
  * "4" -> Günde 4 Kez (09:00, 13:00, 18:00, 21:00)
  * "hourly" -> 2 Saatte Bir (09:00, 11:00, 13:00, 15:00, 17:00, 19:00, 21:00)
  */
+export const DEFAULT_NOTIFICATION_DAYS: number[] = [1, 2, 3, 4, 5, 6, 0];
+
+/**
+ * Kullanıcının ayarlardan seçtiği bildirim günlerini (JS Date.getDay(): 0=Pazar .. 6=Cumartesi) döndürür.
+ * Varsayılan olarak haftanın tüm günleri [1, 2, 3, 4, 5, 6, 0] aktiftir.
+ */
+export function getNotificationDays(allowedDays?: number[]): number[] {
+  if (Array.isArray(allowedDays)) {
+    const valid = Array.from(
+      new Set(allowedDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))
+    );
+    if (valid.length > 0) return valid;
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("pushNotificationDays");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const valid = Array.from(
+            new Set(parsed.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))
+          );
+          if (valid.length > 0) return valid;
+        }
+      }
+    } catch {}
+  }
+
+  return [...DEFAULT_NOTIFICATION_DAYS];
+}
+
 export function getNotificationHours(frequency?: string): number[] {
   const freq = frequency || (typeof window !== "undefined" ? localStorage.getItem("pushNotificationFrequency") : null) || "2";
 
@@ -137,6 +169,7 @@ function getReminderCopy(debtName: string, remainingFormatted: string, dateForma
 export interface ScheduleNotificationOptions {
   frequency?: string;
   customHours?: number[];
+  allowedDays?: number[];
   nowMs?: number;
   userName?: string;
 }
@@ -174,6 +207,7 @@ export function buildDebtNotificationItems(
   const dueDateFormatted = new Date(dateParts.year, dateParts.month, dateParts.day).toLocaleDateString("tr-TR");
 
   const hours = options?.customHours || getNotificationHours(options?.frequency);
+  const allowedDays = getNotificationDays(options?.allowedDays);
   const now = options?.nowMs || Date.now();
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
@@ -187,6 +221,9 @@ export function buildDebtNotificationItems(
     // Vadeye 3 gün kala (-3, -2, -1, 0) ve vadeden sonraki 3 gün (+1, +2, +3)
     const offsetDays = [-3, -2, -1, 0, 1, 2, 3];
     for (const offset of offsetDays) {
+      const checkDate = new Date(dateParts.year, dateParts.month, dateParts.day + offset, 12, 0, 0, 0);
+      if (!allowedDays.includes(checkDate.getDay())) continue;
+
       for (let hIdx = 0; hIdx < hours.length; hIdx++) {
         const hour = hours[hIdx];
         const targetDate = new Date(dateParts.year, dateParts.month, dateParts.day + offset, hour, 0, 0, 0);
@@ -233,9 +270,14 @@ export function buildDebtNotificationItems(
       }
     }
   } else {
-    // Vadesi 3 günden fazla geçmiş borçlar için bugünden başlayarak 3 gün boyunca gecikme uyarısı
+    // Vadesi 3 günden fazla geçmiş borçlar için seçili günlere denk gelen önümüzdeki 3 bildirim günü boyunca gecikme uyarısı
     const daysLate = Math.abs(diffDays);
-    for (let dayOffset = 0; dayOffset <= 2; dayOffset++) {
+    let scheduledDayCount = 0;
+    for (let dayOffset = 0; dayOffset <= 6 && scheduledDayCount < 3; dayOffset++) {
+      const checkDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset, 12, 0, 0, 0);
+      if (!allowedDays.includes(checkDate.getDay())) continue;
+
+      let addedAnyForDay = false;
       for (let hIdx = 0; hIdx < hours.length; hIdx++) {
         const hour = hours[hIdx];
         const targetDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset, hour, 0, 0, 0);
@@ -280,7 +322,9 @@ export function buildDebtNotificationItems(
             dayOffset: totalLate
           }
         } as any);
+        addedAnyForDay = true;
       }
+      if (addedAnyForDay) scheduledDayCount++;
     }
   }
 
@@ -409,13 +453,15 @@ export function buildWeekdayMorningReportItems(
     || "DEĞERLİ KULLANICIMIZ";
   const safeUser = rawUserName.toUpperCase();
 
-  // Önümüzdeki 14 takvim gününü tara (Hafta sonları Cumartesi ve Pazar KESİNLİKLE atlanır!)
+  const allowedDays = getNotificationDays(options?.allowedDays);
+
+  // Önümüzdeki 14 takvim gününü tara (Yalnızca kullanıcının seçtiği bildirim günlerinde!)
   for (let dayOffset = 0; dayOffset <= 14; dayOffset++) {
     const targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 9, 0, 0, 0);
     const dayOfWeek = targetDate.getDay();
 
-    // HAFTA İÇİ FİLTRESİ: 0 = Pazar, 6 = Cumartesi (Kesinlikle atlanır!)
-    if (dayOfWeek === 0 || dayOfWeek === 6) {
+    // KULLANICI GÜN FİLTRESİ: Seçili olmayan günler atlanır
+    if (!allowedDays.includes(dayOfWeek)) {
       continue;
     }
 
@@ -490,7 +536,7 @@ export function buildWeekdayMorningReportItems(
       title,
       body,
       largeBody: body,
-      summaryText: "Günlük Sabah Borç Raporu (Hafta İçi 09:00)",
+      summaryText: "Günlük Sabah Borç Raporu (09:00)",
       schedule: {
         at: targetDate,
         allowWhileIdle: true,
@@ -942,7 +988,7 @@ export async function cancelDebtNotifications(debtId: number | string): Promise<
   }
 
   // 2. Deterministik tüm olası slotları da kapsayacak şekilde ekle
-  const offsetDays = [-3, -2, -1, 0, 1, 2, 3, 4, 5];
+  const offsetDays = [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
   for (const offset of offsetDays) {
     for (let hIdx = 0; hIdx < 10; hIdx++) {
       const notifId = getDynamicNotificationId(numId, offset, hIdx);

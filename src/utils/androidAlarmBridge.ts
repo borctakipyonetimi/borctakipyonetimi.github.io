@@ -22,6 +22,7 @@ export interface AndroidBridgeInterface {
   testDelayedNotification?: (delaySeconds: number) => void;
   showToast?: (message: string) => void;
   setNotificationFrequency?: (frequency: string) => void;
+  setNotificationDays?: (daysJson: string) => void;
   saveBackupFile?: (fileName: string, jsonContent: string) => boolean | void;
   saveFile?: (fileName: string, content: string, mimeType?: string) => boolean | void;
   saveImageToGallery?: (fileName: string, base64Data: string, mimeType?: string) => boolean | void;
@@ -128,6 +129,20 @@ export function setAndroidNotificationFrequency(frequency: string): void {
     }
   } catch (err) {
     console.warn("[AndroidAlarmBridge] setNotificationFrequency hatası:", err);
+  }
+}
+
+/**
+ * Android WebView köprüsüne kullanıcının seçtiği bildirim günlerini JSON dizisi olarak bildirir ([0..6]).
+ */
+export function setAndroidNotificationDays(days: number[]): void {
+  try {
+    const bridge = getActiveBridge();
+    if (bridge && typeof bridge.setNotificationDays === "function") {
+      bridge.setNotificationDays(JSON.stringify(days));
+    }
+  } catch (err) {
+    console.warn("[AndroidAlarmBridge] setNotificationDays hatası:", err);
   }
 }
 

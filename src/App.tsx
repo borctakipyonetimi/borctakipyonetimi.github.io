@@ -170,6 +170,7 @@ import {
   syncAllAlarmsToAndroid,
   syncAllDebtsAndAlarmsToAndroid,
   setAndroidNotificationFrequency,
+  setAndroidNotificationDays,
   testAndroidBackgroundAlarm,
   isAndroidAlarmBridgeAvailable,
   saveAndroidNativeFile,
@@ -198,7 +199,9 @@ import {
   scheduleSpecialDayNotifications,
   checkAndTriggerTodaySpecialDayNotification,
   getTodaySpecialDay,
-  getLocalDateString
+  getLocalDateString,
+  DEFAULT_NOTIFICATION_DAYS,
+  getNotificationDays
 } from "./utils/notificationScheduler";
 
 // Capacitor resmi OneSignal başlatma motoru (Web ortamında güvenle bekletilir, Android/iOS cihazda çalışır)
@@ -1551,6 +1554,80 @@ export default function App() {
   const [pushFrequency, setPushFrequency] = useState<string>(() => {
     return localStorage.getItem("pushNotificationFrequency") || "2";
   });
+  const [pushNotificationDays, setPushNotificationDays] = useState<number[]>(() => {
+    return getNotificationDays();
+  });
+
+  const NOTIFICATION_DAY_OPTIONS: Array<{ day: number; shortLabel: string; fullLabel: string }> = [
+    { day: 1, shortLabel: "Pzt", fullLabel: "Pazartesi" },
+    { day: 2, shortLabel: "Sal", fullLabel: "Salı" },
+    { day: 3, shortLabel: "Çar", fullLabel: "Çarşamba" },
+    { day: 4, shortLabel: "Per", fullLabel: "Perşembe" },
+    { day: 5, shortLabel: "Cum", fullLabel: "Cuma" },
+    { day: 6, shortLabel: "Cmt", fullLabel: "Cumartesi" },
+    { day: 0, shortLabel: "Paz", fullLabel: "Pazar" }
+  ];
+
+  const syncNotificationDaysChange = (nextDays: number[], toastMessage?: string) => {
+    setPushNotificationDays(nextDays);
+    try {
+      localStorage.setItem("pushNotificationDays", JSON.stringify(nextDays));
+    } catch {}
+    setAndroidNotificationDays(nextDays);
+
+    if (typeof window !== "undefined" && "serviceWorker" in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({
+        type: "SYNC_PUSH_SETTINGS",
+        enabled: pushNotificationsEnabled,
+        frequency: pushFrequency,
+        days: nextDays
+      });
+    }
+
+    if (pushNotificationsEnabled) {
+      rescheduleAllNotifications(debtsRef.current || debts || [], installmentDebtsRef.current || installmentDebts || [], {
+        frequency: pushFrequency,
+        allowedDays: nextDays
+      }).catch(() => {});
+    }
+
+    if (toastMessage) {
+      triggerToast(toastMessage);
+    }
+  };
+
+  const handleToggleNotificationDay = (dayIndex: number) => {
+    const isCurrentlySelected = pushNotificationDays.includes(dayIndex);
+    if (isCurrentlySelected && pushNotificationDays.length <= 1) {
+      triggerToast("En az 1 bildirim günü seçili olmalıdır ⚠️");
+      return;
+    }
+
+    const rawNext = isCurrentlySelected
+      ? pushNotificationDays.filter((d) => d !== dayIndex)
+      : [...pushNotificationDays, dayIndex];
+
+    const orderedNext = NOTIFICATION_DAY_OPTIONS
+      .map((opt) => opt.day)
+      .filter((d) => rawNext.includes(d));
+
+    const targetLabel = NOTIFICATION_DAY_OPTIONS.find((opt) => opt.day === dayIndex)?.fullLabel || "";
+    const msg = isCurrentlySelected
+      ? `${targetLabel} günü bildirimleri kapatıldı 🔕`
+      : `${targetLabel} günü bildirimleri açıldı 🔔`;
+
+    syncNotificationDaysChange(orderedNext, msg);
+  };
+
+  const handleSetNotificationDaysPreset = (preset: "all" | "weekdays" | "weekend") => {
+    if (preset === "all") {
+      syncNotificationDaysChange([...DEFAULT_NOTIFICATION_DAYS], "Bildirim Günleri: Tüm Günler (7 Gün) 📅");
+    } else if (preset === "weekdays") {
+      syncNotificationDaysChange([1, 2, 3, 4, 5], "Bildirim Günleri: Yalnızca Hafta İçi (Pzt-Cum) 💼");
+    } else {
+      syncNotificationDaysChange([6, 0], "Bildirim Günleri: Yalnızca Hafta Sonu (Cmt-Paz) 🌿");
+    }
+  };
 
   const handleTogglePushNotifications = async (enabled: boolean) => {
     setPushNotificationsEnabled(enabled);
@@ -1560,14 +1637,16 @@ export default function App() {
       navigator.serviceWorker.controller.postMessage({
         type: "SYNC_PUSH_SETTINGS",
         enabled: enabled,
-        frequency: pushFrequency
+        frequency: pushFrequency,
+        days: pushNotificationDays
       });
     }
 
     if (enabled) {
       await requestNotificationPermission();
       rescheduleAllNotifications(debtsRef.current || debts || [], installmentDebtsRef.current || installmentDebts || [], {
-        frequency: pushFrequency
+        frequency: pushFrequency,
+        allowedDays: pushNotificationDays
       }).catch(() => {});
       triggerToast("Push Bildirimleri Aktifleştirildi 🔔");
     } else {
@@ -1585,14 +1664,16 @@ export default function App() {
       navigator.serviceWorker.controller.postMessage({
         type: "SYNC_PUSH_SETTINGS",
         enabled: pushNotificationsEnabled,
-        frequency: val
+        frequency: val,
+        days: pushNotificationDays
       });
     }
 
     // Kullanıcının seçtiği yeni bildirim sıklığı ve saatine göre tüm aktif borç ve taksitleri OS bildirim kuyruğunda baştan planla
     if (pushNotificationsEnabled) {
       rescheduleAllNotifications(debtsRef.current || debts || [], installmentDebtsRef.current || installmentDebts || [], {
-        frequency: val
+        frequency: val,
+        allowedDays: pushNotificationDays
       }).catch(() => {});
     }
 
@@ -1821,7 +1902,9 @@ export default function App() {
         setHasNotificationPermission("granted");
       }
 
-      // Sync initial push notification preferences to Service Worker
+      // Sync initial push notification preferences to Service Worker & Android Bridge
+      const savedNotificationDays = getNotificationDays();
+      setAndroidNotificationDays(savedNotificationDays);
       if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
         const savedPushEnabled = localStorage.getItem("pushNotificationsEnabled") !== "false";
         const savedPushFreq = localStorage.getItem("pushNotificationFrequency") || "2";
@@ -1831,6 +1914,7 @@ export default function App() {
           type: "SYNC_PUSH_SETTINGS",
           enabled: savedPushEnabled,
           frequency: savedPushFreq,
+          days: savedNotificationDays,
           sonGenelBildirimZamani: savedLastGenTime,
           sonGundeIkiBildirimZamani: savedTwiceDailyTime
         });
@@ -2016,7 +2100,8 @@ export default function App() {
         setHasNotificationPermission("granted");
         triggerToast("Cihaz Bildirim İzni Verildi 🔔");
         rescheduleAllNotifications(debtsRef.current || debts || [], installmentDebtsRef.current || installmentDebts || [], {
-          frequency: pushFrequency
+          frequency: pushFrequency,
+          allowedDays: pushNotificationDays
         }).catch(() => {});
         scheduleSpecialDayNotifications().catch(() => {});
         try {
@@ -4323,6 +4408,9 @@ export default function App() {
         const currentHour = now.getHours();
         const nowMs = now.getTime();
 
+        // Kullanıcının seçtiği bildirim günleri kontrolü
+        if (!pushNotificationDays.includes(now.getDay())) return;
+
         // Akşam 21:00 ile sabah 09:00 arası rahatsız etmeme penceresi (Bildirimler sabah 09:00'da başlar, akşam 21:00'de biter)
         if (currentHour < 9 || currentHour >= 21) return;
 
@@ -4394,13 +4482,11 @@ export default function App() {
         const safePeriodicUser = rawPeriodicName ? rawPeriodicName.toUpperCase() : "SERKAN SAĞLAM";
         const dateFormatted = now.toLocaleDateString("tr-TR");
 
-        // --- 1.5. Adım: Her sabah saat 09:00'da günde 1 defa genel borç raporu gönderimi (Yalnızca Hafta İçi Pazartesi-Cuma) ---
-        const dayOfWeek = now.getDay(); // 0 = Pazar, 6 = Cumartesi
-        const isWeekday = dayOfWeek >= 1 && dayOfWeek <= 5;
+        // --- 1.5. Adım: Seçili günlerde sabah 09:00'dan itibaren günde 1 defa genel borç raporu gönderimi ---
         const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
         const lastMorningReportKey = localStorage.getItem("sonSabahBorcRaporuTarihi");
 
-        if (isWeekday && lastMorningReportKey !== todayKey && scannedItems.length > 0) {
+        if (lastMorningReportKey !== todayKey && scannedItems.length > 0) {
           const totalRemainingAll = scannedItems.reduce((acc, cur) => acc + (Number(cur.amount) || 0), 0);
           const totalFormatted = Math.round(totalRemainingAll).toLocaleString("tr-TR");
           const overdueMorning = scannedItems.filter((item) => item.daysLeft < 0);
@@ -4587,7 +4673,7 @@ export default function App() {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [pushNotificationsEnabled, pushFrequency]);
+  }, [pushNotificationsEnabled, pushFrequency, pushNotificationDays]);
 
   // --- OS DÜZEYİNDE YEREL BİLDİRİM VE EXACT ALARM SENKRONİZASYONU ---
   // Uygulama kapalıyken veya telefon kilitliyken dahi bildirimlerin tam saatinde çalışması için
@@ -4602,13 +4688,17 @@ export default function App() {
       const uName = (userProfileName && userProfileName.trim())
         || (currentUser && currentUser !== "Varsayılan Kullanıcı" ? currentUser : "")
         || (typeof window !== "undefined" ? localStorage.getItem("user_profile_name") : "") || "";
-      rescheduleAllNotifications(debts, installmentDebts, { frequency: pushFrequency, userName: uName }).catch((err) => {
+      rescheduleAllNotifications(debts, installmentDebts, {
+        frequency: pushFrequency,
+        allowedDays: pushNotificationDays,
+        userName: uName
+      }).catch((err) => {
         console.warn("[App.tsx] rescheduleAllNotifications hatası:", err);
       });
     }, 2500);
 
     return () => clearTimeout(timer);
-  }, [debts, installmentDebts, pushFrequency, pushNotificationsEnabled]);
+  }, [debts, installmentDebts, pushFrequency, pushNotificationDays, pushNotificationsEnabled]);
 
   // General persistent workspace saver (local + Firebase Firestore sync)
   const saveAllToUser = async (
@@ -5559,7 +5649,7 @@ export default function App() {
     // 1. Otomatik Hatırlatıcı Kurulumu (Şablondan Yükleme):
     // Şablondan yeni ay için borçlar yüklendiğinde her borç için otomatik bildirim kurulması mantığını (scheduleNotification) tetikle
     createdDebts.forEach((debt) => {
-      scheduleNotification(debt, { frequency: pushFrequency }).catch((err) => {
+      scheduleNotification(debt, { frequency: pushFrequency, allowedDays: pushNotificationDays }).catch((err) => {
         console.warn("[handleSaveDebtBulk] scheduleNotification hatası:", err);
       });
     });
@@ -5780,7 +5870,7 @@ export default function App() {
     }
 
     if (shouldSetAlarm && dueDate && effectivePaid < effectiveAmount && savedDebt) {
-      scheduleNotification(savedDebt, { frequency: pushFrequency }).catch(() => {});
+      scheduleNotification(savedDebt, { frequency: pushFrequency, allowedDays: pushNotificationDays }).catch(() => {});
     }
 
     setDebts(updated);
@@ -5872,7 +5962,7 @@ export default function App() {
       // Ödeme geri alındığında (Ödenmedi yapıldığında) eğer vade tarihi varsa alarmı tekrar kur
       if (targetDebt?.dueDate) {
         // Dinamik hatırlatıcıları yeniden kur
-        scheduleNotification(targetDebt, { frequency: pushFrequency }).catch(() => {});
+        scheduleNotification(targetDebt, { frequency: pushFrequency, allowedDays: pushNotificationDays }).catch(() => {});
 
         const trig = parseAlarmDateToMillis(targetDebt.dueDate);
         if (trig && trig > Date.now()) {
@@ -6646,7 +6736,7 @@ export default function App() {
 
     // Reschedule alarms for reset unpaid debts
     try {
-      rescheduleAllNotifications(updatedDebts, updatedInstallments, { frequency: pushFrequency }).catch(() => {});
+      rescheduleAllNotifications(updatedDebts, updatedInstallments, { frequency: pushFrequency, allowedDays: pushNotificationDays }).catch(() => {});
       syncAllDebtsAndAlarmsToAndroid(alarms, updatedDebts, updatedInstallments);
     } catch (alarmErr) {
       console.warn("Alarm rescheduling error after reset:", alarmErr);
@@ -11244,6 +11334,148 @@ export default function App() {
                         </div>
                       </div>
                     </div>
+                  </div>
+
+                  {/* 2.5. Bildirim Gelecek Günler Seçimi */}
+                  <div className={`p-5 rounded-2xl border transition space-y-3.5 ${
+                    pushNotificationsEnabled
+                      ? "bg-slate-50 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800"
+                      : "bg-slate-100/50 dark:bg-slate-900/30 border-slate-200/50 dark:border-slate-800/50 opacity-60 pointer-events-none"
+                  }`}>
+                    {(() => {
+                      const isAllDays = pushNotificationDays.length === 7;
+                      const isWeekdaysOnly =
+                        pushNotificationDays.length === 5 &&
+                        [1, 2, 3, 4, 5].every((d) => pushNotificationDays.includes(d));
+                      const isWeekendOnly =
+                        pushNotificationDays.length === 2 &&
+                        pushNotificationDays.includes(6) &&
+                        pushNotificationDays.includes(0);
+                      const selectedLabels = NOTIFICATION_DAY_OPTIONS
+                        .filter((opt) => pushNotificationDays.includes(opt.day))
+                        .map((opt) => opt.fullLabel);
+
+                      const summaryBadge = isAllDays
+                        ? "Her Gün (7 Gün)"
+                        : isWeekdaysOnly
+                        ? "Hafta İçi (Pzt-Cum)"
+                        : isWeekendOnly
+                        ? "Hafta Sonu (Cmt-Paz)"
+                        : `${pushNotificationDays.length} Gün Seçili`;
+
+                      return (
+                        <>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Calendar className="w-4 h-4 text-indigo-500" />
+                              <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                                Bildirim Gelecek Günler
+                              </h4>
+                            </div>
+                            <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 px-2.5 py-1 rounded-lg border border-indigo-200/50 dark:border-indigo-800/50">
+                              {summaryBadge}
+                            </span>
+                          </div>
+
+                          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                            Borç, taksit ve sabah özeti bildirimlerinin haftanın hangi günlerinde gönderilmesini istiyorsanız seçebilirsiniz:
+                          </p>
+
+                          {/* Hızlı Gün Seçim Şablonları */}
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleSetNotificationDaysPreset("all")}
+                              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                isAllDays
+                                  ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                                  : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700"
+                              }`}
+                            >
+                              Tüm Günler
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSetNotificationDaysPreset("weekdays")}
+                              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                isWeekdaysOnly
+                                  ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                                  : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700"
+                              }`}
+                            >
+                              Hafta İçi
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSetNotificationDaysPreset("weekend")}
+                              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                isWeekendOnly
+                                  ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                                  : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700"
+                              }`}
+                            >
+                              Hafta Sonu
+                            </button>
+                          </div>
+
+                          {/* Haftanın 7 Günü Seçim Kartları */}
+                          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-1">
+                            {NOTIFICATION_DAY_OPTIONS.map((item) => {
+                              const isSelected = pushNotificationDays.includes(item.day);
+                              return (
+                                <button
+                                  key={item.day}
+                                  type="button"
+                                  aria-pressed={isSelected}
+                                  onClick={() => handleToggleNotificationDay(item.day)}
+                                  className={`p-3 rounded-xl border text-left transition cursor-pointer select-none flex flex-col justify-between gap-2 active:scale-[0.98] ${
+                                    isSelected
+                                      ? "bg-white dark:bg-slate-800 border-indigo-500 shadow-md shadow-indigo-500/10 ring-2 ring-indigo-500/20"
+                                      : "bg-white/70 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 opacity-75"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between w-full">
+                                    <span className={`text-xs font-black ${
+                                      isSelected
+                                        ? "text-indigo-600 dark:text-indigo-400"
+                                        : "text-slate-500 dark:text-slate-400"
+                                    }`}>
+                                      {item.shortLabel}
+                                    </span>
+                                    <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold transition ${
+                                      isSelected
+                                        ? "bg-indigo-600 text-white"
+                                        : "bg-slate-200 dark:bg-slate-700 text-transparent"
+                                    }`}>
+                                      ✓
+                                    </span>
+                                  </div>
+                                  <span className={`text-[11px] font-bold truncate ${
+                                    isSelected
+                                      ? "text-slate-800 dark:text-slate-100"
+                                      : "text-slate-500 dark:text-slate-400"
+                                  }`}>
+                                    {item.fullLabel}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                            <span>
+                              Seçili günler:{" "}
+                              <strong className="text-slate-700 dark:text-slate-200">
+                                {selectedLabels.join(", ")}
+                              </strong>
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              En az 1 gün seçili olmalıdır
+                            </span>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
 
                   {/* 3. İzinler ve Test Bölümü */}
