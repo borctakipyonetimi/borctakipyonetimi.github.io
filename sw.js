@@ -10,7 +10,7 @@ let activeAlarms = [];
 let activeDebts = [];
 let activeInstallments = [];
 let alarmTimers = [];
-let pushSettings = { enabled: true, frequency: "2" };
+let pushSettings = { enabled: true, frequency: "2", days: [1, 2, 3, 4, 5, 6, 0] };
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -127,6 +127,19 @@ function getSwNotificationHours(frequency) {
   }
 }
 
+function normalizeSwNotificationDays(days) {
+  if (!Array.isArray(days)) return [1, 2, 3, 4, 5, 6, 0];
+  const valid = Array.from(new Set(days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)));
+  return valid.length > 0 ? valid : [1, 2, 3, 4, 5, 6, 0];
+}
+
+function isAllowedSwNotificationDay(dateOrMs) {
+  const allowedDays = normalizeSwNotificationDays(pushSettings && pushSettings.days);
+  const d = dateOrMs instanceof Date ? dateOrMs : new Date(dateOrMs || Date.now());
+  if (isNaN(d.getTime())) return true;
+  return allowedDays.includes(d.getDay());
+}
+
 function buildAutoDebtAlarms() {
   const autoAlarms = [];
   const now = Date.now();
@@ -149,9 +162,11 @@ function buildAutoDebtAlarms() {
           const debtName = debt.name || "Borç";
 
           if (dueTime < todayStart) {
-            // Vadesi geçmiş borç: Bugün ve yarın için seçilen saatlerde alarm üret
+            // Vadesi geçmiş borç: Seçili günler için alarm üret
             const daysLate = Math.max(1, Math.floor((todayStart - dueTime) / (1000 * 60 * 60 * 24)));
-            for (let dayOffset = 0; dayOffset <= 1; dayOffset++) {
+            for (let dayOffset = 0; dayOffset <= 6; dayOffset++) {
+              const checkDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset, 12, 0, 0, 0);
+              if (!isAllowedSwNotificationDay(checkDate)) continue;
               for (const hour of hours) {
                 const targetDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset, hour, 0, 0, 0);
                 const triggerTime = targetDate.getTime();
@@ -170,9 +185,10 @@ function buildAutoDebtAlarms() {
               }
             }
           } else {
-            // Son 3 gün kaladan son güne kadar seçilen saatlerde alarm üret
+            // Son 3 gün kaladan son güne kadar seçilen gün ve saatlerde alarm üret
             for (let dayOffset = 3; dayOffset >= 0; dayOffset--) {
               const baseTarget = new Date(dueTime - (dayOffset * 24 * 60 * 60 * 1000));
+              if (!isAllowedSwNotificationDay(baseTarget)) continue;
               for (const hour of hours) {
                 const targetDate = new Date(baseTarget.getFullYear(), baseTarget.getMonth(), baseTarget.getDate(), hour, 0, 0, 0);
                 const triggerTime = targetDate.getTime();
@@ -222,7 +238,9 @@ function buildAutoDebtAlarms() {
 
           if (dueTime < todayStart) {
             const daysLate = Math.max(1, Math.floor((todayStart - dueTime) / (1000 * 60 * 60 * 24)));
-            for (let dayOffset = 0; dayOffset <= 1; dayOffset++) {
+            for (let dayOffset = 0; dayOffset <= 6; dayOffset++) {
+              const checkDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset, 12, 0, 0, 0);
+              if (!isAllowedSwNotificationDay(checkDate)) continue;
               for (const hour of hours) {
                 const targetDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset, hour, 0, 0, 0);
                 const triggerTime = targetDate.getTime();
@@ -243,6 +261,7 @@ function buildAutoDebtAlarms() {
           } else {
             for (let dayOffset = 3; dayOffset >= 0; dayOffset--) {
               const baseTarget = new Date(dueTime - (dayOffset * 24 * 60 * 60 * 1000));
+              if (!isAllowedSwNotificationDay(baseTarget)) continue;
               for (const hour of hours) {
                 const targetDate = new Date(baseTarget.getFullYear(), baseTarget.getMonth(), baseTarget.getDate(), hour, 0, 0, 0);
                 const triggerTime = targetDate.getTime();
@@ -272,16 +291,14 @@ function buildAutoDebtAlarms() {
     });
   }
 
-  // 3. Hafta İçi Sabah 09:00 Günlük Borç Raporu Alarmları (Cumartesi ve Pazar KESİNLİKLE atlanır!)
+  // 3. Seçili Günler Sabah 09:00 Günlük Borç Raporu Alarmları
   const totalDebtsCount = (Array.isArray(activeDebts) ? activeDebts.filter(d => d && !d.isPaid && d.durum !== "odendi" && d.status !== "paid" && (Number(d.paid || 0) < Number(d.amount || 0))).length : 0) +
                          (Array.isArray(activeInstallments) ? activeInstallments.filter(i => i && !i.isPaid && i.durum !== "odendi" && i.status !== "paid" && (Number(i.paidInstallmentCount || 0) < Number(i.installmentCount || 1))).length : 0);
 
   if (totalDebtsCount > 0) {
     for (let dayOffset = 0; dayOffset <= 7; dayOffset++) {
       const targetDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset, 9, 0, 0, 0);
-      const dow = targetDate.getDay();
-      // HAFTA İÇİ FİLTRESİ: 0 = Pazar, 6 = Cumartesi (Kesinlikle atlanır!)
-      if (dow === 0 || dow === 6) continue;
+      if (!isAllowedSwNotificationDay(targetDate)) continue;
       const triggerTime = targetDate.getTime();
       if (triggerTime > now) {
         autoAlarms.push({
@@ -719,7 +736,12 @@ async function handleBackgroundSync(tag) {
     });
   }
 
-  // --- 3. AYARLANAN BİLDİRİM SIKLIĞI KONTROLÜ (İF-ELSE PERİYOT LİMİTİ) ---
+  // --- 3. SEÇİLİ BİLDİRİM GÜNÜ VE SIKLIK KONTROLÜ ---
+  if (!isAllowedSwNotificationDay(today)) {
+    console.log("[SW Gün Kontrolü] Bugün kullanıcının seçtiği bildirim günleri arasında değil, genel hatırlatmalar atlandı.");
+    return;
+  }
+
   const selectedPeriodMs = getNotificationPeriodMs(pushSettings.frequency || "2");
   const lastGeneralTime = await getCachedLastGeneralNotificationTime();
 
@@ -932,7 +954,8 @@ self.addEventListener("message", (event) => {
   if (event.data.type === "SYNC_PUSH_SETTINGS") {
     pushSettings = {
       enabled: event.data.enabled !== false,
-      frequency: event.data.frequency || "2"
+      frequency: event.data.frequency || "2",
+      days: normalizeSwNotificationDays(event.data.days || (pushSettings && pushSettings.days))
     };
     savePushSettingsToCache(pushSettings);
     if (event.data.sonGenelBildirimZamani) {

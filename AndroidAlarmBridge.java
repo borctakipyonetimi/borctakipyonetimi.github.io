@@ -40,6 +40,7 @@ public class AndroidAlarmBridge {
     public static final String SILENT_CHANNEL_ID = "butcem_pro_silent_alarms";
     private static final String PREFS_NAME = "butcem_pro_prefs";
     private static final String KEY_FREQUENCY = "notification_frequency";
+    private static final String KEY_NOTIFICATION_DAYS = "notification_days";
     private static final String KEY_LAST_NOTIF = "last_notification_time";
 
     public AndroidAlarmBridge(Context context, WebView webView) {
@@ -100,6 +101,43 @@ public class AndroidAlarmBridge {
             prefs.edit().putString(KEY_FREQUENCY, frequency).apply();
         } catch (Exception e) {
             e.printStackTrace();
+        }
+    }
+
+    /**
+     * Kullanıcının seçtiği bildirim günlerini (JS getDay: 0=Pazar..6=Cumartesi JSON dizisi) SharedPreferences'a kaydeder.
+     */
+    @JavascriptInterface
+    public void setNotificationDays(String daysJson) {
+        try {
+            if (context == null || daysJson == null || daysJson.trim().isEmpty()) return;
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putString(KEY_NOTIFICATION_DAYS, daysJson.trim()).apply();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Calendar gününün kullanıcının seçtiği bildirim günleri arasında olup olmadığını kontrol eder.
+     * JS getDay() (0=Pazar..6=Cumartesi) formatıyla tam uyumludur.
+     */
+    public static boolean isAllowedNotificationDay(Context ctx, Calendar cal) {
+        if (ctx == null || cal == null) return true;
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String daysJson = prefs.getString(KEY_NOTIFICATION_DAYS, "[1,2,3,4,5,6,0]");
+            JSONArray arr = new JSONArray(daysJson);
+            if (arr.length() == 0) return true;
+            int jsDow = cal.get(Calendar.DAY_OF_WEEK) - 1; // Calendar.SUNDAY(1)->0 .. SATURDAY(7)->6
+            for (int i = 0; i < arr.length(); i++) {
+                if (arr.optInt(i, -1) == jsDow) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception ignored) {
+            return true;
         }
     }
 
@@ -220,14 +258,13 @@ public class AndroidAlarmBridge {
                 } catch (Exception ignored) {}
             }
 
-            // Önümüzdeki 14 takvim gününü tara (Hafta sonları Cumartesi ve Pazar atlanır!)
+            // Önümüzdeki 14 takvim gününü tara (Yalnızca kullanıcının seçtiği bildirim günleri planlanır!)
             for (int dayOffset = 0; dayOffset <= 14; dayOffset++) {
                 Calendar targetCal = Calendar.getInstance();
                 targetCal.add(Calendar.DAY_OF_YEAR, dayOffset);
-                int dow = targetCal.get(Calendar.DAY_OF_WEEK);
 
-                // HAFTA İÇİ FİLTRESİ: Cumartesi (7) ve Pazar (1) kesinlikle atlanır!
-                if (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY) {
+                // KULLANICI GÜN FİLTRESİ: Seçili olmayan günler atlanır
+                if (!isAllowedNotificationDay(context, targetCal)) {
                     continue;
                 }
 
@@ -573,6 +610,7 @@ public class AndroidAlarmBridge {
                                 Calendar cal = Calendar.getInstance();
                                 cal.setTimeInMillis(dueTime);
                                 cal.add(Calendar.DAY_OF_YEAR, -dayOffset);
+                                if (!isAllowedNotificationDay(context, cal)) continue;
                                 cal.set(Calendar.HOUR_OF_DAY, 9);
                                 cal.set(Calendar.MINUTE, 30);
                                 cal.set(Calendar.SECOND, 0);
@@ -641,6 +679,7 @@ public class AndroidAlarmBridge {
                                 Calendar cal = Calendar.getInstance();
                                 cal.setTimeInMillis(currentInstallmentDue);
                                 cal.add(Calendar.DAY_OF_YEAR, -dayOffset);
+                                if (!isAllowedNotificationDay(context, cal)) continue;
                                 cal.set(Calendar.HOUR_OF_DAY, 9);
                                 cal.set(Calendar.MINUTE, 30);
                                 cal.set(Calendar.SECOND, 0);
@@ -757,12 +796,11 @@ public class AndroidAlarmBridge {
                 String message = intent.getStringExtra("message");
                 boolean isSilent = intent.getBooleanExtra("silent", false);
 
-                // Hafta içi sabah raporu koruması: id 888000 bandında ise ve gün hafta sonuysa (Cumartesi/Pazar) kesinlikle tetikleme
-                if (id >= 888000 && id < 890000) {
+                // Seçili bildirim günü koruması: otomatik borç/taksit/sabah raporu alarmları yalnızca seçili günlerde tetiklenir
+                if ((id >= 888000 && id < 890000) || (id >= 100000 && id < 700000)) {
                     Calendar checkCal = Calendar.getInstance();
-                    int dow = checkCal.get(Calendar.DAY_OF_WEEK);
-                    if (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY) {
-                        return; // Hafta sonu atla (Yalnızca Pazartesi-Cuma)
+                    if (!isAllowedNotificationDay(context, checkCal)) {
+                        return;
                     }
                 }
 
