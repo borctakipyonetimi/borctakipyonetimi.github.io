@@ -109,10 +109,14 @@ import {
 } from "lucide-react";
 import {
   GEMINI_KEY_UPDATED_EVENT,
+  USER_GEMINI_API_KEY_UPDATED_AT_STORAGE,
   clearGeminiApiKey,
   getStoredGeminiApiKey,
   hasAnyGeminiApiKey,
-  saveGeminiApiKey
+  hydrateGeminiApiKeyFromDurableStorage,
+  isValidGeminiApiKeyValue,
+  saveGeminiApiKey,
+  syncGeminiApiKeyWithFirestore
 } from "./utils/geminiKeyStorage";
 import {
   Debt,
@@ -358,6 +362,10 @@ export default function App() {
       setSidebarGeminiKeyInput(getStoredGeminiApiKey());
       setHasSidebarGeminiKey(hasAnyGeminiApiKey());
     };
+    syncSidebarGeminiKey();
+    hydrateGeminiApiKeyFromDurableStorage().then((restored) => {
+      if (restored) syncSidebarGeminiKey();
+    }).catch(() => {});
     window.addEventListener(GEMINI_KEY_UPDATED_EVENT, syncSidebarGeminiKey);
     return () => {
       window.removeEventListener(GEMINI_KEY_UPDATED_EVENT, syncSidebarGeminiKey);
@@ -3500,6 +3508,9 @@ export default function App() {
           localStorage.setItem("is_trial_active", "false");
           localStorage.setItem("premium_source", "login");
           window.dispatchEvent(new CustomEvent("trial_status_changed"));
+          if (auth.currentUser) {
+            syncGeminiApiKeyWithFirestore(user.uid).catch(() => {});
+          }
         } else if (isUnregisteredGuestSession) {
           checkUserTrialExpiration(user, { isGuest: true });
         } else {
@@ -3508,6 +3519,7 @@ export default function App() {
               .then((docSnap) => {
                 if (docSnap.exists()) {
                   const uData = docSnap.data();
+                  syncGeminiApiKeyWithFirestore(user.uid, uData).catch(() => {});
                   if (uData.isPremium === true && uData.isGuest !== true) {
                     setIsPremium(true);
                     setIsTrialActive(false);
@@ -3524,6 +3536,7 @@ export default function App() {
                     checkUserTrialExpiration(user, uData);
                   }
                 } else {
+                  syncGeminiApiKeyWithFirestore(user.uid, null).catch(() => {});
                   checkUserTrialExpiration(user, null);
                 }
               })
@@ -4006,10 +4019,14 @@ export default function App() {
             if (userDocSnap.exists()) {
               const uData = userDocSnap.data();
               applyDataPayload(uData);
+              syncGeminiApiKeyWithFirestore(fbUser.uid, uData).catch(() => {});
               loadedFromCloud = true;
+            } else {
+              syncGeminiApiKeyWithFirestore(fbUser.uid, null).catch(() => {});
             }
           } catch (fLoadErr: any) {
             console.warn("Firestore load uyarısı:", fLoadErr?.message || fLoadErr);
+            hydrateGeminiApiKeyFromDurableStorage().catch(() => {});
           }
 
           // 2. Yedek kaynak: Realtime Database (İzin reddi veya hata durumunda sessizce geçilir)
@@ -4739,6 +4756,7 @@ export default function App() {
       
       // 2. Firebase kullanıcısı varsa bulut senkronizasyonu yap
       if (fbUser && !isAccountTerminatingRef.current && auth.currentUser) {
+        const currentStoredGeminiKey = getStoredGeminiApiKey();
         const rawPayload = {
           ...dataBag,
           email: cleanEmail || "",
@@ -4749,6 +4767,14 @@ export default function App() {
           marqueeSpeed: typeof marqueeSpeed === "number" ? marqueeSpeed : 50,
           marqueePaused: Boolean(marqueePaused),
           marqueeEnabled: marqueeEnabled !== false,
+          ...(currentStoredGeminiKey
+            ? {
+                geminiApiKey: currentStoredGeminiKey,
+                receiptApiKey: currentStoredGeminiKey,
+                aiApiKey: currentStoredGeminiKey,
+                geminiApiKeyUpdatedAt: Number(localStorage.getItem(USER_GEMINI_API_KEY_UPDATED_AT_STORAGE) || Date.now())
+              }
+            : {}),
           updatedAt: Date.now(),
           lastSyncAt: Date.now(),
           lastSyncDate: new Date().toISOString()
@@ -5465,7 +5491,6 @@ export default function App() {
         localStorage.removeItem("trial_end_date");
         localStorage.removeItem("user_created_at");
         localStorage.removeItem("active_device_id");
-        localStorage.removeItem("user_gemini_api_key");
         localStorage.removeItem("butcem_device_id");
         localStorage.setItem("is_premium", "false");
 
@@ -5567,7 +5592,7 @@ export default function App() {
       localStorage.removeItem("trial_end_date");
       localStorage.removeItem("user_created_at");
       localStorage.removeItem("active_device_id");
-      localStorage.removeItem("user_gemini_api_key");
+      clearGeminiApiKey({ skipCloudSync: true });
       localStorage.removeItem("butcem_device_id");
       localStorage.removeItem("has_used_trial");
       localStorage.removeItem("debts");
@@ -10205,8 +10230,23 @@ export default function App() {
                         type={showSidebarGeminiKey ? "text" : "password"}
                         value={sidebarGeminiKeyInput}
                         onChange={(e) => {
-                          setSidebarGeminiKeyInput(e.target.value);
+                          const val = e.target.value;
+                          setSidebarGeminiKeyInput(val);
                           setSidebarGeminiKeyMsg(null);
+                          const trimmed = val.trim();
+                          if (/^AIza[0-9A-Za-z_-]{25,}$/.test(trimmed) && trimmed !== getStoredGeminiApiKey()) {
+                            saveGeminiApiKey(trimmed);
+                            setHasSidebarGeminiKey(hasAnyGeminiApiKey());
+                            setSidebarGeminiKeyMsg("✓ API anahtarı kalıcı olarak kaydedildi.");
+                          }
+                        }}
+                        onBlur={() => {
+                          const trimmed = sidebarGeminiKeyInput.trim();
+                          if (isValidGeminiApiKeyValue(trimmed) && trimmed !== getStoredGeminiApiKey()) {
+                            saveGeminiApiKey(trimmed);
+                            setHasSidebarGeminiKey(hasAnyGeminiApiKey());
+                            setSidebarGeminiKeyMsg("✓ API anahtarı kalıcı olarak kaydedildi.");
+                          }
                         }}
                         placeholder="AIzaSy... API anahtarınız"
                         className="w-full pl-2.5 pr-8 py-1.5 text-[11px] bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-indigo-500"
@@ -10224,9 +10264,15 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => {
+                          if (!isValidGeminiApiKeyValue(sidebarGeminiKeyInput)) {
+                            setSidebarGeminiKeyMsg("Lütfen geçerli bir API anahtarı girin.");
+                            return;
+                          }
                           const saved = saveGeminiApiKey(sidebarGeminiKeyInput);
                           setHasSidebarGeminiKey(hasAnyGeminiApiKey());
-                          setSidebarGeminiKeyMsg(saved ? "✓ API anahtarı kaydedildi." : "Kayıtlı anahtar temizlendi.");
+                          if (saved) {
+                            setSidebarGeminiKeyMsg("✓ API anahtarı kalıcı olarak kaydedildi.");
+                          }
                         }}
                         className="flex-1 py-1.5 px-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10.5px] font-bold transition cursor-pointer"
                       >

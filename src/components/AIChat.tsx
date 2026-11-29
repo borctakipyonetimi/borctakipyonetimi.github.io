@@ -39,6 +39,8 @@ import {
   clearGeminiApiKey,
   getStoredGeminiApiKey,
   hasAnyGeminiApiKey,
+  hydrateGeminiApiKeyFromDurableStorage,
+  isValidGeminiApiKeyValue,
   saveGeminiApiKey
 } from "../utils/geminiKeyStorage";
 
@@ -355,6 +357,10 @@ export const AIChat: React.FC<AIChatProps> = ({
       setIsApiKeySaved(Boolean(stored));
       setHasAnyApiKey(hasAnyGeminiApiKey());
     };
+    syncKeyState();
+    hydrateGeminiApiKeyFromDurableStorage().then((restored) => {
+      if (restored) syncKeyState();
+    }).catch(() => {});
     window.addEventListener(GEMINI_KEY_UPDATED_EVENT, syncKeyState);
     return () => {
       window.removeEventListener(GEMINI_KEY_UPDATED_EVENT, syncKeyState);
@@ -1047,7 +1053,10 @@ export const AIChat: React.FC<AIChatProps> = ({
     setInputValue("");
     setLoading(true);
 
-    const userApiKey = localStorage.getItem("user_gemini_api_key") || "";
+    let userApiKey = getStoredGeminiApiKey() || "";
+    if (isValidGeminiApiKeyValue(apiKeyInput) && apiKeyInput.trim() !== userApiKey) {
+      userApiKey = saveGeminiApiKey(apiKeyInput);
+    }
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 20000);
@@ -1736,8 +1745,24 @@ ${installmentDetailsStr}`;
                     type={showApiKeyValue ? "text" : "password"}
                     value={apiKeyInput}
                     onChange={(e) => {
-                      setApiKeyInput(e.target.value);
-                      setIsApiKeySaved(false);
+                      const val = e.target.value;
+                      setApiKeyInput(val);
+                      const trimmed = val.trim();
+                      if (/^AIza[0-9A-Za-z_-]{25,}$/.test(trimmed) && trimmed !== getStoredGeminiApiKey()) {
+                        saveGeminiApiKey(trimmed);
+                        setIsApiKeySaved(true);
+                        setHasAnyApiKey(hasAnyGeminiApiKey());
+                      } else {
+                        setIsApiKeySaved(false);
+                      }
+                    }}
+                    onBlur={() => {
+                      const trimmed = apiKeyInput.trim();
+                      if (isValidGeminiApiKeyValue(trimmed) && trimmed !== getStoredGeminiApiKey()) {
+                        saveGeminiApiKey(trimmed);
+                        setIsApiKeySaved(true);
+                        setHasAnyApiKey(hasAnyGeminiApiKey());
+                      }
                     }}
                     placeholder="AIzaSy... API anahtarınızı yapıştırın"
                     className="w-full pl-3.5 pr-9 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
@@ -1754,6 +1779,10 @@ ${installmentDetailsStr}`;
                 <button
                   type="button"
                   onClick={() => {
+                    if (!isValidGeminiApiKeyValue(apiKeyInput)) {
+                      setIsApiKeySaved(Boolean(getStoredGeminiApiKey()));
+                      return;
+                    }
                     const saved = saveGeminiApiKey(apiKeyInput);
                     setIsApiKeySaved(Boolean(saved));
                     setHasAnyApiKey(hasAnyGeminiApiKey());

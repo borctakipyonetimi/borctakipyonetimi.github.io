@@ -94,6 +94,22 @@
           "type": "string",
           "description": "Expiration timestamp ISO string or 'lifetime' for permanent access"
         },
+        "geminiApiKey": {
+          "type": "string",
+          "description": "User saved Gemini API key persisted across sessions"
+        },
+        "receiptApiKey": {
+          "type": "string",
+          "description": "User saved receipt scanner Gemini API key"
+        },
+        "aiApiKey": {
+          "type": "string",
+          "description": "User saved AI chat assistant Gemini API key"
+        },
+        "geminiApiKeyUpdatedAt": {
+          "type": "number",
+          "description": "Timestamp in ms of the latest Gemini API key update"
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time",

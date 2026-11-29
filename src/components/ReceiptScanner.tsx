@@ -34,6 +34,8 @@ import {
   getBuildGeminiApiKey,
   getStoredGeminiApiKey,
   hasAnyGeminiApiKey,
+  hydrateGeminiApiKeyFromDurableStorage,
+  isValidGeminiApiKeyValue,
   saveGeminiApiKey
 } from "../utils/geminiKeyStorage";
 
@@ -429,9 +431,18 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
 
   useEffect(() => {
     const syncKeyState = () => {
-      setApiKeyInput(getStoredGeminiApiKey());
-      setHasConfiguredKey(hasAnyGeminiApiKey());
+      const stored = getStoredGeminiApiKey();
+      const configured = hasAnyGeminiApiKey();
+      setApiKeyInput(stored);
+      setHasConfiguredKey(configured);
+      if (configured) {
+        setShowApiKeyPanel(false);
+      }
     };
+    syncKeyState();
+    hydrateGeminiApiKeyFromDurableStorage().then((restored) => {
+      if (restored) syncKeyState();
+    }).catch(() => {});
     window.addEventListener(GEMINI_KEY_UPDATED_EVENT, syncKeyState);
     return () => {
       window.removeEventListener(GEMINI_KEY_UPDATED_EVENT, syncKeyState);
@@ -692,7 +703,10 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
     setLoadingStep("Yapay zeka faturayı inceliyor...");
 
     try {
-      const userApiKey = getStoredGeminiApiKey() || undefined;
+      let userApiKey = getStoredGeminiApiKey() || undefined;
+      if (isValidGeminiApiKeyValue(apiKeyInput) && apiKeyInput.trim() !== userApiKey) {
+        userApiKey = saveGeminiApiKey(apiKeyInput) || undefined;
+      }
       const envGeminiKey = getBuildGeminiApiKey() || undefined;
 
       const directKeysToTry: string[] = [];
@@ -1341,8 +1355,29 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                     type={showApiKeyValue ? "text" : "password"}
                     value={apiKeyInput}
                     onChange={(e) => {
-                      setApiKeyInput(e.target.value);
+                      const val = e.target.value;
+                      setApiKeyInput(val);
                       setApiKeySaveMsg(null);
+                      const trimmed = val.trim();
+                      if (/^AIza[0-9A-Za-z_-]{25,}$/.test(trimmed) && trimmed !== getStoredGeminiApiKey()) {
+                        saveGeminiApiKey(trimmed);
+                        setHasConfiguredKey(hasAnyGeminiApiKey());
+                        setApiKeySaveMsg("API anahtarı kalıcı olarak kaydedildi.");
+                        if (error && /API anahtarı|tanımlı değil|bulunamadı/i.test(error)) {
+                          setError(null);
+                        }
+                      }
+                    }}
+                    onBlur={() => {
+                      const trimmed = apiKeyInput.trim();
+                      if (isValidGeminiApiKeyValue(trimmed) && trimmed !== getStoredGeminiApiKey()) {
+                        saveGeminiApiKey(trimmed);
+                        setHasConfiguredKey(hasAnyGeminiApiKey());
+                        setApiKeySaveMsg("API anahtarı kalıcı olarak kaydedildi.");
+                        if (error && /API anahtarı|tanımlı değil|bulunamadı/i.test(error)) {
+                          setError(null);
+                        }
+                      }
                     }}
                     placeholder="AIzaSy... Gemini API anahtarınız"
                     className="w-full pl-2.5 pr-8 py-1.5 text-[11px] bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-indigo-500"
@@ -1359,15 +1394,17 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                 <button
                   type="button"
                   onClick={() => {
+                    if (!isValidGeminiApiKeyValue(apiKeyInput)) {
+                      setApiKeySaveMsg("Lütfen geçerli bir Gemini API anahtarı girin.");
+                      return;
+                    }
                     const saved = saveGeminiApiKey(apiKeyInput);
                     setHasConfiguredKey(hasAnyGeminiApiKey());
                     if (saved) {
-                      setApiKeySaveMsg("API anahtarı kaydedildi.");
+                      setApiKeySaveMsg("API anahtarı kalıcı olarak kaydedildi.");
                       if (error && /API anahtarı|tanımlı değil|bulunamadı/i.test(error)) {
                         setError(null);
                       }
-                    } else {
-                      setApiKeySaveMsg("Kayıtlı anahtar temizlendi.");
                     }
                   }}
                   className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-xl transition cursor-pointer shrink-0"
