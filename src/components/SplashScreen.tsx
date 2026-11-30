@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import appLogo from "../assets/logo.png";
 
@@ -13,14 +13,49 @@ interface SplashScreenProps {
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   const prefersReducedMotion = useReducedMotion();
+  const [isLogoReady, setIsLogoReady] = useState(false);
+  const finishedRef = useRef(false);
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
 
   useEffect(() => {
-    const durationMs = prefersReducedMotion ? 750 : 1850;
-    const timer = setTimeout(() => {
-      onFinish();
-    }, durationMs);
-    return () => clearTimeout(timer);
-  }, [onFinish, prefersReducedMotion]);
+    if (!isLogoReady) return;
+
+    let cancelled = false;
+    let raf1 = 0;
+    let raf2 = 0;
+    let holdTimer: ReturnType<typeof setTimeout> | null = null;
+
+    // Wait for two painted animation frames after the logo image is ready
+    // so the hold duration begins only after the splash is visibly on screen.
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        if (cancelled) return;
+        const durationMs = prefersReducedMotion ? 1800 : 3000;
+        holdTimer = setTimeout(() => {
+          if (!cancelled && !finishedRef.current) {
+            finishedRef.current = true;
+            onFinishRef.current();
+          }
+        }, durationMs);
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+      if (holdTimer) clearTimeout(holdTimer);
+    };
+  }, [isLogoReady, prefersReducedMotion]);
+
+  // Safety fallback in case image onLoad does not fire promptly
+  useEffect(() => {
+    const fallbackReady = setTimeout(() => {
+      setIsLogoReady(true);
+    }, 350);
+    return () => clearTimeout(fallbackReady);
+  }, []);
 
   return (
     <motion.div
@@ -28,7 +63,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
       initial={{ opacity: 1 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, scale: prefersReducedMotion ? 1 : 1.03 }}
-      transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
       className="fixed inset-0 z-[200000] flex flex-col items-center justify-center overflow-hidden select-none bg-[#040E24]"
       aria-label="Bütçem Pro"
     >
@@ -46,8 +81,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
         <motion.div
           aria-hidden="true"
           initial={{ opacity: 0.25, scale: 0.85 }}
-          animate={{ opacity: [0.25, 0.5, 0.3], scale: [0.85, 1.08, 1] }}
-          transition={{ duration: 1.8, ease: "easeOut" }}
+          animate={{ opacity: [0.25, 0.55, 0.35], scale: [0.85, 1.1, 1] }}
+          transition={{ duration: 2.6, ease: "easeOut" }}
           className="pointer-events-none absolute w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-3xl"
           style={{
             background:
@@ -63,9 +98,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
           {!prefersReducedMotion && (
             <motion.div
               aria-hidden="true"
-              initial={{ opacity: 0, scale: 0.82, rotate: -20 }}
-              animate={{ opacity: 1, scale: 1, rotate: 20 }}
-              transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ opacity: 0, scale: 0.82, rotate: -18 }}
+              animate={{ opacity: 1, scale: 1, rotate: 18 }}
+              transition={{ duration: 2.4, ease: [0.16, 1, 0.3, 1] }}
               className="absolute -inset-3 rounded-[2rem] border border-amber-400/25 shadow-[0_0_40px_rgba(245,158,11,0.18)]"
             />
           )}
@@ -79,7 +114,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
             }
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{
-              duration: prefersReducedMotion ? 0.25 : 0.65,
+              duration: prefersReducedMotion ? 0.3 : 0.75,
               ease: [0.16, 1, 0.3, 1],
             }}
             className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden bg-[#071A40] border border-amber-300/35 shadow-[0_24px_60px_rgba(0,0,0,0.55)] flex items-center justify-center"
@@ -87,6 +122,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
             <img
               src={appLogo}
               alt="Bütçem Pro"
+              onLoad={() => setIsLogoReady(true)}
+              onError={() => setIsLogoReady(true)}
               className="w-full h-full object-contain"
             />
           </motion.div>
@@ -98,8 +135,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
           initial={prefersReducedMotion ? { opacity: 1 } : { scaleX: 0, opacity: 0 }}
           animate={{ scaleX: 1, opacity: 1 }}
           transition={{
-            delay: prefersReducedMotion ? 0 : 0.24,
-            duration: 0.55,
+            delay: prefersReducedMotion ? 0 : 0.35,
+            duration: 0.65,
             ease: [0.16, 1, 0.3, 1],
           }}
           className="mt-6 h-[1.5px] w-28 bg-gradient-to-r from-transparent via-amber-400/80 to-transparent origin-center"
@@ -114,8 +151,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
           }
           animate={{ opacity: 1, y: 0 }}
           transition={{
-            delay: prefersReducedMotion ? 0.05 : 0.3,
-            duration: prefersReducedMotion ? 0.25 : 0.55,
+            delay: prefersReducedMotion ? 0.08 : 0.45,
+            duration: prefersReducedMotion ? 0.3 : 0.65,
             ease: [0.16, 1, 0.3, 1],
           }}
           className="mt-4 flex flex-col items-center text-center"
