@@ -25,7 +25,7 @@ import {
   Sparkles,
   Activity,
   AlertCircle,
-  PiggyBank
+  Vault
 } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import {
@@ -476,7 +476,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
       title: "Kumbara & Birikim Yönetimi (PRO)",
       shortName: "Kumbara & Birikim",
       desc: "Hedef kumbaraları oluşturma, yatırım ve birikim takibi ile giderlerden otomatik ana para düşümü özelliğini 24 saat boyunca açın.",
-      icon: PiggyBank,
+      icon: Vault,
       color: "from-emerald-600 via-teal-600 to-amber-500",
       badge: "KUMBARA PRO KİLİDİ"
     },

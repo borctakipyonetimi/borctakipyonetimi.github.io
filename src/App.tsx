@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useTransition, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { onAuthStateChanged, signOut, createUserWithEmailAndPassword, updatePassword, getRedirectResult } from "firebase/auth";
 import { 
   auth, 
@@ -106,7 +107,7 @@ import {
   Save,
   FileJson,
   Key,
-  PiggyBank
+  Vault
 } from "lucide-react";
 import {
   GEMINI_KEY_UPDATED_EVENT,
@@ -143,6 +144,7 @@ import { InstallmentsList } from "./components/InstallmentsList";
 import { FollowUpMonthlyYearly } from "./components/FollowUpMonthlyYearly";
 import { KumbaraView } from "./components/KumbaraView";
 import { KumbaraLogo } from "./components/KumbaraLogo";
+import { SplashScreen } from "./components/SplashScreen";
 import { AIChat } from "./components/AIChat";
 import { HelpAndGuides } from "./components/HelpAndGuides";
 import { ProviderLoginModal } from "./components/ProviderLoginModal";
@@ -621,6 +623,10 @@ export default function App() {
   const [expenseCategories, setExpenseCategories] = useState<ExpenseCategory[]>([]);
   const [kumbaraEntries, setKumbaraEntries] = useState<KumbaraEntry[]>([]);
   const [contactsRevision, setContactsRevision] = useState(0);
+  const [showSplash, setShowSplash] = useState<boolean>(true);
+  const handleFinishSplash = useCallback(() => {
+    setShowSplash(false);
+  }, []);
 
   // Period Scoper States (All-Time is represented by null)
   const [selectedMonth, setSelectedMonth] = useState<number | null>(new Date().getMonth());
@@ -6188,7 +6194,7 @@ export default function App() {
       id: generateId(cats),
       name: "Kumbara Birikimi",
       color: "#f59e0b",
-      icon: "🐷",
+      icon: "🪙",
     };
     return { category: newCat, updatedCategories: [...cats, newCat] };
   };
@@ -6315,7 +6321,7 @@ export default function App() {
       updatedKumbara
     );
 
-    triggerToast(`🐷 "${trimmedName}" kumbarasına ${format(amt)} eklendi (Giderlere işlenip ana paradan düşüldü).`);
+    triggerToast(`🪙 "${trimmedName}" kumbarasına ${format(amt)} eklendi (Giderlere işlenip ana paradan düşüldü).`);
   };
 
   const handleDeleteKumbaraEntry = (id: number) => {
@@ -8578,7 +8584,7 @@ export default function App() {
         { id: "installments", label: "TAKSİTLİ BORÇLAR", icon: Calendar },
         { id: "income", label: "GELİRLER", icon: Wallet },
         { id: "expenses", label: "GİDERLER", icon: ShoppingCart },
-        { id: "kumbara", label: "KUMBARA & BİRİKİM", icon: PiggyBank, isPro: true },
+        { id: "kumbara", label: "KUMBARA & BİRİKİM", icon: Vault, isPro: true },
         { id: "contacts", label: "KİŞİ ALACAK/VERECEK", icon: Users, isPro: true }
       ]
     },
@@ -8631,6 +8637,26 @@ export default function App() {
       });
     }
   }, [activeTab, sidebarCategories]);
+
+  const wasSplashVisibleRef = useRef(true);
+  useEffect(() => {
+    if (hasProAccess) {
+      wasSplashVisibleRef.current = showSplash;
+      return;
+    }
+    if (showSplash) {
+      hideNativeBannerAd().catch(() => {});
+      pauseInlineNativeFeed().catch(() => {});
+    } else if (wasSplashVisibleRef.current) {
+      resumeInlineNativeFeed();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("admob_native_banner_sync", { detail: { action: "restore" } })
+        );
+      }
+    }
+    wasSplashVisibleRef.current = showSplash;
+  }, [showSplash, hasProAccess]);
 
   const wasSidebarOpenRef = useRef(false);
   const isSidebarOpenRef = useRef(isSidebarOpen);
@@ -8756,9 +8782,20 @@ export default function App() {
     });
   };
 
+  const splashOverlay =
+    typeof document !== "undefined"
+      ? createPortal(
+          <AnimatePresence>
+            {showSplash && <SplashScreen onFinish={handleFinishSplash} />}
+          </AnimatePresence>,
+          document.body
+        )
+      : null;
+
   if (showPublicView === "landing") {
     return (
       <div className={`min-h-screen font-sans transition-all duration-300 bg-[#F4F6F9] dark:bg-[#0F172A] theme-${colorTheme}`}>
+        {splashOverlay}
         <PublicLanding
           onStartApp={() => {
             localStorage.setItem("skip_landing", "true");
@@ -8794,6 +8831,7 @@ export default function App() {
   if (showPublicView === "blog") {
     return (
       <div className={`min-h-screen font-sans transition-all duration-300 bg-[#F4F6F9] dark:bg-[#0F172A] theme-${colorTheme}`}>
+        {splashOverlay}
         <PublicBlog
           selectedPostId={selectedPublicPostId}
           onSelectPost={setSelectedPublicPostId}
@@ -8812,17 +8850,21 @@ export default function App() {
   // Oturum açılmamışsa veya çıkış yapılmışsa DOĞRUDAN çok modern ve animasyonlu tek bir 'Kayıt Ol / Giriş Yap' ekranı (LoginScreen) açılır.
   if (!userLoggedIn && !isGuestMode) {
     return (
-      <LoginScreen
-        key="auth-screen-root"
-        onLoginSuccess={handleProviderLoginSuccess}
-        onGuestContinue={handleCompleteOnboarding}
-        onOpenUpgradeModal={(name) => openUpgradeModal(name)}
-      />
+      <>
+        {splashOverlay}
+        <LoginScreen
+          key="auth-screen-root"
+          onLoginSuccess={handleProviderLoginSuccess}
+          onGuestContinue={handleCompleteOnboarding}
+          onOpenUpgradeModal={(name) => openUpgradeModal(name)}
+        />
+      </>
     );
   }
 
   return (
     <div className={`fixed inset-0 h-[100dvh] w-full flex flex-col overflow-hidden font-sans transition-colors duration-300 bg-[#F4F6F9] dark:bg-[#0F172A] theme-${colorTheme}`}>
+      {splashOverlay}
 
       {/* Custom Confirmation Modal to bypass browser modal blocking inside sandboxed iframe previews */}
       {confirmModal.isOpen && (

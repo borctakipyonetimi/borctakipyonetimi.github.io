@@ -11,9 +11,10 @@ interface KumbaraLogoProps {
 
 export const KumbaraLogo: React.FC<KumbaraLogoProps> = ({ className = "w-7 h-7" }) => {
   const uid = useId().replace(/:/g, "");
-  const bodyGradId = `kumbara-body-${uid}`;
-  const coinGradId = `kumbara-coin-${uid}`;
-  const shineGradId = `kumbara-shine-${uid}`;
+  const bodyGradId = `kumbara-vault-body-${uid}`;
+  const doorGradId = `kumbara-vault-door-${uid}`;
+  const coinGradId = `kumbara-vault-coin-${uid}`;
+  const ringGradId = `kumbara-vault-ring-${uid}`;
 
   return (
     <svg
@@ -24,27 +25,32 @@ export const KumbaraLogo: React.FC<KumbaraLogoProps> = ({ className = "w-7 h-7" 
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={bodyGradId} x1="10" y1="20" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+        <linearGradient id={bodyGradId} x1="10" y1="18" x2="54" y2="58" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#10B981" />
           <stop offset="55%" stopColor="#0D9488" />
-          <stop offset="100%" stopColor="#0F766E" />
+          <stop offset="100%" stopColor="#065F46" />
         </linearGradient>
-        <linearGradient id={coinGradId} x1="25" y1="4" x2="39" y2="20" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FDE047" />
+        <linearGradient id={doorGradId} x1="16" y1="26" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#064E3B" stopOpacity="0.65" />
+          <stop offset="100%" stopColor="#042F2E" stopOpacity="0.88" />
+        </linearGradient>
+        <linearGradient id={coinGradId} x1="25" y1="3" x2="39" y2="18" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FEF08A" />
+          <stop offset="50%" stopColor="#F59E0B" />
+          <stop offset="100%" stopColor="#B45309" />
+        </linearGradient>
+        <linearGradient id={ringGradId} x1="23" y1="30" x2="41" y2="48" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FDE68A" />
           <stop offset="55%" stopColor="#F59E0B" />
           <stop offset="100%" stopColor="#D97706" />
         </linearGradient>
-        <linearGradient id={shineGradId} x1="16" y1="22" x2="40" y2="42" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-        </linearGradient>
       </defs>
 
-      {/* Drop Coin */}
-      <circle cx="33" cy="12" r="7.5" fill={`url(#${coinGradId})`} stroke="#FEF08A" strokeWidth="1.5" />
+      {/* Dropping Gold Coin */}
+      <circle cx="32" cy="10.5" r="7" fill={`url(#${coinGradId})`} stroke="#FEF9C3" strokeWidth="1.4" />
       <text
-        x="33"
-        y="15"
+        x="32"
+        y="13.5"
         textAnchor="middle"
         fill="#78350F"
         fontSize="8.5"
@@ -54,58 +60,66 @@ export const KumbaraLogo: React.FC<KumbaraLogoProps> = ({ className = "w-7 h-7" 
         ₺
       </text>
 
-      {/* Piggy Ear */}
-      <path
-        d="M21 24C19 18 24 15 27.5 19.5"
-        fill="#0D9488"
-        stroke="#A7F3D0"
-        strokeWidth="1.2"
-        strokeLinecap="round"
+      {/* Vault Stand Feet */}
+      <rect x="16" y="54.5" width="7" height="4.5" rx="2.2" fill="#064E3B" />
+      <rect x="41" y="54.5" width="7" height="4.5" rx="2.2" fill="#064E3B" />
+
+      {/* Outer Vault Chassis */}
+      <rect
+        x="10"
+        y="18"
+        width="44"
+        height="38"
+        rx="11"
+        fill={`url(#${bodyGradId})`}
+        stroke="#6EE7B7"
+        strokeWidth="1.4"
       />
-
-      {/* Piggy Tail */}
-      <path
-        d="M52 34C56.5 33 58 28.5 54.5 27C52 26 51.5 29.5 54.5 30.5"
-        stroke="#F59E0B"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-
-      {/* Piggy Legs */}
-      <rect x="20" y="47" width="6.5" height="9" rx="3" fill="#0F766E" />
-      <rect x="38" y="47" width="6.5" height="9" rx="3" fill="#0F766E" />
-
-      {/* Main Piggy Body */}
-      <rect x="13" y="21" width="40" height="30" rx="15" fill={`url(#${bodyGradId})`} />
-
-      {/* Snout */}
-      <rect x="8" y="30" width="9" height="12" rx="4.5" fill="#14B8A6" stroke="#CCFBF1" strokeWidth="1.2" />
-      <circle cx="11.5" cy="34.5" r="1.1" fill="#064E3B" />
-      <circle cx="11.5" cy="37.8" r="1.1" fill="#064E3B" />
 
       {/* Top Coin Slot */}
-      <rect x="27" y="23.5" width="12" height="2.6" rx="1.3" fill="#064E3B" />
+      <rect x="24" y="20.8" width="16" height="2.6" rx="1.3" fill="#022C22" />
 
-      {/* Subtle Highlight */}
-      <path
-        d="M20 27C25 24 38 24 44 28"
-        stroke={`url(#${shineGradId})`}
-        strokeWidth="2.5"
-        strokeLinecap="round"
+      {/* Inner Recessed Vault Door */}
+      <rect
+        x="16"
+        y="26"
+        width="32"
+        height="24.5"
+        rx="6.5"
+        fill={`url(#${doorGradId})`}
+        stroke="#34D399"
+        strokeOpacity="0.6"
+        strokeWidth="1.2"
       />
 
-      {/* Friendly Eye */}
-      <circle cx="21" cy="31" r="2" fill="#FFFFFF" />
-      <circle cx="20.6" cy="31" r="1" fill="#0F172A" />
+      {/* Left Metallic Hinges */}
+      <rect x="13" y="30" width="3.5" height="5" rx="1.5" fill="#FCD34D" />
+      <rect x="13" y="41.5" width="3.5" height="5" rx="1.5" fill="#FCD34D" />
 
-      {/* Gold Accent Emblem on Side */}
-      <circle cx="37" cy="37" r="6" fill="#FEF3C7" fillOpacity="0.18" stroke="#FCD34D" strokeWidth="1.3" />
+      {/* Precision Vault Combination Dial */}
+      <circle
+        cx="32"
+        cy="38.2"
+        r="8.2"
+        fill="#064E3B"
+        stroke={`url(#${ringGradId})`}
+        strokeWidth="2.2"
+      />
       <path
-        d="M34.5 37.2L36.3 39L39.8 35"
-        stroke="#FDE047"
-        strokeWidth="1.8"
+        d="M32 32.5V34.8M32 41.6V43.9M26.3 38.2H28.6M35.4 38.2H37.7"
+        stroke="#FDE68A"
+        strokeWidth="1.6"
         strokeLinecap="round"
-        strokeLinejoin="round"
+      />
+      <circle cx="32" cy="38.2" r="2.6" fill={`url(#${coinGradId})`} />
+
+      {/* Subtle Top Bevel Highlight */}
+      <path
+        d="M17 20.5H21.5M42.5 20.5H47"
+        stroke="#ECFDF5"
+        strokeOpacity="0.55"
+        strokeWidth="1.6"
+        strokeLinecap="round"
       />
     </svg>
   );

@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Gauge,
-  PiggyBank,
   TrendingUp,
   Coins,
   FileText,
@@ -73,15 +72,7 @@ interface FinancialToolsProps {
   onUpgradeClick?: (featureName?: string) => void;
   onOpenRewardedModal?: (feature: RewardedFeatureType, onSuccess?: () => void) => void;
   onSaveInstallment?: (inst: Partial<InstallmentDebt>) => void;
-  defaultSubTab?: "health" | "calculators" | "savings" | "calendar" | "report" | "charts";
-}
-
-export interface SavingsGoal {
-  id: string;
-  name: string;
-  targetAmount: number;
-  currentAmount: number;
-  category: string;
+  defaultSubTab?: "health" | "calculators" | "calendar" | "report" | "charts";
 }
 
 export const TURKISH_MONTH_NAMES = [
@@ -276,7 +267,7 @@ export function FinancialTools({
   const showAds = auth.shouldShowAds && !auth.isPremium && !auth.isTrialActive && !isPremium;
   const translate = (txt: string) => t(txt, language as "tr" | "en");
   const spaceKey = currentUser ? `user_${currentUser.toLowerCase()}` : "user_anonymous";
-  const [activeSubTab, setActiveSubTab] = useState<"health" | "calculators" | "savings" | "calendar" | "report" | "charts">(defaultSubTab || "health");
+  const [activeSubTab, setActiveSubTab] = useState<"health" | "calculators" | "calendar" | "report" | "charts">(defaultSubTab || "health");
 
   // Load Contacts and Transactions
   const [contacts, setContacts] = useState<any[]>([]);
@@ -453,23 +444,8 @@ export function FinancialTools({
   const [liabOther, setLiabOther] = useState<number>(0);
   const [netWorthSyncToast, setNetWorthSyncToast] = useState<string>("");
 
-  // Local savings goals persistence - Default to empty array without fictitious/mock goals
-  const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>(() => {
-    try {
-      const saved = localStorage.getItem(`${spaceKey}_savings_goals`);
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return [];
-  });
-
-  // Emergency current saved amount (from actual emergency goal or 0)
-  const [emergencyCurrentSaved, setEmergencyCurrentSaved] = useState<number>(() => {
-    try {
-      const emg = savingsGoals.find(g => g.category === "emergency" || g.name.toLowerCase().includes("acil"));
-      if (emg) return safeNumber(emg.currentAmount);
-    } catch {}
-    return 0;
-  });
+  // Emergency current saved amount
+  const [emergencyCurrentSaved, setEmergencyCurrentSaved] = useState<number>(0);
 
   // Emergency monthly saving capacity derived from real cashflow
   const [emergencyMonthlySaveCap, setEmergencyMonthlySaveCap] = useState<number>(() => {
@@ -481,10 +457,6 @@ export function FinancialTools({
       return 0;
     }
   });
-
-  useEffect(() => {
-    localStorage.setItem(`${spaceKey}_savings_goals`, JSON.stringify(savingsGoals));
-  }, [savingsGoals, spaceKey]);
 
   // Report filter and status message state
   const [reportDebtFilter, setReportDebtFilter] = useState<"all" | "active" | "paid">("all");
@@ -500,12 +472,6 @@ export function FinancialTools({
       return () => clearTimeout(timer);
     }
   }, [reportStatusMessage]);
-
-  // Savings inputs
-  const [newGoalName, setNewGoalName] = useState("");
-  const [newGoalTarget, setNewGoalTarget] = useState("");
-  const [newGoalCat, setNewGoalCat] = useState("emergency");
-  const [goalAddAmounts, setGoalAddAmounts] = useState<Record<string, string>>({});
 
   // Live exchange rates from context
   const { rates } = useCurrency();
@@ -883,47 +849,6 @@ export function FinancialTools({
 
   const advice = getHealthAdvise(healthScore);
 
-  // Goal actions
-  const handleAddGoal = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newGoalName.trim() || !newGoalTarget) return;
-
-    const targetVal = safeNumber(newGoalTarget);
-    if (targetVal <= 0) return;
-
-    const newGoal: SavingsGoal = {
-      id: "sg_" + Date.now(),
-      name: newGoalName,
-      targetAmount: targetVal,
-      currentAmount: 0,
-      category: newGoalCat
-    };
-
-    setSavingsGoals([newGoal, ...savingsGoals]);
-    setNewGoalName("");
-    setNewGoalTarget("");
-  };
-
-  const handleUpdateGoalAmount = (goalId: string, add: boolean) => {
-    const inputVal = safeNumber(goalAddAmounts[goalId]);
-    if (inputVal <= 0) return;
-
-    setSavingsGoals(prev => prev.map(g => {
-      if (g.id === goalId) {
-        let newAmt = add ? g.currentAmount + inputVal : g.currentAmount - inputVal;
-        newAmt = Math.max(0, Math.min(g.targetAmount, newAmt));
-        return { ...g, currentAmount: newAmt };
-      }
-      return g;
-    }));
-
-    setGoalAddAmounts(prev => ({ ...prev, [goalId]: "" }));
-  };
-
-  const handleDeleteGoal = (goalId: string) => {
-    setSavingsGoals(prev => prev.filter(g => g.id !== goalId));
-  };
-
   // Calendar due dates mapping & Month selection state
   const [calYear, setCalYear] = useState<number>(() => new Date().getFullYear());
   const [calMonth, setCalMonth] = useState<number>(() => new Date().getMonth() + 1); // 1-indexed
@@ -1131,30 +1056,11 @@ export function FinancialTools({
     const calculatedCap = Math.max(0, monthlyIncome - (monthlyExpense + totalMonthlyInstallmentLoad));
     setEmergencyMonthlySaveCap(Math.round(calculatedCap));
 
-    // Dynamic current saved amount from real emergency goal or available cash
-    const emgGoal = savingsGoals.find(g => g.category === "emergency" || g.name.toLowerCase().includes("acil"));
-    if (emgGoal) {
-      setEmergencyCurrentSaved(safeNumber(emgGoal.currentAmount));
-    } else {
-      setEmergencyCurrentSaved(Math.max(0, safeNumber(assetCash)));
-    }
+    // Dynamic current saved amount from available cash
+    setEmergencyCurrentSaved(Math.max(0, safeNumber(assetCash)));
 
     setEmergencySavedToast("⚡ Gerçek bütçe, harcama ve taksit verileriniz hesaplayıcıya aktarıldı!");
     setTimeout(() => setEmergencySavedToast(""), 3500);
-  };
-
-  const handleAddEmergencyGoalToSavings = () => {
-    const goalTitle = `⚠️ Acil Durum Fonu (${emergencyMonths} Aylık Güvence)`;
-    const newGoal: SavingsGoal = {
-      id: "sg_emg_" + Date.now(),
-      name: goalTitle,
-      targetAmount: emergencyTargetTotal,
-      currentAmount: Math.min(emergencyTargetTotal, safeNumber(emergencyCurrentSaved)),
-      category: "emergency"
-    };
-    setSavingsGoals([newGoal, ...savingsGoals.filter(g => !g.name.includes("Acil Durum Fonu"))]);
-    setEmergencySavedToast(`🎯 '${goalTitle}' hedefi Kumbaranıza eklendi!`);
-    setTimeout(() => setEmergencySavedToast(""), 4000);
   };
 
   // 3. Net Varlık (Net Worth) Calculation: Total Assets - Total Liabilities
@@ -1748,16 +1654,6 @@ export function FinancialTools({
             }`}
           >
             <Calculator className="w-3.5 h-3.5 text-indigo-500" /> Mali Hesaplayıcılar
-          </button>
-          <button
-            onClick={() => setActiveSubTab("savings")}
-            className={`flex-1 min-w-[100px] px-3 py-2.5 text-xs font-black rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 select-none ${
-              activeSubTab === "savings"
-                ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-white shadow-sm"
-                : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-            }`}
-          >
-            <PiggyBank className="w-3.5 h-3.5" /> Kumbara
           </button>
           <button
             onClick={() => setActiveSubTab("calendar")}
@@ -2497,17 +2393,6 @@ export function FinancialTools({
                             : "💡 Düzenli aylık tasarruf ayırarak acil durum güvence fonunuzu tamamlayabilirsiniz."}
                         </p>
                       </div>
-
-                      {/* Action */}
-                      <div className="pt-2">
-                        <button
-                          type="button"
-                          onClick={handleAddEmergencyGoalToSavings}
-                          className="px-4 py-2.5 bg-slate-950 hover:bg-slate-900 text-amber-400 rounded-xl text-xs font-black transition active:scale-95 flex items-center gap-1.5 shadow-md cursor-pointer"
-                        >
-                          <PiggyBank className="w-4 h-4" /> Bu Fonu Kumbarama Hedef Olarak Ekle 🎯
-                        </button>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -2747,178 +2632,6 @@ export function FinancialTools({
             )}
           </motion.div>
         )}
-
-        {/* TAB 2: PIGGY BANK / GOALS */}
-        {activeSubTab === "savings" && (
-          <motion.div
-            key="savings"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -15 }}
-            className="grid grid-cols-1 lg:grid-cols-3 gap-6"
-          >
-            {/* Left: Input Box */}
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/60 dark:border-slate-800 shadow-sm space-y-4">
-              <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-                <PiggyBank className="w-5 h-5 text-indigo-500" />
-                <h3 className="text-sm font-bold text-slate-800 dark:text-white uppercase tracking-tight">
-                  YENİ BİRİKİM RADARI KUR
-                </h3>
-              </div>
-
-              <form onSubmit={handleAddGoal} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider block">
-                    Kumbara Hedef Başlığı *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newGoalName}
-                    onChange={(e) => setNewGoalName(e.target.value)}
-                    placeholder="Ör: Araba Peşinatı, Acil Fon"
-                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-indigo-500 transition"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider block">
-                    Hedef Miktar (TL) *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="100"
-                    value={newGoalTarget}
-                    onChange={(e) => setNewGoalTarget(e.target.value)}
-                    placeholder="Ör: 15000"
-                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-indigo-500 transition"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider block">
-                    Fon Kategorisi
-                  </label>
-                  <select
-                    value={newGoalCat}
-                    onChange={(e) => setNewGoalCat(e.target.value)}
-                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-indigo-500 transition"
-                  >
-                    <option value="emergency">🚨 Acil Durum Kalkanı</option>
-                    <option value="investment">📈 Gelecek Yatırım</option>
-                    <option value="saving">🚗 Birikim & Tasarruf</option>
-                    <option value="debt">❄️ Borç Kapatma Akçesi</option>
-                  </select>
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-97 shadow-md hover:shadow-indigo-500/20"
-                >
-                  Fon Akçesi Ekle 💡
-                </button>
-              </form>
-            </div>
-
-            {/* Right: Goals list */}
-            <div className="lg:col-span-2 space-y-4">
-              {savingsGoals.length === 0 ? (
-                <div className="bg-white dark:bg-slate-900 p-12 rounded-3xl border border-slate-200/60 dark:border-slate-800 text-center space-y-2">
-                  <PiggyBank className="w-12 h-12 text-slate-300 mx-auto animate-bounce" />
-                  <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                    Henüz Tasarruf Kumbarası Bulunmuyor
-                  </h4>
-                  <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-                    Sol kısımdaki paneli kullanarak hayalleriniz veya güvence kalkanınız için kumbara hedefleri başlatın!
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {savingsGoals.map(goal => {
-                    const percent = Math.round((goal.currentAmount / goal.targetAmount) * 100) || 0;
-                    return (
-                      <div
-                        key={goal.id}
-                        className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-100/50 dark:border-slate-800 flex flex-col justify-between space-y-4 shadow-xs hover:border-indigo-500/30 transition-all group relative overflow-hidden"
-                      >
-                        {/* Piggy animation background elements */}
-                        <div className="absolute -right-6 -bottom-6 opacity-3 group-hover:opacity-6 text-indigo-500 transition pointer-events-none transform group-hover:scale-110">
-                          <PiggyBank className="w-24 h-24" />
-                        </div>
-
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <span className="text-[9px] font-black text-indigo-500 uppercase tracking-widest bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-md border border-indigo-100/20">
-                              {goal.category === "emergency" ? "Acil Durum" : goal.category === "investment" ? "Yatırım" : goal.category === "debt" ? "Borç Fonu" : "Tasarruf"}
-                            </span>
-                            <h4 className="text-xs font-bold text-slate-800 dark:text-white mt-1.5 leading-snug">
-                              {goal.name}
-                            </h4>
-                          </div>
-
-                          <button
-                            onClick={() => handleDeleteGoal(goal.id)}
-                            className="text-slate-400 hover:text-rose-500 cursor-pointer p-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-
-                        {/* Progress visual bar */}
-                        <div className="space-y-1.5">
-                          <div className="flex justify-between items-baseline">
-                            <span className="text-[10px] font-black text-slate-400">
-                              Yolculuk Oranı
-                            </span>
-                            <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">
-                              %{percent}
-                            </span>
-                          </div>
-                          
-                          <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative border border-slate-200/20">
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{ width: `${percent}%` }}
-                              transition={{ duration: 0.8, ease: "easeOut" }}
-                              className="h-full bg-gradient-to-r from-indigo-500 to-indigo-600 dark:from-indigo-600 dark:to-indigo-500 rounded-full"
-                            />
-                          </div>
-
-                          <div className="flex justify-between text-[11px] font-bold text-slate-500">
-                            <span>{format(goal.currentAmount)}</span>
-                            <span>/ {format(goal.targetAmount)}</span>
-                          </div>
-                        </div>
-
-                        {/* Fast update buttons */}
-                        <div className="flex gap-1.5 pt-2 border-t border-dashed border-slate-100 dark:border-slate-800">
-                          <input
-                            type="number"
-                            min="10"
-                            placeholder="Tutar gir"
-                            value={goalAddAmounts[goal.id] || ""}
-                            onChange={(e) => setGoalAddAmounts(prev => ({ ...prev, [goal.id]: e.target.value }))}
-                            className="w-1/2 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-indigo-400 transition"
-                          />
-                          <button
-                            onClick={() => handleUpdateGoalAmount(goal.id, true)}
-                            className="flex-1 py-1.5 bg-indigo-500 hover:bg-indigo-600 text-white text-[11px] font-black rounded-lg cursor-pointer transition active:scale-95 text-center flex items-center justify-center gap-0.5"
-                          >
-                            <Plus className="w-3 h-3" /> Ekle
-                          </button>
-                        </div>
-
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </motion.div>
-        )}
-
-
 
         {/* TAB 4: INTERACTIVE due DATE CALENDAR */}
         {activeSubTab === "calendar" && (
