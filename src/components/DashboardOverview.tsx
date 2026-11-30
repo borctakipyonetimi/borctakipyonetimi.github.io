@@ -850,9 +850,15 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               <PlusCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-200" />
               <span>{language === "tr" ? "AYLIK GELİR" : "MONTHLY INCOME"}</span>
             </div>
-            <p className="text-xs sm:text-sm font-black font-mono tracking-tight text-white">
+            <p className="text-xs sm:text-sm font-black font-mono tabular-nums tracking-tight text-white">
               <CountUpNumber value={stats.totalIncome} formatFn={format} />
             </p>
+            {(stats.kumbaraTotal || 0) > 0 && (
+              <span className="text-[8px] font-medium text-emerald-100/95 block truncate max-w-full font-mono tabular-nums">
+                {language === "tr" ? "Kumbara sonrası: " : "After savings: "}
+                <CountUpNumber value={Math.max(0, stats.totalIncome - (stats.kumbaraTotal || 0))} formatFn={format} />
+              </span>
+            )}
           </motion.div>
 
           {/* 4. AYLIK GİDER */}
@@ -865,9 +871,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               <ArrowUpRight className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-rose-200" />
               <span>{language === "tr" ? "AYLIK GİDER" : "MONTHLY EXPENSE"}</span>
             </div>
-            <p className="text-xs sm:text-sm font-black font-mono tracking-tight text-white">
+            <p className="text-xs sm:text-sm font-black font-mono tabular-nums tracking-tight text-white">
               <CountUpNumber value={stats.totalExpense} formatFn={format} />
             </p>
+            {(stats.kumbaraTotal || 0) > 0 && (
+              <span className="text-[8px] font-medium text-rose-100/95 block truncate max-w-full font-mono tabular-nums">
+                Kumbara: <CountUpNumber value={stats.kumbaraTotal || 0} formatFn={format} />
+              </span>
+            )}
           </motion.div>
 
           {/* 5. BU AY ÖDENEN KISIM */}

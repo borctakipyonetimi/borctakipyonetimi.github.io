@@ -24,9 +24,10 @@ import {
   TrendingUp,
   ChevronLeft,
   ChevronRight,
+  ArrowRight,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { Expense, ExpenseCategory } from "../types";
+import { Expense, ExpenseCategory, KumbaraType } from "../types";
 import { EXPENSE_PAYMENT_METHODS } from "../data/paymentMethods";
 import { DoughnutChart, BarChart } from "./BudgetCharts";
 import { useCurrency } from "../utils/CurrencyContext";
@@ -38,6 +39,7 @@ import { AdMobBanner } from "./AdMobBanner";
 import { useAuth } from "../context/AuthContext";
 import { RewardedFeatureType } from "../utils/rewardedAdService";
 import { FeatureAccessBadge, useFeatureAccess } from "./FeatureAccessBadge";
+import { KumbaraLogo } from "./KumbaraLogo";
 
 interface ExpensesListProps {
   expenses: Expense[];
@@ -51,6 +53,7 @@ interface ExpensesListProps {
   isPremium?: boolean;
   onUpgradeClick?: () => void;
   onOpenRewardedModal?: (feature: RewardedFeatureType, onSuccess?: () => void) => void;
+  onNavigateToKumbara?: () => void;
   language?: "tr" | "en";
   selectedMonth?: number | null;
   selectedYear?: number | null;
@@ -1005,6 +1008,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   isPremium = false,
   onUpgradeClick,
   onOpenRewardedModal,
+  onNavigateToKumbara,
   language = "tr",
   selectedMonth,
   selectedYear,
@@ -1528,6 +1532,59 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
       : filteredMonthExpenses;
   }, [filteredMonthExpenses, selectedFilterCategoryId]);
 
+  const kumbaraCategoryObj = useMemo(() => {
+    return expenseCategories.find((c) => c.name.toLowerCase().includes("kumbara")) || null;
+  }, [expenseCategories]);
+
+  const kumbaraExpensesSummary = useMemo(() => {
+    const typeLabelMap: Record<KumbaraType, string> = {
+      birikim: "Birikim",
+      yatirim: "Yatırım",
+      acil_durum: "Acil Durum",
+      hedef: "Hedef",
+    };
+
+    const items = filteredMonthExpenses.filter((e) => {
+      if (e.isKumbara) return true;
+      const cat = expenseCategories.find((c) => c.id === e.categoryId);
+      if (cat && cat.name.toLowerCase().includes("kumbara")) return true;
+      if (typeof e.category === "string" && e.category.toLowerCase().includes("kumbara")) return true;
+      return false;
+    });
+
+    const groupedMap = new Map<
+      string,
+      { name: string; total: number; count: number; typeLabel: string; lastDate: string }
+    >();
+
+    items.forEach((e) => {
+      const kName = (e.kumbaraName || e.description || "Kumbara Birikimi").trim();
+      const key = kName.toLocaleLowerCase("tr-TR");
+      const tLabel = e.kumbaraType ? typeLabelMap[e.kumbaraType] || "Birikim" : "Birikim";
+      const existing = groupedMap.get(key);
+      if (existing) {
+        existing.total += Number(e.amount) || 0;
+        existing.count += 1;
+        if (e.date && e.date > existing.lastDate) existing.lastDate = e.date;
+      } else {
+        groupedMap.set(key, {
+          name: kName,
+          total: Number(e.amount) || 0,
+          count: 1,
+          typeLabel: tLabel,
+          lastDate: e.date || "",
+        });
+      }
+    });
+
+    const total = items.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    return {
+      items,
+      grouped: Array.from(groupedMap.values()).sort((a, b) => b.total - a.total),
+      total,
+    };
+  }, [filteredMonthExpenses, expenseCategories]);
+
   const suggestedCategory = getSuggestedCategory(description, expenseCategories);
 
   return (
@@ -1786,6 +1843,90 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
       <div className="grid gap-6 grid-cols-1 lg:grid-cols-12">
         {/* Left Side: Listing */}
         <div className="space-y-4 shadow-sm rounded-2xl lg:col-span-7">
+          {/* Kumbara Birikimi Kartı (Ana Paradan / Gelirden Düşülen Kumbaralar) */}
+          {kumbaraExpensesSummary.items.length > 0 && (
+            <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-emerald-50 via-teal-50/70 to-amber-50/70 dark:from-emerald-950/40 dark:via-slate-900 dark:to-amber-950/20 border-2 border-emerald-400/40 dark:border-emerald-500/35 shadow-md space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 rounded-2xl bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-700/50 shadow-xs shrink-0">
+                    <KumbaraLogo className="w-8 h-8" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
+                        Kumbara Birikimi
+                      </h4>
+                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/50">
+                        Gelirden Düşüldü
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mt-0.5">
+                      {kumbaraExpensesSummary.grouped.length} kumbara · {kumbaraExpensesSummary.items.length} aktarım toplam ana paradan düşüldü
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
+                    Toplam Kesinti
+                  </span>
+                  <span className="text-base sm:text-lg font-black font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                    -{format(kumbaraExpensesSummary.total)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                {kumbaraExpensesSummary.grouped.map((jar) => (
+                  <div
+                    key={jar.name}
+                    className="px-3.5 py-2.5 rounded-2xl bg-white/90 dark:bg-slate-900/80 border border-emerald-200/70 dark:border-emerald-800/40 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+                        {jar.name}
+                      </p>
+                      <p className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
+                        {jar.typeLabel} · {jar.count} aktarım
+                      </p>
+                    </div>
+                    <span className="text-xs sm:text-sm font-black font-mono tabular-nums text-emerald-700 dark:text-emerald-300 shrink-0">
+                      -{format(jar.total)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                {kumbaraCategoryObj && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedFilterCategoryId(
+                        selectedFilterCategoryId === kumbaraCategoryObj.id ? null : kumbaraCategoryObj.id
+                      )
+                    }
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-emerald-300/60 dark:border-emerald-700/50 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition cursor-pointer"
+                  >
+                    {selectedFilterCategoryId === kumbaraCategoryObj.id
+                      ? "Tüm Giderleri Göster"
+                      : "Sadece Kumbara Kayıtlarını Filtrele"}
+                  </button>
+                )}
+                {onNavigateToKumbara && (
+                  <button
+                    type="button"
+                    onClick={onNavigateToKumbara}
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 transition cursor-pointer ml-auto"
+                  >
+                    <span>Kumbara Sayfasına Git</span>
+                    <FeatureAccessBadge featureKey="kumbara" isPremiumProp={isPremium} compact hideWhenPaid />
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest flex items-center gap-1">

@@ -105,7 +105,8 @@ import {
   ClipboardList,
   Save,
   FileJson,
-  Key
+  Key,
+  PiggyBank
 } from "lucide-react";
 import {
   GEMINI_KEY_UPDATED_EVENT,
@@ -127,7 +128,8 @@ import {
   PaymentLog,
   Expense,
   ExpenseCategory,
-  FinancialStats
+  FinancialStats,
+  KumbaraEntry
 } from "./types";
 
 // Import Modular Sub-Components
@@ -139,6 +141,8 @@ import { IncomesList } from "./components/IncomesList";
 import { ExpensesList } from "./components/ExpensesList";
 import { InstallmentsList } from "./components/InstallmentsList";
 import { FollowUpMonthlyYearly } from "./components/FollowUpMonthlyYearly";
+import { KumbaraView } from "./components/KumbaraView";
+import { KumbaraLogo } from "./components/KumbaraLogo";
 import { AIChat } from "./components/AIChat";
 import { HelpAndGuides } from "./components/HelpAndGuides";
 import { ProviderLoginModal } from "./components/ProviderLoginModal";
@@ -615,6 +619,7 @@ export default function App() {
   const [payments, setPayments] = useState<PaymentLog[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [expenseCategories, setExpenseCategories] = useState<ExpenseCategory[]>([]);
+  const [kumbaraEntries, setKumbaraEntries] = useState<KumbaraEntry[]>([]);
   const [contactsRevision, setContactsRevision] = useState(0);
 
   // Period Scoper States (All-Time is represented by null)
@@ -1406,6 +1411,7 @@ export default function App() {
       contacts: "Kişi Alacak/Verecek Takibi",
       tools: "Finansal Analiz & Hesaplama Araçları",
       alarms: "Bildirim & Alarm Merkezi",
+      kumbara: "Kumbara & Birikim Yönetimi",
       any: "Seçili özellik"
     };
     const name = featureNames[feature] || "Seçili özellik";
@@ -3842,6 +3848,7 @@ export default function App() {
       const cleanAlarms = (data.alarms || []).filter((a: any) => !isSampleItem(a, "alarm"));
       const cleanNotifs = (data.notifications || []).filter((n: any) => !isSampleItem(n, "notif"));
       const cleanExpenses = (data.expenses || []).filter((e: any) => !isSampleItem(e, "expense"));
+      const cleanKumbara: KumbaraEntry[] = Array.isArray(data.kumbaraEntries) ? data.kumbaraEntries : [];
       const isEqualArray = (prev: any[], next: any[]) => {
         if (prev === next) return true;
         if (!prev || !next) return false;
@@ -3856,6 +3863,7 @@ export default function App() {
       setInstallmentDebts((prev) => (isEqualArray(prev, cleanInsts) ? prev : cleanInsts));
       setPayments((prev) => (isEqualArray(prev, cleanPayments) ? prev : cleanPayments));
       setExpenses((prev) => (isEqualArray(prev, cleanExpenses) ? prev : cleanExpenses));
+      setKumbaraEntries((prev) => (isEqualArray(prev, cleanKumbara) ? prev : cleanKumbara));
 
       const isSuperUser = (currentUser || auth.currentUser?.email || "").toLowerCase() === "info.borcodemetakip@gmail.com";
       if (isSuperUser) {
@@ -3908,6 +3916,7 @@ export default function App() {
           payments: cleanPayments,
           expenses: cleanExpenses,
           expenseCategories: hasCats ? data.expenseCategories : defaultCategories,
+          kumbaraEntries: cleanKumbara,
           marqueeSpeed: typeof data.marqueeSpeed === "number" ? data.marqueeSpeed : marqueeSpeed,
           marqueePaused: data.marqueePaused !== undefined ? Boolean(data.marqueePaused) : marqueePaused,
           marqueeEnabled: data.marqueeEnabled !== undefined ? Boolean(data.marqueeEnabled) : marqueeEnabled
@@ -3938,6 +3947,7 @@ export default function App() {
           const loadedAlarms = (parsed.alarms || []).filter((a: any) => !isSampleItem(a, "alarm"));
           const loadedNotifs = (parsed.notifications || []).filter((n: any) => !isSampleItem(n, "notif"));
           const loadedExpenses = (parsed.expenses || []).filter((e: any) => !isSampleItem(e, "expense"));
+          const loadedKumbara: KumbaraEntry[] = Array.isArray(parsed.kumbaraEntries) ? parsed.kumbaraEntries : [];
           const hasCategories = parsed.expenseCategories && Array.isArray(parsed.expenseCategories) && parsed.expenseCategories.length > 0;
           const cleanCats = hasCategories ? parsed.expenseCategories : defaultCategories;
 
@@ -3949,6 +3959,7 @@ export default function App() {
           setPayments(cleanPayments);
           setExpenses(loadedExpenses);
           setExpenseCategories(cleanCats);
+          setKumbaraEntries(loadedKumbara);
 
           if (typeof parsed.marqueeSpeed === "number" && parsed.marqueeSpeed >= 20) {
             setMarqueeSpeed(parsed.marqueeSpeed);
@@ -3972,6 +3983,7 @@ export default function App() {
               payments: cleanPayments,
               expenses: loadedExpenses,
               expenseCategories: cleanCats,
+              kumbaraEntries: loadedKumbara,
               marqueeSpeed: typeof parsed.marqueeSpeed === "number" ? parsed.marqueeSpeed : marqueeSpeed,
               marqueePaused: parsed.marqueePaused !== undefined ? Boolean(parsed.marqueePaused) : marqueePaused,
               marqueeEnabled: parsed.marqueeEnabled !== undefined ? Boolean(parsed.marqueeEnabled) : marqueeEnabled
@@ -3993,6 +4005,7 @@ export default function App() {
       setPayments([]);
       setExpenses([]);
       setExpenseCategories(defaultCategories);
+      setKumbaraEntries([]);
     };
 
     let unsubscribeSnapshot: (() => void) | null = null;
@@ -4727,7 +4740,8 @@ export default function App() {
     updatedPayments: PaymentLog[],
     updatedExpenses: Expense[],
     updatedCategories: ExpenseCategory[],
-    silent: boolean = false
+    silent: boolean = false,
+    updatedKumbaraEntries: KumbaraEntry[] = kumbaraEntries
   ) => {
     const fbUser = auth.currentUser;
     const cleanEmail = fbUser?.email ? fbUser.email.toLowerCase() : (currentUser && currentUser.includes("@") ? currentUser.toLowerCase() : null);
@@ -4742,6 +4756,7 @@ export default function App() {
       payments: updatedPayments || [],
       expenses: updatedExpenses || [],
       expenseCategories: updatedCategories || [],
+      kumbaraEntries: updatedKumbaraEntries || [],
       marqueeSpeed: typeof marqueeSpeed === "number" ? marqueeSpeed : 50,
       marqueePaused: Boolean(marqueePaused),
       marqueeEnabled: marqueeEnabled !== false
@@ -4973,6 +4988,7 @@ export default function App() {
     const bPayments = data.payments || data.odemeler || [];
     const bExpenses = data.expenses || data.harcamalar || [];
     const bCategories = data.expenseCategories || data.kategoriler || [];
+    const bKumbara = data.kumbaraEntries || data.kumbara || [];
 
     setDebts(bDebts);
     setIncomes(bIncomes);
@@ -4982,6 +4998,7 @@ export default function App() {
     setPayments(bPayments);
     setExpenses(bExpenses);
     setExpenseCategories(bCategories);
+    setKumbaraEntries(bKumbara);
 
     saveAllToUser(
       bDebts,
@@ -4991,7 +5008,9 @@ export default function App() {
       bInstallments,
       bPayments,
       bExpenses,
-      bCategories
+      bCategories,
+      false,
+      bKumbara
     );
     
     triggerToast("Bulut yedeği başarıyla geri yüklendi! 📊");
@@ -5283,6 +5302,15 @@ export default function App() {
     const baseTotalIncome = filteredIncomesForStats.reduce((sum, i) => sum + i.amount, 0);
     const totalIncome = baseTotalIncome;
     const totalExpense = filteredExpensesForStats.reduce((sum, e) => sum + e.amount, 0);
+    const kumbaraTotal = filteredExpensesForStats
+      .filter((e) => {
+        if (e.isKumbara) return true;
+        const cat = expenseCategories.find((c) => c.id === e.categoryId);
+        if (cat && cat.name.toLowerCase().includes("kumbara")) return true;
+        if (typeof e.category === "string" && e.category.toLowerCase().includes("kumbara")) return true;
+        return false;
+      })
+      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const netIncomeValue = totalIncome - totalExpense - computedThisMonthPaidBorc;
 
     // 6. Precise payment count for the selected period
@@ -5368,6 +5396,7 @@ export default function App() {
       totalIncome: totalIncome,
       totalExpense: totalExpense,
       netIncome: netIncomeValue,
+      kumbaraTotal,
       thisMonthTotalBorc: computedThisMonthTotalBorc,
       thisMonthKalanBorc: computedThisMonthKalanBorc,
       thisMonthPaidBorc: computedThisMonthPaidBorc,
@@ -5419,6 +5448,7 @@ export default function App() {
     selectedYear,
     incomes,
     expenses,
+    expenseCategories,
     payments,
     debts,
     installmentDebts,
@@ -5517,6 +5547,7 @@ export default function App() {
         setInstallmentDebts([]);
         setPayments([]);
         setExpenses([]);
+        setKumbaraEntries([]);
         
         // Doğrudan LoginScreen'e yönlendir
         setProviderLoginOpen(false);
@@ -5625,6 +5656,7 @@ export default function App() {
       setInstallmentDebts([]);
       setPayments([]);
       setExpenses([]);
+      setKumbaraEntries([]);
 
       // 6. Giriş / Karşılama ekranına yönlendir
       setActiveTab("overview");
@@ -6147,40 +6179,268 @@ export default function App() {
     }
   };
 
+  const ensureKumbaraExpenseCategory = (cats: ExpenseCategory[]) => {
+    const existing = cats.find((c) => c.name.toLowerCase().includes("kumbara"));
+    if (existing) {
+      return { category: existing, updatedCategories: cats };
+    }
+    const newCat: ExpenseCategory = {
+      id: generateId(cats),
+      name: "Kumbara Birikimi",
+      color: "#f59e0b",
+      icon: "🐷",
+    };
+    return { category: newCat, updatedCategories: [...cats, newCat] };
+  };
+
+  const handleSaveKumbaraEntry = (entryData: Partial<KumbaraEntry>) => {
+    const trimmedName = (entryData.name || "Kumbara Birikimi").trim();
+    const amt = Number(entryData.amount) || 0;
+    if (amt <= 0) return;
+
+    const entryDate = entryData.date || new Date().toISOString().slice(0, 10);
+    const entryType = entryData.type || "birikim";
+    const { category: kumbaraCat, updatedCategories } = ensureKumbaraExpenseCategory(expenseCategories);
+
+    let updatedKumbara: KumbaraEntry[] = [];
+    let updatedExpenses: Expense[] = [];
+
+    if (entryData.id) {
+      const existingEntry = kumbaraEntries.find((k) => k.id === entryData.id);
+      const targetExpenseId = entryData.linkedExpenseId || existingEntry?.linkedExpenseId;
+
+      const updatedEntry: KumbaraEntry = {
+        ...(existingEntry as KumbaraEntry),
+        ...entryData,
+        id: entryData.id,
+        name: trimmedName,
+        type: entryType,
+        amount: amt,
+        date: entryDate,
+      };
+
+      const hasLinkedExpense = targetExpenseId ? expenses.some((e) => e.id === targetExpenseId) : false;
+      if (hasLinkedExpense && targetExpenseId) {
+        updatedExpenses = expenses.map((e) =>
+          e.id === targetExpenseId
+            ? {
+                ...e,
+                categoryId: kumbaraCat.id,
+                category: "Kumbara Birikimi",
+                amount: amt,
+                description: trimmedName,
+                date: entryDate,
+                paymentMethod: "Kumbara Birikimi",
+                isKumbara: true,
+                kumbaraId: updatedEntry.id,
+                kumbaraName: trimmedName,
+                kumbaraType: entryType,
+              }
+            : e
+        );
+      } else {
+        const newExpId = generateId(expenses);
+        updatedEntry.linkedExpenseId = newExpId;
+        updatedExpenses = [
+          ...expenses,
+          {
+            id: newExpId,
+            categoryId: kumbaraCat.id,
+            category: "Kumbara Birikimi",
+            amount: amt,
+            description: trimmedName,
+            date: entryDate,
+            isRecurring: false,
+            paymentMethod: "Kumbara Birikimi",
+            isKumbara: true,
+            kumbaraId: updatedEntry.id,
+            kumbaraName: trimmedName,
+            kumbaraType: entryType,
+          },
+        ];
+      }
+
+      updatedKumbara = kumbaraEntries.map((k) => (k.id === entryData.id ? updatedEntry : k));
+    } else {
+      const newKumbaraId = generateId(kumbaraEntries);
+      const newExpenseId = generateId(expenses);
+
+      const newEntry: KumbaraEntry = {
+        id: newKumbaraId,
+        name: trimmedName,
+        type: entryType,
+        amount: amt,
+        targetAmount: entryData.targetAmount,
+        date: entryDate,
+        note: entryData.note,
+        linkedExpenseId: newExpenseId,
+        createdAt: new Date().toISOString(),
+      };
+
+      const linkedExpense: Expense = {
+        id: newExpenseId,
+        categoryId: kumbaraCat.id,
+        category: "Kumbara Birikimi",
+        amount: amt,
+        description: trimmedName,
+        date: entryDate,
+        isRecurring: false,
+        paymentMethod: "Kumbara Birikimi",
+        isKumbara: true,
+        kumbaraId: newKumbaraId,
+        kumbaraName: trimmedName,
+        kumbaraType: entryType,
+      };
+
+      updatedKumbara = [newEntry, ...kumbaraEntries];
+      updatedExpenses = [...expenses, linkedExpense];
+    }
+
+    if (updatedCategories !== expenseCategories) {
+      setExpenseCategories(updatedCategories);
+    }
+    setKumbaraEntries(updatedKumbara);
+    setExpenses(updatedExpenses);
+
+    saveAllToUser(
+      debts,
+      incomes,
+      alarms,
+      notifications,
+      installmentDebts,
+      payments,
+      updatedExpenses,
+      updatedCategories,
+      false,
+      updatedKumbara
+    );
+
+    triggerToast(`🐷 "${trimmedName}" kumbarasına ${format(amt)} eklendi (Giderlere işlenip ana paradan düşüldü).`);
+  };
+
+  const handleDeleteKumbaraEntry = (id: number) => {
+    const target = kumbaraEntries.find((k) => k.id === id);
+    const updatedKumbara = kumbaraEntries.filter((k) => k.id !== id);
+    const updatedExpenses = expenses.filter(
+      (e) => e.kumbaraId !== id && (!target?.linkedExpenseId || e.id !== target.linkedExpenseId)
+    );
+
+    setKumbaraEntries(updatedKumbara);
+    setExpenses(updatedExpenses);
+
+    saveAllToUser(
+      debts,
+      incomes,
+      alarms,
+      notifications,
+      installmentDebts,
+      payments,
+      updatedExpenses,
+      expenseCategories,
+      false,
+      updatedKumbara
+    );
+  };
+
   const handleSaveExpense = (expData: Partial<Expense>) => {
     let updated: Expense[] = [];
-    let targetCatId = expData.categoryId || 1;
+    let resolvedCategoryId = expData.categoryId;
+    if (!resolvedCategoryId && expData.category) {
+      const norm = expData.category.toLowerCase();
+      const matched = expenseCategories.find(
+        (c) => c.name.toLowerCase().includes(norm) || norm.includes(c.name.toLowerCase())
+      );
+      resolvedCategoryId = matched ? matched.id : (expenseCategories[0]?.id || 1);
+    }
+    let targetCatId = resolvedCategoryId || 1;
+    let updatedKumbara = kumbaraEntries;
+
     if (expData.id) {
+      const existingExp = expenses.find((e) => e.id === expData.id);
       updated = expenses.map((e) => {
         if (e.id === expData.id) {
-          targetCatId = expData.categoryId || e.categoryId;
-          return { ...(e as Expense), ...expData };
+          targetCatId = resolvedCategoryId || e.categoryId;
+          return {
+            ...(e as Expense),
+            ...expData,
+            categoryId: targetCatId,
+            ...(e.isKumbara ? { kumbaraName: expData.description ?? e.kumbaraName } : {}),
+          };
         }
         return e;
       });
+      if (existingExp && (existingExp.isKumbara || existingExp.kumbaraId)) {
+        updatedKumbara = kumbaraEntries.map((k) =>
+          k.id === existingExp.kumbaraId || k.linkedExpenseId === existingExp.id
+            ? {
+                ...k,
+                name: (expData.description ?? k.name).trim() || k.name,
+                amount: expData.amount ?? k.amount,
+                date: expData.date ?? k.date,
+              }
+            : k
+        );
+        setKumbaraEntries(updatedKumbara);
+      }
     } else {
       const newE: Expense = {
         id: generateId(expenses),
-        categoryId: expData.categoryId || 1,
+        categoryId: targetCatId,
+        category: expData.category,
         amount: expData.amount || 0,
         description: expData.description || "",
         date: expData.date || new Date().toISOString(),
-        isRecurring: expData.isRecurring === true
+        isRecurring: expData.isRecurring === true,
+        paymentMethod: expData.paymentMethod,
+        isKumbara: expData.isKumbara,
+        kumbaraId: expData.kumbaraId,
+        kumbaraName: expData.kumbaraName,
+        kumbaraType: expData.kumbaraType,
       };
       targetCatId = newE.categoryId;
       updated = [...expenses, newE];
     }
     setExpenses(updated);
-    saveAllToUser(debts, incomes, alarms, notifications, installmentDebts, payments, updated, expenseCategories);
+    saveAllToUser(
+      debts,
+      incomes,
+      alarms,
+      notifications,
+      installmentDebts,
+      payments,
+      updated,
+      expenseCategories,
+      false,
+      updatedKumbara
+    );
 
     // Bütçe limiti kontrolü ve yerel bildirim
     checkCategoryBudgetLimitNotification(updated, targetCatId);
   };
 
   const handleDeleteExpense = (id: number) => {
+    const targetExpense = expenses.find((e) => e.id === id);
     const updatedExpenses = expenses.filter((e) => e.id !== id);
+    let updatedKumbara = kumbaraEntries;
+    if (targetExpense && (targetExpense.isKumbara || targetExpense.kumbaraId)) {
+      updatedKumbara = kumbaraEntries.filter(
+        (k) => k.id !== targetExpense.kumbaraId && k.linkedExpenseId !== id
+      );
+      setKumbaraEntries(updatedKumbara);
+    }
     setExpenses(updatedExpenses);
-    saveAllToUser(debts, incomes, alarms, notifications, installmentDebts, payments, updatedExpenses, expenseCategories);
+    saveAllToUser(
+      debts,
+      incomes,
+      alarms,
+      notifications,
+      installmentDebts,
+      payments,
+      updatedExpenses,
+      expenseCategories,
+      false,
+      updatedKumbara
+    );
   };
 
   const handleSaveCategory = (catData: Partial<ExpenseCategory>) => {
@@ -7202,6 +7462,7 @@ export default function App() {
       const rawInstallments = parsed.installmentDebts || parsed.installments || parsed.installmentList || [];
       const rawPayments = parsed.payments || parsed.payments_logs || parsed.paymentList || [];
       const rawExpenses = parsed.expenses || parsed.allExpenses || parsed.expenseList || [];
+      const rawKumbara = parsed.kumbaraEntries || parsed.kumbara || [];
       const rawCategoriesTemp = parsed.expenseCategories || parsed.categories || parsed.categoryList || [];
       const defaultCategories = [
         { id: 1, name: "Kira", color: "#F43F5E", icon: "🏠" },
@@ -7220,6 +7481,7 @@ export default function App() {
       setPayments(rawPayments);
       setExpenses(rawExpenses);
       setExpenseCategories(rawCategories);
+      setKumbaraEntries(rawKumbara);
       
       saveAllToUser(
         rawDebts,
@@ -7229,7 +7491,9 @@ export default function App() {
         rawInstallments,
         rawPayments,
         rawExpenses,
-        rawCategories
+        rawCategories,
+        false,
+        rawKumbara
       );
       
       const rawContacts = parsed.contacts || parsed.contacts_directory || parsed.contactsDirectory || [];
@@ -7349,6 +7613,7 @@ export default function App() {
       payments, 
       expenses, 
       expenseCategories,
+      kumbaraEntries,
       contacts: contactsData,
       contactTransactions: contactTxsData
     };
@@ -8275,6 +8540,7 @@ export default function App() {
         setPayments([]);
         setExpenses([]);
         setExpenseCategories([]);
+        setKumbaraEntries([]);
         const spaceKey = currentUser ? `user_${currentUser}` : "user_anonymous";
         localStorage.removeItem(spaceKey);
         triggerToast("Bütün veriler sıfırlandı!");
@@ -8312,6 +8578,7 @@ export default function App() {
         { id: "installments", label: "TAKSİTLİ BORÇLAR", icon: Calendar },
         { id: "income", label: "GELİRLER", icon: Wallet },
         { id: "expenses", label: "GİDERLER", icon: ShoppingCart },
+        { id: "kumbara", label: "KUMBARA & BİRİKİM", icon: PiggyBank, isPro: true },
         { id: "contacts", label: "KİŞİ ALACAK/VERECEK", icon: Users, isPro: true }
       ]
     },
@@ -8341,6 +8608,11 @@ export default function App() {
       ]
     }
   ], []);
+
+  const totalKumbaraSaved = useMemo(
+    () => kumbaraEntries.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0),
+    [kumbaraEntries]
+  );
 
   // Flat sidebar items list for lookup and backwards compatibility
   const sidebarItems = useMemo(() => {
@@ -8455,6 +8727,7 @@ export default function App() {
       contacts: "contacts",
       financialTools: "tools",
       notifications: "alarms",
+      kumbara: "kumbara",
     };
 
     const rewardedKey = proRewardedFeatureMap[tabId];
@@ -9879,6 +10152,69 @@ export default function App() {
 
           {/* Akordiyon Menü Kategorileri */}
           <nav className="space-y-2.5">
+            {/* Öne Çıkan Şık Kumbara Logolu Menü Kartı */}
+            <button
+              type="button"
+              onClick={() => handleNavClick("kumbara")}
+              className={`group w-full p-2.5 rounded-2xl border flex items-center justify-between gap-2.5 transition-all cursor-pointer select-none shadow-sm ${
+                activeTab === "kumbara"
+                  ? "bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white border-emerald-400/60 shadow-md shadow-emerald-600/25"
+                  : "bg-gradient-to-r from-emerald-50/90 via-teal-50/70 to-amber-50/80 dark:from-emerald-950/50 dark:via-slate-900 dark:to-amber-950/30 border-emerald-300/60 dark:border-emerald-700/50 text-slate-800 dark:text-slate-100 hover:border-emerald-400 hover:shadow-md"
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                    activeTab === "kumbara"
+                      ? "bg-white/20 ring-1 ring-white/30"
+                      : "bg-white dark:bg-slate-800 border border-emerald-200/80 dark:border-emerald-700/50 shadow-xs"
+                  }`}
+                >
+                  <KumbaraLogo className="w-8 h-8" />
+                </div>
+                <div className="text-left min-w-0">
+                  <span className="text-xs font-black tracking-tight block truncate">
+                    KUMBARA
+                  </span>
+                  <span
+                    className={`text-[10px] font-semibold block truncate font-mono tabular-nums ${
+                      activeTab === "kumbara"
+                        ? "text-emerald-100"
+                        : "text-emerald-700 dark:text-emerald-300"
+                    }`}
+                  >
+                    {totalKumbaraSaved > 0 ? format(totalKumbaraSaved) : "Birikim & Yatırım"}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span
+                  className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[7.5px] font-black tracking-wider font-mono shrink-0 ${
+                    isPaidPremium
+                      ? "bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-xs"
+                      : isTrialActive && !isTrialExpiredLocked
+                      ? "bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-xs"
+                      : isTemporaryPassActive("kumbara")
+                      ? "bg-emerald-500 text-white shadow-xs"
+                      : "bg-linear-to-r from-amber-500 via-yellow-400 to-amber-600 text-slate-950 border border-amber-300"
+                  }`}
+                >
+                  {isPaidPremium
+                    ? "PRO 👑"
+                    : isTrialActive && !isTrialExpiredLocked
+                    ? `${trialDaysRemaining > 0 ? trialDaysRemaining : 1} GÜN KALDI`
+                    : isTemporaryPassActive("kumbara")
+                    ? `${Math.max(1, getTemporaryPassDaysRemaining("kumbara"))} GÜN KALDI`
+                    : "REKLAM"}
+                </span>
+                <ChevronRight
+                  className={`w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 ${
+                    activeTab === "kumbara" ? "text-white" : "text-emerald-600 dark:text-emerald-400"
+                  }`}
+                />
+              </div>
+            </button>
+
             {sidebarCategories.map((category) => {
               const CategoryIcon = category.icon;
               const isOpen = !!openCategories[category.id];
@@ -9980,7 +10316,11 @@ export default function App() {
                                       : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-indigo-50 group-hover:text-indigo-600 dark:group-hover:bg-indigo-950/60 dark:group-hover:text-indigo-400"
                                   }`}
                                 >
-                                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                                  {item.id === "kumbara" ? (
+                                    <KumbaraLogo className="w-4 h-4 shrink-0" />
+                                  ) : (
+                                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                                  )}
                                 </div>
                                 <span className="truncate text-left text-[11.5px]">{item.label}</span>
                               </div>
@@ -9994,6 +10334,8 @@ export default function App() {
                                     ? "tools"
                                     : item.id === "notifications"
                                     ? "alarms"
+                                    : item.id === "kumbara"
+                                    ? "kumbara"
                                     : null;
                                 const isPassOpen = Boolean(rewardKey && isTemporaryPassActive(rewardKey));
                                 return (
@@ -10562,6 +10904,7 @@ export default function App() {
             onUpgradeClick={() => openUpgradeModal("Gelir & Kasa Takibi")}
             onOpenRewardedModal={(feat, cb) => openRewardedModal(feat, cb)}
             carryOverBalance={statsBag.carryOverBalance}
+            kumbaraTotal={statsBag.kumbaraTotal || 0}
             selectedMonth={selectedMonth}
             selectedYear={selectedYear}
             setSelectedMonth={setSelectedMonth}
@@ -10583,12 +10926,66 @@ export default function App() {
             isPremium={hasProAccess}
             onUpgradeClick={() => openUpgradeModal("Gider Analizi & Kategori Yönetimi")}
             onOpenRewardedModal={(feat, cb) => openRewardedModal(feat, cb)}
+            onNavigateToKumbara={() => handleNavClick("kumbara")}
             language={language}
             selectedMonth={selectedMonth}
             selectedYear={selectedYear}
             setSelectedMonth={setSelectedMonth}
             setSelectedYear={setSelectedYear}
           />
+        )}
+
+        {activeTab === "kumbara" && (
+          hasProAccess || isPassActive("kumbara") ? (
+            <KumbaraView
+              kumbaraEntries={kumbaraEntries}
+              expenses={expenses}
+              netBalance={statsBag.netIncome}
+              totalIncome={statsBag.totalIncome}
+              kumbaraTotal={statsBag.kumbaraTotal || 0}
+              onSaveKumbara={handleSaveKumbaraEntry}
+              onDeleteKumbara={handleDeleteKumbaraEntry}
+              onNavigate={handleNavClick}
+              selectedMonth={selectedMonth}
+              selectedYear={selectedYear}
+              setSelectedMonth={setSelectedMonth}
+              setSelectedYear={setSelectedYear}
+              language={language}
+            />
+          ) : (
+            <div className="max-w-lg mx-auto my-8 p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-emerald-300/60 dark:border-emerald-700/50 shadow-xl text-center space-y-5">
+              <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-emerald-50 to-amber-50 dark:from-emerald-950/60 dark:to-amber-950/40 border border-emerald-200 dark:border-emerald-700/50 flex items-center justify-center shadow-sm">
+                <KumbaraLogo className="w-12 h-12" />
+              </div>
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                  PRO ÖZELLİK · REKLAM İLE AÇILIR
+                </span>
+                <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+                  Kumbara & Birikim Yönetimi
+                </h2>
+                <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Kumbara bölümü Premium üyelere özeldir. Ücretsiz kullanımda kısa bir ödüllü reklam izleyerek 24 saat boyunca kumbaranızı açabilirsiniz.
+                </p>
+              </div>
+              <div className="space-y-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => openRewardedModal("kumbara")}
+                  className="w-full min-h-[44px] py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/25 transition cursor-pointer"
+                >
+                  Ödüllü Reklam İzle & Aç (24 Saat)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openUpgradeModal("Kumbara & Birikim Yönetimi")}
+                  className="w-full min-h-[42px] py-2.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-bold text-xs transition cursor-pointer"
+                >
+                  Sınırsız PRO&apos;ya Geç
+                </button>
+              </div>
+            </div>
+          )
         )}
 
         {activeTab === "installments" && (
@@ -14091,9 +14488,10 @@ export default function App() {
           onSaveIncome={handleSaveIncome}
           onSaveExpense={handleSaveExpense}
           onSaveDebt={handleSaveDebt}
-          onNavigateTab={(tab) => {
-            startNavTransition(() => setActiveTab(tab));
-          }}
+          onSaveKumbara={handleSaveKumbaraEntry}
+          canAccessKumbara={hasProAccess || isPassActive("kumbara")}
+          onRequestKumbaraAccess={(cb) => openRewardedModal("kumbara", cb)}
+          onNavigateTab={(tab) => handleNavClick(tab)}
           triggerToast={triggerToast}
         />
       )}

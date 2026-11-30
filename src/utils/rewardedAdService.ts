@@ -80,6 +80,7 @@ export type RewardedFeatureType =
   | "contacts"
   | "tools"
   | "alarms"
+  | "kumbara"
   | "any";
 
 const PASS_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours (1 gün)

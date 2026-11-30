@@ -66,6 +66,20 @@ export interface PaymentLog {
   type: 'manual' | 'installment';
 }
 
+export type KumbaraType = 'birikim' | 'yatirim' | 'acil_durum' | 'hedef';
+
+export interface KumbaraEntry {
+  id: number;
+  name: string;
+  type: KumbaraType;
+  amount: number;
+  targetAmount?: number;
+  date: string;
+  note?: string;
+  linkedExpenseId?: number;
+  createdAt?: string;
+}
+
 export interface Expense {
   id: number;
   categoryId: number;
@@ -75,6 +89,10 @@ export interface Expense {
   date: string;
   isRecurring?: boolean;
   paymentMethod?: string;
+  isKumbara?: boolean;
+  kumbaraId?: number;
+  kumbaraName?: string;
+  kumbaraType?: KumbaraType;
 }
 
 export interface ExpenseCategory {
@@ -94,6 +112,7 @@ export interface AppStateData {
   payments: PaymentLog[];
   expenses: Expense[];
   expenseCategories: ExpenseCategory[];
+  kumbaraEntries?: KumbaraEntry[];
 }
 
 export interface FinancialStats {
@@ -103,6 +122,7 @@ export interface FinancialStats {
   totalIncome: number;
   totalExpense: number;
   netIncome: number;
+  kumbaraTotal?: number;
   thisMonthTotalBorc: number;
   thisMonthKalanBorc: number;
   thisMonthPaidBorc?: number;

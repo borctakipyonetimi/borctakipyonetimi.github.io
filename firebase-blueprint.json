@@ -37,6 +37,10 @@
           "type": "array",
           "description": "Selected expense categories configuration"
         },
+        "kumbaraEntries": {
+          "type": "array",
+          "description": "User piggy bank savings and investment deposits synced with expenses"
+        },
         "contacts": {
           "type": "array",
           "description": "Contacts directory with phone and categories"

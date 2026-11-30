@@ -50,6 +50,7 @@ interface IncomesListProps {
   onUpgradeClick?: () => void;
   onOpenRewardedModal?: (feature: RewardedFeatureType, onSuccess?: () => void) => void;
   carryOverBalance?: number;
+  kumbaraTotal?: number;
   language?: "tr" | "en";
   selectedMonth: number | null;
   selectedYear: number | null;
@@ -76,6 +77,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
   onUpgradeClick,
   onOpenRewardedModal,
   carryOverBalance,
+  kumbaraTotal = 0,
   language = "tr",
   selectedMonth,
   selectedYear,
@@ -518,10 +520,16 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                 <PlusCircle className="w-3 h-3 text-emerald-200" />
                 <span>TOPLAM GELİR</span>
               </div>
-              <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">{format(totalIncomes)}</p>
-              <span className="text-[8.5px] font-medium text-emerald-100/90 block">
-                {MONTH_NAMES[selectedMonthVal]} {selectedYearVal}
-              </span>
+              <p className="text-sm sm:text-base font-black font-mono tabular-nums tracking-tight text-white">{format(totalIncomes)}</p>
+              {kumbaraTotal > 0 ? (
+                <span className="text-[8.5px] font-semibold text-emerald-100/95 block font-mono tabular-nums leading-tight">
+                  Kumbara: -{format(kumbaraTotal)} · Kalan: {format(Math.max(0, totalIncomes - kumbaraTotal))}
+                </span>
+              ) : (
+                <span className="text-[8.5px] font-medium text-emerald-100/90 block">
+                  {MONTH_NAMES[selectedMonthVal]} {selectedYearVal}
+                </span>
+              )}
             </motion.div>
 
             {/* 2. DÜZENLİ / SABİT GELİR */}
