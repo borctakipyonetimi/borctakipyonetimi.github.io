@@ -577,7 +577,10 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
         </div>
 
         {/* Bottom Reward Bar */}
-        <div className="relative z-30 p-4 sm:p-6 bg-gradient-to-t from-black via-black/80 to-transparent flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div
+          style={{ paddingBottom: "max(1.25rem, calc(1rem + env(safe-area-inset-bottom, 0px)))" }}
+          className="relative z-30 p-4 sm:p-6 bg-gradient-to-t from-black via-black/80 to-transparent flex flex-col sm:flex-row items-center justify-between gap-3"
+        >
           <div className="text-center sm:text-left">
             <p className="text-xs sm:text-sm font-black text-amber-300 flex items-center justify-center sm:justify-start gap-1.5">
               <Sparkles className="w-4 h-4 text-amber-400" /> {featureInfo.title}
@@ -622,11 +625,15 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
   // ==========================================
   return (
     <div 
-      className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-4 bg-[#0f172a]/90"
+      style={{
+        paddingTop: "max(2.5rem, calc(1.5rem + env(safe-area-inset-top, 0px)))",
+        paddingBottom: "max(7rem, calc(6rem + env(safe-area-inset-bottom, 0px)))"
+      }}
+      className="fixed inset-0 h-[100dvh] w-full z-[99999] flex items-start justify-center px-3 sm:px-4 bg-[#0f172a]/90 overflow-y-auto overscroll-contain"
       onClick={() => closeImmediately()}
     >
       <div 
-        className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden text-slate-900 dark:text-white"
+        className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shrink-0 my-auto text-slate-900 dark:text-white"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}

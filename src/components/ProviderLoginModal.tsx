@@ -654,14 +654,18 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
     <AnimatePresence>
       <div 
         id="provider-login-modal-backdrop"
-        className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[999999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+        style={{
+          paddingTop: "max(2.5rem, calc(1.5rem + env(safe-area-inset-top, 0px)))",
+          paddingBottom: "max(7rem, calc(6rem + env(safe-area-inset-bottom, 0px)))"
+        }}
+        className="fixed inset-0 h-[100dvh] w-full bg-slate-950/85 backdrop-blur-md z-[999999] flex items-start justify-center px-3 sm:px-4 overflow-y-auto overscroll-contain"
       >
         <motion.div
           id="provider-login-modal-card"
           initial={{ opacity: 0, scale: 0.94, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.94, y: 15 }}
-          className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden relative my-auto text-left"
+          className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden relative shrink-0 my-auto text-left"
         >
           {/* Üst Renkli Çizgi Vurgusu */}
           <div 
@@ -712,7 +716,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
             </button>
           </div>
 
-          <div className="p-5 sm:p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+          <div className="p-5 sm:p-6 pb-6 space-y-4">
             {/* Uygulama Tanıtım ve Karşılama Bilgisi */}
             {!isForgotMode && (
               <div className="p-3 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-cyan-500/10 border border-indigo-500/20 rounded-2xl text-left space-y-1">

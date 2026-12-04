@@ -13771,13 +13771,17 @@ export default function App() {
                 closeUpgradeModal();
               }
             }}
-            className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[2000] flex items-start sm:items-center justify-center p-4 overflow-y-auto pt-10 sm:pt-4 pb-10"
+            style={{
+              paddingTop: "max(2.5rem, calc(1.5rem + env(safe-area-inset-top, 0px)))",
+              paddingBottom: "max(7rem, calc(6rem + env(safe-area-inset-bottom, 0px)))"
+            }}
+            className="fixed inset-0 h-[100dvh] w-full bg-slate-950/80 backdrop-blur-md z-[2000] flex items-start justify-center px-3 sm:px-4 overflow-y-auto overscroll-contain"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 30 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 30 }}
-              className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden relative my-8 text-left"
+              className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden relative shrink-0 my-auto text-left"
             >
               {/* Close (X) Button - Kısıtlı Misafir Moduna Dönüş */}
               <button
@@ -14589,13 +14593,19 @@ export default function App() {
       {/* Dynamic Google Play Billing Interactive Overlay */}
       <AnimatePresence>
         {isGPlayBillingActive && (
-          <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[3000] flex items-end justify-center sm:items-center p-0 sm:p-4">
+          <div
+            style={{
+              paddingTop: "max(2rem, calc(1.25rem + env(safe-area-inset-top, 0px)))",
+              paddingBottom: "max(6.5rem, calc(5.5rem + env(safe-area-inset-bottom, 0px)))"
+            }}
+            className="fixed inset-0 h-[100dvh] w-full bg-slate-950/80 backdrop-blur-sm z-[3000] flex items-end sm:items-start justify-center px-2 sm:px-4 overflow-y-auto overscroll-contain"
+          >
             <motion.div
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 220 }}
-              className="w-full sm:max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border-t sm:border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden text-left"
+              className="w-full sm:max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-x-hidden overflow-y-auto shrink-0 sm:my-auto text-left max-h-[calc(100dvh-8.5rem)]"
             >
               {/* Google Play top badge bar */}
               <div className="bg-slate-50 dark:bg-slate-950 p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">

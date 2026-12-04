@@ -592,17 +592,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   return (
     <div
       id="login-screen-root"
-      className="fixed inset-0 z-[999990] flex flex-col items-center justify-center bg-[#040714] text-white select-none overflow-y-auto px-4 py-6 sm:py-10 font-sans"
+      style={{
+        paddingTop: "max(2.75rem, calc(1.75rem + env(safe-area-inset-top, 0px)))",
+        paddingBottom: "max(7rem, calc(6rem + env(safe-area-inset-bottom, 0px)))"
+      }}
+      className="fixed inset-0 h-[100dvh] w-full z-[999990] flex flex-col items-center justify-start bg-[#040714] text-white select-none overflow-y-auto overscroll-contain px-4 font-sans"
     >
       {/* Dynamic Ambient Neon Lighting */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none" style={{ contain: "strict" }}>
+      <div className="fixed inset-0 overflow-hidden pointer-events-none" style={{ contain: "strict" }}>
         <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[34rem] h-[34rem] bg-indigo-600/25 rounded-full blur-[140px]" />
         <div className="absolute top-1/3 -right-24 w-96 h-96 bg-cyan-500/20 rounded-full blur-[140px]" />
         <div className="absolute -bottom-20 -left-20 w-[30rem] h-[30rem] bg-emerald-600/20 rounded-full blur-[150px]" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(4,7,20,0.85)_100%)]" />
       </div>
 
-      <div className="relative z-10 w-full max-w-md my-auto space-y-4">
+      <div className="relative z-10 w-full max-w-md shrink-0 my-auto space-y-4">
         {/* EN ÜST ORTA KISIM: BÜTÇEM PRO BAŞLIĞI */}
         <div className="flex flex-col items-center text-center space-y-2.5">
           <motion.div
@@ -1093,7 +1097,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-3 text-[10px] text-slate-400 text-center select-none">
+        <div className="flex items-center justify-center gap-3 pb-2 text-[10px] text-slate-400 text-center select-none">
           <div className="flex items-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
             <span>256-Bit SSL Güvenliği</span>

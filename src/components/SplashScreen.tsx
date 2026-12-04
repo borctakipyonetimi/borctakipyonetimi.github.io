@@ -64,7 +64,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, scale: prefersReducedMotion ? 1 : 1.03 }}
       transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-      className="fixed inset-0 z-[200000] flex flex-col items-center justify-center overflow-hidden select-none bg-[#040E24]"
+      style={{
+        paddingTop: "max(1.5rem, env(safe-area-inset-top, 0px))",
+        paddingBottom: "max(1.5rem, env(safe-area-inset-bottom, 0px))",
+      }}
+      className="fixed inset-0 z-[200000] flex flex-col items-center justify-center overflow-hidden select-none bg-[#040E24] px-4"
       aria-label="Bütçem Pro"
     >
       {/* Ambient radial lighting matching logo palette */}

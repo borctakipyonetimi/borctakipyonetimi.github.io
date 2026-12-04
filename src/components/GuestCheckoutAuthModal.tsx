@@ -227,13 +227,19 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[4000] flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md">
+      <div
+        style={{
+          paddingTop: "max(2.5rem, calc(1.5rem + env(safe-area-inset-top, 0px)))",
+          paddingBottom: "max(7rem, calc(6rem + env(safe-area-inset-bottom, 0px)))"
+        }}
+        className="fixed inset-0 h-[100dvh] w-full z-[4000] flex items-start justify-center px-3 sm:px-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto overscroll-contain"
+      >
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
           transition={{ duration: 0.2 }}
-          className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden text-left"
+          className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden shrink-0 my-auto text-left"
         >
           {/* Header */}
           <div className="p-4 sm:p-5 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-amber-500/10 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
