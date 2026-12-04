@@ -12,6 +12,7 @@ import { useCurrency } from "../utils/CurrencyContext";
 import { AdMobBanner } from "./AdMobBanner";
 import { useAuth } from "../context/AuthContext";
 import { t } from "../utils/translations";
+import { FlowerDrawerLogo } from "./FlowerDrawerLogo";
 
 interface DashboardOverviewProps {
   stats: FinancialStats;
@@ -29,6 +30,8 @@ interface DashboardOverviewProps {
   setSelectedYear: (y: number | null) => void;
   colorTheme?: string;
   language?: "tr" | "en";
+  waterDrops?: number;
+  seedCount?: number;
 }
 
 interface CountUpNumberProps {
@@ -103,6 +106,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
   setSelectedYear,
   colorTheme = "indigo",
   language = "tr",
+  waterDrops = 0,
+  seedCount = 0,
 }) => {
   const translate = (txt: string) => t(txt, language as "tr" | "en");
   const { format, currencySymbol, rates, setRates, activeCurrency, isFetching, lastUpdated, updateRatesFromAPI, rateDetails } = useCurrency();
@@ -705,6 +710,66 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               </div>
             </motion.button>
           </div>
+        );
+      })()}
+
+      {/* Bahçem (Para Çiçekleri) Ana Finans Ekranı Erişim Butonu */}
+      {(() => {
+        const gardenThemeMap: Record<string, string> = {
+          green: "bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-600/15 dark:from-emerald-950/60 dark:via-teal-950/50 dark:to-slate-900 border-emerald-400/50 dark:border-emerald-700/60 text-emerald-950 dark:text-emerald-100",
+          purple: "bg-gradient-to-r from-purple-500/15 via-fuchsia-500/10 to-emerald-500/15 dark:from-purple-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-purple-400/50 dark:border-purple-700/60 text-purple-950 dark:text-purple-100",
+          blue: "bg-gradient-to-r from-sky-500/15 via-cyan-500/10 to-emerald-500/15 dark:from-sky-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-sky-400/50 dark:border-sky-700/60 text-sky-950 dark:text-sky-100",
+          pink: "bg-gradient-to-r from-pink-500/15 via-rose-500/10 to-emerald-500/15 dark:from-pink-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-pink-400/50 dark:border-pink-700/60 text-pink-950 dark:text-pink-100",
+          orange: "bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-emerald-500/15 dark:from-amber-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-amber-400/50 dark:border-amber-700/60 text-amber-950 dark:text-amber-100",
+          cyan: "bg-gradient-to-r from-cyan-500/15 via-teal-500/10 to-emerald-500/15 dark:from-cyan-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-cyan-400/50 dark:border-cyan-700/60 text-cyan-950 dark:text-cyan-100",
+          coral: "bg-gradient-to-r from-rose-500/15 via-pink-500/10 to-emerald-500/15 dark:from-rose-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-rose-400/50 dark:border-rose-700/60 text-rose-950 dark:text-rose-100",
+          default: "bg-gradient-to-r from-indigo-500/15 via-sky-500/10 to-emerald-500/15 dark:from-indigo-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-indigo-400/50 dark:border-indigo-700/60 text-slate-900 dark:text-slate-100",
+        };
+        const gardenCardStyle = gardenThemeMap[colorTheme] || gardenThemeMap.default;
+
+        return (
+          <motion.button
+            id="dashboard-garden-btn"
+            type="button"
+            whileHover={{ scale: 1.01, y: -1 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => onNavigate("garden")}
+            className={`w-full px-3.5 py-2.5 rounded-2xl border shadow-sm hover:shadow-md flex items-center justify-between gap-2.5 transition-all cursor-pointer select-none ${gardenCardStyle}`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-white/90 dark:bg-slate-800 border border-emerald-200/80 dark:border-emerald-700/50 flex items-center justify-center shrink-0 shadow-xs">
+                <FlowerDrawerLogo className="w-7 h-7" />
+              </div>
+              <div className="text-left min-w-0">
+                <span className="text-xs sm:text-[13px] font-black tracking-tight block truncate">
+                  {language === "tr" ? "Bahçem" : "My Garden"}
+                </span>
+                <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 block truncate">
+                  {language === "tr" ? "Para Çiçekleri · Büyüt & Sula" : "Money Flowers · Grow & Water"}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {seedCount > 0 && (
+                <span
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-black shadow-xs tabular-nums"
+                  title={language === "tr" ? "Hediye Çiçek Tohumunuz" : "Gift Flower Seeds"}
+                >
+                  <span>🌱</span>
+                  <span>{seedCount}</span>
+                </span>
+              )}
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-500 text-white text-[11px] font-black shadow-xs tabular-nums"
+                title={language === "tr" ? "Güncel Su Miktarınız" : "Your Water Drops"}
+              >
+                <span>💧</span>
+                <span>{waterDrops}</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-slate-500 dark:text-slate-300 shrink-0" />
+            </div>
+          </motion.button>
         );
       })()}
 

@@ -130,7 +130,8 @@ import {
   Expense,
   ExpenseCategory,
   FinancialStats,
-  KumbaraEntry
+  KumbaraEntry,
+  MoneyFlowersState
 } from "./types";
 
 // Import Modular Sub-Components
@@ -144,6 +145,21 @@ import { InstallmentsList } from "./components/InstallmentsList";
 import { FollowUpMonthlyYearly } from "./components/FollowUpMonthlyYearly";
 import { KumbaraView } from "./components/KumbaraView";
 import { KumbaraLogo } from "./components/KumbaraLogo";
+import { FlowerDrawerLogo } from "./components/FlowerDrawerLogo";
+import { MoneyFlowersGarden } from "./components/MoneyFlowersGarden";
+import {
+  applyMonthlyFlowerRollover,
+  createDefaultMoneyFlowersState,
+  createEmptyFlowerProgress,
+  DEFAULT_BLOOM_POINTS,
+  getLocalDateKey,
+  getLocalMonthKey,
+  getPreviousLocalDateKey,
+  MAX_FLOWER_STAGE,
+  mergeMoneyFlowersStates,
+  MONEY_FLOWERS_CATALOG,
+  normalizeMoneyFlowersState
+} from "./data/moneyFlowers";
 import { SplashScreen } from "./components/SplashScreen";
 import { AIChat } from "./components/AIChat";
 import { HelpAndGuides } from "./components/HelpAndGuides";
@@ -622,6 +638,260 @@ export default function App() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [expenseCategories, setExpenseCategories] = useState<ExpenseCategory[]>([]);
   const [kumbaraEntries, setKumbaraEntries] = useState<KumbaraEntry[]>([]);
+  const [moneyFlowersState, setMoneyFlowersState] = useState<MoneyFlowersState>(() => {
+    try {
+      const activeEmail = localStorage.getItem("currentUser");
+      const key = activeEmail ? `money_flowers_${activeEmail}` : "money_flowers_anonymous";
+      const direct = localStorage.getItem(key);
+      if (direct) return normalizeMoneyFlowersState(JSON.parse(direct));
+      const spaceRaw = localStorage.getItem(activeEmail ? `user_${activeEmail}` : "user_anonymous");
+      if (spaceRaw) {
+        const parsed = JSON.parse(spaceRaw);
+        if (parsed?.moneyFlowersState) return normalizeMoneyFlowersState(parsed.moneyFlowersState);
+      }
+    } catch {}
+    return createDefaultMoneyFlowersState();
+  });
+  const moneyFlowersRef = useRef<MoneyFlowersState>(moneyFlowersState);
+  useEffect(() => {
+    moneyFlowersRef.current = moneyFlowersState;
+  }, [moneyFlowersState]);
+
+  const getMoneyFlowersStorageKey = useCallback((emailOverride?: string | null) => {
+    const fbEmail = auth.currentUser?.email ? auth.currentUser.email.toLowerCase() : null;
+    const keyPart = emailOverride || fbEmail || currentUser || localStorage.getItem("currentUser") || "anonymous";
+    return `money_flowers_${keyPart}`;
+  }, [currentUser]);
+
+  const persistMoneyFlowersState = useCallback((nextState: MoneyFlowersState) => {
+    const normalized = normalizeMoneyFlowersState(nextState);
+    setMoneyFlowersState(normalized);
+    moneyFlowersRef.current = normalized;
+
+    try {
+      const flowerKey = getMoneyFlowersStorageKey();
+      localStorage.setItem(flowerKey, JSON.stringify(normalized));
+      const fbUser = auth.currentUser;
+      const cleanEmail = fbUser?.email ? fbUser.email.toLowerCase() : (currentUser && currentUser.includes("@") ? currentUser.toLowerCase() : null);
+      const spaceKey = cleanEmail ? `user_${cleanEmail}` : (currentUser ? `user_${currentUser}` : "user_anonymous");
+      const existingRaw = localStorage.getItem(spaceKey);
+      if (existingRaw) {
+        try {
+          const parsed = JSON.parse(existingRaw);
+          parsed.moneyFlowersState = normalized;
+          localStorage.setItem(spaceKey, JSON.stringify(parsed));
+        } catch {}
+      }
+      if (fbUser && !isAccountTerminatingRef.current && auth.currentUser) {
+        const cleaned = deepCleanForFirestore({
+          moneyFlowersState: normalized,
+          updatedAt: Date.now()
+        });
+        setDoc(doc(firestore, "users", fbUser.uid), cleaned, { merge: true }).catch(() => {});
+        const rtdbCleaned = veriyiTemizle(normalized);
+        set(ref(db, `kullanicilar/${fbUser.uid}/veriler/moneyFlowersState`), rtdbCleaned).catch(() => {});
+      }
+    } catch {}
+  }, [currentUser, getMoneyFlowersStorageKey]);
+
+  const computeAwardedGardenRewardsState = useCallback(
+    (waterAdd: number, seedAdd: number = 0): MoneyFlowersState => {
+      const base = applyMonthlyFlowerRollover(
+        moneyFlowersRef.current || createDefaultMoneyFlowersState(),
+        getLocalMonthKey()
+      ).state;
+      const safeWater = Math.max(0, Math.floor(waterAdd));
+      const safeSeeds = Math.max(0, Math.floor(seedAdd));
+      const next: MoneyFlowersState = {
+        ...base,
+        waterDrops: Math.max(0, (base.waterDrops || 0) + safeWater),
+        seedCount: Math.max(0, (base.seedCount || 0) + safeSeeds),
+        totalWaterEarned: Math.max(0, (base.totalWaterEarned || 0) + safeWater),
+        totalSeedsEarned: Math.max(0, (base.totalSeedsEarned || 0) + safeSeeds),
+        updatedAt: Date.now()
+      };
+      setMoneyFlowersState(next);
+      moneyFlowersRef.current = next;
+      try {
+        localStorage.setItem(getMoneyFlowersStorageKey(), JSON.stringify(next));
+      } catch {}
+      return next;
+    },
+    [getMoneyFlowersStorageKey]
+  );
+
+  const computeAwardedWaterState = useCallback(
+    (amount: number): MoneyFlowersState => computeAwardedGardenRewardsState(Math.max(1, Math.floor(amount)), 0),
+    [computeAwardedGardenRewardsState]
+  );
+
+  useEffect(() => {
+    const checkMonthlyReset = () => {
+      const current = moneyFlowersRef.current;
+      if (!current) return;
+      const activeMonth = getLocalMonthKey();
+      const rolled = applyMonthlyFlowerRollover(current, activeMonth);
+      if (rolled.didReset || current.currentMonthKey !== activeMonth) {
+        persistMoneyFlowersState(rolled.state);
+      }
+    };
+    checkMonthlyReset();
+    const onVis = () => {
+      if (document.visibilityState === "visible") {
+        checkMonthlyReset();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [persistMoneyFlowersState]);
+
+  const handleSelectMoneyFlower = useCallback((flowerId: string) => {
+    const exists = MONEY_FLOWERS_CATALOG.some((f) => f.id === flowerId);
+    if (!exists) return;
+    const base = moneyFlowersRef.current || createDefaultMoneyFlowersState();
+    persistMoneyFlowersState({
+      ...base,
+      selectedFlowerId: flowerId,
+      updatedAt: Date.now()
+    });
+  }, [persistMoneyFlowersState]);
+
+  const handleWaterSelectedFlower = useCallback((): {
+    ok: boolean;
+    reason?: string;
+    bloomed?: boolean;
+    earnedPoints?: number;
+  } => {
+    const base = applyMonthlyFlowerRollover(
+      moneyFlowersRef.current || createDefaultMoneyFlowersState(),
+      getLocalMonthKey()
+    ).state;
+    const flower = MONEY_FLOWERS_CATALOG.find((f) => f.id === base.selectedFlowerId) || MONEY_FLOWERS_CATALOG[0];
+    const currentProg = base.flowers[flower.id] || createEmptyFlowerProgress();
+    const todayStr = getLocalDateKey();
+
+    if (currentProg.lastWateredDate === todayStr) {
+      return { ok: false, reason: "already_watered" };
+    }
+    if ((base.waterDrops || 0) < flower.waterCostPerDay) {
+      return { ok: false, reason: "no_water" };
+    }
+
+    const nextStage = Math.min(MAX_FLOWER_STAGE, currentProg.stage + 1);
+    const reachedBloom = currentProg.stage < MAX_FLOWER_STAGE && nextStage === MAX_FLOWER_STAGE;
+    const fedAtBloom = currentProg.stage === MAX_FLOWER_STAGE;
+    const isBloomEvent = reachedBloom || fedAtBloom;
+    const nextBloomCount = currentProg.bloomCount + (isBloomEvent ? 1 : 0);
+    const earnedPoints = reachedBloom
+      ? flower.completionPoints || DEFAULT_BLOOM_POINTS
+      : fedAtBloom
+      ? 25
+      : 0;
+
+    const yesterdayStr = getPreviousLocalDateKey();
+    let nextStreak = base.streakDays || 0;
+    if (base.lastStreakDate !== todayStr) {
+      nextStreak = base.lastStreakDate === yesterdayStr ? nextStreak + 1 : 1;
+    }
+
+    const nextState: MoneyFlowersState = {
+      ...base,
+      waterDrops: Math.max(0, base.waterDrops - flower.waterCostPerDay),
+      points: Math.max(0, (base.points || 0) + earnedPoints),
+      lastBloomedFlowerId: isBloomEvent ? flower.id : base.lastBloomedFlowerId ?? null,
+      totalWaterings: (base.totalWaterings || 0) + 1,
+      streakDays: nextStreak,
+      lastStreakDate: todayStr,
+      updatedAt: Date.now(),
+      flowers: {
+        ...base.flowers,
+        [flower.id]: {
+          stage: nextStage,
+          wateringsInStage: (currentProg.wateringsInStage || 0) + 1,
+          totalWaterUsed: (currentProg.totalWaterUsed || 0) + flower.waterCostPerDay,
+          lastWateredDate: todayStr,
+          bloomCount: nextBloomCount
+        }
+      }
+    };
+
+    persistMoneyFlowersState(nextState);
+    return { ok: true, bloomed: isBloomEvent, earnedPoints };
+  }, [persistMoneyFlowersState]);
+
+  const handlePlantSeedInSelectedFlower = useCallback((): {
+    ok: boolean;
+    reason?: string;
+    plantedName?: string;
+  } => {
+    const base = applyMonthlyFlowerRollover(
+      moneyFlowersRef.current || createDefaultMoneyFlowersState(),
+      getLocalMonthKey()
+    ).state;
+    if ((base.seedCount || 0) <= 0) {
+      return { ok: false, reason: "no_seed" };
+    }
+    const flower = MONEY_FLOWERS_CATALOG.find((f) => f.id === base.selectedFlowerId) || MONEY_FLOWERS_CATALOG[0];
+    const currentProg = base.flowers[flower.id] || createEmptyFlowerProgress();
+    const nextStage =
+      currentProg.stage >= MAX_FLOWER_STAGE
+        ? 0
+        : currentProg.stage === 0
+        ? 1
+        : currentProg.stage;
+
+    const nextState: MoneyFlowersState = {
+      ...base,
+      seedCount: Math.max(0, (base.seedCount || 0) - 1),
+      lastBloomedFlowerId:
+        base.lastBloomedFlowerId === flower.id && nextStage < MAX_FLOWER_STAGE
+          ? null
+          : base.lastBloomedFlowerId ?? null,
+      updatedAt: Date.now(),
+      flowers: {
+        ...base.flowers,
+        [flower.id]: {
+          ...currentProg,
+          stage: nextStage,
+          wateringsInStage: nextStage === 0 ? 0 : currentProg.wateringsInStage || 0,
+          lastWateredDate: null
+        }
+      }
+    };
+
+    persistMoneyFlowersState(nextState);
+    return { ok: true, plantedName: flower.name };
+  }, [persistMoneyFlowersState]);
+
+  const handleDismissMonthlyGardenNotice = useCallback(() => {
+    const base = moneyFlowersRef.current || createDefaultMoneyFlowersState();
+    persistMoneyFlowersState({
+      ...base,
+      monthlyResetNoticeMonth: null,
+      updatedAt: Date.now()
+    });
+  }, [persistMoneyFlowersState]);
+
+  const handleRestartBloomedFlower = useCallback((flowerId: string) => {
+    const base = moneyFlowersRef.current || createDefaultMoneyFlowersState();
+    const currentProg = base.flowers[flowerId];
+    if (!currentProg) return;
+    persistMoneyFlowersState({
+      ...base,
+      lastBloomedFlowerId: base.lastBloomedFlowerId === flowerId ? null : base.lastBloomedFlowerId ?? null,
+      updatedAt: Date.now(),
+      flowers: {
+        ...base.flowers,
+        [flowerId]: {
+          ...currentProg,
+          stage: 0,
+          wateringsInStage: 0,
+          lastWateredDate: null
+        }
+      }
+    });
+  }, [persistMoneyFlowersState]);
+
   const [contactsRevision, setContactsRevision] = useState(0);
   const [showSplash, setShowSplash] = useState<boolean>(true);
   const handleFinishSplash = useCallback(() => {
@@ -3871,6 +4141,20 @@ export default function App() {
       setExpenses((prev) => (isEqualArray(prev, cleanExpenses) ? prev : cleanExpenses));
       setKumbaraEntries((prev) => (isEqualArray(prev, cleanKumbara) ? prev : cleanKumbara));
 
+      let resolvedFlowers = moneyFlowersRef.current;
+      try {
+        const directFlowerStr = localStorage.getItem(getMoneyFlowersStorageKey());
+        const localParsed = directFlowerStr ? JSON.parse(directFlowerStr) : moneyFlowersRef.current;
+        if (data.moneyFlowersState && typeof data.moneyFlowersState === "object") {
+          resolvedFlowers = mergeMoneyFlowersStates(localParsed, data.moneyFlowersState);
+        } else if (directFlowerStr) {
+          resolvedFlowers = mergeMoneyFlowersStates(moneyFlowersRef.current, localParsed);
+        }
+        setMoneyFlowersState(resolvedFlowers);
+        moneyFlowersRef.current = resolvedFlowers;
+        localStorage.setItem(getMoneyFlowersStorageKey(), JSON.stringify(resolvedFlowers));
+      } catch {}
+
       const isSuperUser = (currentUser || auth.currentUser?.email || "").toLowerCase() === "info.borcodemetakip@gmail.com";
       if (isSuperUser) {
         setIsPremium(true);
@@ -3923,6 +4207,7 @@ export default function App() {
           expenses: cleanExpenses,
           expenseCategories: hasCats ? data.expenseCategories : defaultCategories,
           kumbaraEntries: cleanKumbara,
+          moneyFlowersState: resolvedFlowers,
           marqueeSpeed: typeof data.marqueeSpeed === "number" ? data.marqueeSpeed : marqueeSpeed,
           marqueePaused: data.marqueePaused !== undefined ? Boolean(data.marqueePaused) : marqueePaused,
           marqueeEnabled: data.marqueeEnabled !== undefined ? Boolean(data.marqueeEnabled) : marqueeEnabled
@@ -3935,6 +4220,7 @@ export default function App() {
 
     const loadFromLocalStorage = () => {
       const spaceKey = currentUser ? `user_${currentUser}` : "user_anonymous";
+      const flowerStorageKey = currentUser ? `money_flowers_${currentUser}` : "money_flowers_anonymous";
       const dataString = localStorage.getItem(spaceKey);
       if (dataString) {
         try {
@@ -3957,6 +4243,18 @@ export default function App() {
           const hasCategories = parsed.expenseCategories && Array.isArray(parsed.expenseCategories) && parsed.expenseCategories.length > 0;
           const cleanCats = hasCategories ? parsed.expenseCategories : defaultCategories;
 
+          let loadedFlowers = createDefaultMoneyFlowersState();
+          try {
+            const directFlowerStr = localStorage.getItem(flowerStorageKey);
+            if (directFlowerStr && parsed.moneyFlowersState) {
+              loadedFlowers = mergeMoneyFlowersStates(JSON.parse(directFlowerStr), parsed.moneyFlowersState);
+            } else if (parsed.moneyFlowersState) {
+              loadedFlowers = normalizeMoneyFlowersState(parsed.moneyFlowersState);
+            } else if (directFlowerStr) {
+              loadedFlowers = normalizeMoneyFlowersState(JSON.parse(directFlowerStr));
+            }
+          } catch {}
+
           setDebts(loadedDebts);
           setIncomes(loadedIncomes);
           setAlarms(loadedAlarms);
@@ -3966,6 +4264,8 @@ export default function App() {
           setExpenses(loadedExpenses);
           setExpenseCategories(cleanCats);
           setKumbaraEntries(loadedKumbara);
+          setMoneyFlowersState(loadedFlowers);
+          moneyFlowersRef.current = loadedFlowers;
 
           if (typeof parsed.marqueeSpeed === "number" && parsed.marqueeSpeed >= 20) {
             setMarqueeSpeed(parsed.marqueeSpeed);
@@ -3990,6 +4290,7 @@ export default function App() {
               expenses: loadedExpenses,
               expenseCategories: cleanCats,
               kumbaraEntries: loadedKumbara,
+              moneyFlowersState: loadedFlowers,
               marqueeSpeed: typeof parsed.marqueeSpeed === "number" ? parsed.marqueeSpeed : marqueeSpeed,
               marqueePaused: parsed.marqueePaused !== undefined ? Boolean(parsed.marqueePaused) : marqueePaused,
               marqueeEnabled: parsed.marqueeEnabled !== undefined ? Boolean(parsed.marqueeEnabled) : marqueeEnabled
@@ -4012,6 +4313,18 @@ export default function App() {
       setExpenses([]);
       setExpenseCategories(defaultCategories);
       setKumbaraEntries([]);
+      try {
+        const directFlowerStr = localStorage.getItem(flowerStorageKey);
+        const restoredFlowers = directFlowerStr
+          ? normalizeMoneyFlowersState(JSON.parse(directFlowerStr))
+          : createDefaultMoneyFlowersState();
+        setMoneyFlowersState(restoredFlowers);
+        moneyFlowersRef.current = restoredFlowers;
+      } catch {
+        const defFlowers = createDefaultMoneyFlowersState();
+        setMoneyFlowersState(defFlowers);
+        moneyFlowersRef.current = defFlowers;
+      }
     };
 
     let unsubscribeSnapshot: (() => void) | null = null;
@@ -4747,7 +5060,8 @@ export default function App() {
     updatedExpenses: Expense[],
     updatedCategories: ExpenseCategory[],
     silent: boolean = false,
-    updatedKumbaraEntries: KumbaraEntry[] = kumbaraEntries
+    updatedKumbaraEntries: KumbaraEntry[] = kumbaraEntries,
+    updatedMoneyFlowersState: MoneyFlowersState = moneyFlowersRef.current
   ) => {
     const fbUser = auth.currentUser;
     const cleanEmail = fbUser?.email ? fbUser.email.toLowerCase() : (currentUser && currentUser.includes("@") ? currentUser.toLowerCase() : null);
@@ -4763,6 +5077,7 @@ export default function App() {
       expenses: updatedExpenses || [],
       expenseCategories: updatedCategories || [],
       kumbaraEntries: updatedKumbaraEntries || [],
+      moneyFlowersState: normalizeMoneyFlowersState(updatedMoneyFlowersState),
       marqueeSpeed: typeof marqueeSpeed === "number" ? marqueeSpeed : 50,
       marqueePaused: Boolean(marqueePaused),
       marqueeEnabled: marqueeEnabled !== false
@@ -4995,6 +5310,7 @@ export default function App() {
     const bExpenses = data.expenses || data.harcamalar || [];
     const bCategories = data.expenseCategories || data.kategoriler || [];
     const bKumbara = data.kumbaraEntries || data.kumbara || [];
+    const bFlowers = data.moneyFlowersState ? normalizeMoneyFlowersState(data.moneyFlowersState) : moneyFlowersRef.current;
 
     setDebts(bDebts);
     setIncomes(bIncomes);
@@ -5005,6 +5321,8 @@ export default function App() {
     setExpenses(bExpenses);
     setExpenseCategories(bCategories);
     setKumbaraEntries(bKumbara);
+    setMoneyFlowersState(bFlowers);
+    moneyFlowersRef.current = bFlowers;
 
     saveAllToUser(
       bDebts,
@@ -5016,7 +5334,8 @@ export default function App() {
       bExpenses,
       bCategories,
       false,
-      bKumbara
+      bKumbara,
+      bFlowers
     );
     
     triggerToast("Bulut yedeği başarıyla geri yüklendi! 📊");
@@ -5554,6 +5873,9 @@ export default function App() {
         setPayments([]);
         setExpenses([]);
         setKumbaraEntries([]);
+        const resetFlowers = createDefaultMoneyFlowersState();
+        setMoneyFlowersState(resetFlowers);
+        moneyFlowersRef.current = resetFlowers;
         
         // Doğrudan LoginScreen'e yönlendir
         setProviderLoginOpen(false);
@@ -5663,6 +5985,12 @@ export default function App() {
       setPayments([]);
       setExpenses([]);
       setKumbaraEntries([]);
+      try {
+        localStorage.removeItem(getMoneyFlowersStorageKey(email || undefined));
+      } catch {}
+      const cleanFlowers = createDefaultMoneyFlowersState();
+      setMoneyFlowersState(cleanFlowers);
+      moneyFlowersRef.current = cleanFlowers;
 
       // 6. Giriş / Karşılama ekranına yönlendir
       setActiveTab("overview");
@@ -5717,10 +6045,13 @@ export default function App() {
       });
     });
 
+    const earnedWater = Math.min(createdDebts.length * 2, 10);
+    const nextFlowersState = earnedWater > 0 ? computeAwardedWaterState(earnedWater) : moneyFlowersRef.current;
+
     setDebts(updated);
-    saveAllToUser(updated, incomes, alarms, notifications, installmentDebts, updatedPayments, expenses, expenseCategories);
+    saveAllToUser(updated, incomes, alarms, notifications, installmentDebts, updatedPayments, expenses, expenseCategories, true, kumbaraEntries, nextFlowersState);
     syncAllDebtsAndAlarmsToAndroid(alarms, updated, installmentDebts);
-    triggerToast(`${newDebtsList.length} Borç ve Otomatik Hatırlatıcıları Başarıyla Kaydedildi 📋🔔`);
+    triggerToast(`${newDebtsList.length} Borç, Hatırlatıcı ve +${earnedWater} 💧 Su Kaydedildi 📋💧`);
   };
 
   // ---------------- CRUD Operations ----------------
@@ -5730,6 +6061,7 @@ export default function App() {
     let updatedAlarms = [...alarms];
     let updatedNotifs = [...notifications];
     let shouldCelebrate = false;
+    let madeDebtPayment = false;
 
     const debtName = debtData.name || "İsimsiz Borç";
     const dueDate = debtData.dueDate || "";
@@ -5752,6 +6084,7 @@ export default function App() {
       const diff = newPaid - oldPaid;
 
       if (diff > 0) {
+        madeDebtPayment = true;
         // Log the difference as a manual payment
         let payDate = debtData.dueDate || (oldDebt ? oldDebt.dueDate : "") || (selectedMonth !== null && selectedYear !== null ? `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}-15` : new Date().toISOString());
         const newPayment: PaymentLog = {
@@ -5810,6 +6143,7 @@ export default function App() {
       updated = [...debts, newD];
 
       if (newPaid > 0) {
+        madeDebtPayment = true;
         // Log initial payment
         let payDate = dueDate || (selectedMonth !== null && selectedYear !== null ? `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}-15` : new Date().toISOString());
         const newPayment: PaymentLog = {
@@ -5936,11 +6270,38 @@ export default function App() {
       scheduleNotification(savedDebt, { frequency: pushFrequency, allowedDays: pushNotificationDays }).catch(() => {});
     }
 
+    const isNewDebt = !debtData.id;
+    const waterToAdd = isNewDebt ? 2 : 0;
+    const seedsToAdd = madeDebtPayment ? 1 : 0;
+    const nextFlowersState =
+      waterToAdd > 0 || seedsToAdd > 0
+        ? computeAwardedGardenRewardsState(waterToAdd, seedsToAdd)
+        : moneyFlowersRef.current;
+
     setDebts(updated);
     setPayments(updatedPayments);
     setAlarms(updatedAlarms);
-    saveAllToUser(updated, incomes, updatedAlarms, updatedNotifs, installmentDebts, updatedPayments, expenses, expenseCategories);
+    saveAllToUser(
+      updated,
+      incomes,
+      updatedAlarms,
+      updatedNotifs,
+      installmentDebts,
+      updatedPayments,
+      expenses,
+      expenseCategories,
+      isNewDebt || madeDebtPayment,
+      kumbaraEntries,
+      nextFlowersState
+    );
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, updated, installmentDebts);
+    if (isNewDebt && madeDebtPayment) {
+      triggerToast("Borç & ödeme kaydedildi • +2 💧 Su ve +1 🌱 Hediye Tohum Bahçem'e eklendi!");
+    } else if (madeDebtPayment) {
+      triggerToast("Borç ödemesi kaydedildi • +1 🌱 Hediye çiçek tohumu Bahçem'e eklendi!");
+    } else if (isNewDebt) {
+      triggerToast("Borç kaydedildi • +2 💧 Bahçem'e eklendi!");
+    }
     if (shouldCelebrate) {
       triggerConfetti();
     }
@@ -6089,13 +6450,30 @@ export default function App() {
       return d;
     });
 
+    const nextFlowersState = isNowPaid ? computeAwardedGardenRewardsState(0, 1) : moneyFlowersRef.current;
+
     setDebts(updated);
     setPayments(updatedPayments);
     setAlarms(updatedAlarms);
-    saveAllToUser(updated, incomes, updatedAlarms, notifications, installmentDebts, updatedPayments, expenses, expenseCategories);
+    saveAllToUser(
+      updated,
+      incomes,
+      updatedAlarms,
+      notifications,
+      installmentDebts,
+      updatedPayments,
+      expenses,
+      expenseCategories,
+      isNowPaid,
+      kumbaraEntries,
+      nextFlowersState
+    );
     syncAlarmsWithPushServer(updatedAlarms);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, updated, installmentDebts);
 
+    if (isNowPaid) {
+      triggerToast("Borç ödendi • +1 🌱 Hediye çiçek tohumu Bahçem'e eklendi!");
+    }
     if (shouldCelebrate) {
       triggerConfetti();
     }
@@ -6115,8 +6493,26 @@ export default function App() {
       };
       updated = [...incomes, newI];
     }
+    const isNewIncome = !incData.id;
+    const nextFlowersState = isNewIncome ? computeAwardedWaterState(2) : moneyFlowersRef.current;
+
     setIncomes(updated);
-    saveAllToUser(debts, updated, alarms, notifications, installmentDebts, payments, expenses, expenseCategories);
+    saveAllToUser(
+      debts,
+      updated,
+      alarms,
+      notifications,
+      installmentDebts,
+      payments,
+      expenses,
+      expenseCategories,
+      isNewIncome,
+      kumbaraEntries,
+      nextFlowersState
+    );
+    if (isNewIncome) {
+      triggerToast("Gelir kaydedildi • +2 💧 Bahçem'e eklendi!");
+    }
   };
 
   const handleDeleteIncome = (id: number) => {
@@ -6406,6 +6802,9 @@ export default function App() {
       targetCatId = newE.categoryId;
       updated = [...expenses, newE];
     }
+    const isNewExpenseWaterEligible = !expData.id && !expData.isKumbara;
+    const nextFlowersState = isNewExpenseWaterEligible ? computeAwardedWaterState(2) : moneyFlowersRef.current;
+
     setExpenses(updated);
     saveAllToUser(
       debts,
@@ -6416,9 +6815,13 @@ export default function App() {
       payments,
       updated,
       expenseCategories,
-      false,
-      updatedKumbara
+      isNewExpenseWaterEligible,
+      updatedKumbara,
+      nextFlowersState
     );
+    if (isNewExpenseWaterEligible) {
+      triggerToast("Gider kaydedildi • +2 💧 Bahçem'e eklendi!");
+    }
 
     // Bütçe limiti kontrolü ve yerel bildirim
     checkCategoryBudgetLimitNotification(updated, targetCatId);
@@ -6496,6 +6899,10 @@ export default function App() {
     let updated: InstallmentDebt[] = [];
     let updatedPayments = [...payments];
     let updatedAlarms = [...alarms];
+    const prevInst = instData.id ? installmentDebts.find((i) => i.id === instData.id) : undefined;
+    const wasCompleted = prevInst
+      ? (prevInst.paidInstallmentCount || 0) >= (prevInst.installmentCount || 1)
+      : false;
 
     if (instData.id) {
       updated = installmentDebts.map((i) => (i.id === instData.id ? (instData as InstallmentDebt) : i));
@@ -6620,12 +7027,45 @@ export default function App() {
       }
     }
 
+    const isNewInstallment = !instData.id;
+    const isCompletedNow = targetInst
+      ? (targetInst.paidInstallmentCount || 0) >= (targetInst.installmentCount || 1)
+      : false;
+    const completedInstallmentPlan = !wasCompleted && isCompletedNow;
+    const waterToAdd = isNewInstallment ? 2 : 0;
+    const seedsToAdd = completedInstallmentPlan ? 1 : 0;
+    const nextFlowersState =
+      waterToAdd > 0 || seedsToAdd > 0
+        ? computeAwardedGardenRewardsState(waterToAdd, seedsToAdd)
+        : moneyFlowersRef.current;
+
     setInstallmentDebts(updated);
     setPayments(updatedPayments);
     setAlarms(updatedAlarms);
-    saveAllToUser(debts, incomes, updatedAlarms, notifications, updated, updatedPayments, expenses, expenseCategories);
+    saveAllToUser(
+      debts,
+      incomes,
+      updatedAlarms,
+      notifications,
+      updated,
+      updatedPayments,
+      expenses,
+      expenseCategories,
+      isNewInstallment || completedInstallmentPlan,
+      kumbaraEntries,
+      nextFlowersState
+    );
     syncAlarmsWithPushServer(updatedAlarms);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, debts, updated);
+    if (isNewInstallment && completedInstallmentPlan) {
+      triggerConfetti();
+      triggerToast("Taksit planı kaydedildi • +2 💧 Su ve +1 🌱 Hediye Tohum Bahçem'e eklendi!");
+    } else if (completedInstallmentPlan) {
+      triggerConfetti();
+      triggerToast("Taksit planı tamamlandı! • +1 🌱 Hediye çiçek tohumu Bahçem'e eklendi!");
+    } else if (isNewInstallment) {
+      triggerToast("Taksit planı kaydedildi • +2 💧 Bahçem'e eklendi!");
+    }
   };
 
   const handleDeleteInstallment = (id: number) => {
@@ -6663,6 +7103,10 @@ export default function App() {
   const handlePayInstallment = (id: number, customDate?: string) => {
     let updatedPayments = [...payments];
     let updatedAlarms = [...alarms];
+    const prevInst = installmentDebts.find((i) => i.id === id);
+    const wasCompleted = prevInst
+      ? (prevInst.paidInstallmentCount || 0) >= (prevInst.installmentCount || 1)
+      : false;
 
     const updated = installmentDebts.map((inst) => {
       if (inst.id === id && inst.paidInstallmentCount < inst.installmentCount) {
@@ -6780,14 +7224,39 @@ export default function App() {
       }
     }
 
+    const isCompletedNow = targetInst
+      ? (targetInst.paidInstallmentCount || 0) >= (targetInst.installmentCount || 1)
+      : false;
+    const completedInstallmentPlan = !wasCompleted && isCompletedNow;
+    const nextFlowersState = completedInstallmentPlan
+      ? computeAwardedGardenRewardsState(0, 1)
+      : moneyFlowersRef.current;
+
     setInstallmentDebts(updated);
     setPayments(updatedPayments);
     setAlarms(updatedAlarms);
-    saveAllToUser(debts, incomes, updatedAlarms, notifications, updated, updatedPayments, expenses, expenseCategories);
+    saveAllToUser(
+      debts,
+      incomes,
+      updatedAlarms,
+      notifications,
+      updated,
+      updatedPayments,
+      expenses,
+      expenseCategories,
+      true,
+      kumbaraEntries,
+      nextFlowersState
+    );
     syncAlarmsWithPushServer(updatedAlarms);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, debts, updated);
 
-    triggerToast("Taksit Ödemesi Kaydedildi");
+    if (completedInstallmentPlan) {
+      triggerConfetti();
+      triggerToast("Taksit planı tamamlandı! • +1 🌱 Hediye çiçek tohumu Bahçem'e eklendi!");
+    } else {
+      triggerToast("Taksit Ödemesi Kaydedildi");
+    }
   };
 
   const handleRevertInstallmentPayment = (id: number) => {
@@ -7488,6 +7957,11 @@ export default function App() {
       setExpenses(rawExpenses);
       setExpenseCategories(rawCategories);
       setKumbaraEntries(rawKumbara);
+      const rawFlowers = parsed.moneyFlowersState
+        ? normalizeMoneyFlowersState(parsed.moneyFlowersState)
+        : moneyFlowersRef.current;
+      setMoneyFlowersState(rawFlowers);
+      moneyFlowersRef.current = rawFlowers;
       
       saveAllToUser(
         rawDebts,
@@ -7499,7 +7973,8 @@ export default function App() {
         rawExpenses,
         rawCategories,
         false,
-        rawKumbara
+        rawKumbara,
+        rawFlowers
       );
       
       const rawContacts = parsed.contacts || parsed.contacts_directory || parsed.contactsDirectory || [];
@@ -7620,6 +8095,7 @@ export default function App() {
       expenses, 
       expenseCategories,
       kumbaraEntries,
+      moneyFlowersState: moneyFlowersRef.current,
       contacts: contactsData,
       contactTransactions: contactTxsData
     };
@@ -8547,8 +9023,14 @@ export default function App() {
         setExpenses([]);
         setExpenseCategories([]);
         setKumbaraEntries([]);
+        const resetFlowers = createDefaultMoneyFlowersState();
+        setMoneyFlowersState(resetFlowers);
+        moneyFlowersRef.current = resetFlowers;
         const spaceKey = currentUser ? `user_${currentUser}` : "user_anonymous";
         localStorage.removeItem(spaceKey);
+        try {
+          localStorage.removeItem(getMoneyFlowersStorageKey());
+        } catch {}
         triggerToast("Bütün veriler sıfırlandı!");
       }
     );
@@ -10257,6 +10739,59 @@ export default function App() {
               </div>
             </button>
 
+            {/* Kumbara Altında Para Çiçekleri / Bahçem Menü Kartı */}
+            <button
+              type="button"
+              onClick={() => handleNavClick("garden")}
+              className={`group w-full p-2.5 rounded-2xl border flex items-center justify-between gap-2.5 transition-all cursor-pointer select-none shadow-sm ${
+                activeTab === "garden"
+                  ? "bg-gradient-to-r from-pink-600 via-rose-600 to-emerald-600 text-white border-pink-400/60 shadow-md shadow-pink-600/25"
+                  : "bg-gradient-to-r from-pink-50/90 via-sky-50/70 to-emerald-50/80 dark:from-pink-950/40 dark:via-slate-900 dark:to-emerald-950/40 border-pink-300/60 dark:border-emerald-700/50 text-slate-800 dark:text-slate-100 hover:border-pink-400 hover:shadow-md"
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                    activeTab === "garden"
+                      ? "bg-white/20 ring-1 ring-white/30"
+                      : "bg-white dark:bg-slate-800 border border-pink-200/80 dark:border-emerald-700/50 shadow-xs"
+                  }`}
+                >
+                  <FlowerDrawerLogo className="w-8 h-8" />
+                </div>
+                <div className="text-left min-w-0">
+                  <span className="text-xs font-black tracking-tight block truncate">
+                    PARA ÇİÇEKLERİ
+                  </span>
+                  <span
+                    className={`text-[10px] font-semibold block truncate ${
+                      activeTab === "garden"
+                        ? "text-pink-100"
+                        : "text-emerald-700 dark:text-emerald-300"
+                    }`}
+                  >
+                    Bahçem · Büyüt &amp; Sula
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span
+                  className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[9.5px] font-black tabular-nums shrink-0 ${
+                    activeTab === "garden"
+                      ? "bg-white/20 text-white border border-white/30"
+                      : "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30"
+                  }`}
+                >
+                  💧 {moneyFlowersState.waterDrops}
+                </span>
+                <ChevronRight
+                  className={`w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 ${
+                    activeTab === "garden" ? "text-white" : "text-pink-600 dark:text-pink-400"
+                  }`}
+                />
+              </div>
+            </button>
+
             {sidebarCategories.map((category) => {
               const CategoryIcon = category.icon;
               const isOpen = !!openCategories[category.id];
@@ -10863,6 +11398,21 @@ export default function App() {
             setSelectedYear={setSelectedYear}
             colorTheme={colorTheme}
             language={language}
+            waterDrops={moneyFlowersState.waterDrops}
+            seedCount={moneyFlowersState.seedCount}
+          />
+        )}
+
+        {activeTab === "garden" && (
+          <MoneyFlowersGarden
+            state={moneyFlowersState}
+            onSelectFlower={handleSelectMoneyFlower}
+            onWaterSelectedFlower={handleWaterSelectedFlower}
+            onPlantSeed={handlePlantSeedInSelectedFlower}
+            onRestartBloomedFlower={handleRestartBloomedFlower}
+            onDismissMonthlyNotice={handleDismissMonthlyGardenNotice}
+            onNavigate={handleNavClick}
+            colorTheme={colorTheme}
           />
         )}
 
@@ -14525,7 +15075,7 @@ export default function App() {
       </AnimatePresence>
 
       {/* Floating Action Button (FAB) for Quick Add - Gelir, Gider, Borç (Only for Premium / Pro Access users) */}
-      {isUnlocked && showQuickAddFab && hasProAccess && (
+      {isUnlocked && showQuickAddFab && hasProAccess && activeTab !== "garden" && (
         <FloatingQuickAdd
           onSaveIncome={handleSaveIncome}
           onSaveExpense={handleSaveExpense}
