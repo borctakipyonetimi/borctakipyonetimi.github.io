@@ -28,6 +28,7 @@ import {
 } from "@capacitor/camera";
 import { isCapacitorOrStaticLocalOrigin } from "../utils/api";
 import { saveImageToGalleryWithCustomName } from "../utils/fileDownloadHelper";
+import { useAuth } from "../context/AuthContext";
 import {
   GEMINI_KEY_UPDATED_EVENT,
   clearGeminiApiKey,
@@ -406,6 +407,12 @@ async function scanReceiptDirectlyWithGemini(params: {
 }
 
 export default function ReceiptScanner({ onScanCompleted, onClose, defaultType = "expense" }: ReceiptScannerProps) {
+  const authCtx = useAuth();
+  const activeAccountHint = {
+    uid: authCtx.user?.uid,
+    email: authCtx.currentUser
+  };
+
   const [activeTab, setActiveTab] = useState<"camera" | "upload">("camera");
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState<string>("Görsel hazırlanıyor...");
@@ -415,10 +422,10 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
   const [successResult, setSuccessResult] = useState<ScannedReceiptResult | null>(null);
   const [showWebcamPreview, setShowWebcamPreview] = useState(false);
   const [webcamActive, setWebcamActive] = useState(false);
-  const [apiKeyInput, setApiKeyInput] = useState(() => getStoredGeminiApiKey());
+  const [apiKeyInput, setApiKeyInput] = useState(() => getStoredGeminiApiKey(activeAccountHint));
   const [showApiKeyValue, setShowApiKeyValue] = useState(false);
-  const [hasConfiguredKey, setHasConfiguredKey] = useState(() => hasAnyGeminiApiKey());
-  const [showApiKeyPanel, setShowApiKeyPanel] = useState(() => !hasAnyGeminiApiKey());
+  const [hasConfiguredKey, setHasConfiguredKey] = useState(() => hasAnyGeminiApiKey(activeAccountHint));
+  const [showApiKeyPanel, setShowApiKeyPanel] = useState(() => !hasAnyGeminiApiKey(activeAccountHint));
   const [apiKeySaveMsg, setApiKeySaveMsg] = useState<string | null>(null);
 
   // Hidden file inputs always mounted at root
@@ -430,24 +437,29 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
   const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
+    const accountScope = {
+      uid: authCtx.user?.uid,
+      email: authCtx.currentUser
+    };
     const syncKeyState = () => {
-      const stored = getStoredGeminiApiKey();
-      const configured = hasAnyGeminiApiKey();
+      const stored = getStoredGeminiApiKey(accountScope);
+      const configured = hasAnyGeminiApiKey(accountScope);
       setApiKeyInput(stored);
       setHasConfiguredKey(configured);
-      if (configured) {
-        setShowApiKeyPanel(false);
-      }
+      setApiKeySaveMsg(null);
+      setShowApiKeyPanel(!configured);
     };
     syncKeyState();
-    hydrateGeminiApiKeyFromDurableStorage().then((restored) => {
-      if (restored) syncKeyState();
+    hydrateGeminiApiKeyFromDurableStorage(accountScope).then(() => {
+      syncKeyState();
     }).catch(() => {});
     window.addEventListener(GEMINI_KEY_UPDATED_EVENT, syncKeyState);
+    window.addEventListener("auth_state_changed", syncKeyState);
     return () => {
       window.removeEventListener(GEMINI_KEY_UPDATED_EVENT, syncKeyState);
+      window.removeEventListener("auth_state_changed", syncKeyState);
     };
-  }, []);
+  }, [authCtx.currentUser, authCtx.user?.uid]);
 
   // Clean up webcam stream on unmount or toggle
   useEffect(() => {
@@ -703,9 +715,9 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
     setLoadingStep("Yapay zeka faturayı inceliyor...");
 
     try {
-      let userApiKey = getStoredGeminiApiKey() || undefined;
+      let userApiKey = getStoredGeminiApiKey(activeAccountHint) || undefined;
       if (isValidGeminiApiKeyValue(apiKeyInput) && apiKeyInput.trim() !== userApiKey) {
-        userApiKey = saveGeminiApiKey(apiKeyInput) || undefined;
+        userApiKey = saveGeminiApiKey(apiKeyInput, { accountHint: activeAccountHint }) || undefined;
       }
       const envGeminiKey = getBuildGeminiApiKey() || undefined;
 
@@ -1359,9 +1371,9 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                       setApiKeyInput(val);
                       setApiKeySaveMsg(null);
                       const trimmed = val.trim();
-                      if (/^AIza[0-9A-Za-z_-]{25,}$/.test(trimmed) && trimmed !== getStoredGeminiApiKey()) {
-                        saveGeminiApiKey(trimmed);
-                        setHasConfiguredKey(hasAnyGeminiApiKey());
+                      if (/^AIza[0-9A-Za-z_-]{25,}$/.test(trimmed) && trimmed !== getStoredGeminiApiKey(activeAccountHint)) {
+                        saveGeminiApiKey(trimmed, { accountHint: activeAccountHint });
+                        setHasConfiguredKey(hasAnyGeminiApiKey(activeAccountHint));
                         setApiKeySaveMsg("API anahtarı kalıcı olarak kaydedildi.");
                         if (error && /API anahtarı|tanımlı değil|bulunamadı/i.test(error)) {
                           setError(null);
@@ -1370,9 +1382,9 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                     }}
                     onBlur={() => {
                       const trimmed = apiKeyInput.trim();
-                      if (isValidGeminiApiKeyValue(trimmed) && trimmed !== getStoredGeminiApiKey()) {
-                        saveGeminiApiKey(trimmed);
-                        setHasConfiguredKey(hasAnyGeminiApiKey());
+                      if (isValidGeminiApiKeyValue(trimmed) && trimmed !== getStoredGeminiApiKey(activeAccountHint)) {
+                        saveGeminiApiKey(trimmed, { accountHint: activeAccountHint });
+                        setHasConfiguredKey(hasAnyGeminiApiKey(activeAccountHint));
                         setApiKeySaveMsg("API anahtarı kalıcı olarak kaydedildi.");
                         if (error && /API anahtarı|tanımlı değil|bulunamadı/i.test(error)) {
                           setError(null);
@@ -1398,8 +1410,8 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                       setApiKeySaveMsg("Lütfen geçerli bir Gemini API anahtarı girin.");
                       return;
                     }
-                    const saved = saveGeminiApiKey(apiKeyInput);
-                    setHasConfiguredKey(hasAnyGeminiApiKey());
+                    const saved = saveGeminiApiKey(apiKeyInput, { accountHint: activeAccountHint });
+                    setHasConfiguredKey(hasAnyGeminiApiKey(activeAccountHint));
                     if (saved) {
                       setApiKeySaveMsg("API anahtarı kalıcı olarak kaydedildi.");
                       if (error && /API anahtarı|tanımlı değil|bulunamadı/i.test(error)) {
@@ -1411,13 +1423,13 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                 >
                   Kaydet
                 </button>
-                {getStoredGeminiApiKey() && (
+                {getStoredGeminiApiKey(activeAccountHint) && (
                   <button
                     type="button"
                     onClick={() => {
-                      clearGeminiApiKey();
+                      clearGeminiApiKey({ accountHint: activeAccountHint });
                       setApiKeyInput("");
-                      setHasConfiguredKey(hasAnyGeminiApiKey());
+                      setHasConfiguredKey(hasAnyGeminiApiKey(activeAccountHint));
                       setApiKeySaveMsg("Kayıtlı anahtar silindi.");
                     }}
                     className="px-2.5 py-1.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-700 dark:text-slate-200 text-[11px] font-bold rounded-xl transition cursor-pointer shrink-0"

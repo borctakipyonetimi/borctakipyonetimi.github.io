@@ -28,6 +28,11 @@ import {
   showNativeInterstitialAd,
   hideNativeBannerAd
 } from "../utils/rewardedAdService";
+import {
+  GEMINI_KEY_UPDATED_EVENT,
+  purgeLegacyUnscopedGeminiKeys,
+  syncGeminiApiKeyWithFirestore
+} from "../utils/geminiKeyStorage";
 
 export const TRIAL_DURATION_DAYS = 7;
 export const TRIAL_DURATION_MS = TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
@@ -267,6 +272,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // KURAL 1: Misafir Olarak Devam Et (Guest / Anonymous)
   const loginAsGuest = useCallback(async () => {
+    purgeLegacyUnscopedGeminiKeys();
     setIsGuest(true);
     setCurrentUser(null);
     setIsPremium(false);
@@ -289,6 +295,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem("user_profile_name");
       localStorage.removeItem("user_profile_avatar");
     } catch (_) {}
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(GEMINI_KEY_UPDATED_EVENT));
+    }
   }, [syncToStorageAndDispatch]);
 
   // KURAL 2: Kayıt Olan Yeni Kullanıcıya 7 Günlük Ücretsiz Pro Deneme Süresi Otomatik Tanımlanır
@@ -350,6 +360,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch (err) {
         console.warn("[AuthContext] Firestore trial provision uyarısı:", err);
       }
+      syncGeminiApiKeyWithFirestore(targetUid, null, cleanEmail).catch(() => {});
+    } else if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(GEMINI_KEY_UPDATED_EVENT));
     }
 
     return { trialStartDate: startIso, trialEndDate: endIso };
@@ -368,12 +381,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       trialEndDate?: string;
     }
   ) => {
+    purgeLegacyUnscopedGeminiKeys();
     const cleanEmail = email.trim().toLowerCase();
     const isSuper = cleanEmail === "info.borcodemetakip@gmail.com";
     const prem = isSuper || (meta?.isPremium === true);
 
     setCurrentUser(cleanEmail);
     setIsGuest(false);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(GEMINI_KEY_UPDATED_EVENT));
+    }
 
     if (prem) {
       setIsPremium(true);
@@ -457,6 +474,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Çıkış Yapma (Logout)
   const logout = useCallback(async () => {
+    purgeLegacyUnscopedGeminiKeys();
     try {
       await signOut(auth);
     } catch (_) {}
@@ -483,6 +501,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem("user_profile_name");
       localStorage.removeItem("user_profile_avatar");
     } catch (_) {}
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(GEMINI_KEY_UPDATED_EVENT));
+      window.dispatchEvent(new Event("auth_state_changed"));
+    }
   }, [syncToStorageAndDispatch]);
 
   const setPremium = useCallback((status: boolean) => {
@@ -567,6 +590,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (cleanEmail === "info.borcodemetakip@gmail.com") {
           setIsPremium(true);
           setIsGuest(false);
+          syncGeminiApiKeyWithFirestore(fbUser.uid, null, cleanEmail).catch(() => {});
           return;
         }
 
@@ -575,6 +599,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const snap = await getDoc(doc(firestore, "users", fbUser.uid));
           if (snap.exists()) {
             const data = snap.data();
+            syncGeminiApiKeyWithFirestore(fbUser.uid, data, cleanEmail).catch(() => {});
             if (data?.isPremium === true && data?.isGuest !== true) {
               setIsPremium(true);
               setIsGuest(false);
@@ -611,10 +636,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 window.dispatchEvent(new CustomEvent("trial_status_changed"));
               }
             }
+          } else {
+            syncGeminiApiKeyWithFirestore(fbUser.uid, null, cleanEmail).catch(() => {});
           }
         } catch (e) {
           console.warn("[AuthContext] Firebase auth sync error:", e);
         }
+      } else if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event(GEMINI_KEY_UPDATED_EVENT));
       }
     });
 

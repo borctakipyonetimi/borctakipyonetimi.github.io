@@ -321,13 +321,18 @@ export const AIChat: React.FC<AIChatProps> = ({
       timestamp: new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })
     },
   ]);
+  const activeAccountHint = {
+    uid: auth.user?.uid,
+    email: currentUser || auth.currentUser
+  };
+
   const [inputValue, setInputValue] = useState("");
   const [loading, setLoading] = useState(false);
-  const [apiKeyInput, setApiKeyInput] = useState(() => getStoredGeminiApiKey());
+  const [apiKeyInput, setApiKeyInput] = useState(() => getStoredGeminiApiKey(activeAccountHint));
   const [showApiKeyField, setShowApiKeyField] = useState(false);
   const [showApiKeyValue, setShowApiKeyValue] = useState(false);
-  const [isApiKeySaved, setIsApiKeySaved] = useState(() => Boolean(getStoredGeminiApiKey()));
-  const [hasAnyApiKey, setHasAnyApiKey] = useState(() => hasAnyGeminiApiKey());
+  const [isApiKeySaved, setIsApiKeySaved] = useState(() => Boolean(getStoredGeminiApiKey(activeAccountHint)));
+  const [hasAnyApiKey, setHasAnyApiKey] = useState(() => hasAnyGeminiApiKey(activeAccountHint));
   const apiKeySettingsRef = useRef<HTMLDivElement>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [effectiveIsPremium, setEffectiveIsPremium] = useState<boolean>(() => {
@@ -351,21 +356,27 @@ export const AIChat: React.FC<AIChatProps> = ({
   );
 
   useEffect(() => {
+    const accountScope = {
+      uid: auth.user?.uid,
+      email: currentUser || auth.currentUser
+    };
     const syncKeyState = () => {
-      const stored = getStoredGeminiApiKey();
+      const stored = getStoredGeminiApiKey(accountScope);
       setApiKeyInput(stored);
       setIsApiKeySaved(Boolean(stored));
-      setHasAnyApiKey(hasAnyGeminiApiKey());
+      setHasAnyApiKey(hasAnyGeminiApiKey(accountScope));
     };
     syncKeyState();
-    hydrateGeminiApiKeyFromDurableStorage().then((restored) => {
-      if (restored) syncKeyState();
+    hydrateGeminiApiKeyFromDurableStorage(accountScope).then(() => {
+      syncKeyState();
     }).catch(() => {});
     window.addEventListener(GEMINI_KEY_UPDATED_EVENT, syncKeyState);
+    window.addEventListener("auth_state_changed", syncKeyState);
     return () => {
       window.removeEventListener(GEMINI_KEY_UPDATED_EVENT, syncKeyState);
+      window.removeEventListener("auth_state_changed", syncKeyState);
     };
-  }, []);
+  }, [currentUser, auth.user?.uid, auth.currentUser]);
 
   useEffect(() => {
     const isPaidFromAuth = Boolean(auth.isPremium);
@@ -1053,9 +1064,9 @@ export const AIChat: React.FC<AIChatProps> = ({
     setInputValue("");
     setLoading(true);
 
-    let userApiKey = getStoredGeminiApiKey() || "";
+    let userApiKey = getStoredGeminiApiKey(activeAccountHint) || "";
     if (isValidGeminiApiKeyValue(apiKeyInput) && apiKeyInput.trim() !== userApiKey) {
-      userApiKey = saveGeminiApiKey(apiKeyInput);
+      userApiKey = saveGeminiApiKey(apiKeyInput, { accountHint: activeAccountHint });
     }
 
     const controller = new AbortController();
@@ -1748,20 +1759,20 @@ ${installmentDetailsStr}`;
                       const val = e.target.value;
                       setApiKeyInput(val);
                       const trimmed = val.trim();
-                      if (/^AIza[0-9A-Za-z_-]{25,}$/.test(trimmed) && trimmed !== getStoredGeminiApiKey()) {
-                        saveGeminiApiKey(trimmed);
+                      if (/^AIza[0-9A-Za-z_-]{25,}$/.test(trimmed) && trimmed !== getStoredGeminiApiKey(activeAccountHint)) {
+                        saveGeminiApiKey(trimmed, { accountHint: activeAccountHint });
                         setIsApiKeySaved(true);
-                        setHasAnyApiKey(hasAnyGeminiApiKey());
+                        setHasAnyApiKey(hasAnyGeminiApiKey(activeAccountHint));
                       } else {
                         setIsApiKeySaved(false);
                       }
                     }}
                     onBlur={() => {
                       const trimmed = apiKeyInput.trim();
-                      if (isValidGeminiApiKeyValue(trimmed) && trimmed !== getStoredGeminiApiKey()) {
-                        saveGeminiApiKey(trimmed);
+                      if (isValidGeminiApiKeyValue(trimmed) && trimmed !== getStoredGeminiApiKey(activeAccountHint)) {
+                        saveGeminiApiKey(trimmed, { accountHint: activeAccountHint });
                         setIsApiKeySaved(true);
-                        setHasAnyApiKey(hasAnyGeminiApiKey());
+                        setHasAnyApiKey(hasAnyGeminiApiKey(activeAccountHint));
                       }
                     }}
                     placeholder="AIzaSy... API anahtarınızı yapıştırın"
@@ -1780,12 +1791,12 @@ ${installmentDetailsStr}`;
                   type="button"
                   onClick={() => {
                     if (!isValidGeminiApiKeyValue(apiKeyInput)) {
-                      setIsApiKeySaved(Boolean(getStoredGeminiApiKey()));
+                      setIsApiKeySaved(Boolean(getStoredGeminiApiKey(activeAccountHint)));
                       return;
                     }
-                    const saved = saveGeminiApiKey(apiKeyInput);
+                    const saved = saveGeminiApiKey(apiKeyInput, { accountHint: activeAccountHint });
                     setIsApiKeySaved(Boolean(saved));
-                    setHasAnyApiKey(hasAnyGeminiApiKey());
+                    setHasAnyApiKey(hasAnyGeminiApiKey(activeAccountHint));
                   }}
                   className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 font-bold text-xs text-white rounded-xl shadow-xs transition cursor-pointer shrink-0"
                 >
@@ -1795,10 +1806,10 @@ ${installmentDetailsStr}`;
                   <button
                     type="button"
                     onClick={() => {
-                      clearGeminiApiKey();
+                      clearGeminiApiKey({ accountHint: activeAccountHint });
                       setApiKeyInput("");
                       setIsApiKeySaved(false);
-                      setHasAnyApiKey(hasAnyGeminiApiKey());
+                      setHasAnyApiKey(hasAnyGeminiApiKey(activeAccountHint));
                     }}
                     className="px-3 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 font-bold text-xs text-slate-700 dark:text-slate-200 rounded-xl transition cursor-pointer shrink-0"
                   >
