@@ -310,7 +310,9 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
         const isSuperTestEmail = cleanUserEmail === "info.borcodemetakip@gmail.com";
         let isUserPremium = isSuperTestEmail;
         let determinedCreatedAt: string | null = null;
-        let isGuestUser = false;
+        let userHasUsedTrial = false;
+        let storedTrialStart: string | null = null;
+        let storedTrialEnd: string | null = null;
 
         if (!isSuperTestEmail) {
           try {
@@ -327,8 +329,16 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
               if (uData?.createdAt) {
                 determinedCreatedAt = uData.createdAt;
               }
-              if (uData?.isGuest === true || uData?.hasUsedTrial === true) {
-                isGuestUser = true;
+              if (uData?.hasUsedTrial === true) {
+                userHasUsedTrial = true;
+              }
+              if (uData?.trialStartDate) {
+                storedTrialStart = uData.trialStartDate;
+                userHasUsedTrial = true;
+              }
+              if (uData?.trialEndDate) {
+                storedTrialEnd = uData.trialEndDate;
+                userHasUsedTrial = true;
               }
               // Kesin kural: isGuest !== true VE (isPremium === true veya activeSubscription === true) olmalı
               if (uData?.isGuest !== true && (uData?.isPremium === true || uData?.activeSubscription === true)) {
@@ -354,6 +364,15 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                 isUserPremium = false;
               }
             }
+
+            if (!isUserPremium && !userHasUsedTrial) {
+              const trialCheck = await checkUserTrialUsedInFirestore(cleanUserEmail).catch(() => ({ hasUsedTrial: false, trialStartDate: undefined }));
+              if (trialCheck.hasUsedTrial && trialCheck.trialStartDate) {
+                userHasUsedTrial = true;
+                storedTrialStart = trialCheck.trialStartDate;
+                storedTrialEnd = new Date(new Date(trialCheck.trialStartDate).getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+              }
+            }
           } catch (err) {
             console.warn("[Login] Gerçek zamanlı lisans sorgulama uyarısı:", err);
             isUserPremium = false;
@@ -371,9 +390,19 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
         }
 
         // MİSAFİR / ÜCRETSİZ KULLANICI PREMIUM GİRİŞİ YAPARSA:
-        // Aktif bir aboneliği olmayan kullanıcı "Premium Giriş" yapmaya çalıştığında asla ana sayfaya
-        // veya premium moda geçişine izin verme! Kullanıcıyı doğrudan Satın Alma (Paywall / Subscription) ekranına yönlendir!
+        // Aktif bir aboneliği olmayan kullanıcı "Premium Giriş" yapmaya çalıştığında Satın Alma ekranına yönlendir;
+        // ancak kayıtlı kullanıcının mevcut 7 günlük denemesini veya oturumunu bozma.
         if (!isUserPremium) {
+          if (!storedTrialEnd && userHasUsedTrial && storedTrialStart) {
+            storedTrialEnd = new Date(new Date(storedTrialStart).getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+          }
+          const endMs = storedTrialEnd ? new Date(storedTrialEnd).getTime() : 0;
+          const isTrialActiveNow = userHasUsedTrial && !isNaN(endMs) && endMs > 0 && Date.now() < endMs;
+          const isTrialExpiredNow = userHasUsedTrial && !isNaN(endMs) && endMs > 0 && Date.now() >= endMs;
+          const daysLeft = isTrialActiveNow
+            ? Math.max(1, Math.min(7, Math.ceil((endMs - Date.now()) / (1000 * 60 * 60 * 24))))
+            : 0;
+
           setSyncLogs(prev => [
             ...prev,
             `Giriş Doğrulandı: ${cleanUserEmail}`,
@@ -381,12 +410,26 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
             "🚀 Satın Alma ve Abonelik Planlarına Yönlendiriliyorsunuz..."
           ]);
 
-          // Güvenli yerel durum: is_premium KESİNLİKLE false, is_guest true
           localStorage.setItem("currentUser", cleanUserEmail);
           localStorage.setItem("is_premium", "false");
-          localStorage.setItem("is_guest", "true");
-          localStorage.removeItem("premium_source");
-          localStorage.removeItem("trial_end_date");
+          localStorage.setItem("is_guest", "false");
+          localStorage.setItem("has_used_trial", userHasUsedTrial ? "true" : "false");
+          localStorage.setItem("is_trial_active", isTrialActiveNow ? "true" : "false");
+          if (storedTrialStart && userHasUsedTrial) {
+            localStorage.setItem("trial_start_date", storedTrialStart);
+          } else {
+            localStorage.removeItem("trial_start_date");
+          }
+          if (storedTrialEnd && userHasUsedTrial) {
+            localStorage.setItem("trial_end_date", storedTrialEnd);
+          } else {
+            localStorage.removeItem("trial_end_date");
+          }
+          if (isTrialActiveNow) {
+            localStorage.setItem("premium_source", "trial");
+          } else {
+            localStorage.removeItem("premium_source");
+          }
           if (deviceUuid) {
             localStorage.setItem("active_device_id", deviceUuid);
           }
@@ -397,12 +440,19 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
           setIsLoading(false);
           handleClose();
 
-          // Ana sayfaya geçişi engelle, kullanıcıyı doğrudan Satın Alma Sayfasına yönlendir
           onLoginSuccess(cleanUserEmail, {
             isPremium: false,
-            isGuest: true,
+            isGuest: false,
             isPendingPayment: true,
-            trialMessage: "⚠️ Bu hesap için aktif bir Premium abonelik bulunmamaktadır. Devam etmek için lütfen bir paket seçin.",
+            isTrialActive: isTrialActiveNow,
+            isTrialExpired: isTrialExpiredNow,
+            hasUsedTrial: userHasUsedTrial,
+            trialStartDate: storedTrialStart || undefined,
+            trialEndDate: storedTrialEnd || undefined,
+            daysRemaining: daysLeft,
+            trialMessage: isTrialActiveNow
+              ? `🎁 7 Günlük Ücretsiz Denemeniz Aktif (${daysLeft} gün kaldı). Dilerseniz avantajlı paket seçebilirsiniz.`
+              : "⚠️ Bu hesap için aktif bir Premium abonelik bulunmamaktadır. Devam etmek için lütfen bir paket seçin.",
             createdAt: determinedCreatedAt || undefined
           });
 

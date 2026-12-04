@@ -62,6 +62,11 @@ export interface AuthUserState {
 
 const AuthContext = createContext<AuthUserState | undefined>(undefined);
 
+const isRegisteredEmailAddress = (email?: string | null): boolean => {
+  const clean = (email || "").trim().toLowerCase();
+  return Boolean(clean && clean.includes("@") && clean !== "misafir@butcempro.app");
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [currentUser, setCurrentUser] = useState<string | null>(() => {
@@ -69,26 +74,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const [isGuest, setIsGuest] = useState<boolean>(() => {
+    const storedEmail = localStorage.getItem("currentUser");
+    const isRealEmail =
+      isRegisteredEmailAddress(storedEmail) &&
+      localStorage.getItem("userLoggedIn") === "true" &&
+      !auth.currentUser?.isAnonymous;
+    if (isRealEmail) {
+      if (localStorage.getItem("is_guest") === "true") {
+        try {
+          localStorage.setItem("is_guest", "false");
+        } catch {}
+      }
+      return false;
+    }
     return localStorage.getItem("is_guest") === "true";
   });
 
   const [isPremium, setIsPremium] = useState<boolean>(() => {
-    const isSuper = (localStorage.getItem("currentUser") || "").toLowerCase().trim() === "info.borcodemetakip@gmail.com";
+    const storedEmail = localStorage.getItem("currentUser");
+    const isSuper = (storedEmail || "").toLowerCase().trim() === "info.borcodemetakip@gmail.com";
     if (isSuper) return true;
     const isPrem = localStorage.getItem("is_premium") === "true";
     const pSource = localStorage.getItem("premium_source");
-    const isG = localStorage.getItem("is_guest") === "true";
+    const isRealEmail = isRegisteredEmailAddress(storedEmail) && localStorage.getItem("userLoggedIn") === "true";
+    const isG = !isRealEmail && localStorage.getItem("is_guest") === "true";
     return isPrem && pSource !== "trial" && !isG;
   });
 
   const [trialStartDate, setTrialStartDate] = useState<string | null>(() => {
-    if (localStorage.getItem("is_guest") === "true") return null;
+    const isRealEmail = isRegisteredEmailAddress(localStorage.getItem("currentUser")) && localStorage.getItem("userLoggedIn") === "true";
+    if (!isRealEmail && localStorage.getItem("is_guest") === "true") return null;
     if (localStorage.getItem("has_used_trial") !== "true" && localStorage.getItem("premium_source") !== "trial") return null;
     return localStorage.getItem("trial_start_date") || null;
   });
 
   const [trialEndDate, setTrialEndDate] = useState<string | null>(() => {
-    if (localStorage.getItem("is_guest") === "true") return null;
+    const isRealEmail = isRegisteredEmailAddress(localStorage.getItem("currentUser")) && localStorage.getItem("userLoggedIn") === "true";
+    if (!isRealEmail && localStorage.getItem("is_guest") === "true") return null;
     if (localStorage.getItem("has_used_trial") !== "true" && localStorage.getItem("premium_source") !== "trial") return null;
     const storedEnd = localStorage.getItem("trial_end_date");
     if (storedEnd) return storedEnd;
@@ -467,8 +489,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsPremium(status);
     syncToStorageAndDispatch({
       isPremiumVal: status,
-      isGuestVal: false,
-      isTrialActiveVal: false
+      isGuestVal: status ? false : undefined,
+      isTrialActiveVal: status ? false : undefined
     });
   }, [syncToStorageAndDispatch]);
 
@@ -489,21 +511,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [isPremium, isTrialActive, shouldShowAds]);
 
   const refreshAuthState = useCallback(() => {
-    const isSuper = (localStorage.getItem("currentUser") || "").toLowerCase().trim() === "info.borcodemetakip@gmail.com";
+    const storedEmail = localStorage.getItem("currentUser");
+    const isSuper = (storedEmail || "").toLowerCase().trim() === "info.borcodemetakip@gmail.com";
     if (isSuper) {
       setIsPremium(true);
       setIsGuest(false);
       return;
     }
+    const isRealEmail =
+      isRegisteredEmailAddress(storedEmail) &&
+      localStorage.getItem("userLoggedIn") === "true" &&
+      !auth.currentUser?.isAnonymous;
+    if (isRealEmail && localStorage.getItem("is_guest") === "true") {
+      try {
+        localStorage.setItem("is_guest", "false");
+      } catch {}
+    }
     const prem = localStorage.getItem("is_premium") === "true";
     const pSource = localStorage.getItem("premium_source");
-    const guest = localStorage.getItem("is_guest") === "true";
+    const guest = isRealEmail ? false : localStorage.getItem("is_guest") === "true";
     setIsPremium(prem && pSource !== "trial" && !guest);
     setIsGuest(guest);
     setTrialEndDate(localStorage.getItem("trial_end_date"));
     setTrialStartDate(localStorage.getItem("trial_start_date") || localStorage.getItem("user_created_at"));
     setHasUsedTrial(localStorage.getItem("has_used_trial") === "true");
-    setCurrentUser(localStorage.getItem("currentUser"));
+    setCurrentUser(storedEmail);
   }, []);
 
   // Listen to window custom events and storage changes
@@ -524,9 +556,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       setUser(fbUser);
-      if (fbUser && fbUser.email) {
+      if (fbUser && fbUser.email && !fbUser.isAnonymous) {
         const cleanEmail = fbUser.email.trim().toLowerCase();
         setCurrentUser(cleanEmail);
+        setIsGuest(false);
+        try {
+          localStorage.setItem("is_guest", "false");
+        } catch {}
 
         if (cleanEmail === "info.borcodemetakip@gmail.com") {
           setIsPremium(true);
@@ -546,14 +582,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }
 
             // Check trial
-            if (data?.trialEndDate) {
-              setTrialEndDate(data.trialEndDate);
-              if (data?.trialStartDate) setTrialStartDate(data.trialStartDate);
-              const endMs = new Date(data.trialEndDate).getTime();
-              const active = Date.now() < endMs;
-              localStorage.setItem("is_trial_active", active ? "true" : "false");
-              if (active) {
-                localStorage.setItem("trial_end_date", data.trialEndDate);
+            const resolvedStart = data?.trialStartDate || null;
+            let resolvedEnd = data?.trialEndDate || null;
+            if (!resolvedEnd && resolvedStart && data?.hasUsedTrial === true) {
+              const sMs = new Date(resolvedStart).getTime();
+              if (!isNaN(sMs)) {
+                resolvedEnd = new Date(sMs + TRIAL_DURATION_MS).toISOString();
+              }
+            }
+            if (data?.hasUsedTrial === true || resolvedEnd) {
+              setHasUsedTrial(true);
+              if (resolvedStart) {
+                setTrialStartDate(resolvedStart);
+                localStorage.setItem("trial_start_date", resolvedStart);
+              }
+              if (resolvedEnd) {
+                setTrialEndDate(resolvedEnd);
+                const endMs = new Date(resolvedEnd).getTime();
+                const active = !isNaN(endMs) && Date.now() < endMs;
+                localStorage.setItem("has_used_trial", "true");
+                localStorage.setItem("is_trial_active", active ? "true" : "false");
+                localStorage.setItem("trial_end_date", resolvedEnd);
+                if (active) {
+                  localStorage.setItem("premium_source", "trial");
+                } else {
+                  localStorage.removeItem("premium_source");
+                }
+                window.dispatchEvent(new CustomEvent("trial_status_changed"));
               }
             }
           }
@@ -597,8 +652,15 @@ export const useAuth = (): AuthUserState => {
   const context = useContext(AuthContext);
   if (!context) {
   // Fail-safe default object reading directly from localStorage if called outside AuthProvider
-    const isSuper = (localStorage.getItem("currentUser") || "").toLowerCase().trim() === "info.borcodemetakip@gmail.com";
-    const isGuestFlag = localStorage.getItem("is_guest") === "true";
+    const storedEmail = localStorage.getItem("currentUser");
+    const isSuper = (storedEmail || "").toLowerCase().trim() === "info.borcodemetakip@gmail.com";
+    const isRealEmail = Boolean(
+      storedEmail &&
+      storedEmail.includes("@") &&
+      storedEmail.trim().toLowerCase() !== "misafir@butcempro.app" &&
+      localStorage.getItem("userLoggedIn") === "true"
+    );
+    const isGuestFlag = !isRealEmail && localStorage.getItem("is_guest") === "true";
     const isPrem = isSuper || (!isGuestFlag && localStorage.getItem("is_premium") === "true" && localStorage.getItem("premium_source") !== "trial");
     const hasUsed = localStorage.getItem("has_used_trial") === "true";
     const trialEnd = (hasUsed || localStorage.getItem("premium_source") === "trial") ? localStorage.getItem("trial_end_date") : null;

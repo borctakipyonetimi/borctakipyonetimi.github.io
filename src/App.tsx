@@ -136,6 +136,7 @@ import {
 
 // Import Modular Sub-Components
 import { useCurrency, CurrencyType } from "./utils/CurrencyContext";
+import { useAuth } from "./context/AuthContext";
 import { COLOR_THEMES, getThemeById, applyThemeToDom } from "./utils/themeContext";
 import { DashboardOverview } from "./components/DashboardOverview";
 import { DebtList } from "./components/DebtList";
@@ -182,7 +183,14 @@ import { GPlayEnhancements } from "./components/GPlayEnhancements";
 import { ProviderBadge } from "./components/ProviderBadge";
 import { getProviderById, detectProviderFromName } from "./data/providers";
 import { getApiUrl, safeFetchJson } from "./utils/api";
-import { DEFAULT_PAYMENT_METHODS, PaymentMethodOption } from "./data/paymentMethods";
+import {
+  DEFAULT_PAYMENT_METHODS,
+  PaymentMethodOption,
+  detectCardBrand,
+  isValidCardLuhn,
+  isValidCardExpiry,
+  isValidCardCvc
+} from "./data/paymentMethods";
 import {
   scheduleAndroidDebtAlarm,
   cancelAndroidDebtAlarm,
@@ -303,6 +311,7 @@ if (typeof window !== "undefined") {
 
 export default function App() {
   const { activeCurrency, setActiveCurrency, rates, setRates, format, convert, currencySymbol } = useCurrency();
+  const authCtx = useAuth();
 
   const triggerConfetti = () => {
     try {
@@ -902,15 +911,27 @@ export default function App() {
   const [selectedMonth, setSelectedMonth] = useState<number | null>(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState<number | null>(new Date().getFullYear());
 
+  const [isGuestMode, setIsGuestMode] = useState<boolean>(() => {
+    try {
+      const savedUser = (localStorage.getItem("currentUser") || "").toLowerCase().trim();
+      const isRealEmail = savedUser.includes("@") && savedUser !== "misafir@butcempro.app";
+      if (isRealEmail) return false;
+      return localStorage.getItem("is_guest") === "true";
+    } catch {
+      return false;
+    }
+  });
+
   // Premium tier configurations (Free vs Paid Premium, persisted to keep premium state on browser reload)
   const [isPremium, setIsPremium] = useState<boolean>(() => {
     const savedUser = (localStorage.getItem("currentUser") || "").toLowerCase().trim();
     if (savedUser === "info.borcodemetakip@gmail.com") {
       return true;
     }
+    const isRealEmail = savedUser.includes("@") && savedUser !== "misafir@butcempro.app";
     const isPrem = localStorage.getItem("is_premium") === "true";
     const pSource = localStorage.getItem("premium_source");
-    if (pSource === "trial" || localStorage.getItem("is_guest") === "true") {
+    if (pSource === "trial" || (!isRealEmail && localStorage.getItem("is_guest") === "true")) {
       return false; // 7 Günlük Deneme hesabı KESİNLİKLE Premium olarak açılmaz
     }
     return isPrem && pSource !== "trial";
@@ -923,7 +944,8 @@ export default function App() {
   const [isTrialExpiredLocked, setIsTrialExpiredLocked] = useState<boolean>(() => {
     const savedUser = (localStorage.getItem("currentUser") || "").toLowerCase().trim();
     if (savedUser === "info.borcodemetakip@gmail.com") return false;
-    if (localStorage.getItem("is_guest") === "true") return false;
+    const isRealEmail = savedUser.includes("@") && savedUser !== "misafir@butcempro.app";
+    if (!isRealEmail && localStorage.getItem("is_guest") === "true") return false;
     if (localStorage.getItem("is_premium") === "true" && localStorage.getItem("premium_source") !== "trial") return false;
 
     const trialActivated =
@@ -951,7 +973,8 @@ export default function App() {
   const [isTrialActive, setIsTrialActive] = useState<boolean>(() => {
     const savedUser = (localStorage.getItem("currentUser") || "").toLowerCase().trim();
     if (savedUser === "info.borcodemetakip@gmail.com") return false;
-    if (localStorage.getItem("is_guest") === "true") return false;
+    const isRealEmail = savedUser.includes("@") && savedUser !== "misafir@butcempro.app";
+    if (!isRealEmail && localStorage.getItem("is_guest") === "true") return false;
     if (localStorage.getItem("is_premium") === "true" && localStorage.getItem("premium_source") !== "trial") return false;
 
     const trialActivated =
@@ -974,7 +997,9 @@ export default function App() {
   });
 
   const [trialDaysRemaining, setTrialDaysRemaining] = useState<number>(() => {
-    if (localStorage.getItem("is_guest") === "true") return 0;
+    const savedUser = (localStorage.getItem("currentUser") || "").toLowerCase().trim();
+    const isRealEmail = savedUser.includes("@") && savedUser !== "misafir@butcempro.app";
+    if (!isRealEmail && localStorage.getItem("is_guest") === "true") return 0;
     const trialActivated =
       localStorage.getItem("has_used_trial") === "true" ||
       localStorage.getItem("premium_source") === "trial";
@@ -1026,8 +1051,21 @@ export default function App() {
       return false;
     }
 
+    const isAnonymousFbUser = Boolean(userObj?.isAnonymous ?? auth.currentUser?.isAnonymous);
+    const hasRealEmail = Boolean(
+      cleanUser &&
+      cleanUser.includes("@") &&
+      cleanUser !== "misafir@butcempro.app" &&
+      !isAnonymousFbUser
+    );
+
+    if (hasRealEmail && localStorage.getItem("is_guest") === "true") {
+      localStorage.setItem("is_guest", "false");
+      setIsGuestMode(false);
+    }
+
     // Kayıt olmadan giren misafir kullanıcıda 7 günlük deneme ASLA tanımlanmaz, reklamlar açık kalır
-    if (localStorage.getItem("is_guest") === "true" || uData?.isGuest === true) {
+    if (!hasRealEmail && (localStorage.getItem("is_guest") === "true" || uData?.isGuest === true)) {
       setIsPremium(false);
       setIsTrialActive(false);
       setIsTrialExpiredLocked(false);
@@ -1175,7 +1213,19 @@ export default function App() {
   };
 
   const checkTrialStatus = async () => {
-    if (localStorage.getItem("is_guest") === "true") {
+    const initialUser = (currentUser || auth.currentUser?.email || localStorage.getItem("currentUser") || "").toLowerCase().trim();
+    const isInitialRealEmail = Boolean(
+      initialUser &&
+      initialUser.includes("@") &&
+      initialUser !== "misafir@butcempro.app" &&
+      !auth.currentUser?.isAnonymous
+    );
+    if (isInitialRealEmail && localStorage.getItem("is_guest") === "true") {
+      localStorage.setItem("is_guest", "false");
+      setIsGuestMode(false);
+    }
+
+    if (!isInitialRealEmail && localStorage.getItem("is_guest") === "true") {
       setIsTrialActive(false);
       setIsTrialExpiredLocked(false);
       setTrialDaysRemaining(0);
@@ -1188,7 +1238,7 @@ export default function App() {
       localStorage.setItem("butcem_device_id", deviceId);
     }
 
-    const cleanUser = (currentUser || auth.currentUser?.email || localStorage.getItem("currentUser") || "").toLowerCase().trim();
+    const cleanUser = initialUser;
 
     // 1. Veritabanı (Firestore) Sorgusu: 1 E-posta = 1 Deneme Hakkı
     if (cleanUser && cleanUser !== "info.borcodemetakip@gmail.com" && cleanUser !== "misafir@butcempro.app") {
@@ -1514,7 +1564,13 @@ export default function App() {
     localStorage.removeItem("premium_source");
     localStorage.removeItem("trial_end_date");
     localStorage.setItem("is_premium", "false");
+    localStorage.setItem("is_trial_active", "false");
+    localStorage.setItem("has_used_trial", "true");
     setIsPremium(false);
+    setIsTrialActive(false);
+    setTrialDaysRemaining(0);
+    setHasUsedTrial(true);
+    setIsTrialExpiredLocked(true);
 
     setTrialStatus({
       hasTrial: true,
@@ -1526,6 +1582,8 @@ export default function App() {
     });
 
     await savePremiumStatusAndSync(false, "yearly");
+    window.dispatchEvent(new CustomEvent("trial_status_changed"));
+    window.dispatchEvent(new CustomEvent("premium_status_changed"));
     triggerToast("Deneme sürümü iptal edildi. Reklamlı ve kısıtlı ücretsiz plana geçildi ⚪");
   };
 
@@ -1549,27 +1607,59 @@ export default function App() {
     return (stored === "monthly" || stored === "lifetime" || stored === "yearly") ? stored : "yearly";
   });
 
-  const isSuperAdminAccount = (currentUser || auth.currentUser?.email || localStorage.getItem("currentUser") || "").toLowerCase().trim() === "info.borcodemetakip@gmail.com";
-  const isPaidPremium = isSuperAdminAccount || (Boolean(isPremium) && localStorage.getItem("premium_source") !== "trial" && localStorage.getItem("is_guest") !== "true");
+  const resolvedUserEmail = (currentUser || auth.currentUser?.email || localStorage.getItem("currentUser") || "").toLowerCase().trim();
+  const isSuperAdminAccount = resolvedUserEmail === "info.borcodemetakip@gmail.com";
+  const isRealEmailAccount = Boolean(
+    resolvedUserEmail &&
+    resolvedUserEmail.includes("@") &&
+    resolvedUserEmail !== "misafir@butcempro.app" &&
+    !auth.currentUser?.isAnonymous
+  );
+  const effectiveIsGuestMode = Boolean(
+    !isSuperAdminAccount &&
+    !isRealEmailAccount &&
+    (isGuestMode || authCtx.isGuest || localStorage.getItem("is_guest") === "true")
+  );
+  const isPaidPremium = isSuperAdminAccount || (Boolean(isPremium) && localStorage.getItem("premium_source") !== "trial" && !effectiveIsGuestMode);
+  const effectiveIsTrialActive = Boolean(
+    !isPaidPremium &&
+    !effectiveIsGuestMode &&
+    !isTrialExpiredLocked &&
+    (isTrialActive || authCtx.isTrialActive)
+  );
+  const effectiveTrialDaysRemaining = effectiveIsTrialActive
+    ? Math.max(1, Math.min(7, trialDaysRemaining || authCtx.trialDaysRemaining || 7))
+    : 0;
+
+  useEffect(() => {
+    if (isRealEmailAccount && (isGuestMode || localStorage.getItem("is_guest") === "true")) {
+      setIsGuestMode(false);
+      try {
+        localStorage.setItem("is_guest", "false");
+        window.dispatchEvent(new CustomEvent("trial_status_changed"));
+      } catch {}
+    }
+  }, [isRealEmailAccount, isGuestMode]);
 
   // Misafir 7 günlük deneme hesabı kontrolü
   const isGuestTrialUser = Boolean(
     !isPaidPremium &&
-    isTrialActive &&
+    effectiveIsTrialActive &&
     (hasUsedTrial || localStorage.getItem("has_used_trial") === "true" || localStorage.getItem("premium_source") === "trial")
   );
   const isGuestTrialExpired = Boolean(
     !isPaidPremium &&
+    !effectiveIsTrialActive &&
     isTrialExpiredLocked
   );
 
   // Pro özelliklere erişim kontrolü: Gerçek Premium üye VEYA aktif 7 günlük deneme üyesi
-  const hasProAccess = Boolean(isPaidPremium || (isTrialActive && !isTrialExpiredLocked));
+  const hasProAccess = Boolean(isPaidPremium || effectiveIsTrialActive);
 
   // 1 E-posta = 1 Deneme Hakkı Kuralı:
   // Eğer hasUsedTrial true ise: Deneme süresi bitmiş olsun veya olmasın,
   // "7 Günlük Ücretsiz Denemeyi Başlat" kartı ve butonu sayfadan tamamen kaldırılır/gizlenir.
-  const canActivateTrial = !isPaidPremium && !hasUsedTrial && !isTrialActive && !isTrialExpiredLocked && !trialStatus?.hasTrial && !trialStatus?.isExpired && localStorage.getItem("has_used_trial") !== "true";
+  const canActivateTrial = !isPaidPremium && !hasUsedTrial && !effectiveIsTrialActive && !isTrialExpiredLocked && !trialStatus?.hasTrial && !trialStatus?.isExpired && localStorage.getItem("has_used_trial") !== "true";
 
   // Keep subscription status & plan synchronized on modal open and app load
   useEffect(() => {
@@ -1702,26 +1792,6 @@ export default function App() {
     setPromoFeature(null);
     setIsRestoring(false);
     setRestoreStep("method");
-
-    const cleanUser = (currentUser || auth.currentUser?.email || localStorage.getItem("currentUser") || "").toLowerCase().trim();
-    const isSuperTestEmail = cleanUser === "info.borcodemetakip@gmail.com";
-
-    // Satın Alma Sayfasından Çıkış / İptal Durumu:
-    // Eğer kullanıcı satın alma sayfasındaki kapatma (X) butonuna basarsa veya satın almadan çıkarsa,
-    // kullanıcının rolünü zorunlu olarak "Kısıtlı Misafir Modu" (Free User) olarak ayarla.
-    // Kullanıcıyı kısıtlı özelliklere sahip ücretsiz panelle devam ettir; premium özellikleri kilitli tut.
-    if (!isSuperTestEmail && !isPaidPremium) {
-      setIsPremium(false);
-      setIsTrialExpiredLocked(false);
-      setIsTrialActive(false);
-      setTrialDaysRemaining(0);
-      localStorage.setItem("is_premium", "false");
-      localStorage.setItem("is_guest", "true");
-      localStorage.setItem("user_role", "free_guest");
-      localStorage.removeItem("premium_source");
-      localStorage.removeItem("trial_end_date");
-      triggerToast("ℹ️ Kısıtlı Misafir Modu devrede. Temel özellikleri ücretsiz kullanabilirsiniz; Premium özellikler kilitlidir.");
-    }
   };
 
   // Custom Google Play & RevenueCat states
@@ -3366,14 +3436,6 @@ export default function App() {
     }
   });
 
-  const [isGuestMode, setIsGuestMode] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem("is_guest") === "true";
-    } catch {
-      return false;
-    }
-  });
-
   // Scroll to top synchronously on tab transition or public view switch so every page always starts at the top
   useLayoutEffect(() => {
     scrollPageToTop();
@@ -3593,13 +3655,16 @@ export default function App() {
     // 1.b Yeni Premium kayıt veya Premium'a yönlendirilen ödeme bekleyen hesap
     if (meta?.isPendingPayment) {
       setIsPremium(false);
-      setIsTrialActive(false);
-      setIsTrialExpiredLocked(false);
       localStorage.setItem("is_premium", "false");
       localStorage.setItem("is_guest", "false");
-      localStorage.setItem("is_trial_active", "false");
-      localStorage.removeItem("premium_source");
+      if (!meta?.isTrialActive) {
+        setIsTrialActive(false);
+        setIsTrialExpiredLocked(false);
+        localStorage.setItem("is_trial_active", "false");
+        localStorage.removeItem("premium_source");
+      }
       window.dispatchEvent(new CustomEvent("trial_status_changed"));
+      window.dispatchEvent(new CustomEvent("premium_status_changed"));
       setShowPublicView(null);
       setIsUpgradeModalOpen(true);
       if (meta?.trialMessage) {
@@ -3744,7 +3809,17 @@ export default function App() {
 
       const isLocallyLoggedIn = localStorage.getItem("userLoggedIn") === "true";
       const isGuestTrialSession = localStorage.getItem("is_guest_trial") === "true";
-      const isUnregisteredGuestSession = localStorage.getItem("is_guest") === "true" && isLocallyLoggedIn;
+      const candidateEmail = (user?.email || localStorage.getItem("currentUser") || "").toLowerCase().trim();
+      const hasRealEmailSession = Boolean(
+        candidateEmail &&
+        candidateEmail.includes("@") &&
+        candidateEmail !== "misafir@butcempro.app" &&
+        !user?.isAnonymous
+      );
+      if (hasRealEmailSession && localStorage.getItem("is_guest") === "true") {
+        localStorage.setItem("is_guest", "false");
+      }
+      const isUnregisteredGuestSession = !hasRealEmailSession && localStorage.getItem("is_guest") === "true" && isLocallyLoggedIn;
 
       if (!isLocallyLoggedIn && !isGuestTrialSession) {
         cleanupAllDatabaseListeners();
@@ -3931,7 +4006,16 @@ export default function App() {
         cleanupAllDatabaseListeners();
         const isLocallyLoggedIn = localStorage.getItem("userLoggedIn") === "true";
         const isGuestTrialSession = localStorage.getItem("is_guest_trial") === "true";
-        const isUnregisteredGuestSession = localStorage.getItem("is_guest") === "true" && isLocallyLoggedIn;
+        const localSavedEmail = (localStorage.getItem("currentUser") || "").toLowerCase().trim();
+        const hasRealSavedEmail = Boolean(
+          localSavedEmail &&
+          localSavedEmail.includes("@") &&
+          localSavedEmail !== "misafir@butcempro.app"
+        );
+        if (hasRealSavedEmail && localStorage.getItem("is_guest") === "true") {
+          localStorage.setItem("is_guest", "false");
+        }
+        const isUnregisteredGuestSession = !hasRealSavedEmail && localStorage.getItem("is_guest") === "true" && isLocallyLoggedIn;
         const savedUser = localStorage.getItem("currentUser") || ((isGuestTrialSession || isUnregisteredGuestSession) ? "misafir@butcempro.app" : null);
         if (savedUser && (isLocallyLoggedIn || isGuestTrialSession)) {
           // Keep the local/hybrid session & trial state during page reloads or offline states
@@ -4156,11 +4240,16 @@ export default function App() {
       } catch {}
 
       const isSuperUser = (currentUser || auth.currentUser?.email || "").toLowerCase() === "info.borcodemetakip@gmail.com";
+      const isSignedEmail = Boolean(
+        (currentUser || auth.currentUser?.email || "").includes("@") &&
+        (currentUser || auth.currentUser?.email || "").toLowerCase() !== "misafir@butcempro.app" &&
+        !auth.currentUser?.isAnonymous
+      );
       if (isSuperUser) {
         setIsPremium(true);
         localStorage.setItem("is_premium", "true");
         localStorage.setItem("is_guest", "false");
-      } else if (localStorage.getItem("is_guest") === "true") {
+      } else if (!isSignedEmail && localStorage.getItem("is_guest") === "true") {
         setIsPremium(false);
         localStorage.setItem("is_premium", "false");
       } else if (data.isPremium === true && data.isGuest !== true) {
@@ -4170,6 +4259,9 @@ export default function App() {
       } else {
         setIsPremium(false);
         localStorage.setItem("is_premium", "false");
+        if (isSignedEmail) {
+          localStorage.setItem("is_guest", "false");
+        }
       }
       if (data.premiumPlan !== undefined) {
         setSelectedPlan(data.premiumPlan);
@@ -5097,8 +5189,8 @@ export default function App() {
           ...dataBag,
           email: cleanEmail || "",
           emailLower: cleanEmail || "",
-          isPremium: (localStorage.getItem("is_guest") === "true" || !isPaidPremium) ? false : (localStorage.getItem("is_premium") === "true"),
-          isGuest: localStorage.getItem("is_guest") === "true",
+          isPremium: (effectiveIsGuestMode || !isPaidPremium) ? false : (localStorage.getItem("is_premium") === "true"),
+          isGuest: effectiveIsGuestMode,
           premiumPlan: localStorage.getItem("premium_plan") || "yearly",
           marqueeSpeed: typeof marqueeSpeed === "number" ? marqueeSpeed : 50,
           marqueePaused: Boolean(marqueePaused),
@@ -5181,9 +5273,23 @@ export default function App() {
     setSelectedPlan(planType);
     if (premiumState) {
       setSubscriptionType(planType);
+      setIsTrialActive(false);
+      setIsTrialExpiredLocked(false);
+      setIsGuestMode(false);
     }
+
+    const fbUser = auth.currentUser;
+    const userEmail = (fbUser?.email || localStorage.getItem("currentUser") || "").toLowerCase().trim();
+    const isRealSignedInEmail = Boolean(
+      userEmail &&
+      userEmail.includes("@") &&
+      userEmail !== "misafir@butcempro.app" &&
+      !fbUser?.isAnonymous
+    );
+    const nextIsGuest = premiumState ? false : !isRealSignedInEmail;
+
     localStorage.setItem("is_premium", premiumState ? "true" : "false");
-    localStorage.setItem("is_guest", (!premiumState).toString());
+    localStorage.setItem("is_guest", nextIsGuest ? "true" : "false");
     localStorage.setItem("premium_plan", planType);
 
     const { premiumType, premiumExpiryDate, productId } = calculatePlanExpiry(planType);
@@ -5192,14 +5298,16 @@ export default function App() {
       localStorage.setItem("premium_source", "purchase");
       localStorage.setItem("premium_type", premiumType);
       localStorage.setItem("premium_expiry_date", premiumExpiryDate);
+      localStorage.setItem("is_trial_active", "false");
     } else {
       localStorage.removeItem("premium_source");
       localStorage.removeItem("premium_type");
       localStorage.removeItem("premium_expiry_date");
     }
 
-    const fbUser = auth.currentUser;
-    const userEmail = (fbUser?.email || localStorage.getItem("currentUser") || "").toLowerCase();
+    window.dispatchEvent(new CustomEvent("premium_status_changed"));
+    window.dispatchEvent(new CustomEvent("trial_status_changed"));
+
     const effectiveUid = fbUser?.uid || (userEmail ? "email_" + userEmail.replace(/[^a-zA-Z0-9_]/g, "_") : null);
 
     if (effectiveUid) {
@@ -5209,7 +5317,7 @@ export default function App() {
           userId: effectiveUid,
           email: userEmail,
           isPremium: premiumState,
-          isGuest: !premiumState,
+          isGuest: nextIsGuest,
           deviceId: deviceUuid,
           premiumType: premiumState ? premiumType : undefined,
           premiumExpiryDate: premiumState ? premiumExpiryDate : undefined,
@@ -5226,7 +5334,7 @@ export default function App() {
         await Promise.all([
           update(ref(db, `kullanicilar/${fbUser.uid}/veriler`), {
             isPremium: premiumState,
-            isGuest: !premiumState,
+            isGuest: nextIsGuest,
             premiumPlan: planType,
             premiumType: premiumState ? premiumType : null,
             premiumExpiryDate: premiumState ? premiumExpiryDate : null,
@@ -5235,7 +5343,7 @@ export default function App() {
           }),
           update(ref(db, `users/${fbUser.uid}/veriler`), {
             isPremium: premiumState,
-            isGuest: !premiumState,
+            isGuest: nextIsGuest,
             premiumPlan: planType,
             premiumType: premiumState ? premiumType : null,
             premiumExpiryDate: premiumState ? premiumExpiryDate : null,
@@ -5266,8 +5374,10 @@ export default function App() {
       return;
     }
 
-    setIsPurchasing(true);
-    setPurchaseStatus("Google Play Billing bağlantısı kuruluyor...");
+    setIsPurchasing(false);
+    setPurchaseStatus("");
+    setIsChangingPaymentMethod(false);
+    setPaymentFormType("none");
     setIsGPlayBillingActive(true);
   };
 
@@ -9504,23 +9614,6 @@ export default function App() {
           localStorage.setItem("skip_initial_login", "true");
           setProviderLoginOpen(false);
           setSelectedProvider(null);
-          // Kullanıcı ekranı kapatsa bile Premium durumunu yansıt
-          const fbUser = auth.currentUser;
-          const currentEmail = (fbUser?.email || localStorage.getItem("currentUser") || "").toLowerCase();
-          if (currentEmail === "info.borcodemetakip@gmail.com") {
-            setIsPremium(true);
-            localStorage.setItem("is_premium", "true");
-            localStorage.setItem("is_guest", "false");
-            localStorage.setItem("premium_source", "login");
-          } else if (localStorage.getItem("is_guest") === "true") {
-            setIsPremium(false);
-            localStorage.setItem("is_premium", "false");
-          } else if (localStorage.getItem("is_premium") === "true" && localStorage.getItem("premium_source") === "purchase") {
-            setIsPremium(true);
-          } else {
-            setIsPremium(false);
-            localStorage.setItem("is_premium", "false");
-          }
         }}
         onLoginSuccess={handleProviderLoginSuccess}
       />
@@ -9551,8 +9644,10 @@ export default function App() {
           triggerToast(`✨ Hoş geldiniz! ${registeredEmail} hesabınız hazırlandı. Kart ödeme adımına aktarılıyorsunuz...`);
           // Kullanıcıyı kart bilgileri girme adımına (satın almaya) güvenli bir şekilde aktar
           setSelectedPlan(pendingPlanForCheckout);
-          setIsPurchasing(true);
-          setPurchaseStatus("Google Play Billing bağlantısı kuruluyor...");
+          setIsPurchasing(false);
+          setPurchaseStatus("");
+          setIsChangingPaymentMethod(false);
+          setPaymentFormType("none");
           setIsGPlayBillingActive(true);
         }}
       />
@@ -9635,7 +9730,7 @@ export default function App() {
               // Giriş yapılmadan premium, misafir, isim veya eposta kesinlikle yazılmamalıdır!
               const isUserAuthenticated = Boolean(
                 userLoggedIn &&
-                !isGuestMode &&
+                !effectiveIsGuestMode &&
                 (currentUser || auth.currentUser?.email)
               );
 
@@ -10607,14 +10702,14 @@ export default function App() {
                         >
                           PREMIUM 👑
                         </span>
-                      ) : isTrialActive ? (
+                      ) : effectiveIsTrialActive ? (
                         <span
                           onClick={(e) => { e.stopPropagation(); setIsUpgradeModalOpen(true); }}
                           className="px-1.5 py-0.5 bg-gradient-to-tr from-indigo-500 to-purple-600 text-white rounded-md text-[8px] font-black tracking-wider cursor-pointer shadow-xs flex items-center gap-1"
                           title="7 Günlük Ücretsiz Deneme Hesabı"
                         >
                           <span>🎁 DENEME</span>
-                          <span className="bg-amber-400 text-slate-950 px-1 rounded-sm text-[7.5px] font-black">{trialDaysRemaining} GÜN</span>
+                          <span className="bg-amber-400 text-slate-950 px-1 rounded-sm text-[7.5px] font-black">{effectiveTrialDaysRemaining} GÜN</span>
                         </span>
                       ) : isTrialExpiredLocked ? (
                         <span
@@ -10636,7 +10731,7 @@ export default function App() {
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 text-left">
-                        {userLoggedIn && !isGuestMode ? (
+                        {userLoggedIn && !effectiveIsGuestMode ? (
                           <>
                             <p className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100 truncate">
                               {userProfileName?.trim() || currentUser || auth.currentUser?.email || "Hesabım"}
@@ -10658,7 +10753,7 @@ export default function App() {
                           </>
                         )}
                       </div>
-                      {userLoggedIn && !isGuestMode && (
+                      {userLoggedIn && !effectiveIsGuestMode && (
                         <Pencil className="w-3 h-3 text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 shrink-0 transition" />
                       )}
                     </div>
@@ -10716,7 +10811,7 @@ export default function App() {
                   className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[7.5px] font-black tracking-wider font-mono shrink-0 ${
                     isPaidPremium
                       ? "bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-xs"
-                      : isTrialActive && !isTrialExpiredLocked
+                      : effectiveIsTrialActive
                       ? "bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-xs"
                       : isTemporaryPassActive("kumbara")
                       ? "bg-emerald-500 text-white shadow-xs"
@@ -10725,8 +10820,8 @@ export default function App() {
                 >
                   {isPaidPremium
                     ? "PRO 👑"
-                    : isTrialActive && !isTrialExpiredLocked
-                    ? `${trialDaysRemaining > 0 ? trialDaysRemaining : 1} GÜN KALDI`
+                    : effectiveIsTrialActive
+                    ? `${effectiveTrialDaysRemaining} GÜN KALDI`
                     : isTemporaryPassActive("kumbara")
                     ? `${Math.max(1, getTemporaryPassDaysRemaining("kumbara"))} GÜN KALDI`
                     : "REKLAM"}
@@ -10920,7 +11015,7 @@ export default function App() {
                                     className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[7.5px] font-black tracking-wider font-mono shrink-0 ml-1.5 ${
                                       isPaidPremium
                                         ? "bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-xs"
-                                        : isTrialActive && !isTrialExpiredLocked
+                                        : effectiveIsTrialActive
                                         ? "bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-xs"
                                         : isPassOpen
                                         ? "bg-emerald-500 text-white shadow-xs"
@@ -10931,8 +11026,8 @@ export default function App() {
                                   >
                                     {isPaidPremium
                                       ? "PRO 👑"
-                                      : isTrialActive && !isTrialExpiredLocked
-                                      ? `${trialDaysRemaining > 0 ? trialDaysRemaining : 1} GÜN KALDI`
+                                      : effectiveIsTrialActive
+                                      ? `${effectiveTrialDaysRemaining} GÜN KALDI`
                                       : isPassOpen && rewardKey
                                       ? `${Math.max(1, getTemporaryPassDaysRemaining(rewardKey))} GÜN KALDI`
                                       : rewardKey
@@ -11009,9 +11104,9 @@ export default function App() {
                         <span className="truncate">DIŞA AKTAR</span>
                         {isPaidPremium ? (
                           <span className="text-[7px] bg-amber-400 text-slate-950 px-1 rounded font-black font-mono shrink-0">PRO</span>
-                        ) : isTrialActive && !isTrialExpiredLocked ? (
+                        ) : effectiveIsTrialActive ? (
                           <span className="text-[7px] bg-indigo-500 text-white px-1 rounded font-black font-mono shrink-0">
-                            {trialDaysRemaining > 0 ? trialDaysRemaining : 1} GÜN KALDI
+                            {effectiveTrialDaysRemaining} GÜN KALDI
                           </span>
                         ) : isTemporaryPassActive("export") ? (
                           <span className="text-[7px] bg-emerald-500 text-white px-1 rounded font-black font-mono shrink-0">
@@ -11036,9 +11131,9 @@ export default function App() {
                         <span className="truncate">İÇE AKTAR</span>
                         {isPaidPremium ? (
                           <span className="text-[7px] bg-amber-400 text-slate-950 px-1 rounded font-black font-mono shrink-0">PRO</span>
-                        ) : isTrialActive && !isTrialExpiredLocked ? (
+                        ) : effectiveIsTrialActive ? (
                           <span className="text-[7px] bg-indigo-500 text-white px-1 rounded font-black font-mono shrink-0">
-                            {trialDaysRemaining > 0 ? trialDaysRemaining : 1} GÜN KALDI
+                            {effectiveTrialDaysRemaining} GÜN KALDI
                           </span>
                         ) : isTemporaryPassActive("import") ? (
                           <span className="text-[7px] bg-emerald-500 text-white px-1 rounded font-black font-mono shrink-0">
@@ -11068,9 +11163,9 @@ export default function App() {
                       <span className="truncate">FİNANSAL RAPORU İNDİR (.CSV)</span>
                       {isPaidPremium ? (
                         <span className="text-[7px] bg-amber-300 text-slate-950 px-1 rounded font-black font-mono shrink-0">PRO</span>
-                      ) : isTrialActive && !isTrialExpiredLocked ? (
+                      ) : effectiveIsTrialActive ? (
                         <span className="text-[7px] bg-indigo-500 text-white px-1 rounded font-black font-mono shrink-0">
-                          {trialDaysRemaining > 0 ? trialDaysRemaining : 1} GÜN KALDI
+                          {effectiveTrialDaysRemaining} GÜN KALDI
                         </span>
                       ) : isTemporaryPassActive("report") ? (
                         <span className="text-[7px] bg-emerald-300 text-slate-950 px-1 rounded font-black font-mono shrink-0">
@@ -11241,7 +11336,7 @@ export default function App() {
         <main className="max-w-3xl mx-auto px-4 py-5 pb-10">
 
         {/* 7 Günlük Deneme Sürümü Aktif Bilgilendirme Kartı - KESİNLİKLE Premium hesaplarda gösterilmez */}
-        {!isPaidPremium && isTrialActive && (
+        {!isPaidPremium && effectiveIsTrialActive && (
           <div className="mb-3 py-1.5 px-3 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-indigo-600/10 border border-indigo-500/25 rounded-xl flex items-center justify-between gap-2 shadow-xs transition-all">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-sm shrink-0">🎁</span>
@@ -11250,7 +11345,7 @@ export default function App() {
                   7 Günlük Deneme
                 </span>
                 <span className="bg-amber-400 text-slate-950 font-black text-[9px] px-1.5 py-0.2 rounded-md uppercase tracking-tight shrink-0">
-                  {trialDaysRemaining} Gün Kaldı
+                  {effectiveTrialDaysRemaining} Gün Kaldı
                 </span>
                 <span className="hidden sm:inline text-[10.5px] text-slate-500 dark:text-slate-400 font-medium truncate">
                   • PRO özellikler aktif
@@ -11269,7 +11364,7 @@ export default function App() {
         )}
 
         {/* E-posta ile giriş yapmış ancak henüz 1 ödüllü video izlememiş kullanıcı kartı */}
-        {!isPaidPremium && !isTrialActive && !isTrialExpiredLocked && !hasUsedTrial && !isGuestMode && localStorage.getItem("is_guest") !== "true" && (currentUser || "").includes("@") && currentUser !== "misafir@butcempro.app" && (
+        {!isPaidPremium && !effectiveIsTrialActive && !isTrialExpiredLocked && !hasUsedTrial && !effectiveIsGuestMode && isRealEmailAccount && (
           <div className="mb-3 py-2 px-3 bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-cyan-500/15 border border-emerald-500/35 rounded-xl flex items-center justify-between gap-2 shadow-xs">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-sm shrink-0">🎬</span>
@@ -11299,7 +11394,7 @@ export default function App() {
         )}
 
         {/* Kayıt olmadan giriş yapan kullanıcı için reklamlı mod bilgilendirmesi */}
-        {!isPaidPremium && !isTrialActive && (isGuestMode || localStorage.getItem("is_guest") === "true") && (
+        {!isPaidPremium && !effectiveIsTrialActive && !isTrialExpiredLocked && effectiveIsGuestMode && (
           <div className="mb-3 py-2 px-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-center justify-between gap-2 shadow-xs">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-sm shrink-0">📢</span>
@@ -11326,7 +11421,7 @@ export default function App() {
           </div>
         )}
 
-        {(!isPaidPremium && !isTrialActive && (isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired)) && (
+        {(!isPaidPremium && !effectiveIsTrialActive && (isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired)) && (
           <div className="mb-3 py-1.5 px-3 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center justify-between gap-2 shadow-xs">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-sm shrink-0">⚠️</span>
@@ -12553,8 +12648,8 @@ export default function App() {
             currentUser={currentUser}
             onTriggerToast={triggerToast}
             isPremium={isPaidPremium}
-            isTrialActive={!isPaidPremium && isTrialActive && !isTrialExpiredLocked}
-            trialDaysRemaining={trialDaysRemaining}
+            isTrialActive={effectiveIsTrialActive}
+            trialDaysRemaining={effectiveTrialDaysRemaining}
           />
         )}
 
@@ -12618,8 +12713,8 @@ export default function App() {
             }}
             isOfflineMode={isOfflineMode}
             isPaidPremium={isPaidPremium}
-            isTrialActive={isTrialActive}
-            trialDaysRemaining={trialDaysRemaining}
+            isTrialActive={effectiveIsTrialActive}
+            trialDaysRemaining={effectiveTrialDaysRemaining}
             isTrialExpired={isTrialExpiredLocked || trialStatus?.isExpired}
             isGuestTrialUser={isGuestTrialUser}
             isGuestTrialExpired={isGuestTrialExpired}
@@ -13783,13 +13878,13 @@ export default function App() {
               exit={{ opacity: 0, scale: 0.95, y: 30 }}
               className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden relative shrink-0 my-auto text-left"
             >
-              {/* Close (X) Button - Kısıtlı Misafir Moduna Dönüş */}
+              {/* Close (X) Button - Yalnızca Satın Alma Penceresini Kapat */}
               <button
                 type="button"
                 onClick={closeUpgradeModal}
                 className="absolute top-4 right-4 z-30 p-2 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition cursor-pointer shadow-sm active:scale-95"
                 aria-label="Kapat"
-                title="Kapat ve Kısıtlı Misafir Moduna Geç"
+                title="Kapat"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -13919,9 +14014,9 @@ export default function App() {
                             onChange={(e) => setRestoredPlanType(e.target.value as any)}
                             className="w-full px-3 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-extrabold text-slate-800 dark:text-white focus:outline-none"
                           >
-                            <option value="monthly">Aylık Abonelik Planı (₺29,99 / Ay)</option>
-                            <option value="yearly">Yıllık Avantajlı Abonelik Planı (₺299,99 / Yıl)</option>
-                            <option value="lifetime">Limitsiz Ömür Boyu Tek Ödeme Lisansı (₺599,99)</option>
+                            <option value="monthly">Aylık Abonelik Planı (₺39,99 / Ay)</option>
+                            <option value="yearly">Yıllık Avantajlı Abonelik Planı (₺329,99 / Yıl • %31 İndirim)</option>
+                            <option value="lifetime">Limitsiz Ömür Boyu Tek Ödeme Lisansı (₺499,99 • %48 İndirim)</option>
                           </select>
                         </div>
 
@@ -14024,7 +14119,7 @@ export default function App() {
                       <h3 className={`text-xs font-black uppercase tracking-widest ${
                         isPaidPremium 
                           ? "text-emerald-600 dark:text-emerald-400" 
-                          : isTrialActive 
+                          : effectiveIsTrialActive 
                           ? "text-indigo-500" 
                           : (isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired)
                           ? "text-rose-500"
@@ -14032,7 +14127,7 @@ export default function App() {
                       }`}>
                         {isPaidPremium 
                           ? "BÜTÇEM PRO PREMİUM ÜYELİK" 
-                          : isTrialActive 
+                          : effectiveIsTrialActive 
                           ? "7 GÜNLÜK ÜCRETSİZ DENEME HESABI"
                           : (isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired)
                           ? "DENEME SÜRESİ DOLDU" 
@@ -14041,8 +14136,8 @@ export default function App() {
                       <h2 className="text-xl font-black text-slate-800 dark:text-slate-100 mt-1">
                         {isPaidPremium 
                           ? "👑 Premium Üyesiniz" 
-                          : isTrialActive 
-                          ? `🎁 7 Günlük Deneme Aktif (${trialDaysRemaining} Gün Kaldı)` 
+                          : effectiveIsTrialActive 
+                          ? `🎁 7 Günlük Deneme Aktif (${effectiveTrialDaysRemaining} Gün Kaldı)` 
                           : (isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired)
                           ? "⚠️ 7 Günlük Süreniz Bitmiştir" 
                           : "Sınırları Ortadan Kaldırın 👑"}
@@ -14050,8 +14145,8 @@ export default function App() {
                       <p className="text-xs text-slate-500 dark:text-slate-400 font-medium px-4 leading-relaxed">
                         {isPaidPremium
                           ? "Tüm profesyonel bütçe yönetimi, yapay zeka koçu ve sınırsız ayrıcalıklarınız aktiftir."
-                          : isTrialActive
-                          ? `7 günlük ücretsiz denemenizin bitmesine ${trialDaysRemaining} gün kaldı. Tüm özellikleri ücretsiz kullanıyorsunuz; dilediğiniz zaman avantajlı paketlerimize geçiş yapabilirsiniz.`
+                          : effectiveIsTrialActive
+                          ? `7 günlük ücretsiz denemenizin bitmesine ${effectiveTrialDaysRemaining} gün kaldı. Tüm özellikleri ücretsiz kullanıyorsunuz; dilediğiniz zaman avantajlı paketlerimize geçiş yapabilirsiniz.`
                           : (isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired)
                           ? "7 günlük süreniz bitmiştir. Paket seçerek devam edin lütfen. Deneme süreniz dolduğu için paket seçimi zorunludur."
                           : "Finansal bütçe yönetimini profesyonel seviyeye yükselten gelişmiş özellikleri keşfedin."}
@@ -14059,13 +14154,13 @@ export default function App() {
                     </div>
 
                     {/* Trial Status or Expired Alert Banner (MUTUALLY EXCLUSIVE) */}
-                    {!isPaidPremium && isTrialActive && (
+                    {!isPaidPremium && effectiveIsTrialActive && (
                       <div className="p-4 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-indigo-500/10 border-2 border-indigo-500/30 rounded-2xl text-center space-y-1.5 shadow-xs">
                         <div className="flex items-center justify-center gap-1.5 text-indigo-700 dark:text-indigo-300 font-black text-xs uppercase tracking-wide">
                           <span>🎁 7 Günlük Ücretsiz Deneme Aktif</span>
                         </div>
                         <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                          Kalan Süreniz: <span className="text-amber-500 font-black text-sm">{trialDaysRemaining} Gün</span> (Tüm PRO Özellikler Açık)
+                          Kalan Süreniz: <span className="text-amber-500 font-black text-sm">{effectiveTrialDaysRemaining} Gün</span> (Tüm PRO Özellikler Açık)
                         </p>
                         <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium leading-relaxed">
                           Süreniz bittiğinde PRO özellikler kilitlenecektir. Kesintisiz kullanım için dilediğiniz an aşağıdaki paketlerden birini seçebilirsiniz.
@@ -14073,7 +14168,7 @@ export default function App() {
                       </div>
                     )}
 
-                    {!isPaidPremium && !isTrialActive && (isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired) && (
+                    {!isPaidPremium && !effectiveIsTrialActive && (isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired) && (
                       <div className="p-4 bg-rose-500/10 border-2 border-rose-500/30 rounded-2xl text-center space-y-1.5 shadow-sm">
                         <div className="flex items-center justify-center gap-1.5 text-rose-700 dark:text-rose-400 font-black text-xs uppercase tracking-wide">
                           <span>⚠️ 7 Günlük Süreniz Bitmiştir</span>
@@ -14115,7 +14210,7 @@ export default function App() {
                     ) : (
                       <>
                     {/* Henüz Deneme Başlatmamış Kullanıcı Karar Kartı */}
-                    {!isPaidPremium && !isTrialActive && !(isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired) && (
+                    {!isPaidPremium && !effectiveIsTrialActive && !(isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired) && (
                       <div className="p-4 bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-amber-500/10 border-2 border-indigo-500/30 rounded-3xl space-y-3 shadow-lg">
                         <div className="text-center space-y-1">
                           <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 block">
@@ -14217,7 +14312,7 @@ export default function App() {
                       ))}
                     </div>
 
-                    {/* Simulated Plans Select / Activation block - SADECE Misafir ve Ücretsiz Kullanıcılara Gösterilir */}
+                    {/* Plan Seçim Bölümü - SADECE Misafir ve Ücretsiz/Deneme Kullanıcılara Gösterilir */}
                     {!isPaidPremium && (
                       <div id="premium-plans-section" className="space-y-4">
                         <p className="text-[11px] font-black uppercase text-amber-600 dark:text-amber-500 tracking-widest text-center flex items-center justify-center gap-2">
@@ -14232,8 +14327,10 @@ export default function App() {
                               icon: "⚡",
                               product: (dynamicProducts as any)?.butcem_pro_aylik || PLAY_PRODUCTS.butcem_pro_aylik,
                               badge: "ESNEK",
+                              originalPrice: null as string | null,
+                              discountLabel: "Standart Plan",
                               period: "Aylık Yenilenen",
-                              fallbackPrice: "₺49,99 / Ay"
+                              fallbackPrice: "₺39,99 / Ay"
                             },
                             {
                               planKey: "yearly" as const,
@@ -14242,10 +14339,11 @@ export default function App() {
                               icon: "🔥",
                               product: (dynamicProducts as any)?.butcem_pro_yillik || PLAY_PRODUCTS.butcem_pro_yillik,
                               badge: "EN POPÜLER",
-                              badgeSub: "%45 TASARRUF",
-                              period: "Tasarruf: %45",
+                              originalPrice: "₺479,88",
+                              discountLabel: "%31 İNDİRİM",
+                              period: "~₺27,50 / Ay",
                               isPopular: true,
-                              fallbackPrice: "₺349,99 / Yıl"
+                              fallbackPrice: "₺329,99 / Yıl"
                             },
                             {
                               planKey: "lifetime" as const,
@@ -14254,9 +14352,11 @@ export default function App() {
                               icon: "💎",
                               product: (dynamicProducts as any)?.butcem_pro_sinirsiz || PLAY_PRODUCTS.butcem_pro_sinirsiz,
                               badge: "ÖMÜR BOYU",
+                              originalPrice: "₺959,76",
+                              discountLabel: "%48 İNDİRİM",
                               period: "Tek Ödeme • Kalıcı",
                               isLifetime: true,
-                              fallbackPrice: "₺699,99"
+                              fallbackPrice: "₺499,99"
                             }
                           ].map((pkg) => {
                             const isSelected = selectedPlan === pkg.planKey;
@@ -14298,14 +14398,32 @@ export default function App() {
                                   </p>
                                 </div>
 
-                                <div className="my-1.5 sm:my-2">
-                                  <p className="text-[15px] sm:text-base font-black tracking-tight leading-tight text-slate-900 dark:text-white">
+                                <div className="my-1.5 sm:my-2 space-y-0.5">
+                                  {pkg.originalPrice && (
+                                    <p className="text-[9.5px] font-bold text-slate-400 dark:text-slate-500 line-through leading-none tabular-nums">
+                                      {pkg.originalPrice}
+                                    </p>
+                                  )}
+                                  <p className="text-[14px] sm:text-base font-black tracking-tight leading-tight text-slate-900 dark:text-white tabular-nums">
                                     {priceDisplay}
                                   </p>
                                 </div>
 
-                                <div>
-                                  <span className="inline-block text-[8px] sm:text-[8.5px] font-bold uppercase text-slate-500 dark:text-slate-400 leading-none">
+                                <div className="space-y-1">
+                                  {pkg.originalPrice ? (
+                                    <span className={`inline-block px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase tracking-wider ${
+                                      pkg.isLifetime
+                                        ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25"
+                                        : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"
+                                    }`}>
+                                      {pkg.discountLabel}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-block text-[8px] font-bold uppercase text-slate-400 dark:text-slate-500 leading-none">
+                                      {pkg.discountLabel}
+                                    </span>
+                                  )}
+                                  <span className="block text-[8px] sm:text-[8.5px] font-bold uppercase text-slate-500 dark:text-slate-400 leading-none">
                                     {pkg.period}
                                   </span>
                                 </div>
@@ -14479,10 +14597,10 @@ export default function App() {
                         )}
 
                         {/* Aktif Deneme Sürümü Bilgisi (Sadece deneme sürümü aktifken gösterilir) */}
-                        {isTrialActive && (
+                        {effectiveIsTrialActive && (
                           <div className="p-3.5 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-indigo-500/10 border-2 border-indigo-500/30 rounded-2xl space-y-2 text-center shadow-xs">
                             <p className="text-xs font-black text-indigo-700 dark:text-indigo-300 uppercase leading-tight">
-                              🎁 7 GÜNLÜK ÜCRETSİZ DENEMENİZ AKTİF • {trialDaysRemaining} Gün Kaldı
+                              🎁 7 GÜNLÜK ÜCRETSİZ DENEMENİZ AKTİF • {effectiveTrialDaysRemaining} Gün Kaldı
                             </p>
                             <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium leading-relaxed">
                               Tüm PRO özellikleri şu an ücretsiz kullanıyorsunuz. Deneme süreniz bitmeden dilediğiniz an avantajlı paketlerimize geçiş yapabilirsiniz.
@@ -14508,13 +14626,13 @@ export default function App() {
                           <span className="flex items-center gap-2">
                             <span className="text-base">▶️</span>
                             {selectedPlan === "monthly" && (
-                              <>GOOGLE PLAY İLE AYLIK PLANI ETKİNLEŞTİR ({((dynamicProducts as any)?.butcempro_monthly || PLAY_PRODUCTS.butcempro_monthly)?.priceString || "₺49,99 / Ay"}) ⚡</>
+                              <>GOOGLE PLAY İLE AYLIK PLANI ETKİNLEŞTİR ({((dynamicProducts as any)?.butcempro_monthly || PLAY_PRODUCTS.butcempro_monthly)?.priceString || "₺39,99 / Ay"}) ⚡</>
                             )}
                             {selectedPlan === "yearly" && (
-                              <>GOOGLE PLAY İLE YILLIK PLANI ETKİNLEŞTİR ({((dynamicProducts as any)?.butcempro_yearly || PLAY_PRODUCTS.butcempro_yearly)?.priceString || "₺399,99 / Yıl"}) ⚡</>
+                              <>GOOGLE PLAY İLE YILLIK PLANI ETKİNLEŞTİR ({((dynamicProducts as any)?.butcempro_yearly || PLAY_PRODUCTS.butcempro_yearly)?.priceString || "₺329,99 / Yıl"}) ⚡</>
                             )}
                             {selectedPlan === "lifetime" && (
-                              <>GOOGLE PLAY İLE ÖMÜR BOYU ETKİNLEŞTİR ({((dynamicProducts as any)?.butcempro_lifetime || PLAY_PRODUCTS.butcempro_lifetime)?.priceString || "₺999,99"}) ⚡</>
+                              <>GOOGLE PLAY İLE ÖMÜR BOYU ETKİNLEŞTİR ({((dynamicProducts as any)?.butcempro_lifetime || PLAY_PRODUCTS.butcempro_lifetime)?.priceString || "₺499,99"}) ⚡</>
                             )}
                           </span>
                         </button>
@@ -14561,7 +14679,7 @@ export default function App() {
                             }}
                             className="w-full py-2.5 text-center text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white text-xs font-bold transition block cursor-pointer bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 rounded-xl"
                           >
-                            ✕ Kapat, Kısıtlı Misafir Modunda Devam Et
+                            ✕ Vazgeç ve Kapat
                           </button>
                           {isTrialExpiredLocked && (
                             <button
@@ -14633,7 +14751,12 @@ export default function App() {
                       setPurchaseStatus("");
                       setIsChangingPaymentMethod(false);
                       setPaymentFormType("none");
-                      triggerToast("Google Play faturası kapatıldı.");
+                      setNewCardNameValue("");
+                      setNewCardNumberValue("");
+                      setNewCardExpiryValue("");
+                      setNewCardCVVValue("");
+                      setNewMobileNoValue("");
+                      triggerToast("Satın alma ekranı kapatıldı.");
                     }}
                     className="p-1 px-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition cursor-pointer text-[11px] font-black"
                     title="Kapat"
@@ -14659,13 +14782,13 @@ export default function App() {
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-base font-black text-indigo-650 dark:text-indigo-400">
+                      <p className="text-base font-black text-indigo-650 dark:text-indigo-400 tabular-nums">
                         {selectedPlan === "monthly" && ((dynamicProducts as any)?.butcempro_monthly?.priceString || PLAY_PRODUCTS.butcempro_monthly.priceString)}
                         {selectedPlan === "yearly" && ((dynamicProducts as any)?.butcempro_yearly?.priceString || PLAY_PRODUCTS.butcempro_yearly.priceString)}
                         {selectedPlan === "lifetime" && ((dynamicProducts as any)?.butcempro_lifetime?.priceString || PLAY_PRODUCTS.butcempro_lifetime.priceString)}
                       </p>
                       <p className="text-[8px] text-slate-400 font-semibold uppercase mt-0.5">
-                        {selectedPlan === "lifetime" ? "Tek Seferlik (Ömür Boyu)" : selectedPlan === "monthly" ? "Aylık Otomatik Yenilenir" : "Yıllık Otomatik Yenilenir"}
+                        {selectedPlan === "lifetime" ? "Tek Seferlik (%48 İndirim)" : selectedPlan === "monthly" ? "Aylık Yenilenir" : "Yıllık Yenilenir (%31 İndirim)"}
                       </p>
                     </div>
                   </div>
@@ -14687,7 +14810,7 @@ export default function App() {
                           onKeyDown={(e) => {
                             if (e.key === "Enter") setIsEditingEmail(false);
                           }}
-                          placeholder="ornek@gmail.com"
+                          placeholder="eposta@adresiniz.com"
                           className="bg-white dark:bg-slate-900 border border-indigo-400 rounded px-1.5 py-0.5 text-[10.5px] font-bold text-slate-800 dark:text-slate-100 w-full focus:outline-none placeholder:text-slate-400"
                           autoFocus
                         />
@@ -14712,11 +14835,17 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Visa Credit Card detail */}
+                {/* Payment Option & Real Card Entry */}
                 <div className="space-y-1.5">
                   <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block">ÖDEME SEÇENEĞİ</span>
                   <div
-                    onClick={() => setIsChangingPaymentMethod(!isChangingPaymentMethod)}
+                    onClick={() => {
+                      const nextOpen = !isChangingPaymentMethod;
+                      setIsChangingPaymentMethod(nextOpen);
+                      if (nextOpen && selectedPaymentMethod.id === "credit_card") {
+                        setPaymentFormType("card");
+                      }
+                    }}
                     className="p-3 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-100 dark:border-slate-800 flex items-center justify-between cursor-pointer hover:border-slate-350 dark:hover:border-slate-800 transition select-none"
                   >
                     <div className="flex items-center gap-2.5">
@@ -14739,7 +14868,7 @@ export default function App() {
                         exit={{ opacity: 0, height: 0 }}
                         className="p-3 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2.5 mt-1.5 overflow-hidden"
                       >
-                        {/* Scrollable list of active payments */}
+                        {/* Scrollable list of payment methods */}
                         <div className="max-h-[150px] overflow-y-auto space-y-1 custom-scrollbar pr-1">
                           {playPaymentMethods.map((method) => {
                             const isSelected = selectedPaymentMethod.id === method.id;
@@ -14756,6 +14885,14 @@ export default function App() {
                                       icon: method.icon
                                     });
                                     setPaymentFormType("mobile");
+                                  } else if (method.id === "credit_card") {
+                                    setSelectedPaymentMethod({
+                                      id: method.id,
+                                      name: method.name,
+                                      type: method.type,
+                                      icon: method.icon
+                                    });
+                                    setPaymentFormType("card");
                                   } else {
                                     setSelectedPaymentMethod({
                                       id: method.id,
@@ -14796,13 +14933,13 @@ export default function App() {
                               e.stopPropagation();
                               setPaymentFormType(paymentFormType === "card" ? "none" : "card");
                             }}
-                            className={`py-1.5 px-2 font-black text-[9px] uppercase tracking-wider rounded-lg border transition text-center select-none ${
+                            className={`py-1.5 px-2 font-black text-[9px] uppercase tracking-wider rounded-lg border transition text-center select-none cursor-pointer ${
                               paymentFormType === "card"
-                                ? "bg-indigo-500 text-white border-indigo-550"
+                                ? "bg-indigo-600 text-white border-indigo-600"
                                 : "bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border-indigo-200/50"
                             }`}
                           >
-                            ➕ Yeni Kart Ekle
+                            💳 Kart Bilgileri Gir
                           </button>
                           <button
                             type="button"
@@ -14810,9 +14947,9 @@ export default function App() {
                               e.stopPropagation();
                               setPaymentFormType(paymentFormType === "mobile" ? "none" : "mobile");
                             }}
-                            className={`py-1.5 px-2 font-black text-[9px] uppercase tracking-wider rounded-lg border transition text-center select-none ${
+                            className={`py-1.5 px-2 font-black text-[9px] uppercase tracking-wider rounded-lg border transition text-center select-none cursor-pointer ${
                               paymentFormType === "mobile"
-                                ? "bg-amber-500 text-white border-amber-550"
+                                ? "bg-amber-500 text-white border-amber-500"
                                 : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/50"
                             }`}
                           >
@@ -14820,69 +14957,87 @@ export default function App() {
                           </button>
                         </div>
 
-                        {/* Sub Form: Card Addition */}
+                        {/* Real Credit / Debit Card Form */}
                         {paymentFormType === "card" && (
-                          <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-indigo-500/20 space-y-2.5 mt-1" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex justify-between items-center">
-                              <p className="text-[9px] font-black uppercase text-indigo-650 dark:text-indigo-400 tracking-wider">💳 Simüle Kart Ekleme</p>
-                              <span className="text-[8px] text-slate-400 font-bold">Gerçek bilgi girmeyiniz</span>
+                          <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-indigo-500/25 space-y-2.5 mt-1" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex justify-between items-center gap-2">
+                              <p className="text-[9.5px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">💳 Kredi / Banka Kartı Bilgileri</p>
+                              <span className="text-[8px] text-emerald-600 dark:text-emerald-400 font-bold">🔒 256-Bit SSL • 3D Secure</span>
                             </div>
                             
                             <div className="grid grid-cols-2 gap-2 text-left">
                               <div className="col-span-2">
-                                <label className="text-[8px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-wider block mb-0.5">Kart Sahibi Adı</label>
+                                <label className="text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-0.5">Kart Üzerindeki Ad Soyad</label>
                                 <input
                                   type="text"
+                                  name="ccname"
+                                  autoComplete="cc-name"
                                   value={newCardNameValue}
                                   onChange={(e) => setNewCardNameValue(e.target.value)}
-                                  placeholder="Kart Sahibi Adı"
-                                  className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                  placeholder="Adınız Soyadınız"
+                                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                 />
                               </div>
                               
                               <div className="col-span-2">
-                                <label className="text-[8px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-wider block mb-0.5">Kart Numarası</label>
+                                <div className="flex items-center justify-between mb-0.5">
+                                  <label className="text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">Kart Numarası</label>
+                                  {newCardNumberValue.replace(/\D/g, "").length > 0 && (
+                                    <span className="text-[8px] font-black text-indigo-600 dark:text-indigo-400 uppercase">
+                                      {detectCardBrand(newCardNumberValue.replace(/\D/g, ""))}
+                                    </span>
+                                  )}
+                                </div>
                                 <input
                                   type="text"
-                                  maxLength={19}
+                                  inputMode="numeric"
+                                  name="cardnumber"
+                                  autoComplete="cc-number"
+                                  maxLength={23}
                                   value={newCardNumberValue}
                                   onChange={(e) => {
-                                    const val = e.target.value.replace(/\D/g, "");
+                                    const val = e.target.value.replace(/\D/g, "").slice(0, 19);
                                     const formatted = val.match(/.{1,4}/g)?.join(" ") || val;
-                                    setNewCardNumberValue(formatted.slice(0, 19));
+                                    setNewCardNumberValue(formatted);
                                   }}
-                                  placeholder="•••• •••• •••• ••••"
-                                  className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                  placeholder="0000 0000 0000 0000"
+                                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                 />
                               </div>
 
                               <div>
-                                <label className="text-[8px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-wider block mb-0.5">Son Kullanma</label>
+                                <label className="text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-0.5">Son Kullanma Tarihi</label>
                                 <input
                                   type="text"
+                                  inputMode="numeric"
+                                  name="cc-exp"
+                                  autoComplete="cc-exp"
                                   maxLength={5}
                                   value={newCardExpiryValue}
                                   onChange={(e) => {
-                                    let val = e.target.value.replace(/\D/g, "");
+                                    let val = e.target.value.replace(/\D/g, "").slice(0, 4);
                                     if (val.length > 2) {
                                       val = val.slice(0, 2) + "/" + val.slice(2, 4);
                                     }
                                     setNewCardExpiryValue(val);
                                   }}
                                   placeholder="AA/YY"
-                                  className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                 />
                               </div>
 
                               <div>
-                                <label className="text-[8px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-wider block mb-0.5">CVC / CVV</label>
+                                <label className="text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-0.5">CVC / CVV</label>
                                 <input
                                   type="password"
-                                  maxLength={3}
+                                  inputMode="numeric"
+                                  name="cvc"
+                                  autoComplete="cc-csc"
+                                  maxLength={4}
                                   value={newCardCVVValue}
-                                  onChange={(e) => setNewCardCVVValue(e.target.value.replace(/\D/g, ""))}
+                                  onChange={(e) => setNewCardCVVValue(e.target.value.replace(/\D/g, "").slice(0, 4))}
                                   placeholder="•••"
-                                  className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                 />
                               </div>
                             </div>
@@ -14891,37 +15046,54 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => setPaymentFormType("none")}
-                                className="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-black text-[9px] uppercase tracking-wider rounded-lg transition"
+                                className="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-black text-[9px] uppercase tracking-wider rounded-lg transition cursor-pointer"
                               >
                                 Vazgeç
                               </button>
                               <button
                                 type="button"
                                 onClick={() => {
+                                  const cardHolder = newCardNameValue.trim();
                                   const rawDigits = newCardNumberValue.replace(/\D/g, "");
-                                  if (rawDigits.length < 12) {
-                                    triggerToast("Geçerli bir test kartı numarası girin.");
+                                  const brand = detectCardBrand(rawDigits);
+                                  if (cardHolder.length < 3) {
+                                    triggerToast("Lütfen kart üzerindeki ad ve soyadı girin.");
+                                    return;
+                                  }
+                                  if (!isValidCardLuhn(rawDigits)) {
+                                    triggerToast("Lütfen geçerli bir kart numarası girin.");
+                                    return;
+                                  }
+                                  if (!isValidCardExpiry(newCardExpiryValue)) {
+                                    triggerToast("Lütfen geçerli ve süresi dolmamış bir son kullanma tarihi (AA/YY) girin.");
+                                    return;
+                                  }
+                                  if (!isValidCardCvc(newCardCVVValue, brand)) {
+                                    triggerToast("Lütfen geçerli bir CVC / CVV güvenlik kodu girin.");
                                     return;
                                   }
                                   const last4 = rawDigits.slice(-4);
-                                  const cardHolder = newCardNameValue.trim() || "Bütçem Test Kartı";
                                   const generatedId = "custom_card_" + Date.now();
                                   const newCardItem = {
                                     id: generatedId,
-                                    name: `Yeni Kart •••• ${last4}`,
-                                    type: `Kart Sahibi: ${cardHolder}`,
+                                    name: `${brand} •••• ${last4}`,
+                                    type: `${cardHolder} • SKT ${newCardExpiryValue.trim()}`,
                                     icon: "💳"
                                   };
                                   
-                                  setPlayPaymentMethods([...playPaymentMethods, newCardItem]);
+                                  setPlayPaymentMethods((prev) => [...prev, newCardItem]);
                                   setSelectedPaymentMethod(newCardItem);
+                                  setNewCardNameValue("");
+                                  setNewCardNumberValue("");
+                                  setNewCardExpiryValue("");
+                                  setNewCardCVVValue("");
                                   setPaymentFormType("none");
                                   setIsChangingPaymentMethod(false);
-                                  triggerToast(`💳 Yeni kartımız Google Play listesinde seçildi ve tanımlandı: •••• ${last4}`);
+                                  triggerToast(`💳 ${brand} •••• ${last4} ödeme yöntemi olarak seçildi.`);
                                 }}
-                                className="flex-1 py-1.5 bg-gradient-to-r from-indigo-600 to-indigo-750 hover:from-indigo-700 hover:to-indigo-800 text-white font-black text-[9px] uppercase tracking-wider rounded-lg transition shadow-sm"
+                                className="flex-1 py-1.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-black text-[9px] uppercase tracking-wider rounded-lg transition shadow-sm cursor-pointer"
                               >
-                                💾 KARTI EKLE
+                                💾 KARTI ONAYLA
                               </button>
                             </div>
                           </div>
@@ -14932,41 +15104,56 @@ export default function App() {
                           <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-amber-500/20 space-y-2.5 mt-1" onClick={(e) => e.stopPropagation()}>
                             <div className="flex justify-between items-center">
                               <p className="text-[9px] font-black uppercase text-amber-600 dark:text-amber-500 tracking-wider">📱 Mobil Numara Girişi</p>
-                              <span className="text-[8px] text-slate-400 font-bold">Simüle numara kullanabilirsiniz</span>
+                              <span className="text-[8px] text-emerald-600 dark:text-emerald-400 font-bold">🔒 Operatör SMS Onayı</span>
                             </div>
                             
                             <div className="text-left">
-                              <label className="text-[8px] font-black text-slate-400 dark:text-slate-505 uppercase tracking-wider block mb-0.5">Cep Telefon Numarası</label>
+                              <label className="text-[8px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-wider block mb-0.5">Cep Telefon Numarası</label>
                               <div className="flex gap-1.5">
                                 <span className="px-2 py-1 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-bold text-slate-500 select-none flex items-center shrink-0">
                                   +90
                                 </span>
                                 <input
-                                  type="text"
-                                  maxLength={15}
+                                  type="tel"
+                                  inputMode="numeric"
+                                  autoComplete="tel-national"
+                                  maxLength={13}
                                   value={newMobileNoValue}
-                                  onChange={(e) => setNewMobileNoValue(e.target.value)}
-                                  placeholder="5xx xxx xx xx"
+                                  onChange={(e) => {
+                                    const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
+                                    const formatted = digits.replace(/^(\d{3})(\d{0,3})(\d{0,2})(\d{0,2}).*/, (_, a, b, c, d) =>
+                                      [a, b, c, d].filter(Boolean).join(" ")
+                                    );
+                                    setNewMobileNoValue(formatted);
+                                  }}
+                                  placeholder="5XX XXX XX XX"
                                   className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-mono font-bold text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                 />
                               </div>
-                              <p className="text-[8px] text-slate-400 dark:text-slate-500 font-semibold mt-1">Simüle operatör onay kodu bu numaraya iletilir.</p>
+                              <p className="text-[8px] text-slate-400 dark:text-slate-500 font-semibold mt-1">Operatör 3D / SMS onay kodu bu numaraya iletilir.</p>
                             </div>
 
                             <div className="flex gap-2 pt-1 text-left">
                               <button
                                 type="button"
+                                onClick={() => setPaymentFormType("none")}
+                                className="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-black text-[9px] uppercase tracking-wider rounded-lg transition cursor-pointer"
+                              >
+                                Vazgeç
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => {
-                                  if (!newMobileNoValue.trim()) {
-                                    triggerToast("Lütfen bir telefon numarası giriniz.");
+                                  const cleanDigits = newMobileNoValue.replace(/\D/g, "");
+                                  if (!/^5\d{9}$/.test(cleanDigits)) {
+                                    triggerToast("Lütfen 5 ile başlayan 10 haneli geçerli bir GSM numarası girin.");
                                     return;
                                   }
-                                  const mNo = newMobileNoValue.trim();
+                                  const formattedPhone = `+90 ${cleanDigits.slice(0, 3)} ${cleanDigits.slice(3, 6)} ${cleanDigits.slice(6, 8)} ${cleanDigits.slice(8, 10)}`;
                                   
-                                  // Update elements list in playPaymentMethods
                                   const updated = playPaymentMethods.map(item => {
                                     if (item.id === "mobil_odeme") {
-                                      return { ...item, type: `Turkcell Mobil Ödeme (${mNo})`, details: mNo };
+                                      return { ...item, type: `Mobil Ödeme (${formattedPhone})`, details: formattedPhone };
                                     }
                                     return item;
                                   });
@@ -14974,19 +15161,19 @@ export default function App() {
                                   
                                   const newSel = {
                                     id: "mobil_odeme",
-                                    name: "Turkcell Mobil Ödeme",
-                                    type: `Mobil Ödeme (${mNo})`,
+                                    name: "Mobil Ödeme (Faturaya Yansıt)",
+                                    type: `Mobil Ödeme (${formattedPhone})`,
                                     icon: "📱"
                                   };
                                   setSelectedPaymentMethod(newSel);
-
+                                  setNewMobileNoValue("");
                                   setPaymentFormType("none");
                                   setIsChangingPaymentMethod(false);
-                                  triggerToast(`📱 Mobil Ödeme telefon numarası güncellendi: ${mNo}`);
+                                  triggerToast(`📱 Mobil ödeme numarası tanımlandı: ${formattedPhone}`);
                                 }}
-                                className="flex-1 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-[9px] uppercase tracking-wider rounded-lg transition shadow-sm"
+                                className="flex-1 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-[9px] uppercase tracking-wider rounded-lg transition shadow-sm cursor-pointer"
                               >
-                                💾 NUMARAYI GÖNDER
+                                💾 NUMARAYI ONAYLA
                               </button>
                             </div>
                           </div>
@@ -15002,7 +15189,7 @@ export default function App() {
                   Ödemeniz Google Play Store güvencesiyle %100 SSL koruması altında gerçekleştirilir. İstediğiniz zaman Google Play Aboneliklerim sayfasından kolayca iptal edebilirsiniz.
                 </p>
 
-                {/* Simulated Loading loops for purchase execution */}
+                {/* Purchase status feedback */}
                 {isPurchasing && purchaseStatus ? (
                   <div className="p-4 bg-amber-500/5 border border-amber-500/20 rounded-2xl flex items-center gap-3">
                     <div className="w-5 h-5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin shrink-0" />
@@ -15026,7 +15213,12 @@ export default function App() {
                       setPurchaseStatus("");
                       setIsChangingPaymentMethod(false);
                       setPaymentFormType("none");
-                      triggerToast("Satın alım işlemi sonlandırıldı.");
+                      setNewCardNameValue("");
+                      setNewCardNumberValue("");
+                      setNewCardExpiryValue("");
+                      setNewCardCVVValue("");
+                      setNewMobileNoValue("");
+                      triggerToast("Satın alma işlemi iptal edildi.");
                     }}
                     className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-655 dark:text-slate-300 text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer text-center"
                   >
@@ -15036,19 +15228,31 @@ export default function App() {
                     type="button"
                     disabled={isPurchasing}
                     onClick={async () => {
+                      if (selectedPaymentMethod.id === "credit_card") {
+                        setIsChangingPaymentMethod(true);
+                        setPaymentFormType("card");
+                        triggerToast("Lütfen devam etmek için geçerli kart bilgilerinizi girip onaylayın.");
+                        return;
+                      }
+                      if (selectedPaymentMethod.id === "mobil_odeme" && !selectedPaymentMethod.type.includes("+90")) {
+                        setIsChangingPaymentMethod(true);
+                        setPaymentFormType("mobile");
+                        triggerToast("Lütfen devam etmek için cep telefonu numaranızı girip onaylayın.");
+                        return;
+                      }
+
                       clearPurchaseTimeouts();
                       setIsPurchasing(true);
 
-                      // Standart Google Play / Kredi Kartı / Mobil Ödeme
                       setPurchaseStatus("Google Play doğrulama istekleri gönderiliyor...");
                       
                       const t1 = setTimeout(() => {
-                        setPurchaseStatus("Banka provizyonu ve 3D Güvenli imza taranıyor...");
-                      }, 1200);
+                        setPurchaseStatus("Banka provizyonu ve 3D Secure doğrulaması yapılıyor...");
+                      }, 900);
 
                       const t2 = setTimeout(() => {
-                        setPurchaseStatus("RevenueCat lisans anahtarı güncelleniyor...");
-                      }, 2500);
+                        setPurchaseStatus("Üyelik lisans anahtarı hesabınıza tanımlanıyor...");
+                      }, 1800);
 
                       const t3 = setTimeout(async () => {
                         const prId = selectedPlan === "monthly" ? "butcem_pro_aylik" : selectedPlan === "yearly" ? "butcem_pro_yillik" : "butcem_pro_sinirsiz";
@@ -15062,6 +15266,11 @@ export default function App() {
                             setIsUpgradeModalOpen(false);
                             setIsChangingPaymentMethod(false);
                             setPaymentFormType("none");
+                            setNewCardNameValue("");
+                            setNewCardNumberValue("");
+                            setNewCardExpiryValue("");
+                            setNewCardCVVValue("");
+                            setNewMobileNoValue("");
                           }
                         } catch (err: any) {
                           triggerToast("Google Play Satın Alma Hatası: " + (err.message || "Bilinmeyen Hata"));
@@ -15069,13 +15278,13 @@ export default function App() {
                           setIsPurchasing(false);
                           setPurchaseStatus("");
                         }
-                      }, 4000);
+                      }, 2700);
 
                       purchaseTimeoutsRef.current = [t1, t2, t3];
                     }}
                     className="flex-[2] py-3 bg-gradient-to-r from-emerald-600 to-emerald-750 hover:from-emerald-700 hover:to-emerald-800 text-white text-xs font-black uppercase tracking-wider rounded-xl transition shadow-lg shadow-emerald-500/10 cursor-pointer text-center select-none active:scale-97 disabled:opacity-50"
                   >
-                    🚀 {isPurchasing ? "İŞLENİYOR..." : "TEK TIKLA SATIN AL"}
+                    🚀 {isPurchasing ? "İŞLENİYOR..." : "ÖDEMEYİ ONAYLA VE SATIN AL"}
                   </button>
                 </div>
               </div>

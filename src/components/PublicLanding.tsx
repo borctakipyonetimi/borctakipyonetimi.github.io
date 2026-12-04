@@ -606,7 +606,8 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
             <div className="space-y-3">
               <span className="text-[10px] font-black tracking-widest bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 px-3 py-1 rounded-full uppercase">AKILLI ASİSTAN</span>
               <h4 className="text-xl font-black">Ultimate Ultra Pro</h4>
-              <div className="text-3xl font-black font-mono text-indigo-600 dark:text-indigo-400">₺299 <span className="text-xs font-semibold text-slate-400">/ TEK SEFER</span></div>
+              <div className="text-3xl font-black font-mono text-indigo-600 dark:text-indigo-400">₺499,99 <span className="text-xs font-semibold text-slate-400">/ TEK SEFER (%48 İndirim)</span></div>
+              <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">Aylık ₺39,99 • Yıllık ₺329,99 (%31 İndirim)</p>
               <p className="text-xs text-slate-500">Limitsiz yapay zeka analiz raporları, otomatik döviz kurları, güvenli e-posta bulut yedekleme ve sıfır reklam garantisi.</p>
               
               <ul className="text-left text-xs font-semibold text-slate-600 dark:text-slate-400 space-y-2 pt-4">

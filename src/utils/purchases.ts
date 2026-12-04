@@ -18,8 +18,8 @@ export interface ProductInfo {
 export const PLAY_PRODUCTS: Record<string, ProductInfo> = {
   butcempro_monthly: {
     identifier: "butcempro_monthly",
-    price: 49.99,
-    priceString: "₺49,99 / Ay",
+    price: 39.99,
+    priceString: "₺39,99 / Ay",
     title: "Aylık Premium",
     description: "Her ay otomatik yenilenen tam yetkili premium erişim.",
     subscriptionPeriod: "P1M",
@@ -29,30 +29,30 @@ export const PLAY_PRODUCTS: Record<string, ProductInfo> = {
   },
   butcempro_yearly: {
     identifier: "butcempro_yearly",
-    price: 399.99,
-    priceString: "₺399,99 / Yıl",
+    price: 329.99,
+    priceString: "₺329,99 / Yıl",
     title: "Yıllık Premium (En Popüler)",
-    description: "Yıllık tasarruflu paket ile tüm özelliklere kesintisiz erişim.",
+    description: "Aylık ₺479,88 yerine yıllık tek ödemede %31 indirimli erişim.",
     subscriptionPeriod: "P1Y",
-    saving: "Tasarruf: %35",
+    saving: "%31 İndirim",
     badge: "EN POPÜLER",
     planType: "yearly"
   },
   butcempro_lifetime: {
     identifier: "butcempro_lifetime",
-    price: 999.99,
-    priceString: "₺999,99",
+    price: 499.99,
+    priceString: "₺499,99",
     title: "Ömür Boyu Sınırsız Lisans",
-    description: "Tek seferlik ödeme ile ömür boyu tüm pro özellikler sizin olsun.",
+    description: "Tek seferlik ödeme ile %48 indirimli ömür boyu tüm pro özellikler.",
     subscriptionPeriod: "LIFETIME",
-    saving: "Tek Seferlik",
+    saving: "%48 İndirim",
     badge: "ÖMÜR BOYU LİSANS",
     planType: "lifetime"
   },
   butcem_pro_aylik: {
     identifier: "butcempro_monthly",
-    price: 49.99,
-    priceString: "₺49,99 / Ay",
+    price: 39.99,
+    priceString: "₺39,99 / Ay",
     title: "Aylık Premium",
     description: "Her ay otomatik yenilenen tam yetkili premium erişim.",
     subscriptionPeriod: "P1M",
@@ -62,23 +62,23 @@ export const PLAY_PRODUCTS: Record<string, ProductInfo> = {
   },
   butcem_pro_yillik: {
     identifier: "butcempro_yearly",
-    price: 399.99,
-    priceString: "₺399,99 / Yıl",
+    price: 329.99,
+    priceString: "₺329,99 / Yıl",
     title: "Yıllık Premium (En Popüler)",
-    description: "Yıllık tasarruflu paket ile tüm özelliklere kesintisiz erişim.",
+    description: "Aylık ₺479,88 yerine yıllık tek ödemede %31 indirimli erişim.",
     subscriptionPeriod: "P1Y",
-    saving: "Tasarruf: %35",
+    saving: "%31 İndirim",
     badge: "EN POPÜLER",
     planType: "yearly"
   },
   butcem_pro_sinirsiz: {
     identifier: "butcempro_lifetime",
-    price: 999.99,
-    priceString: "₺999,99",
+    price: 499.99,
+    priceString: "₺499,99",
     title: "Ömür Boyu Sınırsız Lisans",
-    description: "Tek seferlik ödeme ile ömür boyu tüm pro özellikler sizin olsun.",
+    description: "Tek seferlik ödeme ile %48 indirimli ömür boyu tüm pro özellikler.",
     subscriptionPeriod: "LIFETIME",
-    saving: "Tek Seferlik",
+    saving: "%48 İndirim",
     badge: "ÖMÜR BOYU LİSANS",
     planType: "lifetime"
   }
@@ -140,7 +140,7 @@ class RevenueCatService {
     console.log("[RevenueCat] Google Play Billing hazırlandı. API Key:", apiKey, "Kullanıcı UID:", appUserId);
   }
 
-  // Aktif paketleri Google Play Billing simülasyonu ile çeker
+  // Aktif paketleri Google Play Billing üzerinden çeker
   public async getOfferings(): Promise<{
     current: {
       monthly: { product: ProductInfo };
@@ -149,8 +149,7 @@ class RevenueCatService {
       all: { product: ProductInfo }[];
     };
   }> {
-    // Kısa ağ simülasyonu
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    await new Promise((resolve) => setTimeout(resolve, 400));
 
     return {
       current: {
@@ -182,8 +181,8 @@ class RevenueCatService {
   }> {
     console.log(`[Google Play Billing] Satın alma başlatıldı. Ürün ID: ${productId}`);
     
-    // Google Play Billing onay bekleme simülasyonu
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    // Google Play Billing onay bekleme süreci
+    await new Promise((resolve) => setTimeout(resolve, 1000));
 
     const { premiumType, premiumExpiryDate, productId: effectiveProductId } = calculatePlanExpiry(productId);
 

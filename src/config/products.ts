@@ -20,23 +20,23 @@ export const PLAY_STORE_PRODUCTS: PlayProductConfig[] = [
     type: 'subscription',
     title: 'Aylık Premium',
     description: 'Her ay otomatik yenilenen tam yetkili premium erişim.',
-    priceDisplay: '₺49.99 / ay',
+    priceDisplay: '₺39.99 / ay',
     period: 'monthly'
   },
   {
     id: 'butcempro_yearly',
     type: 'subscription',
     title: 'Yıllık Premium (En Popüler)',
-    description: 'Yıllık tasarruflu paket ile tüm özelliklere kesintisiz erişim.',
-    priceDisplay: '₺399.99 / yıl',
+    description: 'Yıllık ödemede %31 indirimli tam yetkili premium erişim.',
+    priceDisplay: '₺329.99 / yıl',
     period: 'yearly'
   },
   {
     id: 'butcempro_lifetime',
     type: 'inapp',
     title: 'Ömür Boyu Sınırsız Lisans',
-    description: 'Tek seferlik ödeme ile ömür boyu tüm pro özellikler sizin olsun.',
-    priceDisplay: '₺999.99',
+    description: 'Tek seferlik ödemede %48 indirimli ömür boyu tüm pro özellikler.',
+    priceDisplay: '₺499.99',
     period: 'lifetime'
   }
 ];

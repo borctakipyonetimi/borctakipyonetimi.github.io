@@ -101,7 +101,10 @@ export function isUserAdFree(): boolean {
   const user = (localStorage.getItem("currentUser") || "").toLowerCase().trim();
   if (user === "info.borcodemetakip@gmail.com") return true;
 
-  const isGuestOnly = localStorage.getItem("is_guest") === "true";
+  const isRealEmailUser =
+    Boolean(user && user.includes("@") && user !== "misafir@butcempro.app") &&
+    localStorage.getItem("userLoggedIn") === "true";
+  const isGuestOnly = !isRealEmailUser && localStorage.getItem("is_guest") === "true";
   if (isGuestOnly) return false;
 
   const pSource = localStorage.getItem("premium_source");
