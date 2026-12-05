@@ -13186,49 +13186,46 @@ export default function App() {
             className="shrink-0 z-40 w-full bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 shadow-[0_-8px_24px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_-8px_24px_-6px_rgba(0,0,0,0.45)] flex flex-col pointer-events-auto"
           >
             {/* 1. ALT MENÜ / NAVİGASYON (ÜSTTE - ASLA REKLAMLAR İLE KAPATILMAZ) */}
-            <footer className="w-full max-w-xl mx-auto px-1.5 py-1.5 sm:p-2 flex justify-around select-none">
-              <button
-                onClick={() => handleNavClick("overview")}
-                className={getBottomTabClass("overview")}
-              >
-                <LayoutDashboard className="w-4 h-4" />
-                <span className="text-[9px] font-bold">{language === "tr" ? "Genel" : "Dashboard"}</span>
-              </button>
-              <button
-                onClick={() => handleNavClick("income")}
-                className={getBottomTabClass("income")}
-              >
-                <Wallet className="w-4 h-4" />
-                <span className="text-[9px] font-bold">{language === "tr" ? "Gelirler" : "Incomes"}</span>
-              </button>
-              <button
-                onClick={() => handleNavClick("debts")}
-                className={getBottomTabClass("debts")}
-              >
-                <Coins className="w-4 h-4" />
-                <span className="text-[9px] font-bold">{language === "tr" ? "Borçlar" : "Debts"}</span>
-              </button>
-              <button
-                onClick={() => handleNavClick("expenses")}
-                className={getBottomTabClass("expenses")}
-              >
-                <ShoppingCart className="w-4 h-4" />
-                <span className="text-[9px] font-bold">{language === "tr" ? "Giderler" : "Expenses"}</span>
-              </button>
-              <button
-                onClick={() => handleNavClick("installments")}
-                className={getBottomTabClass("installments")}
-              >
-                <Calendar className="w-4 h-4" />
-                <span className="text-[9px] font-bold">{language === "tr" ? "Taksitler" : "Installments"}</span>
-              </button>
-              <button
-                onClick={() => handleNavClick("aiStrategy")}
-                className={getBottomTabClass("aiStrategy")}
-              >
-                <Sparkles className="w-4 h-4 animate-pulse" />
-                <span className="text-[9px] font-bold">{language === "tr" ? "Asistan" : "AI Advisor"}</span>
-              </button>
+            <footer className="w-full max-w-xl mx-auto px-2 py-1.5 sm:p-2.5 flex items-center justify-around select-none">
+              {[
+                { id: "overview", labelTr: "Genel", labelEn: "Dashboard", icon: LayoutDashboard },
+                { id: "income", labelTr: "Gelirler", labelEn: "Incomes", icon: Wallet },
+                { id: "debts", labelTr: "Borçlar", labelEn: "Debts", icon: Coins },
+                { id: "expenses", labelTr: "Giderler", labelEn: "Expenses", icon: ShoppingCart },
+                { id: "installments", labelTr: "Taksitler", labelEn: "Installments", icon: Calendar },
+                { id: "aiStrategy", labelTr: "Asistan", labelEn: "AI Advisor", icon: Sparkles, isAi: true }
+              ].map((item) => {
+                const isActive = activeTab === item.id;
+                const IconComponent = item.icon;
+                return (
+                  <motion.button
+                    key={item.id}
+                    type="button"
+                    whileHover={{ scale: 1.1, y: -2 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => handleNavClick(item.id)}
+                    className={`relative px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                      isActive
+                        ? "text-indigo-600 dark:text-indigo-400 font-black"
+                        : "text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 font-bold"
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.div
+                        layoutId="activeBottomTabPill"
+                        className="absolute inset-0 bg-indigo-500/12 dark:bg-indigo-500/25 border border-indigo-500/30 rounded-2xl shadow-xs"
+                        transition={{ type: "spring", stiffness: 350, damping: 28 }}
+                      />
+                    )}
+                    <div className="relative z-10 flex items-center justify-center">
+                      <IconComponent className={`w-4 h-4 transition-transform duration-300 ${isActive ? "scale-110 " + (item.isAi ? "animate-spin" : "") : ""}`} />
+                    </div>
+                    <span className="relative z-10 text-[9px] tracking-tight leading-none whitespace-nowrap">
+                      {language === "tr" ? item.labelTr : item.labelEn}
+                    </span>
+                  </motion.button>
+                );
+              })}
             </footer>
 
             {/* 2. REKLAM ALANI (ALT MENÜNÜN ALTINA YERLEŞTİRİLİR - SADECE PRO OLMAYANLARA) */}

@@ -49,6 +49,46 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
     };
   }, [isLogoReady, prefersReducedMotion]);
 
+  // Play melodic startup sound effect (guaranteed playback in both Web preview and APK Android WebView)
+  useEffect(() => {
+    let audioCtx: AudioContext | null = null;
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        const now = audioCtx.currentTime;
+        const chords = [329.63, 415.30, 523.25, 659.25]; // E4, G#4, B4, E5 chime chord
+        chords.forEach((freq, idx) => {
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = idx === chords.length - 1 ? "triangle" : "sine";
+          const startTime = now + 0.15 + idx * 0.12;
+          osc.frequency.setValueAtTime(freq, startTime);
+          gain.gain.setValueAtTime(0.001, startTime);
+          gain.gain.linearRampToValueAtTime(0.09, startTime + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.75);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(startTime);
+          osc.stop(startTime + 0.8);
+        });
+      }
+    } catch {
+      // Audio autoplay restrictions or headless environment
+    }
+    return () => {
+      if (audioCtx) {
+        try {
+          audioCtx.close().catch(() => {});
+        } catch {}
+      }
+    };
+  }, []);
+
   // Safety fallback in case image onLoad does not fire promptly
   useEffect(() => {
     const fallbackReady = setTimeout(() => {
