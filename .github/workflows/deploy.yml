@@ -187,6 +187,7 @@ jobs:
 
       - name: Sync and Build Signed Release APK & AAB
         env:
+          BUILD_NUMBER: ${{ github.run_number }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'Emir@2014' }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'butcempro' }}
