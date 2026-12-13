@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geliştirici Destek ve İletişim | Bütçem Pro</title>
+  <meta
+    name="description"
+    content="Bütçem Pro geliştirici destek iletişim kanalları, teknik destek e-posta adresi ve resmi Android APK kurulum rehberi."
+  />
+  <meta name="theme-color" content="#03112D" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="./index.html" class="brand-link" aria-label="Bütçem Pro Ana Sayfa">
+        <span class="brand-logo-wrap">
+          <img src="./logo.png" alt="Bütçem Pro Logosu" class="brand-logo" width="38" height="38" referrerpolicy="no-referrer" />
+        </span>
+        <span>Bütçem Pro</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Ana Menü">
+        <a href="./index.html">Tanıtım</a>
+        <a href="./ozellikler.html">Özellikler</a>
+        <a href="./gizlilik-politikasi.html">Gizlilik</a>
+        <a href="./veri-silme.html">Veri Silme</a>
+        <a href="./iletisim.html" aria-current="page">İletişim</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <a
+          href="https://github.com/borctakipyonetimi/borctakipyonetimi.github.io/releases/latest"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn-primary btn-compact"
+        >
+          <span class="topbar-cta-text-full">Android APK İndir</span>
+          <span class="topbar-cta-text-short">APK İndir</span>
+        </a>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          id="mobileMenuToggle"
+          aria-expanded="false"
+          aria-controls="mobileNavDrawer"
+          aria-label="Menüyü Aç veya Kapat"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobileNavDrawer">
+      <nav aria-label="Mobil Menü">
+        <a href="./index.html">Tanıtım</a>
+        <a href="./ozellikler.html">Özellikler &amp; Bahçem</a>
+        <a href="./gizlilik-politikasi.html">Gizlilik Politikası</a>
+        <a href="./kullanim-kosullari.html">Kullanım Koşulları</a>
+        <a href="./veri-silme.html">Hesap ve Veri Silme</a>
+        <a href="./iletisim.html">Geliştirici İletişim</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="breadcrumb">
+          <a href="./index.html">Ana Sayfa</a>
+          <span aria-hidden="true">/</span>
+          <span>İletişim</span>
+        </div>
+        <h1 class="section-title">Geliştirici Destek ve İletişim Bilgileri</h1>
+        <p class="section-desc">
+          Teknik destek, öneri, geri bildirim veya KVKK kapsamındaki tüm talepleriniz için resmi iletişim kanallarımızdan bize ulaşabilirsiniz.
+        </p>
+      </div>
+    </section>
+
+    <section class="section" style="border-bottom: none;">
+      <div class="container">
+        <article class="legal-doc">
+          <div class="legal-doc-head">
+            <h2>Resmi Destek Kanalları ve APK Kurulumu</h2>
+            <span style="font-size: 0.875rem; color: var(--text-muted);">Geliştirici: Bütçem Pro</span>
+          </div>
+
+          <div class="contact-grid" style="margin-bottom: 28px;">
+            <div class="contact-item">
+              <span class="contact-item-label">Geliştirici Destek &amp; KVKK E-postası</span>
+              <a href="mailto:info.borcodemetakip@gmail.com" class="contact-item-val txt-gold">
+                info.borcodemetakip@gmail.com
+              </a>
+              <div class="copy-row">
+                <button type="button" class="btn-secondary btn-compact" id="copyEmailBtn">
+                  E-postayı Kopyala
+                </button>
+                <span class="copy-status" id="copyStatus" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+
+            <div class="contact-item">
+              <span class="contact-item-label">Resmi Web Sitesi &amp; Uygulama Kimliği</span>
+              <a href="https://borctakipyonetimi.github.io/" class="contact-item-val">
+                https://borctakipyonetimi.github.io/
+              </a>
+              <p style="margin: 10px 0 0; font-size: 0.875rem; color: var(--text-muted);">
+                Android Paket Adı: <span class="font-mono">com.butcetakip.app</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="legal-columns">
+            <div class="legal-block">
+              <h4>Android APK Kurulum Adımları</h4>
+              <ol>
+                <li>Resmi <a href="https://github.com/borctakipyonetimi/borctakipyonetimi.github.io/releases/latest" target="_blank" rel="noopener noreferrer" class="txt-gold">GitHub Releases</a> sayfasından güncel <span class="font-mono">butcempro-release.apk</span> dosyasını indirin.</li>
+                <li>Cihazınızın kurulum uyarısında tarayıcınız için "Bilinmeyen uygulamalara izin ver" seçeneğini onaylayın.</li>
+                <li>Kurulum tamamlandıktan sonra misafir olarak başlayabilir veya e-posta hesabınızla bulut senkronizasyonu açabilirsiniz.</li>
+              </ol>
+            </div>
+
+            <div class="legal-block">
+              <h4>İlgili Yasal Sayfalar</h4>
+              <ul>
+                <li><a href="./gizlilik-politikasi.html" class="txt-emerald">Gizlilik Politikası (KVKK &amp; GDPR)</a></li>
+                <li><a href="./kullanim-kosullari.html" class="txt-emerald">Kullanım Koşulları</a></li>
+                <li><a href="./veri-silme.html" class="txt-emerald">Hesap ve Veri Silme Talimatları</a></li>
+              </ul>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./logo.png" alt="Bütçem Pro" width="34" height="34" referrerpolicy="no-referrer" />
+        <div>
+          <span class="footer-brand-title">Bütçem Pro</span>
+          <span class="footer-brand-copy">&copy; 2026 Bütçem Pro. Tüm hakları saklıdır.</span>
+        </div>
+      </div>
+
+      <nav class="footer-links" aria-label="Alt Menü ve Yasal Bağlantılar">
+        <a href="./index.html">Tanıtım</a>
+        <a href="./ozellikler.html">Özellikler</a>
+        <a href="./gizlilik-politikasi.html">Gizlilik Politikası</a>
+        <a href="./kullanim-kosullari.html">Kullanım Koşulları</a>
+        <a href="./veri-silme.html">Hesap ve Veri Silme</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="./site.js"></script>
+</body>
+</html>

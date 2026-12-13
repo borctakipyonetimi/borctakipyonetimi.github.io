@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Özellikler &amp; Bahçem | Bütçem Pro</title>
+  <meta
+    name="description"
+    content="Bütçem Pro modülleri: Gelir-gider takibi, taksitli borç yönetimi, vade alarmları, AI fiş tarama, akıllı asistan ve Bahçem mini oyunu."
+  />
+  <meta name="theme-color" content="#03112D" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="./index.html" class="brand-link" aria-label="Bütçem Pro Ana Sayfa">
+        <span class="brand-logo-wrap">
+          <img src="./logo.png" alt="Bütçem Pro Logosu" class="brand-logo" width="38" height="38" referrerpolicy="no-referrer" />
+        </span>
+        <span>Bütçem Pro</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Ana Menü">
+        <a href="./index.html">Tanıtım</a>
+        <a href="./ozellikler.html" aria-current="page">Özellikler</a>
+        <a href="./gizlilik-politikasi.html">Gizlilik</a>
+        <a href="./veri-silme.html">Veri Silme</a>
+        <a href="./iletisim.html">İletişim</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <a
+          href="https://github.com/borctakipyonetimi/borctakipyonetimi.github.io/releases/latest"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn-primary btn-compact"
+        >
+          <span class="topbar-cta-text-full">Android APK İndir</span>
+          <span class="topbar-cta-text-short">APK İndir</span>
+        </a>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          id="mobileMenuToggle"
+          aria-expanded="false"
+          aria-controls="mobileNavDrawer"
+          aria-label="Menüyü Aç veya Kapat"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobileNavDrawer">
+      <nav aria-label="Mobil Menü">
+        <a href="./index.html">Tanıtım</a>
+        <a href="./ozellikler.html">Özellikler &amp; Bahçem</a>
+        <a href="./gizlilik-politikasi.html">Gizlilik Politikası</a>
+        <a href="./kullanim-kosullari.html">Kullanım Koşulları</a>
+        <a href="./veri-silme.html">Hesap ve Veri Silme</a>
+        <a href="./iletisim.html">Geliştirici İletişim</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="breadcrumb">
+          <a href="./index.html">Ana Sayfa</a>
+          <span aria-hidden="true">/</span>
+          <span>Özellikler &amp; Bahçem</span>
+        </div>
+        <h1 class="section-title">Canlı Modül Galerisi ve Bahçem Mini Oyunu</h1>
+        <p class="section-desc">
+          Bütçem Pro'nun finans takip altyapısı, yapay zeka fiş okuma motoru ve Para Çiçekleri oyun mekanikleri tek bir uyum içinde çalışır.
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="visual-showcase-grid">
+          <article class="visual-card">
+            <div class="visual-card-media">
+              <img src="./assets/debt-calendar.jpg" alt="Taksitli borç ve vade alarm takvimi" class="visual-card-img ken-burns" referrerpolicy="no-referrer" />
+              <div class="media-scrim"></div>
+            </div>
+            <div class="visual-card-body">
+              <span class="visual-card-kicker">Taksit &amp; Vade Alarmları</span>
+              <h3>Otomatik Ödeme Takvimi</h3>
+              <p>Taksitli borçlarınızı son ödeme tarihine göre takip edin; ödeme kapandığında donanım alarmları otomatik temizlensin.</p>
+            </div>
+          </article>
+
+          <article class="visual-card">
+            <div class="visual-card-media">
+              <img src="./assets/ai-receipt.jpg" alt="Yapay zeka fiş tarama görseli" class="visual-card-img" referrerpolicy="no-referrer" />
+              <div class="scan-beam" aria-hidden="true"></div>
+              <div class="media-scrim"></div>
+            </div>
+            <div class="visual-card-body">
+              <span class="visual-card-kicker">AI Fiş &amp; Fatura Tarama</span>
+              <h3>Tek Dokunuşta Belge Okuma</h3>
+              <p>Kamerayla fiş okutup tutar ve kategori bilgisini saniyeler içinde gider tablosuna aktarın; görseller işlem sonrası silinir.</p>
+            </div>
+          </article>
+
+          <article class="visual-card">
+            <div class="visual-card-media">
+              <img src="./assets/bahcem-orchid.jpg" alt="Bahçem Para Çiçekleri orkide ve arılar" class="visual-card-img ken-burns" referrerpolicy="no-referrer" />
+              <div class="media-scrim"></div>
+            </div>
+            <div class="visual-card-body">
+              <span class="visual-card-kicker">Bahçem · Para Çiçekleri</span>
+              <h3>Orkide &amp; Arı Ödül Döngüsü</h3>
+              <p>Her işlemde su damlası, her borç ödemesinde tohum kazanın; çiçeklerinizi büyütüp arılardan aylık puan toplayın.</p>
+            </div>
+          </article>
+        </div>
+
+        <div class="bento-grid">
+          <article class="feature-card span-2">
+            <div>
+              <div class="feature-top">
+                <span class="feature-num">01. Gelir ve Gider Takibi</span>
+              </div>
+              <h3>Çoklu Para Birimi ve Akıllı Kategori Limitleri</h3>
+              <p>
+                Maaş, ek gelir ve günlük harcamalarınızı TRY, USD, EUR veya altın cinsinden kaydedin. Belirlediğiniz aylık harcama limitlerinin %80 ve %100 eşiklerinde otomatik yerel uyarı alın.
+              </p>
+            </div>
+            <ul class="feature-points">
+              <li>Anlık net bakiye ve nakit akışı özeti</li>
+              <li>Gelişmiş harcama kategorileri ve filtreleme</li>
+              <li>Çevrimdışı çalışan bütçe aşım kontrolü</li>
+              <li>Şifreli .json yedekleme ve PDF rapor</li>
+            </ul>
+          </article>
+
+          <article class="feature-card">
+            <div>
+              <div class="feature-top">
+                <span class="feature-num">02. Taksitli Borç</span>
+              </div>
+              <h3>Taksit Planı &amp; Kişi Cari Defteri</h3>
+              <p>
+                Banka kredileri, kredi kartı taksitleri ve kişiler arası alacak/verecek kayıtlarını vade tarihleriyle takip edin; yapılan her tahsilat kalan bakiyeden otomatik düşer.
+              </p>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div>
+              <div class="feature-top">
+                <span class="feature-num">03. Vade Hatırlatıcı</span>
+              </div>
+              <h3>Sesli Alarmlar &amp; Bildirimler</h3>
+              <p>
+                Ödeme gününden önce özel saatli alarmlar ve bildirimler kurun. Borç veya taksit bakiyesi sıfırlandığında ilgili donanım alarmı otomatik olarak temizlenir.
+              </p>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div>
+              <div class="feature-top">
+                <span class="feature-num">04. AI Fiş Tarama</span>
+              </div>
+              <h3>Kamera ile Anında Fiş Okuma</h3>
+              <p>
+                Fiş veya fatura fotoğrafını çekerek tutarı, tarihi ve harcama kalemini tek dokunuşla gider tablonuza aktarın. Görseller analiz sonrası bellekten silinir.
+              </p>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div>
+              <div class="feature-top">
+                <span class="feature-num">05. Akıllı Asistan</span>
+              </div>
+              <h3>Kişisel Finans Danışmanı</h3>
+              <p>
+                Harcama kaçaklarını tespit eden, kartopu ve çığ yöntemleriyle borç kapatma önceliklendirmesi öneren yapay zeka destekli finans asistanı.
+              </p>
+            </div>
+          </article>
+
+          <article class="feature-card span-2">
+            <div>
+              <div class="feature-top">
+                <span class="feature-num">06. Bahçem · Para Çiçekleri</span>
+              </div>
+              <h3>Finansal Disiplininizi Ödüllendiren Etkileşimli Bahçe</h3>
+              <p>
+                Gelir, gider, borç veya taksit ekledikçe otomatik su damlası kazanın; her borç ödemesi ve taksit bitiminde hediye çiçek tohumu elde edin. Orkide dahil 15 seçilebilir çiçeği günlük sulayarak büyütün, açan çiçeklerinize gelen arılardan bal ve sembolik puan toplayın.
+              </p>
+            </div>
+            <ul class="feature-points">
+              <li>Orkide dahil 15 farklı çiçek ve hediye tohum sistemi</li>
+              <li>Tam açan çiçeklerde arı ziyareti ve bal ödülü</li>
+              <li>Aylık yenilenen büyüme döngüsü ve puan birikimi</li>
+              <li>Yerel depolama ve Firebase senkronizasyon desteği</li>
+            </ul>
+          </article>
+
+          <article class="feature-card">
+            <div class="media-frame media-frame-4x3">
+              <img src="./assets/promo-3d.png" alt="Bütçem Pro 3D tanıtım görseli" style="object-fit: contain; background: #03112d;" referrerpolicy="no-referrer" />
+            </div>
+            <div>
+              <h3 style="margin-bottom: 6px;">Karanlık Tema &amp; Görsel Özetler</h3>
+              <p>Göz yormayan koyu lacivert tasarım ve anlık harcama dağılım grafikleri.</p>
+            </div>
+          </article>
+
+          <article class="feature-card span-2">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; align-items: center;">
+              <div class="media-frame media-frame-4x3">
+                <img src="./assets/promo-navy.png" alt="Bütçem Pro koyu lacivert tanıtım afişi" style="object-fit: contain; background: #03112d;" referrerpolicy="no-referrer" />
+              </div>
+              <div>
+                <span class="section-kicker">Android Kurulumu</span>
+                <h3 style="margin-bottom: 10px;">En Güncel Sürümü Hemen Deneyin</h3>
+                <p style="margin-bottom: 18px;">
+                  İmzalı Android APK dosyasını GitHub Releases üzerinden indirerek tüm modülleri cihazınızda test edebilirsiniz.
+                </p>
+                <a
+                  href="https://github.com/borctakipyonetimi/borctakipyonetimi.github.io/releases/latest"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn-primary"
+                >
+                  <span>Android APK İndir</span>
+                </a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./logo.png" alt="Bütçem Pro" width="34" height="34" referrerpolicy="no-referrer" />
+        <div>
+          <span class="footer-brand-title">Bütçem Pro</span>
+          <span class="footer-brand-copy">&copy; 2026 Bütçem Pro. Tüm hakları saklıdır.</span>
+        </div>
+      </div>
+
+      <nav class="footer-links" aria-label="Alt Menü ve Yasal Bağlantılar">
+        <a href="./index.html">Tanıtım</a>
+        <a href="./gizlilik-politikasi.html">Gizlilik Politikası</a>
+        <a href="./kullanim-kosullari.html">Kullanım Koşulları</a>
+        <a href="./veri-silme.html">Hesap ve Veri Silme</a>
+        <a href="./iletisim.html">İletişim</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="./site.js"></script>
+</body>
+</html>
