@@ -10462,7 +10462,7 @@ export default function App() {
                   {language === "tr" ? "Bütçem Pro" : "Budget Pro"}
                 </h2>
                 <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
-                  v1.0
+                  v1.0.{(import.meta.env.VITE_APP_VERSION || "0").trim() || "0"}
                 </span>
               </div>
               <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5 truncate">
@@ -11343,9 +11343,12 @@ export default function App() {
           </nav>
 
           {/* Quick Footer inside scroll body */}
-          <div className="pt-2 pb-4 text-center">
+          <div className="pt-2 pb-4 text-center space-y-1">
             <p className="text-[9px] font-bold text-slate-400 dark:text-slate-500">
               Bütçem Pro © {new Date().getFullYear()} • Güvenli & Şifreli
+            </p>
+            <p className="text-[10px] font-medium text-slate-400/80 dark:text-slate-500/80 select-none">
+              v1.0.{(import.meta.env.VITE_APP_VERSION || "0").trim() || "0"}
             </p>
           </div>
         </div>

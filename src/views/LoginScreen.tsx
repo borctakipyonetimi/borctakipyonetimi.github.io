@@ -76,6 +76,8 @@ export interface LoginScreenProps {
   onOpenUpgradeModal?: (featureName?: string) => void;
 }
 
+const APP_VERSION = (import.meta.env.VITE_APP_VERSION || "0").trim() || "0";
+
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   onLoginSuccess,
   onGuestContinue,
@@ -1108,6 +1110,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <span>Otomatik Senkronizasyon</span>
           </div>
         </div>
+        <p className="text-center text-[10px] font-medium text-slate-500/90 tracking-wide select-none pb-1">
+          v1.0.{APP_VERSION}
+        </p>
       </div>
     </div>
   );

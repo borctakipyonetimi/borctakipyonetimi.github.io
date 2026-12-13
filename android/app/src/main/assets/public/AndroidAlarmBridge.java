@@ -40,6 +40,7 @@ public class AndroidAlarmBridge {
     public static final String SILENT_CHANNEL_ID = "butcem_pro_silent_alarms";
     private static final String PREFS_NAME = "butcem_pro_prefs";
     private static final String KEY_FREQUENCY = "notification_frequency";
+    private static final String KEY_NOTIFICATION_DAYS = "notification_days";
     private static final String KEY_LAST_NOTIF = "last_notification_time";
 
     public AndroidAlarmBridge(Context context, WebView webView) {
@@ -104,6 +105,43 @@ public class AndroidAlarmBridge {
     }
 
     /**
+     * Kullanıcının seçtiği bildirim günlerini (JS getDay: 0=Pazar..6=Cumartesi JSON dizisi) SharedPreferences'a kaydeder.
+     */
+    @JavascriptInterface
+    public void setNotificationDays(String daysJson) {
+        try {
+            if (context == null || daysJson == null || daysJson.trim().isEmpty()) return;
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putString(KEY_NOTIFICATION_DAYS, daysJson.trim()).apply();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Calendar gününün kullanıcının seçtiği bildirim günleri arasında olup olmadığını kontrol eder.
+     * JS getDay() (0=Pazar..6=Cumartesi) formatıyla tam uyumludur.
+     */
+    public static boolean isAllowedNotificationDay(Context ctx, Calendar cal) {
+        if (ctx == null || cal == null) return true;
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String daysJson = prefs.getString(KEY_NOTIFICATION_DAYS, "[1,2,3,4,5,6,0]");
+            JSONArray arr = new JSONArray(daysJson);
+            if (arr.length() == 0) return true;
+            int jsDow = cal.get(Calendar.DAY_OF_WEEK) - 1; // Calendar.SUNDAY(1)->0 .. SATURDAY(7)->6
+            for (int i = 0; i < arr.length(); i++) {
+                if (arr.optInt(i, -1) == jsDow) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception ignored) {
+            return true;
+        }
+    }
+
+    /**
      * Ayarlanan bildirim sıklığına göre milisaniye cinsinden periyot döndürür.
      */
     public static long getPeriodMillisByFrequency(String frequency) {
@@ -131,6 +169,126 @@ public class AndroidAlarmBridge {
                 }
             } catch (Exception ignored) {}
             return 12 * 60 * 60 * 1000L;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean isIgnoringBatteryOptimizations() {
+        if (context == null) return true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                return pm.isIgnoringBatteryOptimizations(context.getPackageName());
+            }
+        }
+        return true;
+    }
+
+    @JavascriptInterface
+    public void requestIgnoreBatteryOptimizations() {
+        try {
+            if (context == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                if (pm != null && !pm.isIgnoringBatteryOptimizations(context.getPackageName())) {
+                    Intent intent = new Intent();
+                    intent.setAction(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    intent.setData(android.net.Uri.parse("package:" + context.getPackageName()));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(intent);
+                }
+            }
+        } catch (Throwable t) {
+            try {
+                Intent intent = new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(intent);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    /**
+     * Hafta içi her sabah saat 09:00'da günde 1 defa genel borç raporu alarmını
+     * AlarmManager.RTC_WAKEUP ve setExactAndAllowWhileIdle ile donanıma kaydeder.
+     * Hafta sonları (Cumartesi ve Pazar) filtrelenir ve atlanır.
+     */
+    @JavascriptInterface
+    public void scheduleWeekdayMorningReportAlarms(String debtsJson, String installmentDebtsJson) {
+        try {
+            if (context == null) return;
+            Calendar nowCal = Calendar.getInstance();
+            long now = nowCal.getTimeInMillis();
+
+            int totalCount = 0;
+            double totalRemaining = 0;
+            if (debtsJson != null && !debtsJson.trim().isEmpty()) {
+                try {
+                    JSONArray debts = new JSONArray(debtsJson);
+                    for (int i = 0; i < debts.length(); i++) {
+                        JSONObject d = debts.getJSONObject(i);
+                        boolean isPaid = d.optBoolean("isPaid", false) ||
+                                         "odendi".equalsIgnoreCase(d.optString("durum", "")) ||
+                                         "paid".equalsIgnoreCase(d.optString("status", "")) ||
+                                         d.optDouble("paid", 0) >= d.optDouble("amount", 0);
+                        if (!isPaid) {
+                            totalCount++;
+                            totalRemaining += Math.max(0, d.optDouble("amount", 0) - d.optDouble("paid", 0));
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+            if (installmentDebtsJson != null && !installmentDebtsJson.trim().isEmpty()) {
+                try {
+                    JSONArray insts = new JSONArray(installmentDebtsJson);
+                    for (int i = 0; i < insts.length(); i++) {
+                        JSONObject inst = insts.getJSONObject(i);
+                        int count = inst.optInt("installmentCount", 1);
+                        int paid = inst.optInt("paidInstallmentCount", 0);
+                        boolean isPaid = inst.optBoolean("isPaid", false) ||
+                                         "odendi".equalsIgnoreCase(inst.optString("durum", "")) ||
+                                         "paid".equalsIgnoreCase(inst.optString("status", "")) ||
+                                         paid >= count;
+                        if (!isPaid) {
+                            totalCount++;
+                            double total = inst.optDouble("totalAmount", 0);
+                            double perInst = count > 0 ? (total / count) : 0;
+                            totalRemaining += perInst * Math.max(1, (count - paid));
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            // Önümüzdeki 14 takvim gününü tara (Yalnızca kullanıcının seçtiği bildirim günleri planlanır!)
+            for (int dayOffset = 0; dayOffset <= 14; dayOffset++) {
+                Calendar targetCal = Calendar.getInstance();
+                targetCal.add(Calendar.DAY_OF_YEAR, dayOffset);
+
+                // KULLANICI GÜN FİLTRESİ: Seçili olmayan günler atlanır
+                if (!isAllowedNotificationDay(context, targetCal)) {
+                    continue;
+                }
+
+                targetCal.set(Calendar.HOUR_OF_DAY, 9);
+                targetCal.set(Calendar.MINUTE, 0);
+                targetCal.set(Calendar.SECOND, 0);
+                targetCal.set(Calendar.MILLISECOND, 0);
+
+                long triggerMs = targetCal.getTimeInMillis();
+                if (triggerMs <= now) {
+                    continue; // Geçmiş saatleri atla
+                }
+
+                int morningAlarmId = 888000 + (targetCal.get(Calendar.MONTH) * 32) + targetCal.get(Calendar.DAY_OF_MONTH);
+                String title = "📊 Bütçem Pro: Günlük Sabah Borç Raporu 🌅";
+                String msg = "📌 GENEL BORÇ & TAKSİT DURUMU:\n"
+                           + "• Toplam Aktif Borç/Taksit: " + totalCount + " adet\n"
+                           + "• Toplam Kalan Borç: " + (int)totalRemaining + " TL\n\n"
+                           + "💡 Mali durumunuzu erkenden planlamanız için iyi günler dileriz.";
+
+                setDebtAlarmInternal(morningAlarmId, title, triggerMs, msg, false);
+            }
+        } catch (Throwable t) {
+            t.printStackTrace();
         }
     }
 
@@ -452,6 +610,7 @@ public class AndroidAlarmBridge {
                                 Calendar cal = Calendar.getInstance();
                                 cal.setTimeInMillis(dueTime);
                                 cal.add(Calendar.DAY_OF_YEAR, -dayOffset);
+                                if (!isAllowedNotificationDay(context, cal)) continue;
                                 cal.set(Calendar.HOUR_OF_DAY, 9);
                                 cal.set(Calendar.MINUTE, 30);
                                 cal.set(Calendar.SECOND, 0);
@@ -520,6 +679,7 @@ public class AndroidAlarmBridge {
                                 Calendar cal = Calendar.getInstance();
                                 cal.setTimeInMillis(currentInstallmentDue);
                                 cal.add(Calendar.DAY_OF_YEAR, -dayOffset);
+                                if (!isAllowedNotificationDay(context, cal)) continue;
                                 cal.set(Calendar.HOUR_OF_DAY, 9);
                                 cal.set(Calendar.MINUTE, 30);
                                 cal.set(Calendar.SECOND, 0);
@@ -553,6 +713,9 @@ public class AndroidAlarmBridge {
 
             // 4. Önemli ve Resmi/Dini Günler Alarmlarını Donanıma (AlarmManager) Kur
             scheduleSpecialDaysAlarms();
+
+            // 5. Hafta İçi Sabah 09:00 Günlük Genel Borç Raporu Alarmlarını Donanıma (AlarmManager) Kur
+            scheduleWeekdayMorningReportAlarms(debtsJson, installmentDebtsJson);
 
         } catch (Throwable e) {
             e.printStackTrace();
@@ -632,6 +795,14 @@ public class AndroidAlarmBridge {
                 String title = intent.getStringExtra("title");
                 String message = intent.getStringExtra("message");
                 boolean isSilent = intent.getBooleanExtra("silent", false);
+
+                // Seçili bildirim günü koruması: otomatik borç/taksit/sabah raporu alarmları yalnızca seçili günlerde tetiklenir
+                if ((id >= 888000 && id < 890000) || (id >= 100000 && id < 700000)) {
+                    Calendar checkCal = Calendar.getInstance();
+                    if (!isAllowedNotificationDay(context, checkCal)) {
+                        return;
+                    }
+                }
 
                 if (title == null) title = "Bütçem Pro Ödeme Hatırlatması ⏰";
                 if (message == null) message = "Vadesi gelen borcunuz veya alarmınız bulunmaktadır!";

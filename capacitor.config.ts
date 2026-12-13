@@ -1,9 +1,9 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.butcetakip.app',
+  appId: 'com.butcempro.app',
   appName: 'Bütçem Pro',
-  webDir: 'www',
+  webDir: 'dist',
   backgroundColor: '#0f172a',
   plugins: {
     CapacitorCookies: {
