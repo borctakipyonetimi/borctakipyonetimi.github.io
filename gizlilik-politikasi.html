@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gizlilik Politikası (KVKK &amp; GDPR) | Bütçem Pro</title>
+  <meta
+    name="description"
+    content="Bütçem Pro Gizlilik Politikası: KVKK ve GDPR kapsamında veri işleme, kamera izni, yerel depolama, Firebase senkronizasyonu ve bildirim ilkeleri."
+  />
+  <meta name="theme-color" content="#03112D" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="./index.html" class="brand-link" aria-label="Bütçem Pro Ana Sayfa">
+        <span class="brand-logo-wrap">
+          <img src="./logo.png" alt="Bütçem Pro Logosu" class="brand-logo" width="38" height="38" referrerpolicy="no-referrer" />
+        </span>
+        <span>Bütçem Pro</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Ana Menü">
+        <a href="./index.html">Tanıtım</a>
+        <a href="./ozellikler.html">Özellikler</a>
+        <a href="./gizlilik-politikasi.html" aria-current="page">Gizlilik</a>
+        <a href="./veri-silme.html">Veri Silme</a>
+        <a href="./iletisim.html">İletişim</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <a
+          href="https://github.com/borctakipyonetimi/borctakipyonetimi.github.io/releases/latest"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn-primary btn-compact"
+        >
+          <span class="topbar-cta-text-full">Android APK İndir</span>
+          <span class="topbar-cta-text-short">APK İndir</span>
+        </a>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          id="mobileMenuToggle"
+          aria-expanded="false"
+          aria-controls="mobileNavDrawer"
+          aria-label="Menüyü Aç veya Kapat"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobileNavDrawer">
+      <nav aria-label="Mobil Menü">
+        <a href="./index.html">Tanıtım</a>
+        <a href="./ozellikler.html">Özellikler &amp; Bahçem</a>
+        <a href="./gizlilik-politikasi.html">Gizlilik Politikası</a>
+        <a href="./kullanim-kosullari.html">Kullanım Koşulları</a>
+        <a href="./veri-silme.html">Hesap ve Veri Silme</a>
+        <a href="./iletisim.html">Geliştirici İletişim</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="breadcrumb">
+          <a href="./index.html">Ana Sayfa</a>
+          <span aria-hidden="true">/</span>
+          <span>Gizlilik Politikası</span>
+        </div>
+        <h1 class="section-title">Gizlilik Politikası (KVKK &amp; GDPR)</h1>
+        <p class="section-desc">
+          Bütçem Pro web ve Android uygulamalarında kişisel finans verilerinizin nasıl korunduğunu, saklandığını ve yönetildiğini şeffaf biçimde açıklar.
+        </p>
+      </div>
+    </section>
+
+    <section class="section" style="border-bottom: none;">
+      <div class="container">
+        <article class="legal-doc">
+          <div class="legal-doc-head">
+            <h2>Kişisel Verilerin Korunması ve Gizlilik Esasları</h2>
+            <span style="font-size: 0.875rem; color: var(--text-muted);">Son Güncelleme: 2026 · Veri Sorumlusu: Bütçem Pro</span>
+          </div>
+
+          <div class="legal-columns">
+            <div class="legal-block">
+              <h4>1. Kapsam ve İşlenen Veriler</h4>
+              <p>
+                Bütçem Pro ("Uygulama"), kullanıcıların kişisel gelir-gider kayıtlarını, borç/taksit planlarını, bütçe limitlerini ve Bahçem oyun ilerlemesini yönetmek için tasarlanmıştır. Uygulama yalnızca hizmetin çalışması için gereken verileri işler: e-posta ile giriş tercih edilirse kimlik doğrulama bilgisi (Firebase Auth UID ve e-posta adresi), kullanıcının girdiği finansal kayıtlar, uygulama ayarları ve bildirim tercihleri.
+              </p>
+            </div>
+
+            <div class="legal-block">
+              <h4>2. Yerel Depolama ve İsteğe Bağlı Bulut Senkronizasyonu</h4>
+              <p>
+                Finansal verileriniz varsayılan olarak cihazınızdaki güvenli yerel depolamada saklanır ve dilediğinizde şifreli <span class="font-mono">.json</span> dosyası olarak yedeklenebilir. Kullanıcı isteğe bağlı olarak e-posta hesabı ile oturum açtığında, cihazlar arası senkronizasyon amacıyla veriler Google Firebase (Firestore) altyapısında kullanıcıya özel yetki kurallarıyla şifreli HTTPS bağlantısı üzerinden saklanır.
+              </p>
+            </div>
+
+            <div class="legal-block">
+              <h4>3. Kamera İzni ve AI Fiş Tarama Politikası</h4>
+              <p>
+                Kamera izni yalnızca kullanıcının kendi isteğiyle başlattığı "Fiş / Fatura Tarama" ve belge ekleme işlemlerinde kullanılır. Fiş tarama sırasında işlenen görseller uzak sunucularda kalıcı olarak depolanmaz, reklam ağlarıyla paylaşılmaz ve metin/tutar çıkarımı tamamlandığı anda bellekten silinir.
+              </p>
+            </div>
+
+            <div class="legal-block">
+              <h4>4. Üçüncü Taraf Hizmetler, Reklamlar ve Bildirimler</h4>
+              <ul>
+                <li><strong>Google AdMob:</strong> Ücretsiz ve reklamlı modda reklam gösterimi için standart cihaz reklam tanımlayıcısını (Advertising ID) Google politikalarına uygun biçimde kullanır. Pro üyelik veya aktif deneme süresinde reklamlar gizlenir.</li>
+                <li><strong>OneSignal &amp; Yerel Alarmlar:</strong> Vade hatırlatıcıları ve bütçe limiti uyarıları için cihaz bildirim izni kullanılır; bildirimler uygulama veya cihaz ayarlarından istenildiği an kapatılabilir.</li>
+                <li><strong>Döviz Kurları &amp; AI Asistanı:</strong> Kur bilgileri yalnızca anonim HTTPS sorgularıyla çekilir; finansal cüzdan bakiyeleriniz reklam ortaklarına satılmaz veya üçüncü taraflara devredilmez.</li>
+              </ul>
+            </div>
+
+            <div class="legal-block">
+              <h4>5. Çocukların Gizliliği</h4>
+              <p>
+                Bütçem Pro 13 yaş altındaki çocuklara yönelik değildir ve bilerek 13 yaşından küçük bireylerden kişisel veri toplamaz. Bu kapsamda bir veri işlendiğinin tespit edilmesi halinde kayıtlar gecikmeksizin silinir.
+              </p>
+            </div>
+
+            <div class="legal-block">
+              <h4>6. KVKK Kapsamındaki Kullanıcı Hakları</h4>
+              <p>
+                6698 sayılı Kişisel Verilerin Korunması Kanunu uyarınca verilerinize erişme, düzeltme, dışa aktarma ve kalıcı olarak silme hakkına sahipsiniz. Taleplerinizi uygulama içi ayarlar üzerinden, <a href="./veri-silme.html" class="txt-emerald">Hesap ve Veri Silme</a> sayfasındaki adımlarla veya <a href="mailto:info.borcodemetakip@gmail.com" class="txt-gold">info.borcodemetakip@gmail.com</a> adresinden iletebilirsiniz.
+              </p>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./logo.png" alt="Bütçem Pro" width="34" height="34" referrerpolicy="no-referrer" />
+        <div>
+          <span class="footer-brand-title">Bütçem Pro</span>
+          <span class="footer-brand-copy">&copy; 2026 Bütçem Pro. Tüm hakları saklıdır.</span>
+        </div>
+      </div>
+
+      <nav class="footer-links" aria-label="Alt Menü ve Yasal Bağlantılar">
+        <a href="./index.html">Tanıtım</a>
+        <a href="./ozellikler.html">Özellikler</a>
+        <a href="./kullanim-kosullari.html">Kullanım Koşulları</a>
+        <a href="./veri-silme.html">Hesap ve Veri Silme</a>
+        <a href="./iletisim.html">İletişim</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="./site.js"></script>
+</body>
+</html>
