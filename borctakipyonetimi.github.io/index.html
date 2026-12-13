@@ -48,7 +48,7 @@
       --radius-lg: 20px;
       --radius-md: 12px;
       --radius-sm: 8px;
-      --container-max: 1180px;
+      --container-max: 1200px;
       --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
@@ -71,8 +71,8 @@
       line-height: 1.65;
       background-color: var(--bg-canvas);
       background-image:
-        radial-gradient(900px 520px at 88% -8%, rgba(20, 184, 166, 0.12), transparent 60%),
-        radial-gradient(760px 480px at 8% 14%, rgba(245, 158, 11, 0.09), transparent 58%);
+        radial-gradient(960px 540px at 86% -6%, rgba(20, 184, 166, 0.14), transparent 62%),
+        radial-gradient(780px 500px at 6% 12%, rgba(245, 158, 11, 0.1), transparent 58%);
       background-repeat: no-repeat;
       color: var(--text-body);
       -webkit-font-smoothing: antialiased;
@@ -122,12 +122,62 @@
       padding-inline: 20px;
     }
 
+    /* Animated Logo & GPU-Only Keyframes */
+    @keyframes logoFloat {
+      0%, 100% {
+        transform: translateY(0) scale(1);
+      }
+      50% {
+        transform: translateY(-2px) scale(1.03);
+      }
+    }
+
+    @keyframes gentleSway {
+      0%, 100% {
+        transform: rotate(-3deg);
+      }
+      50% {
+        transform: rotate(3.5deg);
+      }
+    }
+
+    @keyframes beeHover {
+      0%, 100% {
+        transform: translate(0, 0) rotate(-4deg);
+      }
+      50% {
+        transform: translate(4px, -5px) rotate(4deg);
+      }
+    }
+
+    @keyframes scanSweep {
+      0%, 100% {
+        transform: translateY(-100%);
+        opacity: 0;
+      }
+      20%, 80% {
+        opacity: 0.65;
+      }
+      50% {
+        transform: translateY(100%);
+      }
+    }
+
+    @keyframes slowKenBurns {
+      0%, 100% {
+        transform: scale(1) translate3d(0, 0, 0);
+      }
+      50% {
+        transform: scale(1.04) translate3d(-4px, -3px, 0);
+      }
+    }
+
     /* Top Bar — Strict 3-Zone Contract */
     .topbar {
       position: sticky;
       top: 0;
       z-index: 50;
-      background: rgba(4, 14, 36, 0.88);
+      background: rgba(4, 14, 36, 0.9);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border-hairline);
@@ -154,14 +204,22 @@
       letter-spacing: -0.015em;
     }
 
-    .brand-logo {
-      width: 36px;
-      height: 36px;
+    .brand-logo-wrap {
+      width: 38px;
+      height: 38px;
       border-radius: 10px;
-      object-fit: cover;
-      border: 1px solid rgba(251, 191, 36, 0.35);
+      overflow: hidden;
+      border: 1px solid rgba(251, 191, 36, 0.42);
       background: #08193b;
       flex-shrink: 0;
+      animation: logoFloat 4.5s ease-in-out infinite;
+    }
+
+    .brand-logo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
 
     .nav-links {
@@ -214,7 +272,7 @@
 
     .btn-primary:hover {
       transform: translateY(-1px);
-      filter: brightness(1.05);
+      filter: brightness(1.06);
     }
 
     .btn-primary:active {
@@ -317,7 +375,7 @@
 
     /* Hero */
     .hero {
-      padding-block: 56px 64px;
+      padding-block: 52px 64px;
       border-bottom: 1px solid var(--border-hairline);
     }
 
@@ -330,11 +388,11 @@
 
     @media (min-width: 980px) {
       .hero {
-        padding-block: 76px 84px;
+        padding-block: 72px 84px;
       }
       .hero-grid {
-        grid-template-columns: 1.12fr 0.88fr;
-        gap: 56px;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 48px;
       }
     }
 
@@ -344,15 +402,40 @@
       justify-content: center;
     }
 
+    .hero-brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .hero-logo-ring {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      padding: 2px;
+      background: linear-gradient(135deg, var(--gold-bright), var(--teal));
+      flex-shrink: 0;
+      animation: logoFloat 5s ease-in-out infinite;
+    }
+
+    .hero-logo-ring img {
+      width: 100%;
+      height: 100%;
+      border-radius: 14px;
+      object-fit: cover;
+      display: block;
+      background: #040e24;
+    }
+
     .meta-line {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 12px;
+      gap: 6px 10px;
       font-size: 0.8125rem;
       font-weight: 600;
       color: var(--teal);
-      margin-bottom: 18px;
       letter-spacing: 0.01em;
     }
 
@@ -361,7 +444,7 @@
     }
 
     .hero-title {
-      font-size: clamp(2.15rem, 4.1vw, 3.5rem);
+      font-size: clamp(2.15rem, 4vw, 3.35rem);
       font-weight: 800;
       line-height: 1.12;
       text-wrap: balance;
@@ -376,7 +459,7 @@
       font-size: 1.0625rem;
       line-height: 1.7;
       color: var(--text-body);
-      max-width: 60ch;
+      max-width: 58ch;
       margin: 0 0 28px;
     }
 
@@ -436,7 +519,7 @@
       color: var(--text-muted);
     }
 
-    /* Interactive App Preview Panel */
+    /* Interactive Showcase Stage */
     .preview-shell {
       background: var(--bg-surface);
       border: 1px solid var(--border-hairline);
@@ -445,11 +528,12 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 18px;
+      gap: 16px;
     }
 
     .preview-head {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
@@ -498,7 +582,7 @@
     }
 
     .seg-btn {
-      min-height: 34px;
+      min-height: 36px;
       padding: 6px 12px;
       border-radius: 7px;
       border: none;
@@ -518,60 +602,95 @@
     .preview-pane {
       display: none;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
+      flex: 1;
     }
 
     .preview-pane.active {
       display: flex;
     }
 
-    .balance-block {
-      padding: 18px 20px;
-      border-radius: 14px;
-      background: linear-gradient(145deg, rgba(16, 185, 129, 0.12), rgba(4, 14, 36, 0.72));
-      border: 1px solid rgba(20, 184, 166, 0.24);
+    /* Visual Media Containers with Fallback */
+    .media-frame {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border-hairline);
+      background: linear-gradient(145deg, #071636, #040e24);
     }
 
-    .balance-label {
-      font-size: 0.8125rem;
-      color: var(--text-muted);
-      margin-bottom: 4px;
+    .media-frame-16x9 {
+      aspect-ratio: 16 / 9;
     }
 
-    .balance-amount {
-      font-family: "Plus Jakarta Sans", sans-serif;
-      font-size: 1.875rem;
-      font-weight: 800;
-      color: var(--text-primary);
-      letter-spacing: -0.02em;
+    .media-frame-4x3 {
+      aspect-ratio: 4 / 3;
     }
 
-    .balance-split {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 0.8125rem;
+    .media-frame-mobile {
+      aspect-ratio: 16 / 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(20, 184, 166, 0.14), #040e24 75%);
     }
 
-    .split-item strong {
+    .media-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
       display: block;
-      font-size: 0.9375rem;
-      margin-top: 2px;
     }
 
-    .txt-emerald {
-      color: #34d399;
+    .media-frame-mobile img {
+      width: auto;
+      height: 100%;
+      max-width: 100%;
+      object-fit: contain;
     }
 
-    .txt-gold {
-      color: var(--gold-bright);
+    .ken-burns {
+      animation: slowKenBurns 14s ease-in-out infinite;
     }
 
-    .txt-teal {
-      color: #2dd4bf;
+    .media-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(4, 14, 36, 0.88) 0%, rgba(4, 14, 36, 0.25) 48%, transparent 100%);
+      pointer-events: none;
+    }
+
+    .media-caption {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .media-caption strong {
+      display: block;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 1rem;
+      color: var(--text-primary);
+    }
+
+    .media-caption span {
+      display: block;
+      font-size: 0.8125rem;
+      color: var(--text-body);
+    }
+
+    .scan-beam {
+      position: absolute;
+      inset-inline: 0;
+      height: 36%;
+      background: linear-gradient(to bottom, transparent, rgba(20, 184, 166, 0.26), transparent);
+      animation: scanSweep 4.5s ease-in-out infinite;
+      pointer-events: none;
     }
 
     .ledger-rows {
@@ -584,7 +703,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 12px 2px;
+      padding: 11px 2px;
       border-bottom: 1px solid var(--border-hairline);
     }
 
@@ -613,26 +732,38 @@
       flex-shrink: 0;
     }
 
+    .txt-emerald {
+      color: #34d399;
+    }
+
+    .txt-gold {
+      color: var(--gold-bright);
+    }
+
+    .txt-teal {
+      color: #2dd4bf;
+    }
+
     .garden-stage {
-      padding: 20px;
+      padding: 18px;
       border-radius: 14px;
-      background: linear-gradient(160deg, rgba(20, 184, 166, 0.13), rgba(4, 14, 36, 0.85));
-      border: 1px solid rgba(20, 184, 166, 0.25);
+      background: linear-gradient(160deg, rgba(20, 184, 166, 0.14), rgba(4, 14, 36, 0.88));
+      border: 1px solid rgba(20, 184, 166, 0.26);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 18px;
+      gap: 16px;
     }
 
     .flower-art {
-      width: 96px;
-      height: 96px;
+      width: 92px;
+      height: 92px;
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
       border-radius: 16px;
-      background: rgba(4, 14, 36, 0.55);
+      background: rgba(4, 14, 36, 0.65);
       border: 1px solid var(--border-hairline);
     }
 
@@ -641,22 +772,8 @@
       animation: gentleSway 4.2s ease-in-out infinite;
     }
 
-    @keyframes gentleSway {
-      0%, 100% {
-        transform: rotate(-3deg);
-      }
-      50% {
-        transform: rotate(3deg);
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      html {
-        scroll-behavior: auto;
-      }
-      .sway-leaf {
-        animation: none;
-      }
+    .bee-flight {
+      animation: beeHover 3.4s ease-in-out infinite;
     }
 
     .garden-meta-grid {
@@ -682,7 +799,7 @@
     }
 
     .section-header {
-      max-width: 720px;
+      max-width: 740px;
       margin-bottom: 40px;
     }
 
@@ -706,6 +823,81 @@
       margin: 0;
       color: var(--text-body);
       font-size: 1rem;
+    }
+
+    /* Visual Gallery Strip (Canlı Tanıtım Görselleri) */
+    .visual-showcase-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      margin-bottom: 40px;
+    }
+
+    @media (min-width: 820px) {
+      .visual-showcase-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .visual-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 200ms var(--ease-out), border-color 200ms var(--ease-out);
+    }
+
+    .visual-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(251, 191, 36, 0.38);
+    }
+
+    .visual-card:hover .visual-card-img {
+      transform: scale(1.04);
+    }
+
+    .visual-card-media {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      background: #040e24;
+    }
+
+    .visual-card-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 420ms var(--ease-out);
+    }
+
+    .visual-card-body {
+      padding: 22px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .visual-card-kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--teal);
+    }
+
+    .visual-card-body h3 {
+      font-size: 1.125rem;
+      font-weight: 700;
+    }
+
+    .visual-card-body p {
+      margin: 0;
+      font-size: 0.9375rem;
+      color: var(--text-body);
+      line-height: 1.6;
     }
 
     /* Asymmetric Bento Features */
@@ -756,8 +948,8 @@
     }
 
     .feature-icon {
-      width: 40px;
-      height: 40px;
+      width: 42px;
+      height: 42px;
       border-radius: 10px;
       display: inline-flex;
       align-items: center;
@@ -830,6 +1022,22 @@
         grid-template-columns: 1.15fr 0.85fr;
         padding: 40px;
       }
+    }
+
+    .download-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .download-brand-row img {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      animation: logoFloat 5s ease-in-out infinite;
+      flex-shrink: 0;
     }
 
     .install-steps {
@@ -1056,10 +1264,11 @@
     }
 
     .footer-brand img {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      border: 1px solid var(--border-hairline);
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      animation: logoFloat 5s ease-in-out infinite;
     }
 
     .footer-brand-title {
@@ -1088,6 +1297,22 @@
     .footer-links a:hover {
       color: var(--gold-bright);
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      .brand-logo-wrap,
+      .hero-logo-ring,
+      .footer-brand img,
+      .download-brand-row img,
+      .sway-leaf,
+      .bee-flight,
+      .scan-beam,
+      .ken-burns {
+        animation: none !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1095,7 +1320,16 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="#tanitim" class="brand-link" aria-label="Bütçem Pro Ana Sayfa">
-        <img src="./logo.png" alt="Bütçem Pro Logosu" class="brand-logo" width="36" height="36" />
+        <span class="brand-logo-wrap">
+          <img
+            src="./logo.png"
+            alt="Bütçem Pro Logosu"
+            class="brand-logo"
+            width="38"
+            height="38"
+            referrerpolicy="no-referrer"
+          />
+        </span>
         <span>Bütçem Pro</span>
       </a>
 
@@ -1156,12 +1390,23 @@
     <section id="tanitim" class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <div class="meta-line">
-            <span>Android Uygulaması</span>
-            <span class="meta-sep" aria-hidden="true">·</span>
-            <span>Yerel &amp; Bulut Senkronizasyon</span>
-            <span class="meta-sep" aria-hidden="true">·</span>
-            <span>Google Play &amp; KVKK Uyumlu</span>
+          <div class="hero-brand-lockup">
+            <div class="hero-logo-ring">
+              <img
+                src="./logo.png"
+                alt="Bütçem Pro Resmi Uygulama Logosu"
+                width="52"
+                height="52"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+            <div class="meta-line">
+              <span>Android Uygulaması</span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span>Yerel &amp; Firebase Bulut</span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span>KVKK Uyumlu</span>
+            </div>
           </div>
 
           <h1 class="hero-title">
@@ -1180,7 +1425,7 @@
               class="btn-primary"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
@@ -1217,27 +1462,43 @@
           </div>
         </div>
 
-        <!-- Interactive Showcase Panel -->
-        <aside class="preview-shell" aria-label="Bütçem Pro Uygulama Önizlemesi">
+        <!-- Interactive Live Media Showcase Panel -->
+        <aside class="preview-shell" aria-label="Bütçem Pro Canlı Görsel ve Uygulama Önizlemesi">
           <div class="preview-head">
             <div class="preview-brand">
-              <img src="./logo.png" alt="Bütçem Pro Simgesi" width="34" height="34" />
+              <img
+                src="./logo.png"
+                alt="Bütçem Pro Simgesi"
+                width="34"
+                height="34"
+                referrerpolicy="no-referrer"
+              />
               <div>
                 <span class="preview-brand-name">Bütçem Pro</span>
-                <span class="preview-brand-sub">Canlı Modül Önizlemesi</span>
+                <span class="preview-brand-sub">Canlı Tanıtım Önizlemesi</span>
               </div>
             </div>
 
-            <div class="segmented" role="tablist" aria-label="Önizleme Ekranı Seçimi">
+            <div class="segmented" role="tablist" aria-label="Önizleme Sekmesi">
               <button
                 type="button"
                 class="seg-btn"
                 role="tab"
-                id="tab-finance"
+                id="tab-showcase"
                 aria-selected="true"
-                aria-controls="pane-finance"
+                aria-controls="pane-showcase"
               >
-                Finans Paneli
+                Tanıtım
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                role="tab"
+                id="tab-screen"
+                aria-selected="false"
+                aria-controls="pane-screen"
+              >
+                Arayüz
               </button>
               <button
                 type="button"
@@ -1252,19 +1513,20 @@
             </div>
           </div>
 
-          <!-- Finance Tab -->
-          <div id="pane-finance" class="preview-pane active" role="tabpanel" aria-labelledby="tab-finance">
-            <div class="balance-block">
-              <div class="balance-label">Net Aylık Bütçe Dengesi</div>
-              <div class="balance-amount tabular-nums">₺24.850,00</div>
-              <div class="balance-split">
-                <div class="split-item">
-                  <span class="ledger-sub">Toplam Gelir</span>
-                  <strong class="txt-emerald tabular-nums">+₺48.500,00</strong>
-                </div>
-                <div class="split-item">
-                  <span class="ledger-sub">Yaklaşan Taksit</span>
-                  <strong class="txt-gold tabular-nums">₺6.420,00</strong>
+          <!-- Tab 1: Animated Hero Product Photography -->
+          <div id="pane-showcase" class="preview-pane active" role="tabpanel" aria-labelledby="tab-showcase">
+            <div class="media-frame media-frame-16x9">
+              <img
+                src="./assets/hero-showcase.jpg"
+                alt="Bütçem Pro akıllı finans ve nakit akışı takip arayüzü"
+                class="ken-burns"
+                referrerpolicy="no-referrer"
+              />
+              <div class="media-scrim"></div>
+              <div class="media-caption">
+                <div>
+                  <strong>Akıllı Finans &amp; Nakit Akışı</strong>
+                  <span>Çoklu para birimi, taksit planları ve aylık limit takibi</span>
                 </div>
               </div>
             </div>
@@ -1294,18 +1556,46 @@
             </div>
           </div>
 
-          <!-- Bahçem Tab -->
+          <!-- Tab 2: Real Mobile Screenshot -->
+          <div id="pane-screen" class="preview-pane" role="tabpanel" aria-labelledby="tab-screen">
+            <div class="media-frame media-frame-mobile">
+              <img
+                src="./assets/app-screen.jpg"
+                alt="Bütçem Pro mobil giriş ve 7 gün ücretsiz deneme ekran görüntüsü"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+
+            <div class="ledger-rows">
+              <div class="ledger-row">
+                <div>
+                  <span class="ledger-title">Misafir Girişi &amp; E-posta Senkronizasyonu</span>
+                  <span class="ledger-sub">Koyu lacivert ve altın vurgulu Bütçem Pro mobil tasarımı</span>
+                </div>
+                <span class="ledger-val txt-emerald">7 Gün Deneme</span>
+              </div>
+              <div class="ledger-row">
+                <div>
+                  <span class="ledger-title">Sesli Açılış &amp; Akıcı Alt Menü</span>
+                  <span class="ledger-sub">Android APK ve Web için optimize edilmiş dokunmatik arayüz</span>
+                </div>
+                <span class="ledger-val txt-gold">Android APK</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Animated Bahçem Flower & Bees -->
           <div id="pane-garden" class="preview-pane" role="tabpanel" aria-labelledby="tab-garden">
             <div class="garden-stage">
               <div>
                 <div class="ledger-sub">Para Çiçekleri · Aktif Bitki</div>
-                <h3 style="font-size: 1.25rem; margin-top: 4px; margin-bottom: 6px;">Asil Orkide</h3>
+                <h3 style="font-size: 1.25rem; margin-top: 4px; margin-bottom: 6px;">Asil Orkide &amp; Arılar</h3>
                 <p style="margin: 0; font-size: 0.875rem; color: var(--text-body);">
                   Gelir, gider, borç ödemesi ve taksit bitiminde su damlası ile tohum kazan; çiçeğini büyütüp arılardan bal puanı topla.
                 </p>
               </div>
               <div class="flower-art" aria-hidden="true">
-                <svg width="68" height="68" viewBox="0 0 64 64" fill="none">
+                <svg width="72" height="72" viewBox="0 0 64 64" fill="none">
                   <rect x="20" y="46" width="24" height="12" rx="4" fill="#1E293B" stroke="#F59E0B" stroke-width="1.5" />
                   <g class="sway-leaf">
                     <path d="M32 46V26" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" />
@@ -1316,6 +1606,11 @@
                     <circle cx="39" cy="21" r="4.5" fill="#F59E0B" />
                     <circle cx="32" cy="13" r="4.2" fill="#FDE68A" />
                     <circle cx="32" cy="19" r="2.2" fill="#040E24" />
+                  </g>
+                  <g class="bee-flight">
+                    <ellipse cx="48" cy="14" rx="4" ry="2.8" fill="#FBBF24" />
+                    <circle cx="46" cy="11" r="2" fill="rgba(255,255,255,0.75)" />
+                    <circle cx="50" cy="11" r="2" fill="rgba(255,255,255,0.75)" />
                   </g>
                 </svg>
               </div>
@@ -1357,19 +1652,80 @@
       </div>
     </section>
 
-    <!-- Core Features Bento Grid -->
+    <!-- Visual Showcase Gallery + Core Features -->
     <section id="ozellikler" class="section">
       <div class="container">
         <div class="section-header">
-          <span class="section-kicker">01 · Temel Özellikler</span>
+          <span class="section-kicker">01 · Canlı Deneyim &amp; Temel Özellikler</span>
           <h2 class="section-title">Günlük bütçeden akıllı borç kapatma planına kadar eksiksiz finans aracı</h2>
           <p class="section-desc">
-            Her modül, finansal verilerinizi karmaşık tablolara boğmadan hızlı karar almanızı sağlayacak şekilde tasarlandı.
+            Bütçem Pro modülleri gerçek zamanlı hesaplama, görsel fiş okuma ve motivasyon odaklı Bahçem deneyimiyle uyum içinde çalışır.
           </p>
         </div>
 
+        <!-- 3 Animated Visual Showcase Cards -->
+        <div class="visual-showcase-grid">
+          <article class="visual-card">
+            <div class="visual-card-media">
+              <img
+                src="./assets/debt-calendar.jpg"
+                alt="Taksitli borç takibi ve altın-turkuaz vade hatırlatıcı görseli"
+                class="visual-card-img ken-burns"
+                referrerpolicy="no-referrer"
+              />
+              <div class="media-scrim"></div>
+            </div>
+            <div class="visual-card-body">
+              <span class="visual-card-kicker">Taksit &amp; Vade Alarmları</span>
+              <h3>Otomatik Ödeme Takvimi</h3>
+              <p>
+                Taksitli borçlarınızı ve kişi cari hesaplarınızı son ödeme tarihine göre sıralayın; ödeme kapandığında alarmlar otomatik temizlensin.
+              </p>
+            </div>
+          </article>
+
+          <article class="visual-card">
+            <div class="visual-card-media">
+              <img
+                src="./assets/ai-receipt.jpg"
+                alt="Akıllı telefon kamerası ile yapay zeka fiş tarama görseli"
+                class="visual-card-img"
+                referrerpolicy="no-referrer"
+              />
+              <div class="scan-beam" aria-hidden="true"></div>
+              <div class="media-scrim"></div>
+            </div>
+            <div class="visual-card-body">
+              <span class="visual-card-kicker">AI Fiş &amp; Fatura Tarama</span>
+              <h3>Tek Dokunuşta Belge Okuma</h3>
+              <p>
+                Fiş veya fatura fotoğrafını çekerek tutar ve kategori bilgisini saniyeler içinde gider tablosuna aktarın; görseller işlem sonrası silinir.
+              </p>
+            </div>
+          </article>
+
+          <article class="visual-card" id="bahcem-galeri">
+            <div class="visual-card-media">
+              <img
+                src="./assets/bahcem-orchid.jpg"
+                alt="Bahçem Para Çiçekleri oyununda orkide ve bal toplayan arılar illüstrasyonu"
+                class="visual-card-img ken-burns"
+                referrerpolicy="no-referrer"
+              />
+              <div class="media-scrim"></div>
+            </div>
+            <div class="visual-card-body">
+              <span class="visual-card-kicker">Bahçem · Para Çiçekleri</span>
+              <h3>Orkide &amp; Arı Ödül Döngüsü</h3>
+              <p>
+                Her finans işleminde su damlası, her borç kapanışında tohum kazanın; çiçeklerinizi büyütüp arılardan aylık puan toplayın.
+              </p>
+            </div>
+          </article>
+        </div>
+
+        <!-- Bento Detail Grid -->
         <div class="bento-grid">
-          <!-- 01 Wide -->
           <article class="feature-card span-2">
             <div>
               <div class="feature-top">
@@ -1393,7 +1749,6 @@
             </ul>
           </article>
 
-          <!-- 02 -->
           <article class="feature-card">
             <div>
               <div class="feature-top">
@@ -1412,16 +1767,19 @@
             </div>
           </article>
 
-          <!-- 03 -->
           <article class="feature-card">
             <div>
               <div class="feature-top">
                 <span class="feature-num">03. Vade Hatırlatıcı</span>
                 <div class="feature-icon gold" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                  </svg>
+                  <img
+                    src="./assets/notification-icon.png"
+                    alt="Bütçem Pro Bildirim Simgesi"
+                    width="24"
+                    height="24"
+                    style="object-fit: contain;"
+                    referrerpolicy="no-referrer"
+                  />
                 </div>
               </div>
               <h3>Sesli Alarmlar &amp; Bildirimler</h3>
@@ -1431,7 +1789,6 @@
             </div>
           </article>
 
-          <!-- 04 -->
           <article class="feature-card">
             <div>
               <div class="feature-top">
@@ -1453,7 +1810,6 @@
             </div>
           </article>
 
-          <!-- 05 -->
           <article class="feature-card">
             <div>
               <div class="feature-top">
@@ -1471,13 +1827,12 @@
             </div>
           </article>
 
-          <!-- 06 Wide: Bahçem -->
           <article id="bahcem" class="feature-card span-2" style="scroll-margin-top: 90px;">
             <div>
               <div class="feature-top">
                 <span class="feature-num">06. Bahçem Mini Oyunu · Para Çiçekleri</span>
                 <div class="feature-icon gold" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="sway-leaf">
                     <path d="M12 22v-9" />
                     <path d="M12 13c-4.5 0-7-3-7-7 4 0 7 2.5 7 7Z" />
                     <path d="M12 13c4.5 0 7-3 7-7-4 0-7 2.5-7 7Z" />
@@ -1505,7 +1860,19 @@
       <div class="container">
         <div class="download-band">
           <div>
-            <span class="section-kicker">02 · Resmi Android Kurulumu</span>
+            <div class="download-brand-row">
+              <img
+                src="./logo.png"
+                alt="Bütçem Pro Android APK Logosu"
+                width="52"
+                height="52"
+                referrerpolicy="no-referrer"
+              />
+              <div>
+                <span class="section-kicker" style="margin-bottom: 2px;">02 · Resmi Android Kurulumu</span>
+                <span class="font-mono" style="font-size: 0.8125rem; color: var(--text-muted);">com.butcetakip.app</span>
+              </div>
+            </div>
             <h2 class="section-title" style="margin-bottom: 14px;">En Güncel Bütçem Pro APK Sürümünü İndirin</h2>
             <p class="section-desc" style="margin-bottom: 24px;">
               Resmi imzalı Android kurulum paketi doğrudan GitHub Releases üzerinden dağıtılmaktadır. Tüm verileriniz cihazınızda yerel olarak ve isteğe bağlı Firebase hesabınızda güvenle saklanır.
@@ -1524,9 +1891,14 @@
                 </svg>
                 <span>Android APK İndir</span>
               </a>
-              <span class="font-mono" style="font-size: 0.8125rem; color: var(--text-muted);">
-                Paket: com.butcetakip.app
-              </span>
+              <a
+                href="https://github.com/borctakipyonetimi/borctakipyonetimi.github.io/releases"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-secondary"
+              >
+                <span>Sürüm Arşivi</span>
+              </a>
             </div>
           </div>
 
@@ -1762,7 +2134,13 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <img src="./logo.png" alt="Bütçem Pro" width="32" height="32" />
+        <img
+          src="./logo.png"
+          alt="Bütçem Pro"
+          width="34"
+          height="34"
+          referrerpolicy="no-referrer"
+        />
         <div>
           <span class="footer-brand-title">Bütçem Pro</span>
           <span class="footer-brand-copy">&copy; 2026 Bütçem Pro. Tüm hakları saklıdır.</span>
@@ -1808,30 +2186,24 @@
         });
       }
 
-      // Interactive hero preview tabs (Finans Paneli / Bahçem)
-      var tabFinance = document.getElementById("tab-finance");
-      var tabGarden = document.getElementById("tab-garden");
-      var paneFinance = document.getElementById("pane-finance");
-      var paneGarden = document.getElementById("pane-garden");
+      // Interactive 3-tab showcase switcher (Tanıtım / Arayüz / Bahçem)
+      var tabs = [
+        { btn: document.getElementById("tab-showcase"), pane: document.getElementById("pane-showcase") },
+        { btn: document.getElementById("tab-screen"), pane: document.getElementById("pane-screen") },
+        { btn: document.getElementById("tab-garden"), pane: document.getElementById("pane-garden") }
+      ];
 
-      function selectPreviewTab(activeTab) {
-        var isFinance = activeTab === "finance";
-        if (tabFinance && tabGarden && paneFinance && paneGarden) {
-          tabFinance.setAttribute("aria-selected", isFinance ? "true" : "false");
-          tabGarden.setAttribute("aria-selected", isFinance ? "false" : "true");
-          paneFinance.classList.toggle("active", isFinance);
-          paneGarden.classList.toggle("active", !isFinance);
-        }
-      }
-
-      if (tabFinance && tabGarden) {
-        tabFinance.addEventListener("click", function () {
-          selectPreviewTab("finance");
+      tabs.forEach(function (item, activeIdx) {
+        if (!item.btn || !item.pane) return;
+        item.btn.addEventListener("click", function () {
+          tabs.forEach(function (entry, idx) {
+            if (!entry.btn || !entry.pane) return;
+            var isSelected = idx === activeIdx;
+            entry.btn.setAttribute("aria-selected", isSelected ? "true" : "false");
+            entry.pane.classList.toggle("active", isSelected);
+          });
         });
-        tabGarden.addEventListener("click", function () {
-          selectPreviewTab("garden");
-        });
-      }
+      });
 
       // Copy support email button
       var copyBtn = document.getElementById("copyEmailBtn");
