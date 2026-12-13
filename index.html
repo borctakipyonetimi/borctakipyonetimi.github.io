@@ -1,207 +1,1860 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="tr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F4F6F9" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <link rel="canonical" href="https://borctakipyonetimi.github.io/" />
-    <link rel="manifest" href="./manifest.json" />
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bütçem Pro | Akıllı Gelir, Gider ve Taksitli Borç Yönetimi</title>
+  <meta
+    name="description"
+    content="Bütçem Pro ile gelir-gider takibi, taksitli borç yönetimi, vade hatırlatıcı alarmlar, AI fiş tarama, akıllı finans asistanı ve Bahçem mini oyunu tek uygulamada. Android APK indir ve Google Play gizlilik, kullanım koşulları ve veri silme bilgilerini incele."
+  />
+  <meta name="theme-color" content="#040E24" />
+  <link rel="canonical" href="https://borctakipyonetimi.github.io/" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
 
-    <!-- Instant Theme Detection to prevent theme flickering on load -->
-    <script>
-      (function() {
-        try {
-          var mode = localStorage.getItem("themeMode") || "auto";
-          var isDark = mode === "dark" || (mode === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-          if (isDark) {
-            document.documentElement.classList.add("dark");
-            document.documentElement.style.backgroundColor = "#0F172A";
-          } else {
-            document.documentElement.classList.remove("dark");
-            document.documentElement.style.backgroundColor = "#F4F6F9";
-          }
-        } catch (e) {}
-      })();
-    </script>
-    
-    <!-- Third-Party Cross-Origin Error Suppressor (Crucial for sandbox/iframe environment stability) -->
-    <script>
-      window.addEventListener('error', function(e) {
-        var msg = e.message || '';
-        var src = e.filename || '';
-        if (msg.indexOf('Script error.') !== -1 || src.indexOf('histats') !== -1 || src.indexOf('onesignal') !== -1 || src.indexOf('googlesyndication') !== -1 || src.indexOf('doubleclick') !== -1) {
-          e.stopImmediatePropagation();
-          e.preventDefault();
-          return true;
-        }
-      }, true);
-      window.onerror = function(message, url, line, col, error) {
-        var msg = message || '';
-        var src = url || '';
-        if (msg.indexOf('Script error.') !== -1 || src.indexOf('histats') !== -1 || src.indexOf('onesignal') !== -1 || src.indexOf('googlesyndication') !== -1 || src.indexOf('doubleclick') !== -1) {
-          return true;
-        }
-      };
-    </script>
-    
-    <!-- SEO & Google Arama Motoru Optimizasyonu (Meta Tags) -->
-    <title>Bütçem Pro | Akıllı Bütçe, Borç Takibi ve Finansal Analiz</title>
-    <meta name="description" content="Yapay zeka asistanlı Bütçem Pro ile kişisel bütçe yönetimi, borç takibi ve gelir-gider analizlerinizi profesyonelce yapın. Finansal özgürlüğe ilk adımı atın." />
-    <meta name="keywords" content="bütçe takip uygulaması, borç takip sistemi, gelir gider takip, kişisel finans yönetimi, para biriktirme yöntemleri, finansal asistan" />
-    <meta name="author" content="Bütçem Pro Team" />
-    <meta name="robots" content="index, follow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://borctakipyonetimi.github.io/" />
+  <meta property="og:title" content="Bütçem Pro | Akıllı Gelir, Gider ve Taksitli Borç Yönetimi" />
+  <meta
+    property="og:description"
+    content="Gelir-gider, taksitli borç, vade hatırlatıcı, AI fiş tarama, akıllı asistan ve Bahçem mini oyunu. Resmi Bütçem Pro tanıtım ve Google Play uyumluluk sayfası."
+  />
+  <meta property="og:image" content="https://borctakipyonetimi.github.io/logo.png" />
+  <meta property="og:locale" content="tr_TR" />
 
-    <!-- Schema.org JSON-LD Yapılandırılmış Veri (SEO Rich Snippets) -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "name": "Bütçem Pro",
-      "operatingSystem": "Android, Web, iOS, Windows",
-      "applicationCategory": "FinanceApplication",
-      "genre": "Personal Finance & Debt Management",
-      "offers": {
-        "@type": "Offer",
-        "price": "0.00",
-        "priceCurrency": "TRY"
-      },
-      "description": "Yapay zeka asistanlı Bütçem Pro ile kişisel bütçe yönetimi, borç takibi ve gelir-gider analizlerinizi profesyonelce yapın. Finansal özgürlüğe ilk adımı atın.",
-      "aggregateRating": {
-        "@type": "AggregateRating",
-        "ratingValue": "4.9",
-        "reviewCount": "1840"
-      },
-      "author": {
-        "@type": "Organization",
-        "name": "Bütçem Pro Team",
-        "url": "https://borctakipyonetimi.github.io/"
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    :root {
+      --bg-canvas: #040e24;
+      --bg-surface: #08193b;
+      --bg-surface-alt: #0b2049;
+      --border-hairline: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #f8fafc;
+      --text-body: #cbd5e1;
+      --text-muted: #94a3b8;
+      --gold: #f59e0b;
+      --gold-bright: #fbbf24;
+      --gold-ink: #090d16;
+      --teal: #14b8a6;
+      --emerald: #10b981;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --container-max: 1180px;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-canvas);
+      color: var(--text-body);
+    }
+
+    body {
+      margin: 0;
+      font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.65;
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(900px 520px at 88% -8%, rgba(20, 184, 166, 0.12), transparent 60%),
+        radial-gradient(760px 480px at 8% 14%, rgba(245, 158, 11, 0.09), transparent 58%);
+      background-repeat: no-repeat;
+      color: var(--text-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    .font-display {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .font-mono,
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .font-mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--gold-bright);
+      outline-offset: 3px;
+      border-radius: 6px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--container-max);
+      margin-inline: auto;
+      padding-inline: 20px;
+    }
+
+    /* Top Bar — Strict 3-Zone Contract */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(4, 14, 36, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+      min-height: 68px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 1.125rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      white-space: nowrap;
+      flex-shrink: 0;
+      letter-spacing: -0.015em;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: #08193b;
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      display: none;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .nav-links a {
+      font-size: 0.9375rem;
+      font-weight: 500;
+      color: var(--text-body);
+      white-space: nowrap;
+      flex-shrink: 0;
+      padding-block: 6px;
+      border-bottom: 1px solid transparent;
+      transition: color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+    }
+
+    .nav-links a:hover {
+      color: var(--text-primary);
+      border-bottom-color: var(--gold-bright);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 10px 20px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      color: var(--gold-ink);
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: transform 180ms var(--ease-out), filter 180ms var(--ease-out);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.05);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-surface-alt);
+      border-color: rgba(20, 184, 166, 0.55);
+    }
+
+    .btn-compact {
+      min-height: 40px;
+      padding: 8px 16px;
+      font-size: 0.875rem;
+    }
+
+    .menu-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    .mobile-drawer {
+      display: none;
+      border-top: 1px solid var(--border-hairline);
+      background: rgba(4, 14, 36, 0.98);
+      padding: 16px 20px 20px;
+    }
+
+    .mobile-drawer.open {
+      display: block;
+    }
+
+    .mobile-drawer nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mobile-drawer a {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 8px 4px;
+      font-size: 1rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    @media (min-width: 900px) {
+      .nav-links {
+        display: flex;
+      }
+      .menu-toggle,
+      .mobile-drawer {
+        display: none !important;
       }
     }
-    </script>
-    
-    <!-- Google Publisher Tag (GPT) - Real Google Test Ad Network -->
-    <script async src="https://securepubads.g.doubleclick.net/tag/js/gpt.js" crossorigin="anonymous"></script>
-    <script>
-      window.googletag = window.googletag || { cmd: [] };
-    </script>
-    
-    <!-- Sosyal Medya Paylaşım Optimizasyonları (Open Graph / Facebook & Twitter) -->
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://borctakipyonetimi.github.io/" />
-    <meta property="og:title" content="Bütçem Pro - Akıllı Bütçe ve Borç Takip Platformu" />
-    <meta property="og:description" content="Kategorize edilmiş harcamalar, otomatik borç hesaplamaları ve yapay zeka destekli tasarruf önerileri ile finansal durumunuzu kontrol altına alın." />
-    <meta property="og:image" content="https://borctakipyonetimi.github.io/logo.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Bütçem Pro | Finansal Asistanınız" />
-    <meta name="twitter:description" content="Kişisel bütçe ve borç yönetiminde yeni nesil çözüm." />
-    <meta name="twitter:image" content="https://borctakipyonetimi.github.io/logo.png" />
-    
-    <!-- İkonlar & Tasarım Uyumları -->
-    <link rel="icon" type="image/png" href="./logo.png?v=20261008" />
-    <link rel="apple-touch-icon" href="./logo.png?v=20261008" />
-    
-    <!-- Global OneSignal Domain & Error Shield -->
-    <script>
-      window.addEventListener('unhandledrejection', function(event) {
-        if (event && event.reason && (
-          String(event.reason).includes('borctakipyonetimi.github.io') ||
-          String(event.reason).includes('Can only be used on') ||
-          String(event.reason).includes('OneSignal')
-        )) {
-          event.preventDefault();
-          console.info('[OneSignal] Domain notice handled safely in preview environment:', event.reason);
-        }
-      });
-      window.addEventListener('error', function(event) {
-        if (event && event.message && (
-          String(event.message).includes('borctakipyonetimi.github.io') ||
-          String(event.message).includes('Can only be used on') ||
-          String(event.message).includes('OneSignal')
-        )) {
-          event.preventDefault();
-          console.info('[OneSignal] Origin error handled safely:', event.message);
-        }
-      });
-    </script>
-    
-    <!-- OneSignal Notification SDK -->
-    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-    <script>
-      (function() {
-        var isSupportedOrigin = typeof window !== 'undefined' && (
-          window.location.hostname.indexOf('borctakipyonetimi.github.io') !== -1 ||
-          window.location.hostname === 'localhost' ||
-          window.location.hostname === '127.0.0.1' ||
-          window.location.protocol === 'capacitor:' ||
-          window.location.protocol === 'file:'
-        );
 
-        window.OneSignalDeferred = window.OneSignalDeferred || [];
-        window.OneSignalDeferred.push(async function(OneSignal) {
-          try {
-            // OneSignal'ı bana özel App ID ile başlatıyoruz
-            if (typeof OneSignal.initialize === "function") {
-              try {
-                OneSignal.initialize("f0a34e24-e5c9-423e-927f-399736f68a92");
-              } catch (initErr) {
-                console.warn("[OneSignal] initialize notice:", initErr);
+    @media (max-width: 520px) {
+      .topbar-cta-text-full {
+        display: none;
+      }
+      .topbar-cta-text-short {
+        display: inline;
+      }
+    }
+
+    @media (min-width: 521px) {
+      .topbar-cta-text-short {
+        display: none;
+      }
+    }
+
+    /* Hero */
+    .hero {
+      padding-block: 56px 64px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 40px;
+      align-items: stretch;
+    }
+
+    @media (min-width: 980px) {
+      .hero {
+        padding-block: 76px 84px;
+      }
+      .hero-grid {
+        grid-template-columns: 1.12fr 0.88fr;
+        gap: 56px;
+      }
+    }
+
+    .hero-copy {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--teal);
+      margin-bottom: 18px;
+      letter-spacing: 0.01em;
+    }
+
+    .meta-sep {
+      color: var(--text-muted);
+    }
+
+    .hero-title {
+      font-size: clamp(2.15rem, 4.1vw, 3.5rem);
+      font-weight: 800;
+      line-height: 1.12;
+      text-wrap: balance;
+      margin-bottom: 20px;
+    }
+
+    .hero-title-accent {
+      color: var(--gold-bright);
+    }
+
+    .hero-lead {
+      font-size: 1.0625rem;
+      line-height: 1.7;
+      color: var(--text-body);
+      max-width: 60ch;
+      margin: 0 0 28px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px 18px;
+      margin-bottom: 36px;
+    }
+
+    .text-action-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+      transition: color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+      white-space: nowrap;
+    }
+
+    .text-action-link:hover {
+      color: var(--teal);
+      border-bottom-color: var(--teal);
+    }
+
+    .hero-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    @media (max-width: 560px) {
+      .hero-metrics {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+    }
+
+    .metric-value {
+      display: block;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 2px;
+    }
+
+    .metric-label {
+      display: block;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    /* Interactive App Preview Panel */
+    .preview-shell {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 24px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .preview-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .preview-brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      flex-shrink: 0;
+    }
+
+    .preview-brand-name {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: block;
+      line-height: 1.2;
+    }
+
+    .preview-brand-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 4px;
+      border-radius: 10px;
+      background: #040e24;
+      border: 1px solid var(--border-hairline);
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .seg-btn {
+      min-height: 34px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .seg-btn[aria-selected="true"] {
+      background: var(--bg-surface-alt);
+      color: var(--text-primary);
+    }
+
+    .preview-pane {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .preview-pane.active {
+      display: flex;
+    }
+
+    .balance-block {
+      padding: 18px 20px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.12), rgba(4, 14, 36, 0.72));
+      border: 1px solid rgba(20, 184, 166, 0.24);
+    }
+
+    .balance-label {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .balance-amount {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 1.875rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .balance-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.8125rem;
+    }
+
+    .split-item strong {
+      display: block;
+      font-size: 0.9375rem;
+      margin-top: 2px;
+    }
+
+    .txt-emerald {
+      color: #34d399;
+    }
+
+    .txt-gold {
+      color: var(--gold-bright);
+    }
+
+    .txt-teal {
+      color: #2dd4bf;
+    }
+
+    .ledger-rows {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ledger-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 2px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .ledger-row:last-child {
+      border-bottom: none;
+    }
+
+    .ledger-title {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: block;
+    }
+
+    .ledger-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .ledger-val {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.875rem;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .garden-stage {
+      padding: 20px;
+      border-radius: 14px;
+      background: linear-gradient(160deg, rgba(20, 184, 166, 0.13), rgba(4, 14, 36, 0.85));
+      border: 1px solid rgba(20, 184, 166, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .flower-art {
+      width: 96px;
+      height: 96px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 16px;
+      background: rgba(4, 14, 36, 0.55);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .sway-leaf {
+      transform-origin: 50% 80%;
+      animation: gentleSway 4.2s ease-in-out infinite;
+    }
+
+    @keyframes gentleSway {
+      0%, 100% {
+        transform: rotate(-3deg);
+      }
+      50% {
+        transform: rotate(3deg);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      .sway-leaf {
+        animation: none;
+      }
+    }
+
+    .garden-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-hairline);
+      font-size: 0.8125rem;
+    }
+
+    .garden-meta-grid strong {
+      display: block;
+      color: var(--text-primary);
+      font-size: 0.9375rem;
+      margin-top: 2px;
+    }
+
+    /* Section Architecture */
+    .section {
+      padding-block: 72px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .section-header {
+      max-width: 720px;
+      margin-bottom: 40px;
+    }
+
+    .section-kicker {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--gold-bright);
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .section-title {
+      font-size: clamp(1.625rem, 3vw, 2.375rem);
+      font-weight: 800;
+      line-height: 1.2;
+      text-wrap: balance;
+      margin-bottom: 12px;
+    }
+
+    .section-desc {
+      margin: 0;
+      color: var(--text-body);
+      font-size: 1rem;
+    }
+
+    /* Asymmetric Bento Features */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 760px) {
+      .bento-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .span-2 {
+        grid-column: span 2;
+      }
+    }
+
+    .feature-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      transition: border-color 180ms var(--ease-out), transform 180ms var(--ease-out);
+    }
+
+    .feature-card:hover {
+      border-color: rgba(251, 191, 36, 0.35);
+      transform: translateY(-2px);
+    }
+
+    .feature-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .feature-num {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--gold-bright);
+    }
+
+    .feature-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(20, 184, 166, 0.12);
+      color: #2dd4bf;
+      flex-shrink: 0;
+    }
+
+    .feature-icon.gold {
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--gold-bright);
+    }
+
+    .feature-card h3 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .feature-card p {
+      margin: 0;
+      font-size: 0.9375rem;
+      line-height: 1.65;
+      color: var(--text-body);
+    }
+
+    .feature-points {
+      list-style: none;
+      margin: 0;
+      padding: 16px 0 0;
+      border-top: 1px solid var(--border-hairline);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px 18px;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .feature-points li {
+      position: relative;
+      padding-left: 16px;
+    }
+
+    .feature-points li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.62em;
+      width: 6px;
+      height: 6px;
+      border-radius: 2px;
+      background: var(--teal);
+    }
+
+    /* APK Download Band */
+    .download-band {
+      background: linear-gradient(135deg, var(--bg-surface-alt), var(--bg-surface));
+      border: 1px solid rgba(251, 191, 36, 0.25);
+      border-radius: 24px;
+      padding: 32px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    @media (min-width: 900px) {
+      .download-band {
+        grid-template-columns: 1.15fr 0.85fr;
+        padding: 40px;
+      }
+    }
+
+    .install-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .install-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .install-step:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .step-idx {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--gold-bright);
+      padding-top: 2px;
+      flex-shrink: 0;
+    }
+
+    .install-step strong {
+      display: block;
+      color: var(--text-primary);
+      font-size: 0.9375rem;
+      margin-bottom: 2px;
+    }
+
+    .install-step span {
+      display: block;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    /* Compliance Hub */
+    .compliance-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px;
+      border-radius: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      margin-bottom: 32px;
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    .compliance-nav a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-body);
+      white-space: nowrap;
+      transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .compliance-nav a:hover {
+      background: var(--bg-surface-alt);
+      color: var(--text-primary);
+    }
+
+    .legal-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .legal-doc {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 28px 24px;
+      scroll-margin-top: 90px;
+    }
+
+    @media (min-width: 760px) {
+      .legal-doc {
+        padding: 36px 40px;
+      }
+    }
+
+    .legal-doc-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .legal-doc-head h3 {
+      font-size: 1.375rem;
+      font-weight: 700;
+    }
+
+    .legal-doc-meta {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    .legal-columns {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px 36px;
+    }
+
+    @media (min-width: 820px) {
+      .legal-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .legal-block h4 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+
+    .legal-block p,
+    .legal-block li {
+      font-size: 0.9375rem;
+      line-height: 1.68;
+      color: var(--text-body);
+      margin: 0;
+    }
+
+    .legal-block ul,
+    .legal-block ol {
+      margin: 8px 0 0;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .contact-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 760px) {
+      .contact-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .contact-item {
+      padding: 20px;
+      border-radius: var(--radius-md);
+      background: #040e24;
+      border: 1px solid var(--border-hairline);
+    }
+
+    .contact-item-label {
+      display: block;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .contact-item-val {
+      display: block;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .copy-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .copy-status {
+      font-size: 0.8125rem;
+      color: #34d399;
+      min-height: 20px;
+    }
+
+    /* Footer */
+    .site-footer {
+      padding-block: 40px 52px;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    @media (min-width: 820px) {
+      .footer-inner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .footer-brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hairline);
+    }
+
+    .footer-brand-title {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-size: 0.9375rem;
+      display: block;
+    }
+
+    .footer-brand-copy {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 24px;
+      font-size: 0.875rem;
+      color: var(--text-body);
+    }
+
+    .footer-links a:hover {
+      color: var(--gold-bright);
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Navigation Bar (Strict 3-Zone Contract) -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#tanitim" class="brand-link" aria-label="Bütçem Pro Ana Sayfa">
+        <img src="./logo.png" alt="Bütçem Pro Logosu" class="brand-logo" width="36" height="36" />
+        <span>Bütçem Pro</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Ana Menü">
+        <a href="#ozellikler">Özellikler</a>
+        <a href="#bahcem">Bahçem</a>
+        <a href="#yasal">Yasal Uyumluluk</a>
+        <a href="#iletisim">İletişim</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <a
+          href="https://github.com/borctakipyonetimi/borctakipyonetimi.github.io/releases/latest"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn-primary btn-compact"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span class="topbar-cta-text-full">Android APK İndir</span>
+          <span class="topbar-cta-text-short">APK İndir</span>
+        </a>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          id="mobileMenuToggle"
+          aria-expanded="false"
+          aria-controls="mobileNavDrawer"
+          aria-label="Menüyü Aç veya Kapat"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobileNavDrawer">
+      <nav aria-label="Mobil Menü">
+        <a href="#ozellikler">Özellikler</a>
+        <a href="#bahcem">Bahçem Mini Oyunu</a>
+        <a href="#gizlilik-politikasi">Gizlilik Politikası</a>
+        <a href="#kullanim-kosullari">Kullanım Koşulları</a>
+        <a href="#veri-silme">Hesap ve Veri Silme</a>
+        <a href="#iletisim">Geliştirici İletişim</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section id="tanitim" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="meta-line">
+            <span>Android Uygulaması</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span>Yerel &amp; Bulut Senkronizasyon</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span>Google Play &amp; KVKK Uyumlu</span>
+          </div>
+
+          <h1 class="hero-title">
+            Kişisel Finansınızı, <span class="hero-title-accent">Taksitlerinizi</span> ve Borçlarınızı Tek Ekranda Yönetin
+          </h1>
+
+          <p class="hero-lead">
+            Bütçem Pro; gelir ve gider takibini, taksitli borç planlarını, vade hatırlatıcı alarmları, yapay zeka destekli fiş taramayı, akıllı finans asistanını ve Bahçem mini oyununu hızlı, sade ve güvenli bir Android deneyiminde birleştirir.
+          </p>
+
+          <div class="hero-actions">
+            <a
+              href="https://github.com/borctakipyonetimi/borctakipyonetimi.github.io/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-primary"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>Android APK İndir</span>
+            </a>
+
+            <a
+              href="https://github.com/borctakipyonetimi/borctakipyonetimi.github.io/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-secondary"
+            >
+              <span>Tüm Sürümler (GitHub)</span>
+            </a>
+
+            <a href="#veri-silme" class="text-action-link">
+              <span>Veri Silme &amp; Gizlilik</span>
+            </a>
+          </div>
+
+          <div class="hero-metrics">
+            <div>
+              <span class="metric-value tabular-nums">6 Temel Modül</span>
+              <span class="metric-label">Gelir, Borç, Alarm, AI ve Bahçem</span>
+            </div>
+            <div>
+              <span class="metric-value tabular-nums">15 Çiçek Türü</span>
+              <span class="metric-label">Orkide dahil aylık büyüme döngüsü</span>
+            </div>
+            <div>
+              <span class="metric-value tabular-nums">Çift Yedekleme</span>
+              <span class="metric-label">Şifreli JSON + İsteğe bağlı Firebase</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Showcase Panel -->
+        <aside class="preview-shell" aria-label="Bütçem Pro Uygulama Önizlemesi">
+          <div class="preview-head">
+            <div class="preview-brand">
+              <img src="./logo.png" alt="Bütçem Pro Simgesi" width="34" height="34" />
+              <div>
+                <span class="preview-brand-name">Bütçem Pro</span>
+                <span class="preview-brand-sub">Canlı Modül Önizlemesi</span>
+              </div>
+            </div>
+
+            <div class="segmented" role="tablist" aria-label="Önizleme Ekranı Seçimi">
+              <button
+                type="button"
+                class="seg-btn"
+                role="tab"
+                id="tab-finance"
+                aria-selected="true"
+                aria-controls="pane-finance"
+              >
+                Finans Paneli
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                role="tab"
+                id="tab-garden"
+                aria-selected="false"
+                aria-controls="pane-garden"
+              >
+                Bahçem
+              </button>
+            </div>
+          </div>
+
+          <!-- Finance Tab -->
+          <div id="pane-finance" class="preview-pane active" role="tabpanel" aria-labelledby="tab-finance">
+            <div class="balance-block">
+              <div class="balance-label">Net Aylık Bütçe Dengesi</div>
+              <div class="balance-amount tabular-nums">₺24.850,00</div>
+              <div class="balance-split">
+                <div class="split-item">
+                  <span class="ledger-sub">Toplam Gelir</span>
+                  <strong class="txt-emerald tabular-nums">+₺48.500,00</strong>
+                </div>
+                <div class="split-item">
+                  <span class="ledger-sub">Yaklaşan Taksit</span>
+                  <strong class="txt-gold tabular-nums">₺6.420,00</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="ledger-rows">
+              <div class="ledger-row">
+                <div>
+                  <span class="ledger-title">Konut / Kredi Taksiti (6/12)</span>
+                  <span class="ledger-sub">Vade Hatırlatıcı Aktif · Yarın 09:00</span>
+                </div>
+                <span class="ledger-val txt-gold tabular-nums">-₺4.850,00</span>
+              </div>
+              <div class="ledger-row">
+                <div>
+                  <span class="ledger-title">AI Fiş Tarama · Market Alışverişi</span>
+                  <span class="ledger-sub">Otomatik Kategori: Gıda &amp; Mutfak</span>
+                </div>
+                <span class="ledger-val txt-teal tabular-nums">-₺1.240,50</span>
+              </div>
+              <div class="ledger-row">
+                <div>
+                  <span class="ledger-title">Akıllı Asistan Önerisi</span>
+                  <span class="ledger-sub">Yüksek faizli kart borcu kapatma planı hazır</span>
+                </div>
+                <span class="ledger-val txt-emerald tabular-nums">+12% Tasarruf</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bahçem Tab -->
+          <div id="pane-garden" class="preview-pane" role="tabpanel" aria-labelledby="tab-garden">
+            <div class="garden-stage">
+              <div>
+                <div class="ledger-sub">Para Çiçekleri · Aktif Bitki</div>
+                <h3 style="font-size: 1.25rem; margin-top: 4px; margin-bottom: 6px;">Asil Orkide</h3>
+                <p style="margin: 0; font-size: 0.875rem; color: var(--text-body);">
+                  Gelir, gider, borç ödemesi ve taksit bitiminde su damlası ile tohum kazan; çiçeğini büyütüp arılardan bal puanı topla.
+                </p>
+              </div>
+              <div class="flower-art" aria-hidden="true">
+                <svg width="68" height="68" viewBox="0 0 64 64" fill="none">
+                  <rect x="20" y="46" width="24" height="12" rx="4" fill="#1E293B" stroke="#F59E0B" stroke-width="1.5" />
+                  <g class="sway-leaf">
+                    <path d="M32 46V26" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" />
+                    <path d="M32 38C25 38 22 33 24 29C28 30 31 34 32 38Z" fill="#14B8A6" />
+                    <path d="M32 35C39 35 42 30 40 26C36 27 33 31 32 35Z" fill="#10B981" />
+                    <circle cx="32" cy="19" r="5" fill="#FBBF24" />
+                    <circle cx="25" cy="21" r="4.5" fill="#F59E0B" />
+                    <circle cx="39" cy="21" r="4.5" fill="#F59E0B" />
+                    <circle cx="32" cy="13" r="4.2" fill="#FDE68A" />
+                    <circle cx="32" cy="19" r="2.2" fill="#040E24" />
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            <div class="garden-meta-grid">
+              <div>
+                <span class="ledger-sub">Su Stoğu</span>
+                <strong class="txt-teal tabular-nums">18 Damla</strong>
+              </div>
+              <div>
+                <span class="ledger-sub">Büyüme Aşaması</span>
+                <strong class="txt-gold tabular-nums">Aşama 4 / 5</strong>
+              </div>
+              <div>
+                <span class="ledger-sub">Aylık Puan</span>
+                <strong class="txt-emerald tabular-nums">340 Puan</strong>
+              </div>
+            </div>
+
+            <div class="ledger-rows">
+              <div class="ledger-row">
+                <div>
+                  <span class="ledger-title">Borç Ödemesi Tamamlandı</span>
+                  <span class="ledger-sub">Hediye orkide tohumu ve ekstra su eklendi</span>
+                </div>
+                <span class="ledger-val txt-teal tabular-nums">+1 Tohum</span>
+              </div>
+              <div class="ledger-row">
+                <div>
+                  <span class="ledger-title">Arı Ziyareti &amp; Bal Toplama</span>
+                  <span class="ledger-sub">Tam açan çiçeklerden bonus sembolik puan</span>
+                </div>
+                <span class="ledger-val txt-gold tabular-nums">+50 Puan</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Core Features Bento Grid -->
+    <section id="ozellikler" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">01 · Temel Özellikler</span>
+          <h2 class="section-title">Günlük bütçeden akıllı borç kapatma planına kadar eksiksiz finans aracı</h2>
+          <p class="section-desc">
+            Her modül, finansal verilerinizi karmaşık tablolara boğmadan hızlı karar almanızı sağlayacak şekilde tasarlandı.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <!-- 01 Wide -->
+          <article class="feature-card span-2">
+            <div>
+              <div class="feature-top">
+                <span class="feature-num">01. Gelir ve Gider Takibi</span>
+                <div class="feature-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                  </svg>
+                </div>
+              </div>
+              <h3>Çoklu Para Birimi ve Akıllı Kategori Limitleri</h3>
+              <p>
+                Maaş, ek gelir ve günlük harcamalarınızı TRY, USD, EUR veya altın cinsinden kaydedin. Belirlediğiniz aylık harcama limitlerinin %80 ve %100 eşiklerinde otomatik yerel uyarı alın.
+              </p>
+            </div>
+            <ul class="feature-points">
+              <li>Anlık net bakiye ve nakit akışı özeti</li>
+              <li>Gelişmiş harcama kategorileri ve filtreleme</li>
+              <li>Çevrimdışı çalışan bütçe aşım kontrolü</li>
+              <li>Şifreli .json dışa/içe aktarım ve PDF rapor</li>
+            </ul>
+          </article>
+
+          <!-- 02 -->
+          <article class="feature-card">
+            <div>
+              <div class="feature-top">
+                <span class="feature-num">02. Taksitli Borç</span>
+                <div class="feature-icon gold" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="5" width="20" height="14" rx="2" />
+                    <line x1="2" y1="10" x2="22" y2="10" />
+                  </svg>
+                </div>
+              </div>
+              <h3>Taksit Planı &amp; Kişi Cari Defteri</h3>
+              <p>
+                Banka kredileri, kredi kartı taksitleri ve kişiler arası alacak/verecek kayıtlarını vade tarihleriyle takip edin; yapılan her tahsilat kalan bakiyeden otomatik düşer.
+              </p>
+            </div>
+          </article>
+
+          <!-- 03 -->
+          <article class="feature-card">
+            <div>
+              <div class="feature-top">
+                <span class="feature-num">03. Vade Hatırlatıcı</span>
+                <div class="feature-icon gold" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
+                </div>
+              </div>
+              <h3>Sesli Alarmlar &amp; Bildirimler</h3>
+              <p>
+                Ödeme gününden önce özel saatli alarmlar ve bildirimler kurun. Borç veya taksit bakiyesi sıfırlandığında ilgili donanım alarmı otomatik olarak temizlenir.
+              </p>
+            </div>
+          </article>
+
+          <!-- 04 -->
+          <article class="feature-card">
+            <div>
+              <div class="feature-top">
+                <span class="feature-num">04. AI Fiş Tarama</span>
+                <div class="feature-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+                    <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+                    <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+                    <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+                    <line x1="7" y1="12" x2="17" y2="12" />
+                  </svg>
+                </div>
+              </div>
+              <h3>Kamera ile Anında Fiş &amp; Fatura Okuma</h3>
+              <p>
+                Fiş veya fatura fotoğrafını çekerek tutarı, tarihi ve harcama kalemini tek dokunuşla gider tablonuza aktarın. Taranan görseller işlem tamamlandığı an bellekten silinir.
+              </p>
+            </div>
+          </article>
+
+          <!-- 05 -->
+          <article class="feature-card">
+            <div>
+              <div class="feature-top">
+                <span class="feature-num">05. Akıllı Asistan</span>
+                <div class="feature-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
+                </div>
+              </div>
+              <h3>Kişisel Finans Danışmanı</h3>
+              <p>
+                Harcama kaçaklarını tespit eden, kartopu ve çığ yöntemleriyle borç kapatma önceliklendirmesi öneren yapay zeka destekli finans asistanı.
+              </p>
+            </div>
+          </article>
+
+          <!-- 06 Wide: Bahçem -->
+          <article id="bahcem" class="feature-card span-2" style="scroll-margin-top: 90px;">
+            <div>
+              <div class="feature-top">
+                <span class="feature-num">06. Bahçem Mini Oyunu · Para Çiçekleri</span>
+                <div class="feature-icon gold" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22v-9" />
+                    <path d="M12 13c-4.5 0-7-3-7-7 4 0 7 2.5 7 7Z" />
+                    <path d="M12 13c4.5 0 7-3 7-7-4 0-7 2.5-7 7Z" />
+                  </svg>
+                </div>
+              </div>
+              <h3>Finansal Disiplininizi Ödüllendiren Etkileşimli Bahçe</h3>
+              <p>
+                Gelir, gider, borç veya taksit ekledikçe otomatik su damlası kazanın; her borç ödemesi ve taksit bitiminde hediye çiçek tohumu elde edin. Orkide dahil 15 seçilebilir çiçeği günlük sulayarak büyütün, açan çiçeklerinize gelen arılardan bal ve sembolik puan toplayın.
+              </p>
+            </div>
+            <ul class="feature-points">
+              <li>Orkide dahil 15 farklı çiçek ve hediye tohum sistemi</li>
+              <li>Tam açan çiçeklerde arı ziyareti ve bal ödülü</li>
+              <li>Aylık yenilenen büyüme döngüsü ve puan birikimi</li>
+              <li>Yerel depolama ve Firebase senkronizasyon desteği</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- APK Download & Installation Guide -->
+    <section id="indir" class="section">
+      <div class="container">
+        <div class="download-band">
+          <div>
+            <span class="section-kicker">02 · Resmi Android Kurulumu</span>
+            <h2 class="section-title" style="margin-bottom: 14px;">En Güncel Bütçem Pro APK Sürümünü İndirin</h2>
+            <p class="section-desc" style="margin-bottom: 24px;">
+              Resmi imzalı Android kurulum paketi doğrudan GitHub Releases üzerinden dağıtılmaktadır. Tüm verileriniz cihazınızda yerel olarak ve isteğe bağlı Firebase hesabınızda güvenle saklanır.
+            </p>
+            <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+              <a
+                href="https://github.com/borctakipyonetimi/borctakipyonetimi.github.io/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-primary"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>Android APK İndir</span>
+              </a>
+              <span class="font-mono" style="font-size: 0.8125rem; color: var(--text-muted);">
+                Paket: com.butcetakip.app
+              </span>
+            </div>
+          </div>
+
+          <div class="install-steps">
+            <div class="install-step">
+              <span class="step-idx">01.</span>
+              <div>
+                <strong>GitHub Releases'tan APK Dosyasını İndirin</strong>
+                <span>Yukarıdaki butonla en güncel imzalı <span class="font-mono">butcempro-release.apk</span> dosyasını cihazınıza kaydedin.</span>
+              </div>
+            </div>
+            <div class="install-step">
+              <span class="step-idx">02.</span>
+              <div>
+                <strong>Kurulum İznini Onaylayın</strong>
+                <span>Android ayarlarında tarayıcınız için "Bilinmeyen uygulamalara izin ver" seçeneğini aktif hale getirin.</span>
+              </div>
+            </div>
+            <div class="install-step">
+              <span class="step-idx">03.</span>
+              <div>
+                <strong>Hemen Kullanmaya Başlayın</strong>
+                <span>Misafir olarak başlayabilir veya e-posta ile oturum açarak bulut senkronizasyonunu etkinleştirebilirsiniz.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Google Play Mandatory Compliance Sections -->
+    <section id="yasal" class="section" style="border-bottom: none; padding-bottom: 36px;">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">03 · Google Play Uyumluluk Merkezi</span>
+          <h2 class="section-title">Gizlilik Politikası, Kullanım Koşulları ve Hesap Silme Bilgileri</h2>
+          <p class="section-desc">
+            Bütçem Pro; Google Play Veri Güvenliği standartlarına, KVKK (6698 sayılı Kanun) ve GDPR ilkelerine tam uyumlu olarak geliştirilmiştir.
+          </p>
+        </div>
+
+        <nav class="compliance-nav" aria-label="Yasal Bölümlere Hızlı Geçiş">
+          <a href="#gizlilik-politikasi">Gizlilik Politikası</a>
+          <a href="#kullanim-kosullari">Kullanım Koşulları</a>
+          <a href="#veri-silme">Hesap ve Veri Silme</a>
+          <a href="#iletisim">Geliştirici İletişim</a>
+        </nav>
+
+        <div class="legal-stack">
+          <!-- 1. Gizlilik Politikası -->
+          <article id="gizlilik-politikasi" class="legal-doc">
+            <div class="legal-doc-head">
+              <h3>Gizlilik Politikası (KVKK &amp; GDPR)</h3>
+              <span class="legal-doc-meta">Son Güncelleme: 2026 · Veri Sorumlusu: Bütçem Pro</span>
+            </div>
+
+            <div class="legal-columns">
+              <div class="legal-block">
+                <h4>1. Kapsam ve İşlenen Veriler</h4>
+                <p>
+                  Bütçem Pro ("Uygulama"), kullanıcıların kişisel gelir-gider kayıtlarını, borç/taksit planlarını, bütçe limitlerini ve Bahçem oyun ilerlemesini yönetmek için tasarlanmıştır. Uygulama yalnızca hizmetin çalışması için gereken verileri işler: e-posta ile giriş tercih edilirse kimlik doğrulama bilgisi (Firebase Auth UID ve e-posta adresi), kullanıcının girdiği finansal kayıtlar, uygulama ayarları ve bildirim tercihleri.
+                </p>
+              </div>
+
+              <div class="legal-block">
+                <h4>2. Yerel Depolama ve İsteğe Bağlı Bulut Senkronizasyonu</h4>
+                <p>
+                  Finansal verileriniz varsayılan olarak cihazınızdaki güvenli yerel depolamada saklanır ve dilediğinizde şifreli <span class="font-mono">.json</span> dosyası olarak yedeklenebilir. Kullanıcı isteğe bağlı olarak e-posta hesabı ile oturum açtığında, cihazlar arası senkronizasyon amacıyla veriler Google Firebase (Firestore) altyapısında kullanıcıya özel yetki kurallarıyla şifreli HTTPS bağlantısı üzerinden saklanır.
+                </p>
+              </div>
+
+              <div class="legal-block">
+                <h4>3. Kamera İzni ve AI Fiş Tarama Politikası</h4>
+                <p>
+                  Kamera izni yalnızca kullanıcının kendi isteğiyle başlattığı "Fiş / Fatura Tarama" ve belge ekleme işlemlerinde kullanılır. Fiş tarama sırasında işlenen görseller uzak sunucularda kalıcı olarak depolanmaz, reklam ağlarıyla paylaşılmaz ve metin/tutar çıkarımı tamamlandığı anda bellekten silinir.
+                </p>
+              </div>
+
+              <div class="legal-block">
+                <h4>4. Üçüncü Taraf Hizmetler, Reklamlar ve Bildirimler</h4>
+                <ul>
+                  <li><strong>Google AdMob:</strong> Ücretsiz ve reklamlı modda reklam gösterimi için standart cihaz reklam tanımlayıcısını (Advertising ID) Google politikalarına ve <span class="font-mono">app-ads.txt</span> doğrulamasına uygun biçimde kullanır. Pro üyelik veya aktif deneme süresinde reklamlar gizlenir.</li>
+                  <li><strong>OneSignal &amp; Yerel Alarmlar:</strong> Vade hatırlatıcıları ve bütçe limiti uyarıları için cihaz bildirim izni kullanılır; bildirimler uygulama veya cihaz ayarlarından istenildiği an kapatılabilir.</li>
+                  <li><strong>Döviz Kurları &amp; AI Asistanı:</strong> Kur bilgileri yalnızca anonim HTTPS sorgularıyla çekilir; finansal cüzdan bakiyeleriniz reklam ortaklarına satılmaz veya üçüncü taraflara devredilmez.</li>
+                </ul>
+              </div>
+
+              <div class="legal-block">
+                <h4>5. Çocukların Gizliliği</h4>
+                <p>
+                  Bütçem Pro 13 yaş altındaki çocuklara yönelik değildir ve bilerek 13 yaşından küçük bireylerden kişisel veri toplamaz. Bu kapsamda bir veri işlendiğinin tespit edilmesi halinde kayıtlar gecikmeksizin silinir.
+                </p>
+              </div>
+
+              <div class="legal-block">
+                <h4>6. KVKK Kapsamındaki Kullanıcı Hakları</h4>
+                <p>
+                  6698 sayılı Kişisel Verilerin Korunması Kanunu uyarınca verilerinize erişme, düzeltme, dışa aktarma ve kalıcı olarak silme hakkına sahipsiniz. Taleplerinizi uygulama içi ayarlar üzerinden veya <a href="mailto:info.borcodemetakip@gmail.com" class="txt-gold">info.borcodemetakip@gmail.com</a> adresinden iletebilirsiniz.
+                </p>
+              </div>
+            </div>
+          </article>
+
+          <!-- 2. Kullanım Koşulları -->
+          <article id="kullanim-kosullari" class="legal-doc">
+            <div class="legal-doc-head">
+              <h3>Kullanım Koşulları</h3>
+              <span class="legal-doc-meta">Geçerlilik: Bütçem Pro Web &amp; Android Uygulaması</span>
+            </div>
+
+            <div class="legal-columns">
+              <div class="legal-block">
+                <h4>1. Hizmet Tanımı ve Kullanım Lisansı</h4>
+                <p>
+                  Bütçem Pro'yu indirerek veya kullanarak bu koşulları kabul etmiş sayılırsınız. Uygulama; kişisel finans takibi, taksit ve borç planlaması amacıyla ticari olmayan bireysel kullanım için devredilemez, sınırlı bir lisans sunar.
+                </p>
+              </div>
+
+              <div class="legal-block">
+                <h4>2. Üyelik Modelleri, Deneme ve Pro Paketler</h4>
+                <p>
+                  Uygulama temel özellikleriyle reklam destekli veya ödüllü video ile açılan 7 günlük deneme hakkıyla kullanılabilir. Aylık, yıllık ve sınırsız Pro paketleri reklamsız deneyim ve gelişmiş modüllere tam erişim sağlar; paket koşulları satın alma ekranında şeffaf biçimde sunulur.
+                </p>
+              </div>
+
+              <div class="legal-block">
+                <h4>3. Finansal Tavsiye Sorumluluk Reddi</h4>
+                <p>
+                  Uygulamadaki hesaplamalar, grafikler, bütçe uyarıları ve Akıllı Asistan yanıtları yalnızca bilgilendirme ve kişisel takip amaçlıdır; profesyonel yatırım, vergi veya hukuki danışmanlık yerine geçmez. Kullanıcının finansal kararlarından doğan sonuçlardan geliştirici sorumlu tutulamaz.
+                </p>
+              </div>
+
+              <div class="legal-block">
+                <h4>4. Fikri Mülkiyet ve Güncellemeler</h4>
+                <p>
+                  Bütçem Pro markası, logosu, arayüz tasarımı, Bahçem oyun kurgusu ve yazılım altyapısı geliştiriciye aittir. Uygulama işlevselliği güvenlik ve uyumluluk gereksinimleri doğrultusunda güncellenebilir.
+                </p>
+              </div>
+            </div>
+          </article>
+
+          <!-- 3. Hesap ve Veri Silme Talimatları -->
+          <article id="veri-silme" class="legal-doc">
+            <div class="legal-doc-head">
+              <h3>Hesap ve Veri Silme Talimatları</h3>
+              <span class="legal-doc-meta">Google Play Veri Güvenliği (Data Safety) Uyumlu Süreç</span>
+            </div>
+
+            <div class="legal-columns">
+              <div class="legal-block">
+                <h4>Yöntem 1: Uygulama İçinden Anında Silme</h4>
+                <ol>
+                  <li>Cihazınızda <strong>Bütçem Pro</strong> uygulamasını açın.</li>
+                  <li>Sol menüden veya üst araç çubuğundan <strong>Ayarlar / Veri Yönetimi</strong> bölümüne girin.</li>
+                  <li><strong>"Verileri Tamamen Temizle / Hesabı Sil"</strong> seçeneğine dokunun ve iki adımlı güvenlik onayını verin.</li>
+                  <li>Cihazdaki tüm gelir-gider, borç, taksit, alarm ve Bahçem kayıtları ile bağlı oturum verileri anında temizlenir.</li>
+                </ol>
+              </div>
+
+              <div class="legal-block">
+                <h4>Yöntem 2: E-posta ile Kalıcı Hesap Silme Talebi</h4>
+                <ol>
+                  <li>Uygulamaya erişemiyorsanız, kayıtlı e-posta adresinizden <a href="mailto:info.borcodemetakip@gmail.com?subject=Hesap%20ve%20Veri%20Silme%20Talebi" class="txt-gold">info.borcodemetakip@gmail.com</a> adresine e-posta gönderin.</li>
+                  <li>Konu satırına <strong>"Hesap ve Veri Silme Talebi"</strong> yazın ve silinmesini istediğiniz hesap e-posta adresini belirtin.</li>
+                  <li>Sahiplik doğrulamasının ardından Firebase Authentication kaydınız ve Firestore üzerindeki tüm verileriniz en geç <strong>7 iş günü</strong> içinde kalıcı olarak silinir ve size onay bilgisi iletilir.</li>
+                </ol>
+              </div>
+
+              <div class="legal-block">
+                <h4>Silinen Veri Kategorileri</h4>
+                <p>
+                  Silme işlemi gerçekleştirildiğinde kullanıcı hesap bilgileri (e-posta, UID), tüm finansal işlemler, taksit ve borç kayıtları, Bahçem mini oyunu ilerleme puanları ve kullanıcıya özel bulut yedekleri geri döndürülemez şekilde silinir.
+                </p>
+              </div>
+
+              <div class="legal-block">
+                <h4>Sunucuda Tutulmayan Veriler</h4>
+                <p>
+                  AI Fiş Tarama özelliğiyle okutulan fiş/fatura görselleri işlem sonrasında sunucuda depolanmaz. Cihazınıza manuel olarak indirdiğiniz yerel <span class="font-mono">.json</span> veya <span class="font-mono">.pdf</span> yedek dosyaları kendi kontrolünüzdedir ve dilediğiniz zaman cihazınızdan silebilirsiniz.
+                </p>
+              </div>
+            </div>
+          </article>
+
+          <!-- 4. Geliştirici Destek & İletişim -->
+          <article id="iletisim" class="legal-doc">
+            <div class="legal-doc-head">
+              <h3>Geliştirici Destek ve İletişim Bilgileri</h3>
+              <span class="legal-doc-meta">Resmi Destek ve Doğrulama Kanalları</span>
+            </div>
+
+            <div class="contact-grid">
+              <div class="contact-item">
+                <span class="contact-item-label">Geliştirici Destek &amp; KVKK E-postası</span>
+                <a href="mailto:info.borcodemetakip@gmail.com" class="contact-item-val txt-gold">
+                  info.borcodemetakip@gmail.com
+                </a>
+                <div class="copy-row">
+                  <button type="button" class="btn-secondary btn-compact" id="copyEmailBtn">
+                    E-postayı Kopyala
+                  </button>
+                  <span class="copy-status" id="copyStatus" role="status" aria-live="polite"></span>
+                </div>
+              </div>
+
+              <div class="contact-item">
+                <span class="contact-item-label">Resmi Web &amp; Google Play Sitesi</span>
+                <a href="https://borctakipyonetimi.github.io/" class="contact-item-val">
+                  https://borctakipyonetimi.github.io/
+                </a>
+                <p style="margin: 10px 0 0; font-size: 0.8125rem; color: var(--text-muted);">
+                  Paket Kimliği: <span class="font-mono">com.butcetakip.app</span>
+                </p>
+              </div>
+
+              <div class="contact-item">
+                <span class="contact-item-label">Yetkili Reklam Satıcısı (AdMob)</span>
+                <a href="./app-ads.txt" class="contact-item-val txt-teal font-mono">
+                  /app-ads.txt
+                </a>
+                <p style="margin: 10px 0 0; font-size: 0.8125rem; color: var(--text-muted);">
+                  Yayımcı doğrulama dosyası kök dizinde doğrudan erişilebilir durumdadır.
+                </p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./logo.png" alt="Bütçem Pro" width="32" height="32" />
+        <div>
+          <span class="footer-brand-title">Bütçem Pro</span>
+          <span class="footer-brand-copy">&copy; 2026 Bütçem Pro. Tüm hakları saklıdır.</span>
+        </div>
+      </div>
+
+      <nav class="footer-links" aria-label="Alt Menü ve Yasal Bağlantılar">
+        <a href="#gizlilik-politikasi">Gizlilik Politikası</a>
+        <a href="#kullanim-kosullari">Kullanım Koşulları</a>
+        <a href="#veri-silme">Hesap ve Veri Silme</a>
+        <a href="#iletisim">İletişim</a>
+        <a href="./app-ads.txt">app-ads.txt</a>
+        <a
+          href="https://github.com/borctakipyonetimi/borctakipyonetimi.github.io/releases/latest"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="txt-gold"
+        >
+          Android APK İndir
+        </a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      // Mobile navigation toggle
+      var menuToggle = document.getElementById("mobileMenuToggle");
+      var mobileDrawer = document.getElementById("mobileNavDrawer");
+
+      if (menuToggle && mobileDrawer) {
+        menuToggle.addEventListener("click", function () {
+          var isOpen = mobileDrawer.classList.toggle("open");
+          menuToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        });
+
+        var drawerLinks = mobileDrawer.querySelectorAll("a");
+        drawerLinks.forEach(function (link) {
+          link.addEventListener("click", function () {
+            mobileDrawer.classList.remove("open");
+            menuToggle.setAttribute("aria-expanded", "false");
+          });
+        });
+      }
+
+      // Interactive hero preview tabs (Finans Paneli / Bahçem)
+      var tabFinance = document.getElementById("tab-finance");
+      var tabGarden = document.getElementById("tab-garden");
+      var paneFinance = document.getElementById("pane-finance");
+      var paneGarden = document.getElementById("pane-garden");
+
+      function selectPreviewTab(activeTab) {
+        var isFinance = activeTab === "finance";
+        if (tabFinance && tabGarden && paneFinance && paneGarden) {
+          tabFinance.setAttribute("aria-selected", isFinance ? "true" : "false");
+          tabGarden.setAttribute("aria-selected", isFinance ? "false" : "true");
+          paneFinance.classList.toggle("active", isFinance);
+          paneGarden.classList.toggle("active", !isFinance);
+        }
+      }
+
+      if (tabFinance && tabGarden) {
+        tabFinance.addEventListener("click", function () {
+          selectPreviewTab("finance");
+        });
+        tabGarden.addEventListener("click", function () {
+          selectPreviewTab("garden");
+        });
+      }
+
+      // Copy support email button
+      var copyBtn = document.getElementById("copyEmailBtn");
+      var copyStatus = document.getElementById("copyStatus");
+      var emailAddr = "info.borcodemetakip@gmail.com";
+
+      if (copyBtn && copyStatus) {
+        copyBtn.addEventListener("click", function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(emailAddr).then(
+              function () {
+                copyStatus.textContent = "E-posta adresi kopyalandı.";
+              },
+              function () {
+                copyStatus.textContent = emailAddr;
               }
-            }
-            if (typeof OneSignal.init === "function" && isSupportedOrigin) {
-              await OneSignal.init({
-                appId: "f0a34e24-e5c9-423e-927f-399736f68a92",
-                allowLocalhostAsSecureOrigin: true,
-                autoResubscribe: false,
-                autoRegister: false,
-                notifyButton: {
-                  enable: false,
-                },
-                promptOptions: {
-                  slidedown: {
-                    autoPrompt: false
-                  }
-                }
-              }).catch(function(err) {
-                console.warn("[OneSignal] Web init bypassed or origin mismatch:", err);
-              });
-
-              // OneSignal otomatik tetikleyicilerini kapat (Cihaz içi alarmlara karışmaz, sadece panel push mesajlarını dinler)
-              try {
-                if (OneSignal.InAppMessages && typeof OneSignal.InAppMessages.paused === "function") {
-                  OneSignal.InAppMessages.paused(true);
-                }
-              } catch (_) {}
-            } else if (!isSupportedOrigin) {
-              console.info("[OneSignal] Aktif alan adı borctakipyonetimi.github.io olmadığından dev ortamında OneSignal başlatması güvenle bekletildi.");
-            }
-          } catch (deferredErr) {
-            console.warn("[OneSignal] Deferred execution caught:", deferredErr);
+            );
+          } else {
+            copyStatus.textContent = emailAddr;
           }
         });
-      })();
-    </script>
-    <script type="module" crossorigin src="./assets/index-DXSyRTFC.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DeaeDiXh.css">
-  </head>
-  <body class="transition-colors duration-300">
-    <div id="root"></div>
-
-    <!-- Histats.com  (div with counter) --><div id="histats_counter"></div>
-    <!-- Histats.com  START  (aync)-->
-    <script type="text/javascript">var _Hasync= _Hasync|| [];
-    _Hasync.push(['Histats.startgif', '1,5036465,4,10043,"div#histatsC {position: absolute;top:0px;left:0px;}body>div#histatsC {position: fixed;}"']);
-    _Hasync.push(['Histats.fasi', '1']);
-    _Hasync.push(['Histats.track_hits', '']);
-    (function() {
-    var hs = document.createElement('script'); hs.type = 'text/javascript'; hs.async = true;
-    hs.src = ('//s10.histats.com/js15_gif_as.js');
-    (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(hs);
-    })();</script>
-    <noscript><a href="/" alt="" target="_blank" ><div id="histatsC"><img border="0" src="//s4is.histats.com/stats/i/5036465.gif?5036465&103"></div></a>
-    </noscript>
-    <!-- Histats.com  END  -->
-  </body>
+      }
+    })();
+  </script>
+</body>
 </html>
