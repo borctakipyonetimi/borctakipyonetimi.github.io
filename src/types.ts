@@ -27,11 +27,13 @@ export interface Income {
 export interface Alarm {
   id: number;
   debtId?: number;
+  itemType?: 'debt' | 'installment' | 'manual';
   title: string;
   desc?: string;
   date?: string;
   dateTime?: string;
   timestamp?: number;
+  lastTriggeredAt?: number;
 }
 
 export interface NotificationItem {

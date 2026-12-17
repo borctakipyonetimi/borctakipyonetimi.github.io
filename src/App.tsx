@@ -2446,15 +2446,77 @@ export default function App() {
       setTestPushStatus("HATA");
     }
   };
+  const formatLocalDateTimeInput = (date: Date = new Date()): string => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
+  const formatLocalDateOnly = (date: Date): string => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const isDebtSettled = (d?: Partial<Debt> | null): boolean => {
+    if (!d) return false;
+    return (
+      (d as any).isPaid === true ||
+      (d as any).durum === "odendi" ||
+      (d as any).status === "paid" ||
+      (Number(d.amount || 0) > 0 && Number(d.paid || 0) >= Number(d.amount || 0))
+    );
+  };
+
+  const isInstallmentSettled = (inst?: Partial<InstallmentDebt> | null): boolean => {
+    if (!inst) return false;
+    return (
+      (inst as any).isPaid === true ||
+      (inst as any).durum === "odendi" ||
+      (inst as any).status === "paid" ||
+      Number(inst.paidInstallmentCount || 0) >= Number(inst.installmentCount || 1)
+    );
+  };
+
+  const isInstallmentAlarm = (a?: Partial<Alarm> | null): boolean => {
+    if (!a) return false;
+    if (a.itemType === "installment") return true;
+    if (a.itemType === "debt" || a.itemType === "manual") return false;
+    const idNum = Number(a.id || 0);
+    if (idNum >= 800000 && idNum < 900000) return true;
+    if (typeof a.title === "string" && a.title.startsWith("Taksit Son Ödeme:")) return true;
+    return false;
+  };
+
+  const getDismissedInstallmentAlarmIds = (): Set<number> => {
+    try {
+      const raw = localStorage.getItem("dismissed_inst_alarm_ids");
+      if (!raw) return new Set();
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr)
+        ? new Set(arr.map((n: any) => Number(n)).filter((n: number) => !isNaN(n)))
+        : new Set();
+    } catch {
+      return new Set();
+    }
+  };
+
+  const markInstallmentAlarmDismissed = (instId: number, dismissed: boolean) => {
+    try {
+      const set = getDismissedInstallmentAlarmIds();
+      if (dismissed) set.add(Number(instId));
+      else set.delete(Number(instId));
+      localStorage.setItem("dismissed_inst_alarm_ids", JSON.stringify(Array.from(set)));
+    } catch {}
+  };
+
   const [newAlarmTitle, setNewAlarmTitle] = useState("");
   const [newAlarmDate, setNewAlarmDate] = useState(() => {
-    const d = new Date();
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    const hours = String(d.getHours()).padStart(2, '0');
-    const minutes = String(d.getMinutes()).padStart(2, '0');
-    return `${year}-${month}-${day}T${hours}:${minutes}`;
+    return formatLocalDateTimeInput(new Date(Date.now() + 15 * 60 * 1000));
   });
 
   const requestNotificationPermission = async () => {
@@ -2895,7 +2957,12 @@ export default function App() {
   }, []);
 
   // Robust client-side Web Push subscription manager
-  const registerPushSubscription = async (reg: ServiceWorkerRegistration, overrideAlarms?: Alarm[]) => {
+  const registerPushSubscription = async (
+    reg: ServiceWorkerRegistration,
+    overrideAlarms?: Alarm[],
+    overrideDebts?: Debt[],
+    overrideInstallments?: InstallmentDebt[]
+  ) => {
     try {
       const res = await fetch(getApiUrl("/api/push-vapid-public-key"));
       if (!res.ok) throw new Error("VAPID public key fetch failed");
@@ -2924,6 +2991,8 @@ export default function App() {
       console.log("[Push Client] Registered subscription payload successfully:", subscription);
       
       const targetAlarms = overrideAlarms !== undefined ? overrideAlarms : alarmsRef.current;
+      const targetDebts = overrideDebts !== undefined ? overrideDebts : debtsRef.current;
+      const targetInsts = overrideInstallments !== undefined ? overrideInstallments : installmentDebtsRef.current;
 
       // Dispatch subscription details, active alarms and debt records to the server-side cron scheduler
       await fetch(getApiUrl("/api/push-register"), {
@@ -2932,8 +3001,8 @@ export default function App() {
         body: JSON.stringify({
           subscription,
           alarms: targetAlarms,
-          debts: debtsRef.current,
-          installmentDebts: installmentDebtsRef.current,
+          debts: targetDebts,
+          installmentDebts: targetInsts,
           user: currentUser || "anonymous"
         })
       });
@@ -2951,17 +3020,23 @@ export default function App() {
     }
   };
 
-  const syncAlarmsWithPushServer = async (overrideAlarms?: Alarm[]) => {
+  const syncAlarmsWithPushServer = async (
+    overrideAlarms?: Alarm[],
+    overrideDebts?: Debt[],
+    overrideInstallments?: InstallmentDebt[]
+  ) => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
     try {
       const reg = await navigator.serviceWorker.ready;
       let subscription = await reg.pushManager.getSubscription();
       
       const targetAlarms = overrideAlarms !== undefined ? overrideAlarms : alarmsRef.current;
+      const targetDebts = overrideDebts !== undefined ? overrideDebts : debtsRef.current;
+      const targetInsts = overrideInstallments !== undefined ? overrideInstallments : installmentDebtsRef.current;
 
       // Register subscription on demand if permission is granted but standard registration was cleared
       if (!subscription && typeof Notification !== "undefined" && (Notification as any).permission === "granted") {
-        subscription = await registerPushSubscription(reg, targetAlarms);
+        subscription = await registerPushSubscription(reg, targetAlarms, targetDebts, targetInsts);
         return;
       }
       
@@ -2973,8 +3048,8 @@ export default function App() {
           body: JSON.stringify({
             subscription,
             alarms: targetAlarms,
-            debts: debtsRef.current,
-            installmentDebts: installmentDebtsRef.current,
+            debts: targetDebts,
+            installmentDebts: targetInsts,
             user: currentUser || "anonymous"
           })
         });
@@ -2993,6 +3068,7 @@ export default function App() {
   const paymentsRef = useRef(payments);
   const expensesRef = useRef(expenses);
   const expenseCategoriesRef = useRef(expenseCategories);
+  const lastLocalMutationAtRef = useRef<number>(0);
 
   useEffect(() => { alarmsRef.current = alarms; }, [alarms]);
   useEffect(() => { notificationsRef.current = notifications; }, [notifications]);
@@ -3186,84 +3262,105 @@ export default function App() {
         const currentDebts = debtsRef.current || [];
         const currentInsts = installmentDebtsRef.current || [];
 
-        // 1. Ödenmiş borçlara veya bitmiş taksitlere ait eski alarmları tespit edip donanımdan iptal et ve listeden arındır
+        // 1. Ödenmiş borçlara veya bitmiş taksitlere ait eski alarmları tür ayrımıyla tespit edip iptal et ve listeden arındır
         const activeUnpaidAlarms = currentAlarms.filter((a) => {
-          if (a.debtId) {
-            const matchingDebt = currentDebts.find((d) => d.id === a.debtId);
-            if (matchingDebt && Number(matchingDebt.paid || 0) >= Number(matchingDebt.amount || 0)) {
-              cancelCapacitorAlarm(a.debtId).catch(() => {});
-              cancelAndroidDebtAlarm(a.debtId);
-              return false;
-            }
-            const matchingInst = currentInsts.find((i) => i.id === a.debtId);
-            if (matchingInst && Number(matchingInst.paidInstallmentCount || 0) >= Number(matchingInst.installmentCount || 1)) {
-              cancelCapacitorAlarm(800000 + a.debtId).catch(() => {});
-              cancelAndroidDebtAlarm(a.debtId);
-              return false;
+          const isInst = isInstallmentAlarm(a);
+          const linkedId = a.debtId
+            ? Number(a.debtId)
+            : isInst && a.id >= 800000 && a.id < 900000
+            ? Number(a.id) - 800000
+            : !isInst && a.id >= 200000 && a.id < 300000
+            ? Number(a.id) - 200000
+            : undefined;
+
+          if (linkedId) {
+            if (isInst) {
+              const matchingInst = currentInsts.find((i) => i.id === linkedId);
+              if (matchingInst && isInstallmentSettled(matchingInst)) {
+                cancelCapacitorAlarm(800000 + linkedId).catch(() => {});
+                cancelAndroidDebtAlarm(800000 + linkedId);
+                cancelInstallmentNotifications(linkedId).catch(() => {});
+                return false;
+              }
+            } else {
+              const matchingDebt = currentDebts.find((d) => d.id === linkedId);
+              if (matchingDebt && isDebtSettled(matchingDebt)) {
+                cancelCapacitorAlarm(linkedId).catch(() => {});
+                cancelCapacitorAlarm(200000 + linkedId).catch(() => {});
+                cancelAndroidDebtAlarm(linkedId);
+                cancelAndroidDebtAlarm(200000 + linkedId);
+                cancelDebtNotifications(linkedId, false).catch(() => {});
+                return false;
+              }
             }
           }
           return true;
         });
 
-        if (activeUnpaidAlarms.length !== currentAlarms.length) {
-          setAlarms(activeUnpaidAlarms);
-        }
+        const removedPaidCount = activeUnpaidAlarms.length !== currentAlarms.length;
 
-        // 2. Vadesi gelmiş ve henüz ödenmemiş aktif alarmları filtrele
+        // 2. Vadesi gelmiş ama daha önce tetiklenmemiş aktif alarmları bul (Alarm kartı listeden SİLİNMEZ, lastTriggeredAt işaretlenir)
         const dueAlarms = activeUnpaidAlarms.filter((a) => {
-          if (!a.date) return false;
+          if (!a.date || a.lastTriggeredAt) return false;
           const alarmTime = parseLocalOrUTCString(a.date).getTime();
           return !isNaN(alarmTime) && alarmTime <= nowTime;
         });
 
-        if (dueAlarms.length > 0) {
-          console.log("TRIGGERED ALARMS DETECTED:", dueAlarms);
-          const dueIds = dueAlarms.map((a) => a.id);
-          
-          // Filter out these fired alarms from active alarms list
-          const remainingAlarms = activeUnpaidAlarms.filter((a) => !dueIds.includes(a.id));
-          
-          let currentNotifs = [...notificationsRef.current];
-          
-          dueAlarms.forEach((a) => {
-            // Add detailed notification item to Bildirim Paneli
-            const nextId = currentNotifs.length > 0 ? Math.max(...currentNotifs.map((n) => n.id)) + 1 : 1;
-            const newNotif: NotificationItem = {
-              id: nextId,
-              title: `⏰ HATIRLATICI SİNYALİ: ${a.title} (Ödeme Tarihi Geldi)`
-            };
-            currentNotifs = [newNotif, ...currentNotifs];
+        if (dueAlarms.length > 0 || removedPaidCount) {
+          const dueIds = new Set(dueAlarms.map((a) => a.id));
+          const updatedAlarms = activeUnpaidAlarms.map((a) =>
+            dueIds.has(a.id) ? { ...a, lastTriggeredAt: nowTime } : a
+          );
 
-            // Borç / alarm ID'sini kapsayan benzersiz ve sabit id parametresi ver
-            const fixedAlarmId = Math.abs(Number(a.debtId || a.id));
+          let currentNotifs = [...(notificationsRef.current || [])];
 
-            // Trigger sound/vibe + general system overlay push notifications
-            sendSystemNotification(
-              "Ödeme Zamanı Geldi! ⏰",
-              `${a.title}`,
-              false,
-              fixedAlarmId
-            );
+          if (dueAlarms.length > 0) {
+            console.log("TRIGGERED ALARMS DETECTED:", dueAlarms);
+            dueAlarms.forEach((a) => {
+              const nextId = currentNotifs.length > 0 ? Math.max(...currentNotifs.map((n) => n.id)) + 1 : 1;
+              const newNotif: NotificationItem = {
+                id: nextId,
+                title: `⏰ HATIRLATICI SİNYALİ: ${a.title} (Ödeme Tarihi Geldi)`,
+                date: new Date(nowTime).toISOString(),
+                isRead: false
+              };
+              currentNotifs = [newNotif, ...currentNotifs];
 
-            // Force local app text toast prompt
-            triggerToast(`⏰ Hatırlatıcı Sinyali: ${a.title}`);
-          });
+              const fixedAlarmId = Math.abs(Number(a.debtId || a.id));
+              sendSystemNotification(
+                "Ödeme Zamanı Geldi! ⏰",
+                `${a.title}`,
+                false,
+                fixedAlarmId
+              );
+              triggerToast(`⏰ Hatırlatıcı Sinyali: ${a.title}`);
+            });
+          }
 
-          // Set states atomically
-          setAlarms(remainingAlarms);
-          setNotifications(currentNotifs);
+          alarmsRef.current = updatedAlarms;
+          notificationsRef.current = currentNotifs;
+          lastLocalMutationAtRef.current = nowTime;
+          setAlarms(updatedAlarms);
+          if (dueAlarms.length > 0) {
+            setNotifications(currentNotifs);
+          }
 
-          // Perform cohesive disk state commit
           saveAllToUser(
             debtsRef.current,
             incomesRef.current,
-            remainingAlarms,
+            updatedAlarms,
             currentNotifs,
             installmentDebtsRef.current,
             paymentsRef.current,
             expensesRef.current,
-            expenseCategoriesRef.current
+            expenseCategoriesRef.current,
+            true
           );
+
+          if (removedPaidCount) {
+            syncAlarmsWithPushServer(updatedAlarms, currentDebts, currentInsts);
+            syncAllDebtsAndAlarmsToAndroid(updatedAlarms, currentDebts, currentInsts);
+          }
         }
       } catch (alarmErr: any) {
         console.warn("[checkScheduledAlarms] Yakalanan sistem hatası:", alarmErr);
@@ -3298,6 +3395,100 @@ export default function App() {
       window.removeEventListener("focus", checkScheduledAlarms);
     };
   }, []);
+
+  // Taksitler ile Aktif Hatırlatmalar (Alarmlar) listesini otomatik ve eksiksiz senkronize tut
+  useEffect(() => {
+    const currentInsts = installmentDebts || [];
+    const currentDebts = debts || [];
+    const currentAlarms = alarmsRef.current || [];
+    const dismissedInstIds = getDismissedInstallmentAlarmIds();
+
+    let changed = false;
+
+    // 1. Ödenmiş borç ve tamamlanmış taksitlere ait artık alarmları temizle
+    let nextAlarms = currentAlarms.filter((a) => {
+      const isInst = isInstallmentAlarm(a);
+      const linkedId = a.debtId
+        ? Number(a.debtId)
+        : isInst && a.id >= 800000 && a.id < 900000
+        ? Number(a.id) - 800000
+        : !isInst && a.id >= 200000 && a.id < 300000
+        ? Number(a.id) - 200000
+        : undefined;
+
+      if (linkedId) {
+        if (isInst) {
+          const inst = currentInsts.find((i) => i.id === linkedId);
+          if (inst && isInstallmentSettled(inst)) {
+            changed = true;
+            return false;
+          }
+        } else {
+          const debt = currentDebts.find((d) => d.id === linkedId);
+          if (debt && isDebtSettled(debt)) {
+            changed = true;
+            return false;
+          }
+        }
+      }
+      return true;
+    });
+
+    // 2. Ödenmemiş tüm aktif taksitlerin hatırlatıcı kaydının Aktif Hatırlatmalar listesinde eksiksiz yer almasını sağla
+    currentInsts.forEach((inst) => {
+      if (!inst || isInstallmentSettled(inst) || !inst.firstDueDate) return;
+      if (dismissedInstIds.has(Number(inst.id))) return;
+
+      const hasAlarm = nextAlarms.some(
+        (a) =>
+          isInstallmentAlarm(a) &&
+          (Number(a.debtId) === Number(inst.id) || Number(a.id) === 800000 + Number(inst.id))
+      );
+
+      if (!hasAlarm) {
+        const nextIdx = Number(inst.paidInstallmentCount || 0);
+        const parts = String(inst.firstDueDate).split("-").map(Number);
+        if (parts.length >= 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+          const nextDate = new Date(parts[0], parts[1] - 1 + nextIdx, parts[2], 9, 0, 0, 0);
+          const trig = nextDate.getTime();
+          const nextDateStr = formatLocalDateOnly(nextDate);
+          const borcAdi = `${inst.name} (${nextIdx + 1}/${inst.installmentCount}. Taksit)`;
+          const targetId = 800000 + Number(inst.id);
+
+          nextAlarms = [
+            ...nextAlarms,
+            {
+              id: targetId,
+              debtId: inst.id,
+              itemType: "installment",
+              title: `Taksit Son Ödeme: ${borcAdi}`,
+              date: nextDateStr,
+              timestamp: trig,
+              ...(trig <= Date.now() - 60000 ? { lastTriggeredAt: Date.now() } : {})
+            }
+          ];
+          changed = true;
+        }
+      }
+    });
+
+    if (changed) {
+      alarmsRef.current = nextAlarms;
+      lastLocalMutationAtRef.current = Date.now();
+      setAlarms(nextAlarms);
+      saveAllToUser(
+        currentDebts,
+        incomesRef.current,
+        nextAlarms,
+        notificationsRef.current,
+        currentInsts,
+        paymentsRef.current,
+        expensesRef.current,
+        expenseCategoriesRef.current,
+        true
+      );
+    }
+  }, [installmentDebts, debts]);
 
   // Listen for global custom event toasts
   useEffect(() => {
@@ -4215,11 +4406,28 @@ export default function App() {
       const cleanInsts = (data.installmentDebts || []).filter((i: any) => !isSampleItem(i, "installment"));
       const validDebtIds = new Set(cleanDebts.map((d: any) => d.id));
       const validInstIds = new Set(cleanInsts.map((i: any) => i.id));
+      const paidDebtIdSet = new Set(cleanDebts.filter((d: any) => isDebtSettled(d)).map((d: any) => Number(d.id)));
+      const paidInstIdSet = new Set(cleanInsts.filter((i: any) => isInstallmentSettled(i)).map((i: any) => Number(i.id)));
       const cleanPayments = (data.payments || []).filter((p: any) => {
         return p.debtId && (validDebtIds.has(p.debtId) || validInstIds.has(p.debtId));
       });
       const cleanIncomes = (data.incomes || []).filter((inc: any) => !isSampleItem(inc, "income"));
-      const cleanAlarms = (data.alarms || []).filter((a: any) => !isSampleItem(a, "alarm"));
+      const cleanAlarms = (data.alarms || []).filter((a: any) => {
+        if (isSampleItem(a, "alarm")) return false;
+        const isInst = isInstallmentAlarm(a);
+        const linkedId = a.debtId
+          ? Number(a.debtId)
+          : isInst && Number(a.id) >= 800000 && Number(a.id) < 900000
+          ? Number(a.id) - 800000
+          : !isInst && Number(a.id) >= 200000 && Number(a.id) < 300000
+          ? Number(a.id) - 200000
+          : undefined;
+        if (linkedId) {
+          if (isInst && paidInstIdSet.has(linkedId)) return false;
+          if (!isInst && paidDebtIdSet.has(linkedId)) return false;
+        }
+        return true;
+      });
       const cleanNotifs = (data.notifications || []).filter((n: any) => !isSampleItem(n, "notif"));
       const cleanExpenses = (data.expenses || []).filter((e: any) => !isSampleItem(e, "expense"));
       const cleanKumbara: KumbaraEntry[] = Array.isArray(data.kumbaraEntries) ? data.kumbaraEntries : [];
@@ -4229,6 +4437,14 @@ export default function App() {
         if (prev.length !== next.length) return false;
         return JSON.stringify(prev) === JSON.stringify(next);
       };
+
+      debtsRef.current = cleanDebts;
+      incomesRef.current = cleanIncomes;
+      alarmsRef.current = cleanAlarms;
+      notificationsRef.current = cleanNotifs;
+      installmentDebtsRef.current = cleanInsts;
+      paymentsRef.current = cleanPayments;
+      expensesRef.current = cleanExpenses;
 
       setDebts((prev) => (isEqualArray(prev, cleanDebts) ? prev : cleanDebts));
       setIncomes((prev) => (isEqualArray(prev, cleanIncomes) ? prev : cleanIncomes));
@@ -4335,6 +4551,8 @@ export default function App() {
           const loadedInstallments = (parsed.installmentDebts || []).filter((i: any) => !isSampleItem(i, "installment"));
           const validDebtIds = new Set(loadedDebts.map((d: any) => d.id));
           const validInstIds = new Set(loadedInstallments.map((i: any) => i.id));
+          const paidDebtIdSet = new Set(loadedDebts.filter((d: any) => isDebtSettled(d)).map((d: any) => Number(d.id)));
+          const paidInstIdSet = new Set(loadedInstallments.filter((i: any) => isInstallmentSettled(i)).map((i: any) => Number(i.id)));
           
           // Purge orphan payment logs from deleted/non-existent debts
           const cleanPayments = (parsed.payments || []).filter((p: any) => {
@@ -4342,7 +4560,22 @@ export default function App() {
           });
 
           const loadedIncomes = (parsed.incomes || []).filter((inc: any) => !isSampleItem(inc, "income"));
-          const loadedAlarms = (parsed.alarms || []).filter((a: any) => !isSampleItem(a, "alarm"));
+          const loadedAlarms = (parsed.alarms || []).filter((a: any) => {
+            if (isSampleItem(a, "alarm")) return false;
+            const isInst = isInstallmentAlarm(a);
+            const linkedId = a.debtId
+              ? Number(a.debtId)
+              : isInst && Number(a.id) >= 800000 && Number(a.id) < 900000
+              ? Number(a.id) - 800000
+              : !isInst && Number(a.id) >= 200000 && Number(a.id) < 300000
+              ? Number(a.id) - 200000
+              : undefined;
+            if (linkedId) {
+              if (isInst && paidInstIdSet.has(linkedId)) return false;
+              if (!isInst && paidDebtIdSet.has(linkedId)) return false;
+            }
+            return true;
+          });
           const loadedNotifs = (parsed.notifications || []).filter((n: any) => !isSampleItem(n, "notif"));
           const loadedExpenses = (parsed.expenses || []).filter((e: any) => !isSampleItem(e, "expense"));
           const loadedKumbara: KumbaraEntry[] = Array.isArray(parsed.kumbaraEntries) ? parsed.kumbaraEntries : [];
@@ -4360,6 +4593,14 @@ export default function App() {
               loadedFlowers = normalizeMoneyFlowersState(JSON.parse(directFlowerStr));
             }
           } catch {}
+
+          debtsRef.current = loadedDebts;
+          incomesRef.current = loadedIncomes;
+          alarmsRef.current = loadedAlarms;
+          notificationsRef.current = loadedNotifs;
+          installmentDebtsRef.current = loadedInstallments;
+          paymentsRef.current = cleanPayments;
+          expensesRef.current = loadedExpenses;
 
           setDebts(loadedDebts);
           setIncomes(loadedIncomes);
@@ -4557,7 +4798,14 @@ export default function App() {
               if (!active || isAccountTerminatingRef.current || !auth.currentUser || !currentUser) return;
               if (snapshot.exists()) {
                 const val = snapshot.val();
-                applyDataPayload(val.veriler ? val.veriler : val);
+                const payload = val?.veriler ? val.veriler : val;
+                const remoteUpdatedAt = Number(payload?.updatedAt || val?.updatedAt || 0);
+                const timeSinceLocalMutation = Date.now() - lastLocalMutationAtRef.current;
+                if (timeSinceLocalMutation < 10000 || (remoteUpdatedAt > 0 && remoteUpdatedAt < lastLocalMutationAtRef.current)) {
+                  setFirestoreErrorMessage(null);
+                  return;
+                }
+                applyDataPayload(payload);
                 setFirestoreErrorMessage(null);
               }
             }, (error: any) => {
@@ -4813,16 +5061,18 @@ export default function App() {
     // 2. Firebase Realtime Database ile tam senkronizasyon
     if (fbUser) {
       try {
+        const ts = Date.now();
+        lastLocalMutationAtRef.current = ts;
         await Promise.all([
           update(ref(db, `kullanicilar/${fbUser.uid}/veriler`), {
             debts: updatedDebts,
             installmentDebts: updatedInstallments,
-            updatedAt: Date.now()
+            updatedAt: ts
           }),
           update(ref(db, `users/${fbUser.uid}/veriler`), {
             debts: updatedDebts,
             installmentDebts: updatedInstallments,
-            updatedAt: Date.now()
+            updatedAt: ts
           })
         ]);
         console.log("[Notification Engine] sonBildirimZamani bilgileri Firebase Realtime Database ile eşitlendi.");
@@ -5189,6 +5439,9 @@ export default function App() {
       marqueeEnabled: marqueeEnabled !== false
     };
 
+    const mutationTs = Date.now();
+    lastLocalMutationAtRef.current = mutationTs;
+
     try {
       // 1. Yerel depolamaya anında ve hatasız yaz
       localStorage.setItem(spaceKey, JSON.stringify(dataBag));
@@ -5216,12 +5469,12 @@ export default function App() {
                 geminiApiKey: currentStoredGeminiKey,
                 receiptApiKey: currentStoredGeminiKey,
                 aiApiKey: currentStoredGeminiKey,
-                geminiApiKeyUpdatedAt: currentStoredGeminiKeyUpdatedAt || Date.now()
+                geminiApiKeyUpdatedAt: currentStoredGeminiKeyUpdatedAt || mutationTs
               }
             : {}),
-          updatedAt: Date.now(),
-          lastSyncAt: Date.now(),
-          lastSyncDate: new Date().toISOString()
+          updatedAt: mutationTs,
+          lastSyncAt: mutationTs,
+          lastSyncDate: new Date(mutationTs).toISOString()
         };
 
         // Firestore için undefined ve geçersiz veri tiplerini derinlemesine arındır
@@ -5229,38 +5482,42 @@ export default function App() {
         // Realtime DB için veri temizliği
         const rtdbPayload = veriyiTemizle(rawPayload);
 
-        // A) Firestore Senkronizasyonu (Zaman Aşımı Korumalı & Hata İzolasyonlu)
-        try {
-          if (auth.currentUser && !isAccountTerminatingRef.current) {
-            await withTimeout(
-              setDoc(doc(firestore, "users", fbUser.uid), firestorePayload, { merge: true }),
-              6000,
-              "Firestore sunucu yanıt zaman aşımı"
-            );
-            console.log("☁️ Firestore bulut kaydı başarıyla tamamlandı.");
-          }
-        } catch (fErr: any) {
-          console.warn("⚠️ Firestore doğrudan kayıt uyarısı / zaman aşımı:", fErr?.message || fErr);
-        }
-
-        // B) Realtime Database Senkronizasyonu (Zaman Aşımı Korumalı)
-        try {
-          if (auth.currentUser && !isAccountTerminatingRef.current) {
-            await withTimeout(
-              Promise.all([
-                set(ref(db, `kullanicilar/${fbUser.uid}/veriler`), rtdbPayload),
-                set(ref(db, `users/${fbUser.uid}/veriler`), rtdbPayload),
-                set(ref(db, `kullanicilar/${fbUser.uid}/ayarlar/marqueeSpeed`), marqueeSpeed ?? 50),
-                set(ref(db, `kullanicilar/${fbUser.uid}/ayarlar/marqueePaused`), Boolean(marqueePaused)),
-                set(ref(db, `kullanicilar/${fbUser.uid}/ayarlar/marqueeEnabled`), marqueeEnabled !== false)
-              ]),
-              5000,
-              "Realtime Database yanıt zaman aşımı"
-            );
-          }
-        } catch (rErr: any) {
-          console.warn("⚠️ Realtime Database eşitleme uyarısı / zaman aşımı:", rErr?.message || rErr);
-        }
+        // Firestore ve Realtime Database senkronizasyonunu paralel çalıştır (gecikmeli onValue ezmesini engeller)
+        await Promise.allSettled([
+          (async () => {
+            try {
+              if (auth.currentUser && !isAccountTerminatingRef.current) {
+                await withTimeout(
+                  setDoc(doc(firestore, "users", fbUser.uid), firestorePayload, { merge: true }),
+                  6000,
+                  "Firestore sunucu yanıt zaman aşımı"
+                );
+                console.log("☁️ Firestore bulut kaydı başarıyla tamamlandı.");
+              }
+            } catch (fErr: any) {
+              console.warn("⚠️ Firestore doğrudan kayıt uyarısı / zaman aşımı:", fErr?.message || fErr);
+            }
+          })(),
+          (async () => {
+            try {
+              if (auth.currentUser && !isAccountTerminatingRef.current) {
+                await withTimeout(
+                  Promise.all([
+                    set(ref(db, `kullanicilar/${fbUser.uid}/veriler`), rtdbPayload),
+                    set(ref(db, `users/${fbUser.uid}/veriler`), rtdbPayload),
+                    set(ref(db, `kullanicilar/${fbUser.uid}/ayarlar/marqueeSpeed`), marqueeSpeed ?? 50),
+                    set(ref(db, `kullanicilar/${fbUser.uid}/ayarlar/marqueePaused`), Boolean(marqueePaused)),
+                    set(ref(db, `kullanicilar/${fbUser.uid}/ayarlar/marqueeEnabled`), marqueeEnabled !== false)
+                  ]),
+                  5000,
+                  "Realtime Database yanıt zaman aşımı"
+                );
+              }
+            } catch (rErr: any) {
+              console.warn("⚠️ Realtime Database eşitleme uyarısı / zaman aşımı:", rErr?.message || rErr);
+            }
+          })()
+        ]);
 
         setIsOfflineMode(false);
       }
@@ -6303,10 +6560,14 @@ export default function App() {
       }
       const titleString = `Borç Son Ödeme Tarihi: ${debtName}`;
       const alarmDateObj = parseLocalOrUTCString(dueDate);
+      const trigMs = alarmDateObj.getTime();
 
-      // Mevcut bir alarm kaydı varsa güncelle, yoksa yeni oluştur
+      // Yalnızca borç alarmları içinde ID ile eşleştir (taksit veya benzer isimli borçlarla çakışmayı önle)
       const existingIdx = updatedAlarms.findIndex(
-        (a) => a.title.includes(debtName) || (effectiveId && a.id === effectiveId)
+        (a) =>
+          !isInstallmentAlarm(a) &&
+          effectiveId > 0 &&
+          (Number(a.debtId) === effectiveId || Number(a.id) === effectiveId || Number(a.id) === 200000 + effectiveId)
       );
 
       let targetAlarmId: number;
@@ -6315,18 +6576,22 @@ export default function App() {
         updatedAlarms[existingIdx] = {
           ...updatedAlarms[existingIdx],
           debtId: effectiveId || updatedAlarms[existingIdx].debtId,
+          itemType: "debt",
           title: titleString,
           date: dueDate,
-          timestamp: alarmDateObj.getTime()
+          timestamp: trigMs,
+          lastTriggeredAt: trigMs > Date.now() ? undefined : updatedAlarms[existingIdx].lastTriggeredAt
         };
       } else {
-        targetAlarmId = effectiveId || generateId(updatedAlarms);
+        targetAlarmId = effectiveId ? 200000 + effectiveId : generateId(updatedAlarms);
         const newA: Alarm = {
           id: targetAlarmId,
           debtId: effectiveId || undefined,
+          itemType: "debt",
           title: titleString,
           date: dueDate,
-          timestamp: alarmDateObj.getTime()
+          timestamp: trigMs,
+          ...(trigMs <= Date.now() - 60000 ? { lastTriggeredAt: Date.now() } : {})
         };
         updatedAlarms = [...updatedAlarms, newA];
       }
@@ -6338,6 +6603,8 @@ export default function App() {
       };
       updatedNotifs = [newNotif, ...updatedNotifs];
 
+      alarmsRef.current = updatedAlarms;
+      notificationsRef.current = updatedNotifs;
       setAlarms(updatedAlarms);
       setNotifications(updatedNotifs);
 
@@ -6349,7 +6616,7 @@ export default function App() {
       );
 
       // Capacitor LocalNotifications ile ekran kapalıyken çalan donanım alarmı kur (allowWhileIdle: true)
-      if (alarmDateObj.getTime() > Date.now()) {
+      if (trigMs > Date.now()) {
         const remaining = (effectiveAmount - effectivePaid).toLocaleString("tr-TR");
         const dateFormatted = new Date(dueDate).toLocaleDateString("tr-TR");
         const richTitle = "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
@@ -6358,7 +6625,7 @@ export default function App() {
         scheduleCapacitorAlarm(
           targetAlarmId,
           richTitle,
-          alarmDateObj.getTime(),
+          trigMs,
           richBody,
           {
             borcAdi: debtName,
@@ -6370,32 +6637,34 @@ export default function App() {
         scheduleAndroidDebtAlarm(
           targetAlarmId,
           richTitle,
-          alarmDateObj.getTime(),
+          trigMs,
           richBody
         );
       }
     } else if (effectivePaid >= effectiveAmount && effectiveId) {
-      // Borç tamamen ödendiyse tüm planlanmış yerel alarmları tamamen yok et
+      // Borç tamamen ödendiyse yalnızca bu borca ait planlanmış yerel alarmları iptal et (taksit alarmlarına dokunma)
       try {
         LocalNotifications.cancel({
           notifications: [
             { id: Number(effectiveId) },
-            { id: 200000 + Number(effectiveId) },
-            { id: 800000 + Number(effectiveId) }
+            { id: 200000 + Number(effectiveId) }
           ]
         }).catch(() => {});
       } catch {}
       cancelCapacitorAlarm(effectiveId).catch(() => {});
+      cancelCapacitorAlarm(200000 + effectiveId).catch(() => {});
       cancelAndroidDebtAlarm(effectiveId);
-      // 3. Temizleme ve Çakışma Önleme: Dinamik hatırlatıcıları sil/iptal et
-      cancelDebtNotifications(effectiveId);
+      cancelAndroidDebtAlarm(200000 + effectiveId);
+      cancelDebtNotifications(effectiveId, false);
 
-      // Veritabanı ve aktif hatırlatıcılar listesinden ödenmiş borcun alarmını derhal filtrele/kaldır
+      // Veritabanı ve aktif hatırlatıcılar listesinden yalnızca bu ödenmiş borcun alarmını kaldır
       updatedAlarms = updatedAlarms.filter(
-        (a) => a.debtId !== effectiveId && a.id !== effectiveId && a.id !== (200000 + effectiveId) && !a.title.toLowerCase().includes(debtName.toLowerCase())
+        (a) =>
+          isInstallmentAlarm(a) ||
+          (Number(a.debtId) !== effectiveId && Number(a.id) !== effectiveId && Number(a.id) !== 200000 + effectiveId)
       );
+      alarmsRef.current = updatedAlarms;
       setAlarms(updatedAlarms);
-      syncAlarmsWithPushServer(updatedAlarms);
     }
 
     if (shouldSetAlarm && dueDate && effectivePaid < effectiveAmount && savedDebt) {
@@ -6410,6 +6679,10 @@ export default function App() {
         ? computeAwardedGardenRewardsState(waterToAdd, seedsToAdd)
         : moneyFlowersRef.current;
 
+    debtsRef.current = updated;
+    paymentsRef.current = updatedPayments;
+    alarmsRef.current = updatedAlarms;
+    lastLocalMutationAtRef.current = Date.now();
     setDebts(updated);
     setPayments(updatedPayments);
     setAlarms(updatedAlarms);
@@ -6426,6 +6699,7 @@ export default function App() {
       kumbaraEntries,
       nextFlowersState
     );
+    syncAlarmsWithPushServer(updatedAlarms, updated, installmentDebts);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, updated, installmentDebts);
     if (isNewDebt && madeDebtPayment) {
       triggerToast("Borç & ödeme kaydedildi • +2 💧 Su ve +1 🌱 Hediye Tohum Bahçem'e eklendi!");
@@ -6444,24 +6718,32 @@ export default function App() {
       "Borcu Sil",
       "Bu borç kaydı tamamen silinecektir, devam edilsin mi?",
       async () => {
-        // Borca bağlı tüm sistem ve Capacitor alarmlarını iptal et
+        // Yalnızca bu borca bağlı sistem ve Capacitor alarmlarını iptal et (taksit alarmlarına dokunma)
         try {
           await LocalNotifications.cancel({
             notifications: [
               { id: Number(id) },
-              { id: 200000 + Number(id) },
-              { id: 800000 + Number(id) }
+              { id: 200000 + Number(id) }
             ]
           });
         } catch {}
         cancelCapacitorAlarm(id).catch(() => {});
+        cancelCapacitorAlarm(200000 + id).catch(() => {});
         cancelAndroidDebtAlarm(id);
-        // 3. Temizleme ve Çakışma Önleme: Silinen borcun tüm dinamik hatırlatıcılarını iptal et
-        cancelDebtNotifications(id);
+        cancelAndroidDebtAlarm(200000 + id);
+        cancelDebtNotifications(id, false);
 
         const updatedDebts = debts.filter((d) => d.id !== id);
         const updatedPayments = payments.filter((p) => p.debtId !== id);
-        const updatedAlarms = alarms.filter((a) => a.debtId !== id && a.id !== id && a.id !== (200000 + id));
+        const updatedAlarms = alarms.filter(
+          (a) =>
+            isInstallmentAlarm(a) ||
+            (Number(a.debtId) !== id && Number(a.id) !== id && Number(a.id) !== 200000 + id)
+        );
+        debtsRef.current = updatedDebts;
+        paymentsRef.current = updatedPayments;
+        alarmsRef.current = updatedAlarms;
+        lastLocalMutationAtRef.current = Date.now();
         setDebts(updatedDebts);
         setPayments(updatedPayments);
         setAlarms(updatedAlarms);
@@ -6475,7 +6757,7 @@ export default function App() {
           expenses,
           expenseCategories
         );
-        syncAlarmsWithPushServer(updatedAlarms);
+        syncAlarmsWithPushServer(updatedAlarms, updatedDebts, installmentDebts);
         syncAllDebtsAndAlarmsToAndroid(updatedAlarms, updatedDebts, installmentDebts);
       }
     );
@@ -6488,39 +6770,41 @@ export default function App() {
     const borcId = Number(id);
 
     const targetDebt = debts.find((d) => d.id === id);
-    const wasPaid = targetDebt ? targetDebt.paid >= targetDebt.amount : false;
+    const wasPaid = targetDebt ? isDebtSettled(targetDebt) : false;
     const isNowPaid = !wasPaid;
 
     if (isNowPaid) {
-      // Borç kullanıcı tarafından 'Ödendi' olarak işaretlendiğinde, o borca ait tüm planlanmış yerel alarmları otomatik olarak iptal et / sil
+      // Borç 'Ödendi' yapıldığında yalnızca bu borca ait planlanmış yerel alarmları iptal et (taksitlere dokunma)
       try {
         await LocalNotifications.cancel({
           notifications: [
             { id: Number(borcId) },
-            { id: 200000 + Number(borcId) },
-            { id: 800000 + Number(borcId) }
+            { id: 200000 + Number(borcId) }
           ]
         });
       } catch (e) {
         console.warn("[LocalNotifications] cancel error on toggle:", e);
       }
       cancelCapacitorAlarm(borcId).catch(() => {});
+      cancelCapacitorAlarm(200000 + borcId).catch(() => {});
       cancelAndroidDebtAlarm(borcId);
-      // 3. Temizleme ve Çakışma Önleme: Borç ödendiği an o borca ait tüm dinamik hatırlatıcıları sil/iptal et
-      cancelDebtNotifications(borcId);
+      cancelAndroidDebtAlarm(200000 + borcId);
+      cancelDebtNotifications(borcId, false);
 
-      // Veritabanı ve aktif hatırlatıcılar listesinden ödenmiş borcun alarmını derhal filtrele/kaldır
       updatedAlarms = updatedAlarms.filter(
-        (a) => a.debtId !== borcId && a.id !== borcId && a.id !== (200000 + borcId) && !(targetDebt && a.title.toLowerCase().includes(targetDebt.name.toLowerCase()))
+        (a) =>
+          isInstallmentAlarm(a) ||
+          (Number(a.debtId) !== borcId && Number(a.id) !== borcId && Number(a.id) !== 200000 + borcId)
       );
+      alarmsRef.current = updatedAlarms;
       setAlarms(updatedAlarms);
     } else {
       // Ödeme geri alındığında (Ödenmedi yapıldığında) eğer vade tarihi varsa alarmı tekrar kur
       if (targetDebt?.dueDate) {
-        // Dinamik hatırlatıcıları yeniden kur
-        scheduleNotification(targetDebt, { frequency: pushFrequency, allowedDays: pushNotificationDays }).catch(() => {});
+        const unpaidTargetDebt = { ...targetDebt, paid: 0 };
+        scheduleNotification(unpaidTargetDebt, { frequency: pushFrequency, allowedDays: pushNotificationDays }).catch(() => {});
 
-        const trig = parseAlarmDateToMillis(targetDebt.dueDate);
+        const trig = parseAlarmDateToMillis(targetDebt.dueDate) || parseLocalOrUTCString(targetDebt.dueDate).getTime();
         if (trig && trig > Date.now()) {
           const remaining = targetDebt.amount.toLocaleString("tr-TR");
           const dateFormatted = new Date(targetDebt.dueDate).toLocaleDateString("tr-TR");
@@ -6539,23 +6823,33 @@ export default function App() {
               durum: "Gecikmemesi için lütfen kontrol edin!"
             }
           ).catch(() => {});
-
-          const restoredAlarm: Alarm = {
-            id: 200000 + borcId,
-            debtId: borcId,
-            title: `Borç Son Ödeme Tarihi: ${targetDebt.name}`,
-            date: targetDebt.dueDate,
-            timestamp: trig
-          };
-          updatedAlarms = [...updatedAlarms.filter((a) => a.debtId !== borcId && a.id !== borcId && a.id !== (200000 + borcId)), restoredAlarm];
-          setAlarms(updatedAlarms);
         }
+
+        const restoredAlarm: Alarm = {
+          id: 200000 + borcId,
+          debtId: borcId,
+          itemType: "debt",
+          title: `Borç Son Ödeme Tarihi: ${targetDebt.name}`,
+          date: targetDebt.dueDate,
+          timestamp: trig || Date.now(),
+          ...(trig && trig <= Date.now() - 60000 ? { lastTriggeredAt: Date.now() } : {})
+        };
+        updatedAlarms = [
+          ...updatedAlarms.filter(
+            (a) =>
+              isInstallmentAlarm(a) ||
+              (Number(a.debtId) !== borcId && Number(a.id) !== borcId && Number(a.id) !== 200000 + borcId)
+          ),
+          restoredAlarm
+        ];
+        alarmsRef.current = updatedAlarms;
+        setAlarms(updatedAlarms);
       }
     }
 
     const updated = debts.map((d) => {
       if (d.id === id) {
-        const isPaid = d.paid >= d.amount;
+        const isPaid = isDebtSettled(d);
         const newPaid = isPaid ? 0 : d.amount;
 
         // Clean any existing manual payment logs for this debt to prevent duplicates
@@ -6576,14 +6870,19 @@ export default function App() {
 
         return {
           ...d,
-          paid: newPaid
-        };
+          paid: newPaid,
+          isPaid: !isPaid
+        } as Debt;
       }
       return d;
     });
 
     const nextFlowersState = isNowPaid ? computeAwardedGardenRewardsState(0, 1) : moneyFlowersRef.current;
 
+    debtsRef.current = updated;
+    paymentsRef.current = updatedPayments;
+    alarmsRef.current = updatedAlarms;
+    lastLocalMutationAtRef.current = Date.now();
     setDebts(updated);
     setPayments(updatedPayments);
     setAlarms(updatedAlarms);
@@ -6600,7 +6899,7 @@ export default function App() {
       kumbaraEntries,
       nextFlowersState
     );
-    syncAlarmsWithPushServer(updatedAlarms);
+    syncAlarmsWithPushServer(updatedAlarms, updated, installmentDebts);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, updated, installmentDebts);
 
     if (isNowPaid) {
@@ -7079,33 +7378,32 @@ export default function App() {
     const targetInst = updated.find((i) => i.id === savedInstId);
 
     if (targetInst) {
-      const isCompleted = (targetInst.paidInstallmentCount || 0) >= (targetInst.installmentCount || 1);
+      const isCompleted = isInstallmentSettled(targetInst);
       if (isCompleted) {
-        // Taksit planı tamamen bittiğinde tüm alarmları iptal et ve listeden kaldır
+        // Taksit planı tamamen bittiğinde yalnızca bu taksite ait alarmları iptal et (normal borç alarmlarına dokunma)
         try {
           LocalNotifications.cancel({
-            notifications: [
-              { id: Number(savedInstId) },
-              { id: 800000 + Number(savedInstId) },
-              { id: 200000 + Number(savedInstId) }
-            ]
+            notifications: [{ id: 800000 + Number(savedInstId) }]
           }).catch(() => {});
         } catch (_) {}
         cancelCapacitorAlarm(800000 + savedInstId).catch(() => {});
-        cancelCapacitorAlarm(savedInstId).catch(() => {});
-        cancelAndroidDebtAlarm(savedInstId);
+        cancelAndroidDebtAlarm(800000 + savedInstId);
+        cancelInstallmentNotifications(savedInstId).catch(() => {});
 
         updatedAlarms = updatedAlarms.filter(
-          (a) => a.debtId !== savedInstId && a.id !== savedInstId && a.id !== (800000 + savedInstId) && !a.title.toLowerCase().includes(targetInst.name.toLowerCase())
+          (a) =>
+            !isInstallmentAlarm(a) ||
+            (Number(a.debtId) !== savedInstId && Number(a.id) !== 800000 + savedInstId)
         );
       } else if (targetInst.firstDueDate) {
+        markInstallmentAlarmDismissed(savedInstId, false);
         // Gelecek aylara ait kalan taksitlerin bildirimini sıradaki taksit tarihine göre güncelle
         const nextIdx = Number(targetInst.paidInstallmentCount || 0);
         const [y, m, d] = targetInst.firstDueDate.split("-").map(Number);
         if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
           const nextDate = new Date(y, (m - 1) + nextIdx, d, 9, 0, 0, 0);
           const trig = nextDate.getTime();
-          const nextDateStr = nextDate.toISOString().slice(0, 10);
+          const nextDateStr = formatLocalDateOnly(nextDate);
           const perMonth = targetInst.installmentCount ? Math.round(Number(targetInst.totalAmount || 0) / Number(targetInst.installmentCount)) : 0;
           const miktar = `${perMonth.toLocaleString("tr-TR")} TL`;
           const borcAdi = `${targetInst.name} (${nextIdx + 1}/${targetInst.installmentCount}. Taksit)`;
@@ -7135,24 +7433,31 @@ export default function App() {
             );
           }
 
+          // Yalnızca taksit alarmları arasında tam ID eşleşmesi yap (isim benzerliği çakışmalarını önle)
           const existingAlarmIdx = updatedAlarms.findIndex(
-            (a) => a.debtId === savedInstId || a.id === (800000 + savedInstId) || a.title.includes(targetInst.name)
+            (a) =>
+              isInstallmentAlarm(a) &&
+              (Number(a.debtId) === savedInstId || Number(a.id) === 800000 + savedInstId)
           );
           if (existingAlarmIdx >= 0) {
             updatedAlarms[existingAlarmIdx] = {
               ...updatedAlarms[existingAlarmIdx],
               debtId: savedInstId,
+              itemType: "installment",
               title: `Taksit Son Ödeme: ${borcAdi}`,
               date: nextDateStr,
-              timestamp: trig
+              timestamp: trig,
+              lastTriggeredAt: trig > Date.now() ? undefined : updatedAlarms[existingAlarmIdx].lastTriggeredAt
             };
-          } else if (trig > Date.now()) {
+          } else {
             updatedAlarms.push({
               id: 800000 + savedInstId,
               debtId: savedInstId,
+              itemType: "installment",
               title: `Taksit Son Ödeme: ${borcAdi}`,
               date: nextDateStr,
-              timestamp: trig
+              timestamp: trig,
+              ...(trig <= Date.now() - 60000 ? { lastTriggeredAt: Date.now() } : {})
             });
           }
         }
@@ -7160,9 +7465,7 @@ export default function App() {
     }
 
     const isNewInstallment = !instData.id;
-    const isCompletedNow = targetInst
-      ? (targetInst.paidInstallmentCount || 0) >= (targetInst.installmentCount || 1)
-      : false;
+    const isCompletedNow = targetInst ? isInstallmentSettled(targetInst) : false;
     const completedInstallmentPlan = !wasCompleted && isCompletedNow;
     const waterToAdd = isNewInstallment ? 2 : 0;
     const seedsToAdd = completedInstallmentPlan ? 1 : 0;
@@ -7171,6 +7474,10 @@ export default function App() {
         ? computeAwardedGardenRewardsState(waterToAdd, seedsToAdd)
         : moneyFlowersRef.current;
 
+    installmentDebtsRef.current = updated;
+    paymentsRef.current = updatedPayments;
+    alarmsRef.current = updatedAlarms;
+    lastLocalMutationAtRef.current = Date.now();
     setInstallmentDebts(updated);
     setPayments(updatedPayments);
     setAlarms(updatedAlarms);
@@ -7187,7 +7494,7 @@ export default function App() {
       kumbaraEntries,
       nextFlowersState
     );
-    syncAlarmsWithPushServer(updatedAlarms);
+    syncAlarmsWithPushServer(updatedAlarms, debts, updated);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, debts, updated);
     if (isNewInstallment && completedInstallmentPlan) {
       triggerConfetti();
@@ -7207,26 +7514,30 @@ export default function App() {
       () => {
         try {
           LocalNotifications.cancel({
-            notifications: [
-              { id: Number(id) },
-              { id: 800000 + Number(id) },
-              { id: 200000 + Number(id) }
-            ]
+            notifications: [{ id: 800000 + Number(id) }]
           }).catch(() => {});
         } catch (_) {}
         cancelCapacitorAlarm(800000 + id).catch(() => {});
-        cancelCapacitorAlarm(id).catch(() => {});
-        cancelAndroidDebtAlarm(id);
+        cancelAndroidDebtAlarm(800000 + id);
         cancelInstallmentNotifications(id).catch(() => {});
+        markInstallmentAlarmDismissed(id, false);
 
         const updated = installmentDebts.filter((i) => i.id !== id);
         const updatedPayments = payments.filter((p) => !(p.debtId === id && p.type === "installment"));
-        const updatedAlarms = alarms.filter((a) => a.debtId !== id && a.id !== id && a.id !== (800000 + id));
+        const updatedAlarms = alarms.filter(
+          (a) =>
+            !isInstallmentAlarm(a) ||
+            (Number(a.debtId) !== id && Number(a.id) !== 800000 + id)
+        );
+        installmentDebtsRef.current = updated;
+        paymentsRef.current = updatedPayments;
+        alarmsRef.current = updatedAlarms;
+        lastLocalMutationAtRef.current = Date.now();
         setInstallmentDebts(updated);
         setPayments(updatedPayments);
         setAlarms(updatedAlarms);
         saveAllToUser(debts, incomes, updatedAlarms, notifications, updated, updatedPayments, expenses, expenseCategories);
-        syncAlarmsWithPushServer(updatedAlarms);
+        syncAlarmsWithPushServer(updatedAlarms, debts, updated);
         syncAllDebtsAndAlarmsToAndroid(updatedAlarms, debts, updated);
       }
     );
@@ -7236,9 +7547,7 @@ export default function App() {
     let updatedPayments = [...payments];
     let updatedAlarms = [...alarms];
     const prevInst = installmentDebts.find((i) => i.id === id);
-    const wasCompleted = prevInst
-      ? (prevInst.paidInstallmentCount || 0) >= (prevInst.installmentCount || 1)
-      : false;
+    const wasCompleted = prevInst ? isInstallmentSettled(prevInst) : false;
 
     const updated = installmentDebts.map((inst) => {
       if (inst.id === id && inst.paidInstallmentCount < inst.installmentCount) {
@@ -7272,38 +7581,34 @@ export default function App() {
       return inst;
     });
 
-    // 1. Ödenen aya ait bildirimi/alarmı derhal iptal et
+    // 1. Ödenen aya ait taksit bildirimini/alarmını iptal et (normal borç alarmlarına dokunma)
     try {
       LocalNotifications.cancel({
-        notifications: [
-          { id: Number(id) },
-          { id: 800000 + Number(id) },
-          { id: 200000 + Number(id) }
-        ]
+        notifications: [{ id: 800000 + Number(id) }]
       }).catch(() => {});
     } catch (_) {}
     cancelCapacitorAlarm(800000 + id).catch(() => {});
-    cancelAndroidDebtAlarm(id);
+    cancelAndroidDebtAlarm(800000 + id);
+    cancelInstallmentNotifications(id).catch(() => {});
 
     // 2. Kalan taksitler için sıradaki ayın bildirimini kur veya bittiyse tamamen iptal et
     const targetInst = updated.find((i) => i.id === id);
     if (targetInst) {
-      if ((targetInst.paidInstallmentCount || 0) >= (targetInst.installmentCount || 1)) {
-        // Taksit planı bitti: Tüm alarmları kaldır
-        cancelCapacitorAlarm(800000 + id).catch(() => {});
-        cancelCapacitorAlarm(id).catch(() => {});
-        cancelAndroidDebtAlarm(id);
+      if (isInstallmentSettled(targetInst)) {
         updatedAlarms = updatedAlarms.filter(
-          (a) => a.debtId !== id && a.id !== id && a.id !== (800000 + id) && !a.title.toLowerCase().includes(targetInst.name.toLowerCase())
+          (a) =>
+            !isInstallmentAlarm(a) ||
+            (Number(a.debtId) !== id && Number(a.id) !== 800000 + id)
         );
       } else if (targetInst.firstDueDate) {
+        markInstallmentAlarmDismissed(id, false);
         // Dinamik Takvim: Sıradaki taksit ayının tarihini hesapla ve alarmını güncelle
         const nextIdx = Number(targetInst.paidInstallmentCount || 0);
         const [y, m, d] = targetInst.firstDueDate.split("-").map(Number);
         if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
           const nextDate = new Date(y, (m - 1) + nextIdx, d, 9, 0, 0, 0);
           const trig = nextDate.getTime();
-          const nextDateStr = nextDate.toISOString().slice(0, 10);
+          const nextDateStr = formatLocalDateOnly(nextDate);
           const perMonth = targetInst.installmentCount ? Math.round(Number(targetInst.totalAmount || 0) / Number(targetInst.installmentCount)) : 0;
           const miktar = `${perMonth.toLocaleString("tr-TR")} TL`;
           const borcAdi = `${targetInst.name} (${nextIdx + 1}/${targetInst.installmentCount}. Taksit)`;
@@ -7333,37 +7638,45 @@ export default function App() {
           }
 
           const existingAlarmIdx = updatedAlarms.findIndex(
-            (a) => a.debtId === id || a.id === (800000 + id) || a.title.includes(targetInst.name)
+            (a) =>
+              isInstallmentAlarm(a) &&
+              (Number(a.debtId) === id || Number(a.id) === 800000 + id)
           );
           if (existingAlarmIdx >= 0) {
             updatedAlarms[existingAlarmIdx] = {
               ...updatedAlarms[existingAlarmIdx],
               debtId: id,
+              itemType: "installment",
               title: `Taksit Son Ödeme: ${borcAdi}`,
               date: nextDateStr,
-              timestamp: trig
+              timestamp: trig,
+              lastTriggeredAt: trig > Date.now() ? undefined : updatedAlarms[existingAlarmIdx].lastTriggeredAt
             };
-          } else if (trig > Date.now()) {
+          } else {
             updatedAlarms.push({
               id: 800000 + id,
               debtId: id,
+              itemType: "installment",
               title: `Taksit Son Ödeme: ${borcAdi}`,
               date: nextDateStr,
-              timestamp: trig
+              timestamp: trig,
+              ...(trig <= Date.now() - 60000 ? { lastTriggeredAt: Date.now() } : {})
             });
           }
         }
       }
     }
 
-    const isCompletedNow = targetInst
-      ? (targetInst.paidInstallmentCount || 0) >= (targetInst.installmentCount || 1)
-      : false;
+    const isCompletedNow = targetInst ? isInstallmentSettled(targetInst) : false;
     const completedInstallmentPlan = !wasCompleted && isCompletedNow;
     const nextFlowersState = completedInstallmentPlan
       ? computeAwardedGardenRewardsState(0, 1)
       : moneyFlowersRef.current;
 
+    installmentDebtsRef.current = updated;
+    paymentsRef.current = updatedPayments;
+    alarmsRef.current = updatedAlarms;
+    lastLocalMutationAtRef.current = Date.now();
     setInstallmentDebts(updated);
     setPayments(updatedPayments);
     setAlarms(updatedAlarms);
@@ -7380,7 +7693,7 @@ export default function App() {
       kumbaraEntries,
       nextFlowersState
     );
-    syncAlarmsWithPushServer(updatedAlarms);
+    syncAlarmsWithPushServer(updatedAlarms, debts, updated);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, debts, updated);
 
     if (completedInstallmentPlan) {
@@ -7418,12 +7731,13 @@ export default function App() {
 
     const targetInst = updated.find((i) => i.id === id);
     if (targetInst && targetInst.firstDueDate) {
+      markInstallmentAlarmDismissed(id, false);
       const nextIdx = Number(targetInst.paidInstallmentCount || 0);
       const [y, m, d] = targetInst.firstDueDate.split("-").map(Number);
       if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
         const nextDate = new Date(y, (m - 1) + nextIdx, d, 9, 0, 0, 0);
         const trig = nextDate.getTime();
-        const nextDateStr = nextDate.toISOString().slice(0, 10);
+        const nextDateStr = formatLocalDateOnly(nextDate);
         const perMonth = targetInst.installmentCount ? Math.round(Number(targetInst.totalAmount || 0) / Number(targetInst.installmentCount)) : 0;
         const borcAdi = `${targetInst.name} (${nextIdx + 1}/${targetInst.installmentCount}. Taksit)`;
         if (trig > Date.now()) {
@@ -7435,25 +7749,43 @@ export default function App() {
           ).catch(() => {});
         }
         const existingAlarmIdx = updatedAlarms.findIndex(
-          (a) => a.debtId === id || a.id === (800000 + id) || a.title.includes(targetInst.name)
+          (a) =>
+            isInstallmentAlarm(a) &&
+            (Number(a.debtId) === id || Number(a.id) === 800000 + id)
         );
         if (existingAlarmIdx >= 0) {
           updatedAlarms[existingAlarmIdx] = {
             ...updatedAlarms[existingAlarmIdx],
             debtId: id,
+            itemType: "installment",
             title: `Taksit Son Ödeme: ${borcAdi}`,
             date: nextDateStr,
-            timestamp: trig
+            timestamp: trig,
+            lastTriggeredAt: trig > Date.now() ? undefined : updatedAlarms[existingAlarmIdx].lastTriggeredAt
           };
+        } else {
+          updatedAlarms.push({
+            id: 800000 + id,
+            debtId: id,
+            itemType: "installment",
+            title: `Taksit Son Ödeme: ${borcAdi}`,
+            date: nextDateStr,
+            timestamp: trig,
+            ...(trig <= Date.now() - 60000 ? { lastTriggeredAt: Date.now() } : {})
+          });
         }
       }
     }
 
+    installmentDebtsRef.current = updated;
+    paymentsRef.current = updatedPayments;
+    alarmsRef.current = updatedAlarms;
+    lastLocalMutationAtRef.current = Date.now();
     setInstallmentDebts(updated);
     setPayments(updatedPayments);
     setAlarms(updatedAlarms);
     saveAllToUser(debts, incomes, updatedAlarms, notifications, updated, updatedPayments, expenses, expenseCategories);
-    syncAlarmsWithPushServer(updatedAlarms);
+    syncAlarmsWithPushServer(updatedAlarms, debts, updated);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, debts, updated);
     triggerToast("Son Ödeme Geri Alındı");
   };
@@ -7655,29 +7987,46 @@ export default function App() {
     }
 
     const alarmDateObj = parseLocalOrUTCString(dateString);
-    const targetAlarmId = debtIdParam ? Number(debtIdParam) : generateId(alarms);
+    const currentAlarms = alarmsRef.current || alarms;
+    const currentNotifs = notificationsRef.current || notifications;
+    const targetAlarmId = debtIdParam
+      ? Number(debtIdParam)
+      : Math.max(900000, generateId(currentAlarms));
     const newA: Alarm = {
       id: targetAlarmId,
       debtId: debtIdParam ? Number(debtIdParam) : undefined,
+      itemType: debtIdParam ? "debt" : "manual",
       title: titleString,
       date: dateString,
       timestamp: alarmDateObj.getTime()
     };
-    const updated = [...alarms, newA];
+    const updated = [...currentAlarms, newA];
 
     // Atomically create a Notification Item to be stored in the "Bildirim Paneli" list
-    const newNotifId = notifications.length > 0 ? Math.max(...notifications.map((n) => n.id)) + 1 : 1;
+    const newNotifId = currentNotifs.length > 0 ? Math.max(...currentNotifs.map((n) => n.id)) + 1 : 1;
     const newNotif: NotificationItem = {
       id: newNotifId,
       title: `⏰ Ödeme Hatırlatıcısı Kuruldu - ${titleString} (${dateString ? new Date(dateString).toLocaleDateString("tr-TR") : "Tarih Belirtilmedi"})`,
       date: dateString || new Date().toISOString(),
       isRead: false
     };
-    const updatedNotifs = [newNotif, ...notifications];
+    const updatedNotifs = [newNotif, ...currentNotifs];
 
+    alarmsRef.current = updated;
+    notificationsRef.current = updatedNotifs;
+    lastLocalMutationAtRef.current = Date.now();
     setAlarms(updated);
     setNotifications(updatedNotifs);
-    saveAllToUser(debts, incomes, updated, updatedNotifs, installmentDebts, payments, expenses, expenseCategories);
+    saveAllToUser(
+      debtsRef.current,
+      incomesRef.current,
+      updated,
+      updatedNotifs,
+      installmentDebtsRef.current,
+      paymentsRef.current,
+      expensesRef.current,
+      expenseCategoriesRef.current
+    );
 
     // Schedule alarm into Capacitor LocalNotifications (triggers when app is closed / phone locked)
     if (alarmDateObj.getTime() > Date.now()) {
@@ -7740,18 +8089,19 @@ export default function App() {
       );
     }
     
-    // Instantly synchronize with Service Worker and Web Push daemon for background/closed-phone delivery
+    // Instantly synchronize with Service Worker, Android and Web Push daemon for background/closed-phone delivery
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       if (navigator.serviceWorker.controller) {
         navigator.serviceWorker.controller.postMessage({
           type: "SYNC_ALL_DATA",
           alarms: updated,
-          debts,
-          installmentDebts
+          debts: debtsRef.current,
+          installmentDebts: installmentDebtsRef.current
         });
       }
-      syncAlarmsWithPushServer(updated);
+      syncAlarmsWithPushServer(updated, debtsRef.current, installmentDebtsRef.current);
     }
+    syncAllDebtsAndAlarmsToAndroid(updated, debtsRef.current, installmentDebtsRef.current);
 
     // Trigger OS alert sounds/visuals (persist is false here because we saved it already in the line above)
     sendSystemNotification(
@@ -7809,22 +8159,32 @@ export default function App() {
   };
 
   const handleDeleteAlarm = (id: number) => {
+    const currentAlarms = alarmsRef.current || alarms;
+    const target = currentAlarms.find((a) => a.id === id);
+    const isInst = isInstallmentAlarm(target);
+    const linkedId = target?.debtId
+      ? Math.abs(Number(target.debtId))
+      : isInst && id >= 800000 && id < 900000
+      ? id - 800000
+      : !isInst && id >= 200000 && id < 300000
+      ? id - 200000
+      : undefined;
+
     cancelCapacitorAlarm(id).catch(() => {});
-    cancelCapacitorAlarm(200000 + id).catch(() => {});
-    cancelCapacitorAlarm(800000 + id).catch(() => {});
     cancelAndroidDebtAlarm(id);
 
-    const target = alarms.find((a) => a.id === id);
-    const safeDebtId = target?.debtId ? Math.abs(Number(target.debtId)) : undefined;
-    if (safeDebtId && safeDebtId !== id) {
-      cancelCapacitorAlarm(safeDebtId).catch(() => {});
-      cancelAndroidDebtAlarm(safeDebtId);
-      if (typeof window !== "undefined") {
-        try {
-          LocalNotifications.cancel({
-            notifications: [{ id: safeDebtId }]
-          }).catch(() => {});
-        } catch (_) {}
+    if (linkedId) {
+      if (isInst) {
+        markInstallmentAlarmDismissed(linkedId, true);
+        cancelCapacitorAlarm(800000 + linkedId).catch(() => {});
+        cancelAndroidDebtAlarm(800000 + linkedId);
+        cancelInstallmentNotifications(linkedId).catch(() => {});
+      } else {
+        cancelCapacitorAlarm(linkedId).catch(() => {});
+        cancelCapacitorAlarm(200000 + linkedId).catch(() => {});
+        cancelAndroidDebtAlarm(linkedId);
+        cancelAndroidDebtAlarm(200000 + linkedId);
+        cancelDebtNotifications(linkedId, false).catch(() => {});
       }
     }
 
@@ -7839,22 +8199,34 @@ export default function App() {
         console.warn("[Capacitor LocalNotifications] cancel error:", capErr);
       }
     }
-    const updated = alarms.filter((a) => a.id !== id);
+    const updated = currentAlarms.filter((a) => a.id !== id);
+    alarmsRef.current = updated;
+    lastLocalMutationAtRef.current = Date.now();
     setAlarms(updated);
-    saveAllToUser(debts, incomes, updated, notifications, installmentDebts, payments, expenses, expenseCategories);
+    saveAllToUser(
+      debtsRef.current,
+      incomesRef.current,
+      updated,
+      notificationsRef.current,
+      installmentDebtsRef.current,
+      paymentsRef.current,
+      expensesRef.current,
+      expenseCategoriesRef.current
+    );
 
-    // Instantly notify Service Worker and Web Push daemon of deletion
+    // Instantly notify Service Worker, Android and Web Push daemon of deletion
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       if (navigator.serviceWorker.controller) {
         navigator.serviceWorker.controller.postMessage({
           type: "SYNC_ALL_DATA",
           alarms: updated,
-          debts,
-          installmentDebts
+          debts: debtsRef.current,
+          installmentDebts: installmentDebtsRef.current
         });
       }
-      syncAlarmsWithPushServer(updated);
+      syncAlarmsWithPushServer(updated, debtsRef.current, installmentDebtsRef.current);
     }
+    syncAllDebtsAndAlarmsToAndroid(updated, debtsRef.current, installmentDebtsRef.current);
     triggerToast("Alarm silindi ve arka plan servisinden kaldırıldı.");
   };
 
@@ -7977,7 +8349,13 @@ export default function App() {
       }
 
       // Local browser fallback
-      const overdue = debts.filter(d => ((d.amount - (d.paid || 0)) > 0) && d.dueDate && new Date(d.dueDate).getTime() < Date.now());
+      const overdue = debts.filter(
+        (d) =>
+          !isDebtSettled(d) &&
+          ((d.amount - (d.paid || 0)) > 0) &&
+          d.dueDate &&
+          new Date(d.dueDate).getTime() < Date.now()
+      );
       if (overdue.length > 0) {
         sendSystemNotification(
           `⚠️ Gecikmiş Borç Uyarısı (${overdue.length} Adet)`,
@@ -11801,7 +12179,12 @@ export default function App() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setIsAddingAlarmNew(!isAddingAlarmNew)}
+                      onClick={() => {
+                        if (!isAddingAlarmNew) {
+                          setNewAlarmDate(formatLocalDateTimeInput(new Date(Date.now() + 15 * 60 * 1000)));
+                        }
+                        setIsAddingAlarmNew(!isAddingAlarmNew);
+                      }}
                       className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 shadow-sm shadow-indigo-600/20 active:scale-95 select-none"
                     >
                       <Bell className="w-3.5 h-3.5" />

@@ -27,7 +27,6 @@ import { getProviderById, detectProviderFromName } from "../data/providers";
 import { Capacitor } from "@capacitor/core";
 import { downloadFileWithCustomName, savePdfDocument, printHtmlReport } from "../utils/fileDownloadHelper";
 import { isAndroidAlarmBridgeAvailable, shareAndroidNativeBackupFile, saveAndroidNativeBackupFile } from "../utils/androidAlarmBridge";
-import { scheduleNotification, cancelDebtNotifications } from "../utils/notificationScheduler";
 import { RewardedFeatureType } from "../utils/rewardedAdService";
 import { FeatureAccessBadge, useFeatureAccess } from "./FeatureAccessBadge";
 
@@ -720,14 +719,6 @@ export const DebtList: React.FC<DebtListProps> = ({
       } else {
         itemsToSave.forEach((itm) => onSaveDebt(itm));
       }
-
-      // 1. Otomatik Hatırlatıcı Kurulumu (Şablondan Yükleme):
-      // Şablondan yeni ay için borçlar yüklendiğinde her borç için otomatik bildirim kurulması mantığını tetikle
-      itemsToSave.forEach((debt) => {
-        scheduleNotification(debt).catch((err) => {
-          console.warn("[DebtList] Otomatik hatırlatıcı kurulamadı:", err);
-        });
-      });
     }
 
     setIsTemplateModalOpen(false);

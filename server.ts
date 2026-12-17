@@ -2595,7 +2595,12 @@ function analyzeUserDebts(debts: any[] = [], installmentDebts: any[] = []) {
       ? Number(d.remainingAmount) 
       : Math.max(0, amount - paid);
 
-    if (remaining <= 0) return; // Fully settled, skip
+    if (
+      d.isPaid === true ||
+      d.durum === "odendi" ||
+      d.status === "paid" ||
+      remaining <= 0
+    ) return; // Fully settled, skip
 
     totalActiveDebt += remaining;
     totalActiveCount++;
@@ -2697,7 +2702,13 @@ function analyzeUserDebts(debts: any[] = [], installmentDebts: any[] = []) {
       ? Number(inst.remainingAmount)
       : remainingInstallments * perInst;
 
-    if (remainingAmount <= 0 || remainingInstallments <= 0) return; // Fully settled, skip
+    if (
+      inst.isPaid === true ||
+      inst.durum === "odendi" ||
+      inst.status === "paid" ||
+      remainingAmount <= 0 ||
+      remainingInstallments <= 0
+    ) return; // Fully settled, skip
 
     totalActiveDebt += remainingAmount;
     totalActiveCount++;
@@ -4361,8 +4372,26 @@ setInterval(async () => {
           }
 
           if (!isNaN(alarmTime) && alarmTime <= nowTime) {
-            // Only fire if the alarm was due within the past 24 hours to prevent spamming very old historical entries
-            if (nowTime - alarmTime < 24 * 60 * 60 * 1000) {
+            // Check if this alarm belongs to an already-paid debt or completed installment
+            let isSettled = false;
+            if (alarm.debtId) {
+              const isInstAlarm = alarm.itemType === "installment"
+                || (Number(alarm.id) >= 800000 && Number(alarm.id) < 900000)
+                || (typeof alarm.title === "string" && alarm.title.startsWith("Taksit"));
+              if (isInstAlarm && Array.isArray(details.installmentDebts)) {
+                const mInst = details.installmentDebts.find((i: any) => i && Number(i.id) === Number(alarm.debtId));
+                if (mInst && (mInst.isPaid === true || Number(mInst.paidInstallmentCount || 0) >= Number(mInst.installmentCount || 1))) {
+                  isSettled = true;
+                }
+              } else if (!isInstAlarm && Array.isArray(details.debts)) {
+                const mDebt = details.debts.find((d: any) => d && Number(d.id) === Number(alarm.debtId));
+                if (mDebt && (mDebt.isPaid === true || Number(mDebt.paid || 0) >= Number(mDebt.amount || 0))) {
+                  isSettled = true;
+                }
+              }
+            }
+            // Only fire if not settled and due within the past 24 hours
+            if (!isSettled && (nowTime - alarmTime < 24 * 60 * 60 * 1000)) {
               triggeredAlarms.push(alarm);
             }
             // If it's already in the past, it won't be kept in remainingAlarms

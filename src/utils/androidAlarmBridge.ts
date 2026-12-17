@@ -508,12 +508,9 @@ export async function cancelCapacitorAlarm(id: number): Promise<boolean> {
   if (IS_NOTIFICATIONS_ISOLATED) return false;
   try {
     const safeId = Math.abs(Number(id));
+    if (!safeId || isNaN(safeId)) return false;
     await LocalNotifications.cancel({
-      notifications: [
-        { id: safeId },
-        { id: 200000 + safeId },
-        { id: 800000 + safeId }
-      ]
+      notifications: [{ id: safeId }]
     });
     console.log(`[Capacitor LocalNotifications] Alarm #${safeId} iptal edildi.`);
     return true;

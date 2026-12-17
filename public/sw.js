@@ -708,9 +708,37 @@ async function handleBackgroundSync(tag) {
   const todayEnd = todayStart + 24 * 60 * 60 * 1000;
   const appIcon = self.location.origin + "/notification-icon.png";
 
-  // 2. Tam vadesi gelen manuel/otomatik alarmları göster
+  // 2. Tam vadesi gelen manuel/otomatik alarmları göster (ödenmiş borç/taksitlere ait olanları kesinlikle atla)
   let triggeredAlarmCount = 0;
-  const allCurrentAlarms = [...(activeAlarms || []), ...buildAutoDebtAlarms()];
+  const isAlarmLinkedToPaidItem = (alarm) => {
+    if (!alarm) return true;
+    const linkedId = alarm.debtId;
+    if (!linkedId) return false;
+    const isInstAlarm = alarm.itemType === "installment"
+      || (Number(alarm.id) >= 800000 && Number(alarm.id) < 900000)
+      || (typeof alarm.title === "string" && alarm.title.startsWith("Taksit"));
+    if (isInstAlarm && Array.isArray(activeInstallments)) {
+      const inst = activeInstallments.find((i) => i && Number(i.id) === Number(linkedId));
+      if (inst) {
+        const count = Number(inst.installmentCount) || 1;
+        const paid = Number(inst.paidInstallmentCount) || 0;
+        if (inst.isPaid === true || inst.durum === "odendi" || inst.status === "paid" || paid >= count) {
+          return true;
+        }
+      }
+    } else if (!isInstAlarm && Array.isArray(activeDebts)) {
+      const debt = activeDebts.find((d) => d && Number(d.id) === Number(linkedId));
+      if (debt) {
+        if (debt.isPaid === true || debt.durum === "odendi" || debt.status === "paid" || Number(debt.paid || 0) >= Number(debt.amount || 0)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  const filteredActiveAlarms = (activeAlarms || []).filter((a) => !isAlarmLinkedToPaidItem(a));
+  const allCurrentAlarms = [...filteredActiveAlarms, ...buildAutoDebtAlarms()];
 
   if (Array.isArray(allCurrentAlarms)) {
     allCurrentAlarms.forEach((alarm) => {

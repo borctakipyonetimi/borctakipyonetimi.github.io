@@ -102,12 +102,21 @@ export function getNotificationHours(frequency?: string): number[] {
  * Belirli bir borç ID'si, gün ofseti ve saat sırası için benzersiz 32-bit bildirim ID'si üretir.
  * Android AlarmManager için 32-bit sınırında güvenle çalışır.
  */
-export function getDynamicNotificationId(debtId: number | string, dayOffset: number, hourIndex: number): number {
-  const numId = typeof debtId === "number" ? Math.abs(debtId) : (parseInt(String(debtId), 10) || 1);
-  const debtSlot = numId % 100000;
+export function getDynamicNotificationId(
+  debtId: number | string,
+  dayOffset: number,
+  hourIndex: number,
+  isInstallment: boolean = false
+): number {
+  const numId = typeof debtId === "number" ? Math.abs(debtId) : (parseInt(String(debtId).replace(/^\D+/g, ""), 10) || 1);
+  const legacyVirtualInst = !isInstallment && typeof debtId === "number" && numId >= 500000 && numId < 600000;
+  const resolvedInst = isInstallment || legacyVirtualInst || (typeof debtId === "string" && debtId.startsWith("inst_"));
+  const effectiveNum = legacyVirtualInst ? numId - 500000 : numId;
+  const debtSlot = effectiveNum % 100000;
   const dayIndex = Math.min(9, Math.max(0, dayOffset + 3)); // -3 => 0, 0 => 3, +3 => 6
   const slot = (hourIndex % 10);
-  return 300000000 + (debtSlot * 100) + (dayIndex * 10) + slot;
+  const baseRange = resolvedInst ? 400000000 : 300000000;
+  return baseRange + (debtSlot * 100) + (dayIndex * 10) + slot;
 }
 
 /**
@@ -172,6 +181,7 @@ export interface ScheduleNotificationOptions {
   allowedDays?: number[];
   nowMs?: number;
   userName?: string;
+  isInstallment?: boolean;
 }
 
 /**
@@ -217,6 +227,8 @@ export function buildDebtNotificationItems(
 
   const items: LocalNotificationSchema[] = [];
 
+  const isInstallmentItem = Boolean(options?.isInstallment || (debt as any)._isInstallment);
+
   if (diffDays >= -3) {
     // Vadeye 3 gün kala (-3, -2, -1, 0) ve vadeden sonraki 3 gün (+1, +2, +3)
     const offsetDays = [-3, -2, -1, 0, 1, 2, 3];
@@ -230,7 +242,7 @@ export function buildDebtNotificationItems(
         const triggerAtMillis = targetDate.getTime();
         if (triggerAtMillis <= now) continue;
 
-        const notifId = getDynamicNotificationId(debtId, offset, hIdx);
+        const notifId = getDynamicNotificationId(debtId, offset, hIdx, isInstallmentItem);
         const { title, message, statusText } = getReminderCopy(
           debtName,
           remainingFormatted,
@@ -260,6 +272,7 @@ export function buildDebtNotificationItems(
           sound: REMINDER_NOTIFICATION_SOUND,
           extra: {
             debtId: Number(debtId),
+            isInstallment: isInstallmentItem,
             borcAdi: debtName,
             miktar: `${remainingFormatted} TL`,
             tarih: dueDateFormatted,
@@ -284,7 +297,7 @@ export function buildDebtNotificationItems(
         const triggerAtMillis = targetDate.getTime();
         if (triggerAtMillis <= now) continue;
 
-        const notifId = getDynamicNotificationId(debtId, dayOffset, hIdx);
+        const notifId = getDynamicNotificationId(debtId, dayOffset, hIdx, isInstallmentItem);
         const totalLate = daysLate + dayOffset;
         const { title, message, statusText } = getReminderCopy(
           debtName,
@@ -315,6 +328,7 @@ export function buildDebtNotificationItems(
           sound: REMINDER_NOTIFICATION_SOUND,
           extra: {
             debtId: Number(debtId),
+            isInstallment: isInstallmentItem,
             borcAdi: debtName,
             miktar: `${remainingFormatted} TL`,
             tarih: dueDateFormatted,
@@ -342,7 +356,13 @@ export function buildInstallmentNotificationItems(
   const instId = Number(inst.id) || 1;
   const count = Number(inst.installmentCount) || 1;
   const paid = Number(inst.paidInstallmentCount) || 0;
-  if (paid >= count) return [];
+  const isPaid = Boolean(
+    (inst as any).isPaid === true ||
+    (inst as any).durum === "odendi" ||
+    (inst as any).status === "paid" ||
+    paid >= count
+  );
+  if (isPaid) return [];
 
   const dateParts = parseDateParts(inst.firstDueDate);
   if (!dateParts) return [];
@@ -355,13 +375,13 @@ export function buildInstallmentNotificationItems(
 
   return buildDebtNotificationItems(
     {
-      id: 500000 + instId,
+      id: instId,
       name: instTitle,
       amount: perAmount,
       paid: 0,
       dueDate: nextDueDateStr
     },
-    options
+    { ...options, isInstallment: true }
   );
 }
 
@@ -691,9 +711,8 @@ export async function scheduleInstallmentNotification(
   try {
     if (!inst) return [];
     const instId = Number(inst.id) || 1;
-    const virtualDebtId = 500000 + instId;
 
-    await cancelDebtNotifications(virtualDebtId).catch(() => {});
+    await cancelInstallmentNotifications(instId).catch(() => {});
 
     const items = buildInstallmentNotificationItems(inst, options);
     if (items.length === 0) return [];
@@ -715,7 +734,7 @@ export async function scheduleInstallmentNotification(
     const scheduledIds = items.map((i) => i.id);
     if (typeof window !== "undefined" && scheduledIds.length > 0) {
       try {
-        localStorage.setItem(getStorageKey(virtualDebtId), JSON.stringify(scheduledIds));
+        localStorage.setItem(getStorageKey(`inst_${instId}`), JSON.stringify(scheduledIds));
       } catch {}
     }
 
@@ -733,7 +752,8 @@ export async function cancelInstallmentNotifications(installmentId: number | str
   if (IS_NOTIFICATIONS_ISOLATED) return false;
   try {
     const instId = Number(installmentId) || 1;
-    return await cancelDebtNotifications(500000 + instId);
+    await cancelDebtNotifications(instId, true);
+    return true;
   } catch {
     return false;
   }
@@ -801,8 +821,36 @@ export async function rescheduleAllNotifications(
       } catch {}
     }
 
+    // 1b. Cihazda bekleyen eski dinamik borç/taksit/sabah raporu bildirimlerini de topla
+    try {
+      if (typeof (LocalNotifications as any)?.getPending === "function") {
+        const pendingRes = await LocalNotifications.getPending().catch(() => ({ notifications: [] }));
+        const pendingList = pendingRes?.notifications || [];
+        for (const p of pendingList) {
+          const pId = Number(p?.id);
+          if (!pId || isNaN(pId)) continue;
+          const isManagedId =
+            (pId >= 300000000 && pId < 500000000) ||
+            (pId >= 888000 && pId < 890000) ||
+            (pId >= 100000 && pId < 200000) ||
+            (pId >= 300000 && pId < 400000) ||
+            (pId >= 500000 && pId < 600000) ||
+            (pId >= 700000 && pId < 710000) ||
+            Boolean((p as any)?.extra?.debtId !== undefined);
+          if (isManagedId && !allIdsToCancel.includes(pId)) {
+            allIdsToCancel.push(pId);
+          }
+        }
+      }
+    } catch {}
+
     // 2. OS kuyruğundaki eski bildirimleri toplu ve güvenle iptal et
     await safeCancelLocalNotificationsBatch(allIdsToCancel);
+    allIdsToCancel.forEach((id) => {
+      try {
+        cancelAndroidDebtAlarm(id);
+      } catch {}
+    });
 
     // 3. Aktif borçların bildirimlerini derle
     const debtIdToScheduledMap = new Map<number | string, number[]>();
@@ -825,8 +873,8 @@ export async function rescheduleAllNotifications(
           const items = buildInstallmentNotificationItems(inst, options);
           if (items.length > 0) {
             allItems.push(...items);
-            const virtualId = 500000 + (Number(inst.id) || 1);
-            debtIdToScheduledMap.set(virtualId, items.map((i) => i.id));
+            const instStorageKey = `inst_${Number(inst.id) || 1}`;
+            debtIdToScheduledMap.set(instStorageKey, items.map((i) => i.id));
           }
         } catch {}
       }
@@ -842,7 +890,7 @@ export async function rescheduleAllNotifications(
       console.warn("[notificationScheduler] Özel gün bildirimleri derleme uyarısı:", sdErr);
     }
 
-    // 4d. Hafta İçi Sabah 09:00 Günlük Genel Borç Raporu Alarmlarını Derle (Cumartesi-Pazar kesinlikle atlanır!)
+    // 4d. Hafta İçi Sabah 09:00 Günlük Genel Borç Raporu Alarmlarını Derle
     let morningReportIds: number[] = [];
     try {
       const morningItems = buildWeekdayMorningReportItems(debts, installments, options);
@@ -854,7 +902,15 @@ export async function rescheduleAllNotifications(
       console.warn("[notificationScheduler] Hafta içi sabah raporu derleme uyarısı:", mErr);
     }
 
-    if (allItems.length === 0) return 0;
+    if (allItems.length === 0) {
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("last_os_notifications_sync_time", String(Date.now()));
+          localStorage.setItem("last_os_notifications_count", "0");
+        } catch {}
+      }
+      return 0;
+    }
 
     // 5. Bellek ve Android Binder limiti koruması: En yakın vadesi gelen ilk 50 alarmı güvenle sınırla
     allItems.sort((a, b) => {
@@ -963,54 +1019,88 @@ export async function cancelAllDebtAndInstallmentNotifications(): Promise<void> 
  * Borç ödendiği veya silindiği an, o borca ait kurulmuş olan TÜM dinamik
  * hatırlatıcıları (Capacitor, Cordova, AlarmManager) otomatik olarak siler ve iptal eder.
  */
-export async function cancelDebtNotifications(debtId: number | string): Promise<boolean> {
+export async function cancelDebtNotifications(
+  debtId: number | string,
+  isInstallment: boolean = false
+): Promise<boolean> {
   if (IS_NOTIFICATIONS_ISOLATED) return false;
   if (!debtId) return false;
-  const numId = typeof debtId === "number" ? Math.abs(debtId) : (parseInt(String(debtId), 10) || 1);
+  const rawStr = String(debtId);
+  const rawNum = typeof debtId === "number" ? Math.abs(debtId) : (parseInt(rawStr.replace(/^\D+/g, ""), 10) || 1);
+  const legacyVirtualInst = !isInstallment && typeof debtId === "number" && rawNum >= 500000 && rawNum < 600000;
+  const resolvedInst = isInstallment || legacyVirtualInst || rawStr.startsWith("inst_");
+  const numId = legacyVirtualInst ? rawNum - 500000 : rawNum;
 
   const idsToCancel: number[] = [];
+  const pushId = (val: number) => {
+    if (typeof val === "number" && !isNaN(val) && !idsToCancel.includes(val)) {
+      idsToCancel.push(val);
+    }
+  };
 
   // 1. Hafızada saklanan dinamik bildirim ID'lerini al
+  const candidateKeys = resolvedInst
+    ? [getStorageKey(`inst_${numId}`), getStorageKey(500000 + numId)]
+    : [getStorageKey(debtId), getStorageKey(numId)];
+
   if (typeof window !== "undefined") {
-    try {
-      const stored = localStorage.getItem(getStorageKey(debtId));
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          parsed.forEach((id) => {
-            if (typeof id === "number" && !idsToCancel.includes(id)) {
-              idsToCancel.push(id);
-            }
-          });
+    for (const storageKey of candidateKeys) {
+      try {
+        const stored = localStorage.getItem(storageKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            parsed.forEach((id) => pushId(Number(id)));
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    }
   }
 
   // 2. Deterministik tüm olası slotları da kapsayacak şekilde ekle
   const offsetDays = [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
   for (const offset of offsetDays) {
     for (let hIdx = 0; hIdx < 10; hIdx++) {
-      const notifId = getDynamicNotificationId(numId, offset, hIdx);
-      if (!idsToCancel.includes(notifId)) {
-        idsToCancel.push(notifId);
-      }
+      pushId(getDynamicNotificationId(numId, offset, hIdx, resolvedInst));
     }
   }
 
-  // 3. Klasik statik borç alarmı ID'lerini de ekle
-  if (!idsToCancel.includes(numId)) idsToCancel.push(numId);
-  if (!idsToCancel.includes(200000 + numId)) idsToCancel.push(200000 + numId);
-  if (!idsToCancel.includes(800000 + numId)) idsToCancel.push(800000 + numId);
+  // 3. Klasik statik borç veya taksit alarmı ID'lerini ekle (çakışma olmadan!)
+  if (resolvedInst) {
+    pushId(800000 + numId);
+    pushId(700000 + numId);
+    for (let dOff = 0; dOff <= 3; dOff++) {
+      pushId(300000 + (numId * 10) + dOff);
+    }
+  } else {
+    pushId(numId);
+    pushId(200000 + numId);
+    pushId(500000 + numId);
+    for (let dOff = 0; dOff <= 3; dOff++) {
+      pushId(100000 + (numId * 10) + dOff);
+    }
+  }
 
-  // 4. Capacitor LocalNotifications üzerinden topluca ve tek tek iptal et
+  // 3b. Cihazda bekleyen bildirimlerden extra.debtId eşleşenleri de ekle
   try {
-    if (typeof (LocalNotifications as any)?.cancel === "function") {
-      await LocalNotifications.cancel({
-        notifications: idsToCancel.map((id) => ({ id }))
-      }).catch(() => {});
+    if (typeof (LocalNotifications as any)?.getPending === "function") {
+      const pendingRes = await LocalNotifications.getPending().catch(() => ({ notifications: [] }));
+      const pendingList = pendingRes?.notifications || [];
+      for (const p of pendingList) {
+        const extra = (p as any)?.extra;
+        if (!extra) continue;
+        const extraDebtId = Number(extra.debtId);
+        const extraIsInst = Boolean(extra.isInstallment) || (extraDebtId >= 500000 && extraDebtId < 600000);
+        const normalizedExtraId = extraDebtId >= 500000 && extraDebtId < 600000 ? extraDebtId - 500000 : extraDebtId;
+        if (normalizedExtraId === numId && extraIsInst === resolvedInst) {
+          pushId(Number(p.id));
+        }
+      }
     }
   } catch {}
+
+  // 4. Capacitor LocalNotifications üzerinden topluca iptal et
+  await safeCancelLocalNotificationsBatch(idsToCancel);
 
   // 5. Capacitor Alarm ve Android Debt Alarm köprüsünden tek tek düşür
   idsToCancel.forEach((id) => {
@@ -1020,9 +1110,11 @@ export async function cancelDebtNotifications(debtId: number | string): Promise<
 
   // 6. Hafızadaki ilişkilendirilmiş kayıt listesini temizle
   if (typeof window !== "undefined") {
-    try {
-      localStorage.removeItem(getStorageKey(debtId));
-    } catch {}
+    for (const storageKey of candidateKeys) {
+      try {
+        localStorage.removeItem(storageKey);
+      } catch {}
+    }
   }
 
   return true;
