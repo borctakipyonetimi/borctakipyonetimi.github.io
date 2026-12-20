@@ -64,19 +64,49 @@ export const LOGO_PATHS: Record<string, string> = {
   kablonet: "/logos/emblems/kablonet.png",
   millenicom: "/logos/emblems/millenicom.png",
 
-  // --- DİJİTAL ABONELİK & YAYIN ---
+  // --- DİJİTAL ABONELİK & YAYIN (VİDEO / MÜZİK) ---
   netflix: "/logos/emblems/netflix.png",
-  spotify: "/logos/emblems/spotify.png",
-  youtube: "/logos/emblems/youtube.png",
-  amazon: "/logos/emblems/amazon.svg",
+  hbomax: "/logos/emblems/hbomax.svg",
+  amazon_prime_video: "/logos/emblems/amazon_prime_video.svg",
   disney: "/logos/emblems/disney.svg",
+  youtube: "/logos/emblems/youtube.png",
+  mubi: "/logos/emblems/mubi.svg",
+  exxen: "/logos/emblems/exxen.svg",
+  gain: "/logos/emblems/gain.svg",
+  tabii: "/logos/emblems/tabii.svg",
+  apple_tv: "/logos/emblems/apple_tv.svg",
   digiturk: "/logos/emblems/digiturk.png",
+  spotify: "/logos/emblems/spotify.png",
+  youtube_music: "/logos/emblems/youtube_music.svg",
+  apple_music: "/logos/emblems/apple_music.svg",
 
-  // --- ALIŞVERİŞ & TESLİMAT ---
+  // --- ALIŞVERİŞ, E-TİCARET & TESLİMAT ---
+  hepsiburada_premium: "/logos/emblems/hepsiburada_premium.svg",
+  trendyol_pass: "/logos/emblems/trendyol_pass.svg",
+  amazon_prime: "/logos/emblems/amazon_prime.svg",
+  amazon: "/logos/emblems/amazon.svg",
   trendyol: "/logos/emblems/trendyol.png",
   hepsiburada: "/logos/emblems/hepsiburada.png",
   getir: "/logos/emblems/getir.png",
   yemeksepeti: "/logos/emblems/yemeksepeti.png",
+
+  // --- YAPAY ZEKA VE ASİSTANLAR ---
+  chatgpt: "/logos/emblems/chatgpt.svg",
+  gemini: "/logos/emblems/gemini.svg",
+  claude: "/logos/emblems/claude.svg",
+  midjourney: "/logos/emblems/midjourney.svg",
+  cursor: "/logos/emblems/cursor.svg",
+  perplexity: "/logos/emblems/perplexity.svg",
+  copilot: "/logos/emblems/copilot.svg",
+  grok: "/logos/emblems/grok.svg",
+
+  // --- TASARRUF & EV FİNANSMANI ---
+  fuzulev: "/logos/emblems/fuzulev.svg",
+  eminevim: "/logos/emblems/eminevim.svg",
+  birevim: "/logos/emblems/birevim.svg",
+  katilimevim: "/logos/emblems/katilimevim.svg",
+  sinpas: "/logos/emblems/sinpas.svg",
+  imece: "/logos/emblems/imece.svg",
 
   // --- GENEL & KREDİ ---
   kredi_karti: "/logos/emblems/kredi_karti.svg",

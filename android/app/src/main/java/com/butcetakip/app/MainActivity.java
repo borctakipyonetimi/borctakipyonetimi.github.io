@@ -9,6 +9,7 @@ import android.view.WindowManager;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.content.Context;
+import android.content.Intent;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
@@ -28,6 +29,7 @@ public class MainActivity extends BridgeActivity {
     private static final int RECORD_AUDIO_REQUEST_CODE = 1002;
     private static final int DARK_WEBVIEW_BG = Color.parseColor("#0f172a");
     private boolean printBridgeAttached = false;
+    private boolean widgetBridgeAttached = false;
     private WebView mPrintWebView = null;
 
     private class AndroidPrintBridge {
@@ -105,6 +107,44 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void setupWidgetBridge() {
+        try {
+            if (widgetBridgeAttached) return;
+            Bridge bridge = this.getBridge();
+            if (bridge != null && bridge.getWebView() != null) {
+                bridge.getWebView().addJavascriptInterface(new AndroidWidgetBridge(this), "AndroidWidget");
+                widgetBridgeAttached = true;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void dispatchWidgetActionFromIntent(Intent intent) {
+        try {
+            if (intent == null) return;
+            final String action = intent.getStringExtra(AndroidWidgetBridge.EXTRA_WIDGET_ACTION);
+            if (action == null || action.trim().isEmpty()) return;
+            intent.removeExtra(AndroidWidgetBridge.EXTRA_WIDGET_ACTION);
+            final String safeAction = action.replaceAll("[^a-zA-Z0-9_]", "");
+            Bridge bridge = this.getBridge();
+            if (bridge != null && bridge.getWebView() != null) {
+                bridge.getWebView().postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            String js = "window.dispatchEvent(new CustomEvent('butcem-widget-action',{detail:{action:'" + safeAction + "'}}));";
+                            bridge.getWebView().evaluateJavascript(js, null);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }, 450);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(InlineAdMobPlugin.class);
@@ -114,6 +154,15 @@ public class MainActivity extends BridgeActivity {
         requestAudioPermissionsIfNecessary();
         setupAudioWebChromeClient();
         setupPrintBridge();
+        setupWidgetBridge();
+        dispatchWidgetActionFromIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        dispatchWidgetActionFromIntent(intent);
     }
 
     @Override
@@ -122,6 +171,7 @@ public class MainActivity extends BridgeActivity {
         applyStatusBarTheme();
         applyWebViewDarkBackground();
         setupPrintBridge();
+        setupWidgetBridge();
     }
 
     @Override

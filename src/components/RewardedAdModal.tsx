@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   PlayCircle,
   Clock,
@@ -497,9 +498,9 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
   // 1. FULLSCREEN VIDEO AD PLAYER
   // ==========================================
   if (isPlayingAd) {
-    return (
-      <div 
-        className="fixed inset-0 z-[100000] w-screen h-screen bg-[#0f172a] text-white flex flex-col justify-between select-none overflow-hidden"
+    const playerContent = (
+      <div
+        className="fixed inset-0 z-[160000] w-screen h-screen bg-[#0f172a] text-white flex flex-col justify-between select-none overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Bar with Badges & Timer */}
@@ -618,18 +619,19 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
         </div>
       </div>
     );
+    return typeof document !== "undefined" ? createPortal(playerContent, document.body) : playerContent;
   }
 
   // ==========================================
   // 2. OFFER / CONFIRMATION MODAL VIEW
   // ==========================================
-  return (
-    <div 
+  const offerContent = (
+    <div
       style={{
         paddingTop: "max(2.5rem, calc(1.5rem + env(safe-area-inset-top, 0px)))",
         paddingBottom: "max(7rem, calc(6rem + env(safe-area-inset-bottom, 0px)))"
       }}
-      className="fixed inset-0 h-[100dvh] w-full z-[99999] flex items-start justify-center px-3 sm:px-4 bg-[#0f172a]/90 overflow-y-auto overscroll-contain"
+      className="fixed inset-0 h-[100dvh] w-full z-[150000] flex items-start justify-center px-3 sm:px-4 bg-[#0f172a]/90 overflow-y-auto overscroll-contain"
       onClick={() => closeImmediately()}
     >
       <div 
@@ -758,4 +760,5 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
       </div>
     </div>
   );
+  return typeof document !== "undefined" ? createPortal(offerContent, document.body) : offerContent;
 };

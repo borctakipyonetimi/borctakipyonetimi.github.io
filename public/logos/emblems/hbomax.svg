@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <rect width="100" height="100" rx="22" fill="#0B0B0D" />
+  <text x="50" y="47" font-family="system-ui, -apple-system, sans-serif" font-size="27" font-weight="900" letter-spacing="-1" fill="#FFFFFF" text-anchor="middle">HBO</text>
+  <text x="50" y="73" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="800" letter-spacing="-0.5" fill="#FFFFFF" text-anchor="middle">max</text>
+</svg>

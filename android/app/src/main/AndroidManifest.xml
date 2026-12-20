@@ -86,6 +86,43 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Home Screen App Widgets -->
+        <receiver
+            android:name=".ExpenseSummaryWidgetProvider"
+            android:exported="true"
+            android:label="Harcama özeti (4x3)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_expense_summary_info" />
+        </receiver>
+
+        <receiver
+            android:name=".MonthlySummaryWidgetProvider"
+            android:exported="true"
+            android:label="Bu ay (2x2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_monthly_summary_info" />
+        </receiver>
+
+        <receiver
+            android:name=".UpcomingDebtsWidgetProvider"
+            android:exported="true"
+            android:label="Yaklaşan Borçlar (4x2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_upcoming_debts_info" />
+        </receiver>
+
     </application>
 
 </manifest>

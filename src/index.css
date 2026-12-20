@@ -672,6 +672,264 @@ html.ad-transition-dark-lock header[data-app-header="true"] {
   will-change: transform, opacity;
 }
 
+/* Yapay Zeka Asistan Robotu: Hafif GPU uyumlu (sadece transform ve opacity) animasyonlar */
+@keyframes robotIdleFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes robotIdleShadow {
+  0%, 100% {
+    transform: scaleX(1);
+    opacity: 0.28;
+  }
+  50% {
+    transform: scaleX(0.84);
+    opacity: 0.16;
+  }
+}
+
+@keyframes robotWaveArm {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-38deg);
+  }
+  40% {
+    transform: rotate(10deg);
+  }
+  60% {
+    transform: rotate(-34deg);
+  }
+  80% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes robotHappyJump {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  18% {
+    transform: translate3d(0, 4px, 0) scale(1.08, 0.9);
+  }
+  42% {
+    transform: translate3d(0, -22px, 0) scale(0.95, 1.08);
+  }
+  68% {
+    transform: translate3d(0, 0, 0) scale(1.06, 0.93);
+  }
+  84% {
+    transform: translate3d(0, -7px, 0) scale(0.99, 1.02);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+@keyframes robotWinkTilt {
+  0%, 100% {
+    transform: rotate(0deg) translate3d(0, 0, 0);
+  }
+  25% {
+    transform: rotate(-11deg) translate3d(-2px, -3px, 0);
+  }
+  55% {
+    transform: rotate(9deg) translate3d(2px, -2px, 0);
+  }
+  80% {
+    transform: rotate(-5deg) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes robotBubblePop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes robotEyeBlink {
+  0%, 44%, 48%, 100% {
+    transform: scaleY(1);
+  }
+  46% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes robotAntennaGlow {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes robotSpinJoy {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  30% {
+    transform: translate3d(0, -14px, 0) rotate(160deg) scale(1.06);
+  }
+  65% {
+    transform: translate3d(0, -8px, 0) rotate(360deg) scale(1.04);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(360deg) scale(1);
+  }
+}
+
+@keyframes robotDizzyWobble {
+  0%, 100% {
+    transform: rotate(0deg) translate3d(0, 0, 0);
+  }
+  15% {
+    transform: rotate(-14deg) translate3d(-4px, -2px, 0);
+  }
+  32% {
+    transform: rotate(13deg) translate3d(4px, 0, 0);
+  }
+  50% {
+    transform: rotate(-11deg) translate3d(-3px, -2px, 0);
+  }
+  68% {
+    transform: rotate(9deg) translate3d(3px, 0, 0);
+  }
+  84% {
+    transform: rotate(-5deg) translate3d(-1px, 0, 0);
+  }
+}
+
+@keyframes robotHeartPulse {
+  0%, 100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  25% {
+    transform: scale(1.12, 0.94) translate3d(0, 2px, 0);
+  }
+  50% {
+    transform: scale(0.96, 1.1) translate3d(0, -10px, 0);
+  }
+  75% {
+    transform: scale(1.06, 0.98) translate3d(0, -2px, 0);
+  }
+}
+
+@keyframes robotFloatHeartUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.55);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(var(--hx, 0px), -8px, 0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--hx2, 4px), -42px, 0) scale(0.8);
+  }
+}
+
+@keyframes robotStarOrbit {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.robot-idle-float {
+  animation: robotIdleFloat 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.robot-idle-shadow {
+  animation: robotIdleShadow 3.4s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.robot-anim-jump {
+  animation: robotHappyJump 0.85s cubic-bezier(0.28, 0.84, 0.42, 1) forwards;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.robot-anim-wink {
+  animation: robotWinkTilt 1.15s ease-in-out forwards;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.robot-anim-spin {
+  animation: robotSpinJoy 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.robot-anim-dizzy {
+  animation: robotDizzyWobble 1.6s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.robot-anim-heart {
+  animation: robotHeartPulse 0.9s ease-in-out 2;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.robot-float-heart {
+  animation: robotFloatHeartUp 1.35s ease-out forwards;
+  will-change: transform, opacity;
+}
+
+.robot-star-orbit {
+  animation: robotStarOrbit 1.2s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.robot-wave-arm {
+  animation: robotWaveArm 1.1s ease-in-out forwards;
+  transform-box: fill-box;
+  transform-origin: 80% 25%;
+  will-change: transform;
+}
+
+.robot-eye-blink {
+  animation: robotEyeBlink 4.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.robot-antenna-glow {
+  animation: robotAntennaGlow 2.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.robot-bubble-pop {
+  animation: robotBubblePop 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .flower-leaf-sway,
   .flower-leaf-sway-alt,
@@ -680,7 +938,20 @@ html.ad-transition-dark-lock header[data-app-header="true"] {
   .water-drop-splash,
   .bee-orbit-left,
   .bee-orbit-right,
-  .bee-wing-flutter {
+  .bee-wing-flutter,
+  .robot-idle-float,
+  .robot-idle-shadow,
+  .robot-anim-jump,
+  .robot-anim-wink,
+  .robot-anim-spin,
+  .robot-anim-dizzy,
+  .robot-anim-heart,
+  .robot-float-heart,
+  .robot-star-orbit,
+  .robot-wave-arm,
+  .robot-eye-blink,
+  .robot-antenna-glow,
+  .robot-bubble-pop {
     animation: none !important;
   }
 }

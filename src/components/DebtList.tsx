@@ -235,7 +235,7 @@ export const DebtList: React.FC<DebtListProps> = ({
     setIsModalOpen(true);
   };
 
-  const categories = ["Kredi Kartı", "Konut", "Araç", "Sağlık", "Eğitim", "Diğer"];
+  const categories = ["Kredi Kartı", "Konut", "Ev & Tasarruf Finansmanı", "Araç", "Dijital Abonelik", "Yapay Zeka", "Sağlık", "Eğitim", "Diğer"];
 
   const MONTH_NAMES = [
     "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",

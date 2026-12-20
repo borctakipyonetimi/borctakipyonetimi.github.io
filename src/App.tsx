@@ -171,6 +171,9 @@ import { GuestCheckoutAuthModal } from "./components/GuestCheckoutAuthModal";
 import { startDeviceSessionWatcher, saveUserSessionToFirestore, getDeviceUuid, checkUserTrialUsedInFirestore, markTrialUsedInFirestore, provisionUserTrialInDatabases } from "./utils/deviceSessionService";
 import { SecurityLockOverlay } from "./components/SecurityLockOverlay";
 import { SecuritySettingsPanel } from "./components/SecuritySettingsPanel";
+import { HomeWidgetsModal } from "./components/HomeWidgetsModal";
+import { AppShowcaseModal } from "./components/AppShowcaseModal";
+import { computeWidgetSnapshot, syncWidgetDataToAndroid } from "./utils/widgetBridge";
 import { LoginScreen, type GuestTrialContinueMeta } from "./views/LoginScreen";
 import { ContactsDebtPanel } from "./components/ContactsDebtPanel";
 import { FinancialTools } from "./components/FinancialTools";
@@ -178,6 +181,8 @@ import { AdMobBanner } from "./components/AdMobBanner";
 import { RewardedAdModal } from "./components/RewardedAdModal";
 import { isPassActive, isTemporaryPassActive, getTemporaryPassDaysRemaining, getRemainingPassTimeFormatted, RewardedFeatureType, showNativeInterstitialAd, hideNativeBannerAd, pauseInlineNativeFeed, resumeInlineNativeFeed, clearAllInlineAdsAndBanners } from "./utils/rewardedAdService";
 import { FloatingQuickAdd } from "./components/FloatingQuickAdd";
+import { FloatingAssistantRobot } from "./components/FloatingAssistantRobot";
+import { VALID_COMPANION_IDS, type CompanionId } from "./components/AssistantCompanionSvg";
 import { PublicLanding } from "./components/PublicLanding";
 import { PublicBlog } from "./components/PublicBlog";
 import { generateMonthlyPdfReport } from "./utils/annualPdfReport";
@@ -2156,6 +2161,7 @@ export default function App() {
 
   // Export Backup File Name Modal states
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [isWidgetsModalOpen, setIsWidgetsModalOpen] = useState(false);
   const [exportFileNameInput, setExportFileNameInput] = useState("borçtakip listesi");
 
   // For APK / WebView Export-Import Safeguard
@@ -2185,6 +2191,22 @@ export default function App() {
   const [showQuickAddFab, setShowQuickAddFab] = useState<boolean>(() => {
     return localStorage.getItem("show_quick_add_fab") !== "0";
   });
+  const [showAssistantRobot, setShowAssistantRobot] = useState<boolean>(() => {
+    return localStorage.getItem("show_assistant_robot") !== "0";
+  });
+  const [assistantCompanionId, setAssistantCompanionId] = useState<CompanionId>(() => {
+    try {
+      const saved = localStorage.getItem("assistant_companion_id") as CompanionId | null;
+      if (saved && VALID_COMPANION_IDS.includes(saved)) return saved;
+    } catch {}
+    return "robot";
+  });
+  const handleSelectAssistantCompanion = useCallback((id: CompanionId) => {
+    setAssistantCompanionId(id);
+    try {
+      localStorage.setItem("assistant_companion_id", id);
+    } catch {}
+  }, []);
 
   // OneSignal Environment & Active States
   const [oneSignalAppId, setOneSignalAppId] = useState<string>(() => {
@@ -9553,6 +9575,47 @@ export default function App() {
     return () => window.removeEventListener("nav-to-ai", handleNavToAi);
   }, []);
 
+  // Keep native Android home screen widgets synced with real totals
+  useEffect(() => {
+    const snapshot = computeWidgetSnapshot(expenses, debts, installmentDebts, false);
+    syncWidgetDataToAndroid(snapshot);
+  }, [expenses, debts, installmentDebts]);
+
+  // Handle quick-action events from native Android home screen widget buttons
+  useEffect(() => {
+    const routeWidgetAction = (action: string | null) => {
+      if (!action) return;
+      if (action === "quick_add" || action === "receipt") {
+        setActiveTab("expenses");
+      } else if (action === "voice") {
+        setActiveTab("aiStrategy");
+      } else if (action === "debts") {
+        setActiveTab("debts");
+      } else if (action === "widgets") {
+        setIsWidgetsModalOpen(true);
+      }
+    };
+
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const initialAction = params.get("action");
+      if (initialAction) {
+        routeWidgetAction(initialAction);
+        params.delete("action");
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+        window.history.replaceState({}, "", nextUrl);
+      }
+    } catch {}
+
+    const handleWidgetEvent = (evt: Event) => {
+      const custom = evt as CustomEvent<{ action?: string }>;
+      routeWidgetAction(custom?.detail?.action || null);
+    };
+    window.addEventListener("butcem-widget-action", handleWidgetEvent);
+    return () => window.removeEventListener("butcem-widget-action", handleWidgetEvent);
+  }, []);
+
   // Navigation target mappings - Akordiyon Kategori Yapısı
   const sidebarCategories = useMemo(() => [
     {
@@ -9599,6 +9662,7 @@ export default function App() {
       color: "slate",
       items: [
         { id: "settings", label: "GÜVENLİK VE AYARLAR", icon: Settings },
+        { id: "widgets", label: "ANA EKRAN WİDGET’LARI", icon: Smartphone },
         { id: "faq", label: "SIK SORULAN SORULAR", icon: HelpCircle },
         { id: "feedback", label: "GERİ BİLDİRİM", icon: MessageSquare },
         { id: "about", label: "HAKKINDA", icon: Star },
@@ -9717,6 +9781,11 @@ export default function App() {
 
     if (tabId === "faq" || tabId === "help" || tabId === "guide") {
       startNavTransition(() => setActiveTab("faq"));
+      return;
+    }
+
+    if (tabId === "widgets" || tabId === "widget") {
+      setIsWidgetsModalOpen(true);
       return;
     }
 
@@ -9897,7 +9966,7 @@ export default function App() {
       {/* Dynamic Top Header Toast Alerts - Genişletilebilir, Tıklanabilir & Manuel Kapatılabilir */}
       <AnimatePresence>
         {showToast && (
-          <div className="fixed top-3 inset-x-0 z-[99999] flex justify-center px-3 sm:px-4 pointer-events-none select-none">
+          <div className="fixed top-3 inset-x-0 z-[170000] flex justify-center px-3 sm:px-4 pointer-events-none select-none">
             <motion.div
               layout
               initial={{ opacity: 0, y: -25, scale: 0.95 }}
@@ -11736,7 +11805,7 @@ export default function App() {
       <div
         ref={mainScrollRef}
         id="app-main-scroll-container"
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain [-webkit-overflow-scrolling:touch]"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain [-webkit-overflow-scrolling:touch] [overflow-anchor:none]"
       >
         <main className="max-w-3xl mx-auto px-4 py-5 pb-10">
 
@@ -13197,6 +13266,11 @@ export default function App() {
                 setDarkMode(!!isSysDark);
               }
             }}
+            onOpenWidgetsModal={() => setIsWidgetsModalOpen(true)}
+            showAssistantRobot={showAssistantRobot}
+            setShowAssistantRobot={setShowAssistantRobot}
+            assistantCompanionId={assistantCompanionId}
+            onSelectAssistantCompanion={handleSelectAssistantCompanion}
           />
         )}
 
@@ -14265,9 +14339,10 @@ export default function App() {
       />
 
       {/* Premium Plan Upgrade / Subscription Management Modal */}
+      {typeof document !== "undefined" && createPortal(
       <AnimatePresence>
         {isUpgradeModalOpen && (
-          <div 
+          <div
             onClick={(e) => {
               if (e.target === e.currentTarget) {
                 closeUpgradeModal();
@@ -14277,7 +14352,7 @@ export default function App() {
               paddingTop: "max(2.5rem, calc(1.5rem + env(safe-area-inset-top, 0px)))",
               paddingBottom: "max(7rem, calc(6rem + env(safe-area-inset-bottom, 0px)))"
             }}
-            className="fixed inset-0 h-[100dvh] w-full bg-slate-950/80 backdrop-blur-md z-[2000] flex items-start justify-center px-3 sm:px-4 overflow-y-auto overscroll-contain"
+            className="fixed inset-0 h-[100dvh] w-full bg-slate-950/80 backdrop-blur-md z-[155000] flex items-start justify-center px-3 sm:px-4 overflow-y-auto overscroll-contain"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 30 }}
@@ -15113,9 +15188,12 @@ export default function App() {
         </motion.div>
           </div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
 
       {/* Dynamic Google Play Billing Interactive Overlay */}
+      {typeof document !== "undefined" && createPortal(
       <AnimatePresence>
         {isGPlayBillingActive && (
           <div
@@ -15123,7 +15201,7 @@ export default function App() {
               paddingTop: "max(2rem, calc(1.25rem + env(safe-area-inset-top, 0px)))",
               paddingBottom: "max(6.5rem, calc(5.5rem + env(safe-area-inset-bottom, 0px)))"
             }}
-            className="fixed inset-0 h-[100dvh] w-full bg-slate-950/80 backdrop-blur-sm z-[3000] flex items-end sm:items-start justify-center px-2 sm:px-4 overflow-y-auto overscroll-contain"
+            className="fixed inset-0 h-[100dvh] w-full bg-slate-950/80 backdrop-blur-sm z-[165000] flex items-end sm:items-start justify-center px-2 sm:px-4 overflow-y-auto overscroll-contain"
           >
             <motion.div
               initial={{ y: "100%" }}
@@ -15698,7 +15776,9 @@ export default function App() {
             </motion.div>
           </div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
 
       {/* Floating Action Button (FAB) for Quick Add - Gelir, Gider, Borç (Only for Premium / Pro Access users) */}
       {isUnlocked && showQuickAddFab && hasProAccess && activeTab !== "garden" && (
@@ -15714,10 +15794,62 @@ export default function App() {
         />
       )}
 
+      {/* Draggable Animated AI Assistant Companion (Free toggle & picker, respects bottom banner & FAB, preserves Pro/ad rules) */}
+      {isUnlocked && showAssistantRobot && activeTab !== "aiStrategy" && (
+        <FloatingAssistantRobot
+          companionId={assistantCompanionId}
+          onSelectCompanion={handleSelectAssistantCompanion}
+          hasBottomBanner={!hasProAccess}
+          hasQuickAddFab={Boolean(showQuickAddFab && hasProAccess && activeTab !== "garden")}
+          onOpenAssistant={() => handleNavClick("aiStrategy")}
+          onHideRobot={() => {
+            setShowAssistantRobot(false);
+            localStorage.setItem("show_assistant_robot", "0");
+            triggerToast("✨ Asistan arkadaşı gizlendi. Ayarlar > Hareketli Asistan Arkadaşı bölümünden tekrar açabilirsiniz.");
+          }}
+        />
+      )}
+
       {/* Dynamic Security Screen Lock Barrier */}
       {!isUnlocked && (
         <SecurityLockOverlay onUnlockSuccess={() => setIsUnlocked(true)} />
       )}
+
+      {/* Home Screen Widgets Preview & Pin Modal */}
+      <HomeWidgetsModal
+        isOpen={isWidgetsModalOpen}
+        onClose={() => setIsWidgetsModalOpen(false)}
+        expenses={expenses}
+        debts={debts}
+        installmentDebts={installmentDebts}
+        onQuickAction={(action) => {
+          if (action === "quick_add") {
+            handleNavClick("expenses");
+          } else if (action === "voice") {
+            handleNavClick("aiStrategy");
+          } else if (action === "receipt") {
+            handleNavClick("expenses");
+          } else if (action === "debts") {
+            handleNavClick("debts");
+          }
+        }}
+        onToast={(msg) => triggerToast(msg)}
+      />
+
+      {/* Bütçem Pro Tanıtım Bölümü & Özellik Turu */}
+      <AppShowcaseModal
+        isOpen={showOnboarding}
+        onClose={() => {
+          try {
+            localStorage.setItem("butcem_onboarding_welcome_v7", "true");
+            localStorage.setItem("butcem_onboarding_completed_v7", "true");
+            localStorage.setItem("hasCompletedOnboarding", "true");
+          } catch {}
+          setShowOnboarding(false);
+        }}
+        onNavigate={(tab) => handleNavClick(tab)}
+        onOpenWidgets={() => setIsWidgetsModalOpen(true)}
+      />
 
       {/* Export & Sharing Hub Modal */}
       <AnimatePresence>

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Shield,
@@ -30,7 +30,7 @@ import {
   User,
   Fingerprint,
   ChevronLeft,
-  ChevronDown,
+  ChevronRight,
   Settings as SettingsIcon,
   Check,
   Folder,
@@ -39,11 +39,18 @@ import {
   Sun,
   Moon,
   Smartphone,
-  Palette
+  Palette,
+  Database,
+  Smile,
+  FileJson,
+  LayoutGrid,
+  Gauge,
+  Compass
 } from "lucide-react";
 import { isPassActive } from "../utils/rewardedAdService";
 import { useFeatureAccess } from "./FeatureAccessBadge";
 import { downloadFileWithCustomName } from "../utils/fileDownloadHelper";
+import { ASSISTANT_COMPANIONS, CompanionAvatar, type CompanionId } from "./AssistantCompanionSvg";
 
 interface SecuritySettingsPanelProps {
   language?: string;
@@ -81,6 +88,11 @@ interface SecuritySettingsPanelProps {
   setShowQuickAddFab?: (show: boolean) => void;
   themeMode?: "auto" | "dark" | "light";
   onSelectThemeMode?: (mode: "auto" | "dark" | "light") => void;
+  onOpenWidgetsModal?: () => void;
+  showAssistantRobot?: boolean;
+  setShowAssistantRobot?: (show: boolean) => void;
+  assistantCompanionId?: CompanionId;
+  onSelectAssistantCompanion?: (id: CompanionId) => void;
 }
 
 export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
@@ -118,17 +130,22 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
   setShowQuickAddFab,
   themeMode = "auto",
   onSelectThemeMode,
+  onOpenWidgetsModal,
+  showAssistantRobot = true,
+  setShowAssistantRobot,
+  assistantCompanionId = "robot",
+  onSelectAssistantCompanion,
 }) => {
   const exportAccess = useFeatureAccess("export", isPremium);
   const importAccess = useFeatureAccess("import", isPremium);
-  const [activeTab, setActiveTab] = useState<"cloud" | "security" | "settings" | "none">(initialTab || "cloud");
+  type SettingsView = "home" | "pin" | "theme" | "companion" | "marquee" | "cloud_sync" | "backup_name";
+  const [currentView, setCurrentView] = useState<SettingsView>("home");
 
   // Delete Account State
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   // Cloud Sync state
-  const [cloudActiveTab, setCloudActiveTab] = useState<"sync" | "drive" | "restore">("sync");
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
   const [syncStatusStep, setSyncStatusStep] = useState<string>("");
   const [syncProgress, setSyncProgress] = useState<number>(0);
@@ -143,10 +160,51 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
   });
   const [isRestoring, setIsRestoring] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const panelTopRef = useRef<HTMLDivElement>(null);
 
+  const scrollSettingsToTop = () => {
+    if (typeof document !== "undefined") {
+      const mainContainer = document.getElementById("app-main-scroll-container");
+      if (mainContainer) {
+        mainContainer.scrollTop = 0;
+        try {
+          mainContainer.scrollTo({ top: 0, left: 0, behavior: "auto" });
+        } catch {}
+      }
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    }
+    // Walk up any scrollable ancestor containers
+    let node: HTMLElement | null = panelTopRef.current?.parentElement || null;
+    while (node) {
+      if (node.scrollTop > 0) {
+        node.scrollTop = 0;
+      }
+      node = node.parentElement;
+    }
+  };
+
+  useLayoutEffect(() => {
+    scrollSettingsToTop();
+    const rafId = window.requestAnimationFrame(() => {
+      scrollSettingsToTop();
+    });
+    const timerId = window.setTimeout(() => {
+      scrollSettingsToTop();
+    }, 60);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+    };
+  }, [currentView]);
+
+  // Keep initialTab prop accepted for backward compatibility; always open on the flat grouped list.
   useEffect(() => {
     if (initialTab) {
-      setActiveTab(initialTab);
+      setCurrentView("home");
     }
   }, [initialTab]);
 
@@ -485,929 +543,1006 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     onSuccessToast("4 Haneli Güvenlik PIN Kodu ve Kurtarma Şifresi Başarıyla Etkinleştirildi! 🔒🛡️");
   };
 
-  return (
-    <div className="w-full space-y-6 pb-12">
-      {/* Fixed Page Header Banner */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            {onBack && (
-              <button
-                type="button"
-                onClick={onBack}
-                className="p-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl transition cursor-pointer shrink-0 active:scale-95"
-                title="Geri Dön"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-            )}
-            <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 dark:bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
-              <SettingsIcon className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100 tracking-tight">
-                  {language === "tr" ? "Güvenlik ve Ayarlar" : "Security & Settings"}
-                </h1>
-                {isPremium && (
-                  <span className="px-2 py-0.5 bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[10px] font-black rounded-lg uppercase tracking-wider">
-                    PRO ⭐
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                {language === "tr"
-                  ? "Bulut yedekleme, PIN kilit koruması, biyometrik giriş ve sistem tercihleri"
-                  : "Cloud backup, PIN lock security, biometrics, and app preferences"}
-              </p>
-            </div>
-          </div>
+  const activeCompanionMeta =
+    ASSISTANT_COMPANIONS.find((c) => c.id === assistantCompanionId) || ASSISTANT_COMPANIONS[0];
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 text-xs font-bold text-slate-700 dark:text-slate-300">
-              <span className={`w-2.5 h-2.5 rounded-full ${currentUser ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
-              <span>{currentUser ? currentUser : "Misafir Modu"}</span>
+  const themeModeLabel =
+    themeMode === "light" ? "Gündüz" : themeMode === "dark" ? "Gece" : "Sistem";
+
+  const handleTriggerRestoreClick = () => {
+    if (!importAccess.hasAccess) {
+      if (onOpenRewardedModal) {
+        onOpenRewardedModal("import", () => fileInputRef.current?.click());
+        return;
+      }
+      onSuccessToast("⭐ Yedek Dosyası Geri Yükleme Bütçem PRO özelliğidir.");
+      if (onOpenUpgradeModal) onOpenUpgradeModal("Yedek Dosyası Geri Yükleme");
+      return;
+    }
+    fileInputRef.current?.click();
+  };
+
+  const renderToggle = (checked: boolean, onClick: () => void, title: string, activeColor = "bg-emerald-500", muted = false) => (
+    <button
+      type="button"
+      onClick={onClick}
+      role="switch"
+      aria-checked={checked}
+      title={title}
+      className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+        muted
+          ? "bg-slate-300 dark:bg-slate-700/80 opacity-75"
+          : checked
+          ? activeColor
+          : "bg-slate-300 dark:bg-slate-700"
+      }`}
+    >
+      <span
+        className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+          checked && !muted ? "translate-x-5" : "translate-x-0"
+        }`}
+      />
+    </button>
+  );
+
+  const subViewMeta: Record<Exclude<SettingsView, "home">, { title: string; subtitle: string; icon: React.ReactNode; iconBg: string }> = {
+    companion: {
+      title: "Karakter Seçimi",
+      subtitle: "Ekrandaki hareketli asistan arkadaşını seç",
+      icon: <CompanionAvatar id={assistantCompanionId} className="w-7 h-8" />,
+      iconBg: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400",
+    },
+    theme: {
+      title: "Tema Modu",
+      subtitle: "Gündüz, gece veya telefon ayarlarıyla senkron",
+      icon: <Palette className="w-5 h-5" />,
+      iconBg: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    },
+    marquee: {
+      title: "Bant Hızı & Akış",
+      subtitle: "Vade uyarı bandının akış hızını ve durumunu ayarla",
+      icon: <Gauge className="w-5 h-5" />,
+      iconBg: "bg-orange-500/15 text-orange-600 dark:text-orange-400",
+    },
+    pin: {
+      title: "Uygulama Kilidi (PIN)",
+      subtitle: "4 haneli şifre ve kurtarma sorusu yönetimi",
+      icon: <Lock className="w-5 h-5" />,
+      iconBg: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+    },
+    cloud_sync: {
+      title: "Bulut Eşitleme",
+      subtitle: "Firebase Firestore anlık senkronizasyon",
+      icon: <Cloud className="w-5 h-5" />,
+      iconBg: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+    },
+    backup_name: {
+      title: "Yedek Dosya Adı",
+      subtitle: "Dışa aktarılacak JSON dosyasının adını belirle",
+      icon: <FileJson className="w-5 h-5" />,
+      iconBg: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
+    },
+  };
+
+  return (
+    <div ref={panelTopRef} className="w-full space-y-5 pb-24 [overflow-anchor:none]">
+      {/* Hidden JSON file input always mounted so Restore works straight from the flat list */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,application/json"
+        onChange={handleFileInputChange}
+        className="hidden"
+      />
+
+      {/* Top Header Bar */}
+      <div className="flex items-center justify-between gap-3 px-1">
+        <div className="flex items-center gap-3 min-w-0">
+          {(currentView !== "home" || onBack) && (
+            <button
+              type="button"
+              onClick={() => {
+                if (currentView !== "home") {
+                  setCurrentView("home");
+                } else if (onBack) {
+                  onBack();
+                }
+              }}
+              className="w-10 h-10 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center transition cursor-pointer shrink-0 active:scale-95 shadow-xs"
+              title="Geri Dön"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          )}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                {currentView === "home"
+                  ? language === "tr" ? "Ayarlar" : "Settings"
+                  : subViewMeta[currentView].title}
+              </h1>
+              {currentView === "home" && isPremium && (
+                <span className="px-2 py-0.5 bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[10px] font-black rounded-lg uppercase tracking-wider shrink-0">
+                  PRO
+                </span>
+              )}
             </div>
+            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+              {currentView === "home"
+                ? language === "tr" ? "Tüm uygulama, güvenlik ve yedekleme ayarları" : "App, security and backup preferences"
+                : subViewMeta[currentView].subtitle}
+            </p>
           </div>
         </div>
 
+        {currentView === "home" && (
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 shrink-0 shadow-xs">
+            <span className={`w-2 h-2 rounded-full ${currentUser ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
+            <span className="max-w-[160px] truncate">{currentUser ? currentUser : "Misafir Modu"}</span>
+          </div>
+        )}
       </div>
 
-      {/* 3 Vertical Expandable Menu Sections (Accordion) */}
-      <div className="space-y-4">
-        {/* ============================================================ */}
-        {/* SECTION 1: BULUT VE YEDEKLEME (FIREBASE & GOOGLE DRIVE)       */}
-        {/* ============================================================ */}
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden transition-all duration-300">
-          <button
-            type="button"
-            onClick={() => setActiveTab(activeTab === "cloud" ? "none" : "cloud")}
-            className={`w-full p-5 sm:p-6 flex items-center justify-between gap-4 text-left transition cursor-pointer select-none ${
-              activeTab === "cloud"
-                ? "bg-sky-500/10 dark:bg-sky-950/40 border-b border-slate-200 dark:border-slate-800"
-                : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
-            }`}
-          >
-            <div className="flex items-center gap-3.5 flex-1 min-w-0">
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                activeTab === "cloud"
-                  ? "bg-sky-500 text-white shadow-md shadow-sky-500/20"
-                  : "bg-sky-500/10 text-sky-600 dark:text-sky-400"
-              }`}>
-                <Cloud className="w-6 h-6" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2.5">
-                  <h3 className="text-sm sm:text-base font-black text-slate-800 dark:text-slate-100 leading-snug">
-                    {language === "tr" ? "Bulut ve Yedekleme (Firebase & Google Drive)" : "Cloud & Backup"}
-                  </h3>
-                  <div className="flex items-center gap-1.5">
-                    {exportAccess.isPaidPremium ? (
-                      <span className="px-2 py-0.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[9px] font-black rounded-md uppercase tracking-wider flex items-center gap-1 shrink-0">
-                        <span>👑</span> PRO AKTİF
-                      </span>
-                    ) : exportAccess.isTrialActive && exportAccess.trialDaysRemaining > 0 ? (
-                      <span className="px-2 py-0.5 bg-indigo-500/15 border border-indigo-500/30 text-indigo-600 dark:text-indigo-300 text-[9px] font-black rounded-md uppercase tracking-wider flex items-center gap-1 shrink-0">
-                        <span>🎁</span> {exportAccess.trialDaysRemaining} GÜN KALDI
-                      </span>
-                    ) : exportAccess.has24HourPass ? (
-                      <span className="px-2 py-0.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300 text-[9px] font-black rounded-md uppercase tracking-wider flex items-center gap-1 shrink-0">
-                        <span>✅</span> {Math.max(1, exportAccess.passDaysRemaining)} GÜN KALDI
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-[9px] font-black rounded-md uppercase tracking-wider flex items-center gap-1 shadow-xs shrink-0">
-                        <Lock className="w-2.5 h-2.5 text-slate-950" /> REKLAMLA AÇ
-                      </span>
-                    )}
+      {/* ============================================================ */}
+      {/* HOME: CLEAN FLAT GROUPED SECTIONS (NO NESTED ACCORDIONS)      */}
+      {/* ============================================================ */}
+      {currentView === "home" && (
+        <div className="space-y-6">
+          {/* Compact PRO banner when not Premium */}
+          {!isPremium && onOpenUpgradeModal && (
+            <button
+              type="button"
+              onClick={() => onOpenUpgradeModal("Bütçem PRO Tüm Özellikler")}
+              className="w-full p-4 rounded-3xl bg-gradient-to-r from-amber-500/15 via-indigo-500/10 to-sky-500/15 border border-amber-400/40 dark:border-amber-500/30 flex items-center justify-between gap-3 text-left transition hover:brightness-105 active:scale-[0.99] cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-black text-slate-900 dark:text-white truncate">
+                    Bütçem PRO&apos;ya Yükselt
+                  </div>
+                  <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
+                    Bulut eşitleme, reklamsız deneyim ve tüm kilitli ayarlar
                   </div>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 leading-normal">
-                  {language === "tr"
-                    ? "Anlık Firebase bulut eşitleme, otomatik yedekleme, Google Drive ve JSON içe/dışa aktarma"
-                    : "Instant Firebase sync, auto backup, Google Drive and JSON import/export"}
-                </p>
               </div>
+              <ChevronRight className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+            </button>
+          )}
+
+          {/* GROUP 1: GÖRÜNÜM & DENEYİM */}
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2 px-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+              <Palette className="w-3.5 h-3.5" />
+              <span>GÖRÜNÜM &amp; DENEYİM</span>
             </div>
 
-            <div className="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 shrink-0">
-              <ChevronDown className={`w-5 h-5 transition-transform duration-300 ${activeTab === "cloud" ? "rotate-180" : ""}`} />
-            </div>
-          </button>
-
-          {activeTab === "cloud" && (
-            <div className="p-5 sm:p-6 space-y-6">
-              {/* PRO Locked Banner when not Premium */}
-              {!isPremium && (
-                <div className="p-5 sm:p-6 bg-gradient-to-br from-amber-500/15 via-indigo-500/10 to-sky-500/15 border-2 border-amber-400/50 dark:border-amber-500/40 rounded-3xl shadow-lg relative overflow-hidden">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 relative z-10">
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-600 text-slate-950 flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20">
-                        <Lock className="w-6 h-6" />
-                      </div>
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="px-2 py-0.5 bg-amber-500 text-slate-950 text-[9.5px] font-black rounded-lg uppercase tracking-wider shadow-xs">
-                            👑 BÜTÇEM PRO ÖZELLİĞİ
-                          </span>
-                          <span className="text-xs font-black text-amber-700 dark:text-amber-300">
-                            Kilitli / Premium Gerekli
-                          </span>
-                        </div>
-                        <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                          Bulut Yedekleme & Google Drive Senkronizasyonu
-                        </h3>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed max-w-2xl">
-                          Borç, taksit, gelir ve giderlerinizi Firebase Firestore & Google Drive bulutunda 256-bit şifreleme ile güvende tutun. Telefon değişse bile verileriniz asla kaybolmaz.
-                        </p>
-                      </div>
+            <div className="bg-white dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800/90 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80 shadow-xs">
+              {/* Maskot Toggle */}
+              {setShowAssistantRobot && (
+                <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-pink-500/15 text-pink-600 dark:text-pink-400 border border-pink-500/20 flex items-center justify-center shrink-0">
+                      <Smile className="w-5 h-5" />
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => onOpenUpgradeModal && onOpenUpgradeModal("Bulut Yedekleme & Google Drive Entegrasyonu")}
-                      className="px-6 py-3.5 bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 hover:from-amber-600 hover:to-amber-700 text-slate-950 rounded-2xl font-black text-xs shadow-lg shadow-amber-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0 active:scale-95"
-                    >
-                      <Sparkles className="w-4 h-4 text-slate-950" />
-                      <span>PRO Satın Al & Tümünü Aç 👑</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-          {/* Sub-Tabs Selector: 3 Düzenli ve Butonlu Navigasyon */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-2 bg-slate-100/90 dark:bg-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-700/80">
-            <button
-              type="button"
-              onClick={() => setCloudActiveTab("sync")}
-              className={`p-3 rounded-xl text-xs font-black transition-all flex items-center justify-between sm:justify-center gap-2.5 cursor-pointer select-none active:scale-[0.98] ${
-                cloudActiveTab === "sync"
-                  ? "bg-sky-600 text-white shadow-md shadow-sky-600/30 ring-2 ring-sky-400/50"
-                  : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 shadow-xs"
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                  cloudActiveTab === "sync" ? "bg-white/20 text-white" : "bg-sky-500/10 text-sky-500 dark:text-sky-400"
-                }`}>
-                  <Cloud className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-xs font-black leading-tight">1. Bulut Eşitleme</div>
-                  <div className={`text-[10px] font-semibold leading-tight mt-0.5 ${cloudActiveTab === "sync" ? "text-sky-100" : "text-slate-400 dark:text-slate-500"}`}>
-                    Firebase Canlı Senkron
-                  </div>
-                </div>
-              </div>
-              {cloudActiveTab === "sync" && (
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 sm:hidden animate-pulse" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCloudActiveTab("drive")}
-              className={`p-3 rounded-xl text-xs font-black transition-all flex items-center justify-between sm:justify-center gap-2.5 cursor-pointer select-none active:scale-[0.98] ${
-                cloudActiveTab === "drive"
-                  ? "bg-sky-600 text-white shadow-md shadow-sky-600/30 ring-2 ring-sky-400/50"
-                  : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 shadow-xs"
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                  cloudActiveTab === "drive" ? "bg-white/20 text-white" : "bg-emerald-500/10 text-emerald-500 dark:text-emerald-400"
-                }`}>
-                  <HardDrive className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-xs font-black leading-tight">2. Google Drive</div>
-                  <div className={`text-[10px] font-semibold leading-tight mt-0.5 ${cloudActiveTab === "drive" ? "text-sky-100" : "text-slate-400 dark:text-slate-500"}`}>
-                    Dışa Aktar & Paylaş
-                  </div>
-                </div>
-              </div>
-              {cloudActiveTab === "drive" && (
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 sm:hidden animate-pulse" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCloudActiveTab("restore")}
-              className={`p-3 rounded-xl text-xs font-black transition-all flex items-center justify-between sm:justify-center gap-2.5 cursor-pointer select-none active:scale-[0.98] ${
-                cloudActiveTab === "restore"
-                  ? "bg-sky-600 text-white shadow-md shadow-sky-600/30 ring-2 ring-sky-400/50"
-                  : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 shadow-xs"
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                  cloudActiveTab === "restore" ? "bg-white/20 text-white" : "bg-amber-500/10 text-amber-500 dark:text-amber-400"
-                }`}>
-                  <RefreshCw className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-xs font-black leading-tight">3. Yedeği Geri Yükle</div>
-                  <div className={`text-[10px] font-semibold leading-tight mt-0.5 ${cloudActiveTab === "restore" ? "text-sky-100" : "text-slate-400 dark:text-slate-500"}`}>
-                    JSON Dosyası Yükle
-                  </div>
-                </div>
-              </div>
-              {cloudActiveTab === "restore" && (
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 sm:hidden animate-pulse" />
-              )}
-            </button>
-          </div>
-
-          {/* Sub-Tab 1: Firebase Sync */}
-          {cloudActiveTab === "sync" && (
-            <div className="space-y-4">
-              {/* Account Box */}
-              <div className="p-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black">
-                    <User className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
-                      AKTİF KULLANICI OTURUMU
-                    </span>
-                    <span className="text-sm font-black text-slate-800 dark:text-slate-100">
-                      {currentUser || "Misafir Oturumu (Yerel Cihaz Hafızası)"}
-                    </span>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {currentUser
-                        ? "Verileriniz hesabınızla güvenli bulutta senkronize edilmektedir."
-                        : "Hesap bağlayarak verilerinizi farklı cihazlardan kaybetmeden yönetebilirsiniz."}
-                    </p>
-                  </div>
-                </div>
-
-                {!currentUser && onOpenGoogleLogin && (
-                  <button
-                    type="button"
-                    onClick={onOpenGoogleLogin}
-                    className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-xs font-black transition shadow-md shadow-indigo-600/20 flex items-center gap-2 cursor-pointer self-start sm:self-auto active:scale-95"
-                  >
-                    <span>✉️ E-posta ile Giriş Yap</span>
-                  </button>
-                )}
-
-                {currentUser && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {onLogout && (
-                      <button
-                        type="button"
-                        onClick={onLogout}
-                        className="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/30 dark:hover:bg-rose-900/50 dark:text-rose-300 rounded-2xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer self-start sm:self-auto active:scale-95 border border-rose-200 dark:border-rose-900/50"
-                      >
-                        <LogOut className="w-3.5 h-3.5" />
-                        <span>Çıkış Yap</span>
-                      </button>
-                    )}
-                    {onOpenGoogleLogin && (
-                      <button
-                        type="button"
-                        onClick={onOpenGoogleLogin}
-                        className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl text-xs font-bold transition flex items-center gap-2 cursor-pointer self-start sm:self-auto active:scale-95"
-                      >
-                        <span>🔄 Farklı E-posta ile Giriş Yap</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Sync Card */}
-              <div className="p-6 sm:p-7 bg-gradient-to-br from-sky-600 via-indigo-600 to-sky-800 rounded-3xl text-white shadow-xl space-y-5 relative overflow-hidden">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-sky-200 flex items-center gap-1.5">
-                      <Zap className="w-3.5 h-3.5" />
-                      HER ŞEYİ TEK DOKUNUŞLA EŞİTLE
-                    </span>
-                    <h3 className="text-lg sm:text-xl font-black">
-                      Anlık Bulut Senkronizasyonu
-                    </h3>
-                    <p className="text-xs text-sky-100/90 font-medium max-w-lg leading-relaxed">
-                      Borçlarınız, gelirleriniz, harcamalarınız, taksit planlarınız ve cari kayıtlarınız 256-bit şifreli buluta anında aktarılır.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleRunCloudSyncNow}
-                    disabled={isCloudSyncing}
-                    className={`px-6 py-3.5 rounded-2xl font-black text-xs shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0 disabled:opacity-50 active:scale-95 ${
-                      !isPremium
-                        ? "bg-amber-400 hover:bg-amber-300 text-slate-950 font-black"
-                        : "bg-white hover:bg-slate-100 text-sky-700 hover:text-sky-800"
-                    }`}
-                  >
-                    {!isPremium ? (
-                      <>
-                        <Lock className="w-4 h-4 text-slate-950" />
-                        <span>KİLİTLİ 🔒 (PRO'ya Yükselt)</span>
-                      </>
-                    ) : (
-                      <>
-                        <RefreshCw className={`w-4 h-4 ${isCloudSyncing ? "animate-spin text-sky-600" : ""}`} />
-                        <span>{isCloudSyncing ? "Senkronize Ediliyor..." : "Şimdi Buluta Eşitle ☁️"}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {isCloudSyncing && (
-                  <div className="p-3.5 bg-black/25 backdrop-blur-md rounded-2xl space-y-2 border border-white/10">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                        {syncStatusStep}
-                      </span>
-                      <span>%{syncProgress}</span>
-                    </div>
-                    <div className="w-full h-2.5 bg-white/20 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-emerald-400 transition-all duration-300 rounded-full"
-                        style={{ width: `${syncProgress}%` }}
-                      />
+                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      Maskot
                     </div>
                   </div>
-                )}
+                  {renderToggle(
+                    showAssistantRobot,
+                    () => {
+                      const next = !showAssistantRobot;
+                      setShowAssistantRobot(next);
+                      localStorage.setItem("show_assistant_robot", next ? "1" : "0");
+                      onSuccessToast(next ? "✨ Asistan arkadaşı gösteriliyor" : "✨ Asistan arkadaşı gizlendi");
+                    },
+                    "Hareketli Asistan Arkadaşını Göster/Gizle",
+                    "bg-emerald-500"
+                  )}
+                </div>
+              )}
 
-                <div className="flex items-center justify-between text-xs text-sky-100/80 pt-2 border-t border-white/15">
-                  <span>🕒 Son Eşitleme: <strong className="text-white">{lastSyncTime}</strong></span>
-                  <span className="flex items-center gap-1.5 font-bold">
-                    <ShieldCheck className="w-4 h-4 text-emerald-300" />
-                    256-Bit SSL/TLS Koruması
+              {/* Karakter Seçimi */}
+              {setShowAssistantRobot && onSelectAssistantCompanion && (
+                <button
+                  type="button"
+                  onClick={() => setCurrentView("companion")}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/20 flex items-center justify-center shrink-0">
+                      <CompanionAvatar id={assistantCompanionId} className="w-7 h-8" />
+                    </div>
+                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      Maskot Karakteri
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-sm font-bold text-slate-500 dark:text-slate-300">
+                      {activeCompanionMeta.name}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </div>
+                </button>
+              )}
+
+              {/* Tema Modu */}
+              <button
+                type="button"
+                onClick={() => setCurrentView("theme")}
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
+                    {themeMode === "light" ? <Sun className="w-5 h-5" /> : themeMode === "dark" ? <Moon className="w-5 h-5" /> : <Smartphone className="w-5 h-5" />}
+                  </div>
+                  <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                    Tema Modu
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-sm font-bold text-slate-500 dark:text-slate-300">
+                    {themeModeLabel}
                   </span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>
-              </div>
+              </button>
 
-              {/* Auto Sync Switch */}
-              <div className="p-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 shadow-xs">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                      <RefreshCw className="w-4 h-4 text-sky-500" />
-                      Otomatik Arka Plan Bulut Senkronizasyonu
+              {/* Ana Ekran Widget'ları */}
+              {onOpenWidgetsModal && (
+                <button
+                  type="button"
+                  onClick={onOpenWidgetsModal}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
+                      <LayoutGrid className="w-5 h-5" />
+                    </div>
+                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      Ana Ekran Widget&apos;ları
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+              )}
+
+              {/* Hızlı Ekleme Butonu (FAB) */}
+              <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center shrink-0">
+                    <Zap className="w-5 h-5" />
+                  </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      Hızlı Ekleme Butonu
                     </span>
                     {!isPremium && (
-                      <span className="px-2 py-0.5 bg-amber-500 text-white text-[9px] font-black rounded-lg uppercase tracking-wider">
+                      <span className="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 shrink-0">
                         PRO
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    Her yeni işlem, gelir, gider veya borç güncellemesinde verileri otomatik olarak buluta yazar.
-                  </p>
                 </div>
+                {renderToggle(
+                  Boolean(showQuickAddFab && isPremium),
+                  () => {
+                    if (!isPremium) {
+                      onSuccessToast("⭐ Hızlı Ekleme Butonu (FAB) Ayarı Bütçem PRO özelliğidir.");
+                      if (onOpenUpgradeModal) onOpenUpgradeModal("Hızlı Ekleme Butonu (FAB) Ayarı");
+                      return;
+                    }
+                    const next = !showQuickAddFab;
+                    if (setShowQuickAddFab) setShowQuickAddFab(next);
+                    localStorage.setItem("show_quick_add_fab", next ? "1" : "0");
+                    onSuccessToast(next ? "⚡ Hızlı Ekleme Butonu Gösteriliyor" : "⚡ Hızlı Ekleme Butonu Gizlendi");
+                  },
+                  !isPremium ? "Pro Üyelere Özel Özellik (Kilitli)" : "Hızlı Ekleme Butonunu Göster/Gizle",
+                  "bg-indigo-500",
+                  !isPremium
+                )}
+              </div>
+
+              {/* Vade Uyarı Bandı Toggle */}
+              <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/20 flex items-center justify-center shrink-0">
+                    <Sliders className="w-5 h-5" />
+                  </div>
+                  <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                    Vade Uyarı Bandı
+                  </div>
+                </div>
+                {renderToggle(
+                  currentMarqueeEnabled,
+                  handleToggleMarqueeEnabled,
+                  currentMarqueeEnabled ? "Vade Uyarı Bandını Kapat" : "Vade Uyarı Bandını Aç",
+                  "bg-amber-500"
+                )}
+              </div>
+
+              {/* Bant Hızı & Akış */}
+              {currentMarqueeEnabled && (
                 <button
                   type="button"
-                  onClick={handleToggleAutoSync}
-                  className={`px-4 py-2 rounded-2xl text-xs font-black cursor-pointer transition select-none shrink-0 ${
-                    !isPremium
-                      ? "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                      : isAutoSyncActive
-                      ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-                      : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                  }`}
+                  onClick={() => setCurrentView("marquee")}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
                 >
-                  {!isPremium ? "KİLİTLİ 🔒 (PRO)" : isAutoSyncActive ? "AÇIK 🟢" : "KAPALI ⚪"}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Sub-Tab 2: Drive & Export */}
-          {cloudActiveTab === "drive" && (
-            <div className="space-y-4">
-              <div className="p-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-3 shadow-xs">
-                <label className="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 block">
-                  Yedek Dosyası Adı (JSON Formatı)
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={customBackupName}
-                    onChange={(e) => setCustomBackupName(e.target.value)}
-                    placeholder="butcem_pro_yedek"
-                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
-                  />
-                  <span className="text-xs font-mono font-black text-slate-400">.json</span>
-                </div>
-
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setCustomBackupName(`butcem_yedek_${new Date().toISOString().slice(0, 10)}`)}
-                    className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <Calendar className="w-3.5 h-3.5 text-sky-500" /> Bugünün Tarihi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCustomBackupName("butcem_pro_tam_yedek")}
-                    className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    👑 Bütçem Pro Tam Yedek
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* 1. Google Drive Bulut Kaydet */}
-                <div className="p-5 sm:p-6 bg-gradient-to-br from-indigo-700 via-sky-700 to-indigo-900 text-white rounded-3xl shadow-lg shadow-indigo-600/20 border border-sky-400/30 flex flex-col justify-between space-y-4">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-xs">
-                        <Folder className="w-5 h-5" />
-                      </div>
-                      <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/20 backdrop-blur-md flex items-center gap-1">
-                        {exportAccess.isPaidPremium
-                          ? "PRO 👑"
-                          : exportAccess.isTrialActive && exportAccess.trialDaysRemaining > 0
-                          ? `${exportAccess.trialDaysRemaining} GÜN KALDI`
-                          : exportAccess.has24HourPass
-                          ? `${Math.max(1, exportAccess.passDaysRemaining)} GÜN KALDI ✅`
-                          : "🎬 REKLAMLA AÇ"}
-                      </span>
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/20 flex items-center justify-center shrink-0">
+                      <Gauge className="w-5 h-5" />
                     </div>
-                    <div>
-                      <h4 className="text-base font-black text-white flex items-center gap-1.5">
-                        <span>Google Drive Bulut Depolama</span>
-                        {!exportAccess.hasAccess && <span className="text-xs">🔒</span>}
-                      </h4>
-                      <p className="text-xs text-sky-100 font-medium mt-1 leading-relaxed">
-                        Yedek dosyanızı doğrudan Google Drive bulut klasörünüze aktarır ve güvenle arşivler.
-                      </p>
+                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      Bant Hızı &amp; Akış
                     </div>
                   </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-sm font-bold text-slate-500 dark:text-slate-300">
+                      {currentMarqueePaused ? "Duraklatıldı" : `${currentMarqueeSpeed}s`}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </div>
+                </button>
+              )}
+
+              {/* Uygulama Turu */}
+              {onOpenOnboarding && (
+                <button
+                  type="button"
+                  onClick={onOpenOnboarding}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-400 border border-violet-500/20 flex items-center justify-center shrink-0">
+                      <Compass className="w-5 h-5" />
+                    </div>
+                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      Uygulama Tanıtım Turu
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* GROUP 2: GÜVENLİK & GİZLİLİK */}
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2 px-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+              <Shield className="w-3.5 h-3.5" />
+              <span>GÜVENLİK &amp; GİZLİLİK</span>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800/90 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80 shadow-xs">
+              {/* Uygulama Kilidi (PIN) */}
+              <button
+                type="button"
+                onClick={() => setCurrentView("pin")}
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                    <Lock className="w-5 h-5" />
+                  </div>
+                  <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                    Uygulama Kilidi
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className={`text-sm font-bold ${settings.isEnabled ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"}`}>
+                    {settings.isEnabled ? "Açık" : "Kapalı"}
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </div>
+              </button>
+
+              {/* Biyometrik Kilit */}
+              <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center justify-center shrink-0">
+                    <Fingerprint className="w-5 h-5" />
+                  </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      Biyometrik Kilit
+                    </span>
+                    <span className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 shrink-0">
+                      Yakında
+                    </span>
+                  </div>
+                </div>
+                {renderToggle(biometricLock, handleToggleBiometricLock, "Biyometrik Kilit (Çok Yakında)", "bg-purple-500", true)}
+              </div>
+            </div>
+          </section>
+
+          {/* GROUP 3: VERİ & DEPOLAMA (2×2 QUICK ACTION GRID + CLEAN ROWS) */}
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2 px-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+              <Database className="w-3.5 h-3.5" />
+              <span>VERİ &amp; DEPOLAMA</span>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800/90 rounded-3xl overflow-hidden shadow-xs">
+              {/* 2×2 Grid matching the reference screenshot */}
+              <div className="p-3.5 space-y-2.5">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerDriveExport("download")}
+                    className="h-12 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/90 dark:hover:bg-slate-700/80 border border-slate-200/80 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 text-sm font-bold flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 text-sky-500 shrink-0" />
+                    <span className="truncate">Yedekle</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleTriggerRestoreClick}
+                    className="h-12 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/90 dark:hover:bg-slate-700/80 border border-slate-200/80 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 text-sm font-bold flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
+                  >
+                    {!importAccess.hasAccess ? (
+                      <Lock className="w-4 h-4 text-amber-500 shrink-0" />
+                    ) : (
+                      <Upload className="w-4 h-4 text-indigo-500 shrink-0" />
+                    )}
+                    <span className="truncate">{isRestoring ? "Yükleniyor..." : "Geri Yükle"}</span>
+                  </button>
 
                   <button
                     type="button"
                     onClick={() => handleTriggerDriveExport("drive")}
-                    className="w-full py-3 px-4 bg-white hover:bg-sky-50 text-indigo-900 rounded-2xl font-black text-xs transition-all shadow-md active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+                    className="h-12 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2 transition active:scale-[0.98] shadow-sm cursor-pointer"
                   >
                     {!exportAccess.hasAccess ? (
-                      <>
-                        <Lock className="w-3.5 h-3.5 text-amber-600" />
-                        <span>🎬 REKLAMLA AÇ (1 GÜN)</span>
-                      </>
+                      <Lock className="w-4 h-4 text-emerald-100 shrink-0" />
                     ) : (
-                      <>
-                        <Folder className="w-4 h-4 text-indigo-600" />
-                        <span>Google Drive'a Kaydet & Yükle ☁️</span>
-                      </>
+                      <Folder className="w-4 h-4 text-white shrink-0" />
                     )}
+                    <span className="truncate">Google Drive</span>
                   </button>
-                </div>
-
-                {/* 2. Cihaza Dosya İndir */}
-                <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs flex flex-col justify-between space-y-4">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-xs">
-                        <Download className="w-5 h-5" />
-                      </div>
-                      <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                        YEREL İNDİRME
-                      </span>
-                    </div>
-                    <div>
-                      <h4 className="text-base font-black text-slate-800 dark:text-slate-100">
-                        Cihaza Yerel Dosya İndir (.json)
-                      </h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 leading-relaxed">
-                        Veri dosyasını doğrudan telefonunuzun İndirilenler klasörüne veya bilgisayarınıza kaydeder.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleTriggerDriveExport("download")}
-                    className="w-full py-3 px-4 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-2xl font-black text-xs transition-all shadow-xs active:scale-95 flex items-center justify-center gap-2 cursor-pointer border border-slate-200/80 dark:border-slate-700/80"
-                  >
-                    <Download className="w-4 h-4 text-sky-500" />
-                    <span>Cihaza Dosya Olarak İndir 💾</span>
-                  </button>
-                </div>
-
-                {/* 3. Sistem Paylaşımı */}
-                <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs flex flex-col justify-between space-y-4 sm:col-span-2">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-xs">
-                        <Share2 className="w-5 h-5 text-emerald-500" />
-                      </div>
-                      <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                        SİSTEM PAYLAŞIMI
-                      </span>
-                    </div>
-                    <div>
-                      <h4 className="text-base font-black text-slate-800 dark:text-slate-100">
-                        WhatsApp, E-Posta veya Bluetooth ile Paylaş
-                      </h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 leading-relaxed">
-                        Telefonunuzun standart sistem paylaşım ekranını açarak yedeği WhatsApp, Gmail, Telegram veya diğer uygulamalara gönderir.
-                      </p>
-                    </div>
-                  </div>
 
                   <button
                     type="button"
                     onClick={() => handleTriggerDriveExport("share")}
-                    className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-xs transition-all shadow-md shadow-emerald-600/20 active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+                    className="h-12 px-3 rounded-2xl bg-slate-600 hover:bg-slate-700 dark:bg-slate-600/90 dark:hover:bg-slate-500 text-white text-sm font-bold flex items-center justify-center gap-2 transition active:scale-[0.98] shadow-sm cursor-pointer"
                   >
-                    <Share2 className="w-4 h-4" />
-                    <span>Paylaşım Menüsünü Aç 🔗</span>
+                    <Share2 className="w-4 h-4 text-white shrink-0" />
+                    <span className="truncate">Paylaş</span>
                   </button>
                 </div>
-              </div>
-            </div>
-          )}
 
-          {/* Sub-Tab 3: Restore */}
-          {cloudActiveTab === "restore" && (
-            <div className="p-6 sm:p-7 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-5 shadow-xs">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                  <Upload className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-black text-slate-800 dark:text-slate-100">
-                      Yedek Dosyasından Geri Yükle (.JSON)
-                    </h3>
-                    {importAccess.isPaidPremium ? (
-                      <span className="px-2 py-0.5 bg-amber-400 text-slate-950 text-[9px] font-black rounded-lg uppercase tracking-wider">
-                        PRO
-                      </span>
-                    ) : importAccess.isTrialActive && importAccess.trialDaysRemaining > 0 ? (
-                      <span className="px-2 py-0.5 bg-indigo-500 text-white text-[9px] font-black rounded-lg uppercase tracking-wider">
-                        {importAccess.trialDaysRemaining} GÜN KALDI
-                      </span>
-                    ) : importAccess.has24HourPass ? (
-                      <span className="px-2 py-0.5 bg-emerald-500 text-white text-[9px] font-black rounded-lg uppercase tracking-wider">
-                        {Math.max(1, importAccess.passDaysRemaining)} GÜN KALDI
-                      </span>
-                    ) : !importAccess.hasAccess ? (
-                      <span className="px-2 py-0.5 bg-amber-500 text-slate-950 text-[9px] font-black rounded-lg uppercase tracking-wider">
-                        REKLAM
-                      </span>
-                    ) : null}
+                {isRestoring && (
+                  <div className="px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs font-bold text-sky-700 dark:text-sky-300 flex items-center gap-2">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span>Yedek dosyası okunuyor ve sisteme işleniyor...</span>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    Daha önce dışa aktardığınız Bütçem Pro yedek dosyasını seçerek tüm verilerinizi eksiksiz geri getirin.
-                  </p>
-                </div>
-              </div>
-
-              <div
-                onClick={() => {
-                  if (!importAccess.hasAccess) {
-                    if (onOpenRewardedModal) {
-                      onOpenRewardedModal("import", () => fileInputRef.current?.click());
-                      return;
-                    }
-                    onSuccessToast("⭐ Yedek Dosyası Geri Yükleme Bütçem PRO özelliğidir.");
-                    if (onOpenUpgradeModal) onOpenUpgradeModal("Yedek Dosyası Geri Yükleme");
-                    return;
-                  }
-                  fileInputRef.current?.click();
-                }}
-                className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-sky-500 dark:hover:border-sky-500 rounded-3xl p-8 text-center cursor-pointer transition bg-slate-50/50 dark:bg-slate-800/30 hover:bg-sky-50/20 dark:hover:bg-sky-950/20 flex flex-col items-center justify-center space-y-3"
-              >
-                <div className="w-14 h-14 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-                  {!importAccess.hasAccess ? <Lock className="w-7 h-7 text-amber-500" /> : <Upload className="w-7 h-7" />}
-                </div>
-                <div>
-                  <p className="text-sm font-black text-slate-800 dark:text-slate-100">
-                    {!importAccess.hasAccess
-                      ? "Yedek Geri Yükleme Kilitli 🔒 (Reklamla 1 Gün Aç)"
-                      : isRestoring
-                      ? "Dosya Okunuyor ve İşleniyor..."
-                      : "JSON Yedek Dosyasını Seçmek İçin Tıklayın"}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
-                    {!importAccess.hasAccess
-                      ? "Yedeğinizi geri yüklemek için kısa bir video reklam izleyip 24 saat ücretsiz kullanabilirsiniz."
-                      : "Telefonunuzdaki veya Google Drive klasörünüzdeki .json dosyasını seçin"}
-                  </p>
-                </div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={handleFileInputChange}
-                  className="hidden"
-                />
-              </div>
-
-              <div className="p-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 rounded-2xl flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <p className="text-xs text-amber-800 dark:text-amber-300 font-semibold leading-relaxed">
-                  <strong>Dikkat:</strong> Geri yükleme işlemi yapıldığında mevcut verileriniz güncellenir. Güvenliğiniz için işlem öncesinde mevcut verilerinizin yedeğini almanız tavsiye edilir.
-                </p>
-              </div>
-            </div>
-          )}
-            </div>
-          )}
-        </div>
-
-        {/* ============================================================ */}
-        {/* SECTION 2: UYGULAMA GÜVENLİĞİ & PIN KİLİT SİSTEMİ            */}
-        {/* ============================================================ */}
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden transition-all duration-300">
-          <button
-            type="button"
-            onClick={() => setActiveTab(activeTab === "security" ? "none" : "security")}
-            className={`w-full p-5 sm:p-6 flex items-center justify-between gap-4 text-left transition cursor-pointer select-none ${
-              activeTab === "security"
-                ? "bg-indigo-500/10 dark:bg-indigo-950/40 border-b border-slate-200 dark:border-slate-800"
-                : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
-            }`}
-          >
-            <div className="flex items-center gap-3.5 flex-1 min-w-0">
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                activeTab === "security"
-                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
-                  : "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"
-              }`}>
-                <Shield className="w-6 h-6" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm sm:text-base font-black text-slate-800 dark:text-slate-100">
-                    {language === "tr" ? "Uygulama Güvenliği & PIN Kilit Sistemi" : "Security & PIN Lock"}
-                  </h3>
-                  {settings.isEnabled ? (
-                    <span className="px-2 py-0.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[9px] font-black rounded-md uppercase tracking-wider flex items-center gap-1">
-                      <Lock className="w-2.5 h-2.5" /> PIN AKTİF 🔒
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[9px] font-black rounded-md uppercase tracking-wider">
-                      DEVRE DIŞI
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 leading-normal">
-                  {language === "tr"
-                    ? "4 haneli PIN şifreleme, güvenlik kurtarma sorusu ve biyometrik parmak izi kilidi"
-                    : "4-digit PIN lock, recovery security question and biometric fingerprint authentication"}
-                </p>
-              </div>
-            </div>
-
-            <div className="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 shrink-0">
-              <ChevronDown className={`w-5 h-5 transition-transform duration-300 ${activeTab === "security" ? "rotate-180" : ""}`} />
-            </div>
-          </button>
-
-          {activeTab === "security" && (
-            <div className="p-5 sm:p-6 space-y-6 text-left">
-          {/* Main PIN Protection Card */}
-          <div className="p-6 sm:p-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-3.5">
-                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                  settings.isEnabled
-                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                    : "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30"
-                }`}>
-                  <Shield className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-slate-800 dark:text-slate-100">
-                    Uygulama Giriş Güvenliği & PIN Kilit Sistemi
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                    Uygulama her açıldığında veya kilit aktifken 4 haneli güvenlik kodunuzu sorar.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleToggleSecurity}
-                className={`px-5 py-3 text-xs font-black rounded-2xl transition-all cursor-pointer shadow-md shrink-0 active:scale-95 ${
-                  settings.isEnabled
-                    ? "bg-rose-600 hover:bg-rose-700 text-white shadow-rose-600/20"
-                    : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20"
-                }`}
-              >
-                {settings.isEnabled ? "KİLİDİ DEVRE DIŞI BIRAK 🔓" : "KİLİDİ ETKİNLEŞTİR 🔒"}
-              </button>
-            </div>
-
-            {/* Status overview cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 flex flex-col justify-between space-y-2">
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">GÜVENLİK DURUMU</span>
-                  <div className="flex items-center gap-2 mt-1">
-                    {settings.isEnabled ? (
-                      <>
-                        <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />
-                        <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">PIN Koruması Devrede</span>
-                      </>
-                    ) : (
-                      <>
-                        <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
-                        <span className="text-xs font-black text-amber-600 dark:text-amber-400">Şifresiz Doğrudan Erişim</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  {settings.isEnabled
-                    ? "4 haneli PIN ve gizli kurtarma sorusu ile korunuyor."
-                    : "Uygulamaya şifresiz girilmektedir."}
-                </span>
-              </div>
-
-              <div className="p-4.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 flex flex-col justify-between space-y-2">
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">KİLİT YÖNETİMİ</span>
-                  <div className="flex items-center gap-2 mt-1">
-                    <Key className="w-4 h-4 text-indigo-500" />
-                    <span className="text-xs font-black text-slate-800 dark:text-slate-100">4 Haneli Sayısal PIN</span>
-                  </div>
-                </div>
-                {settings.isEnabled && (
-                  <button
-                    type="button"
-                    onClick={() => startSetupFlow()}
-                    className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-black text-left cursor-pointer"
-                  >
-                    Şifreyi ve Kurtarma Sorusunu Değiştir ⚙️
-                  </button>
                 )}
               </div>
+
+              <div className="border-t border-slate-100 dark:border-slate-800/80 divide-y divide-slate-100 dark:divide-slate-800/80">
+                {/* Bulut Eşitleme */}
+                <button
+                  type="button"
+                  onClick={() => setCurrentView("cloud_sync")}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/20 flex items-center justify-center shrink-0">
+                      <Cloud className="w-5 h-5" />
+                    </div>
+                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      Bulut Eşitleme
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400 max-w-[110px] truncate">
+                      {isCloudSyncing
+                        ? "Eşitleniyor..."
+                        : lastSyncTime === "Henüz eşitlenmedi"
+                        ? "Eşitlenmedi"
+                        : "Eşitlendi"}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </div>
+                </button>
+
+                {/* Otomatik Bulut Eşitleme */}
+                <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                      <RefreshCw className="w-5 h-5" />
+                    </div>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                        Otomatik Eşitleme
+                      </span>
+                      {!isPremium && (
+                        <span className="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 shrink-0">
+                          PRO
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {renderToggle(
+                    isAutoSyncActive && isPremium,
+                    handleToggleAutoSync,
+                    !isPremium ? "Pro Üyelere Özel Özellik" : "Otomatik Bulut Eşitlemeyi Aç/Kapat",
+                    "bg-emerald-500",
+                    !isPremium
+                  )}
+                </div>
+
+                {/* Yedek Dosya Adı */}
+                <button
+                  type="button"
+                  onClick={() => setCurrentView("backup_name")}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center shrink-0">
+                      <FileJson className="w-5 h-5" />
+                    </div>
+                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      Yedek Dosya Adı
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0 max-w-[44%]">
+                    <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400 truncate">
+                      {customBackupName}.json
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </div>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* GROUP 4: HESAP & GÜVENLİK */}
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2 px-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+              <User className="w-3.5 h-3.5" />
+              <span>HESAP &amp; GÜVENLİK</span>
             </div>
 
-            {/* Interactive PIN Setup Form */}
+            <div className="bg-white dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800/90 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80 shadow-xs">
+              {/* Aktif Hesap / Giriş Yap */}
+              <button
+                type="button"
+                onClick={() => onOpenGoogleLogin && onOpenGoogleLogin()}
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center shrink-0">
+                    <User className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      {currentUser ? "Aktif Hesap" : "Giriş Yap"}
+                    </div>
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                      {currentUser || "Misafir oturumu • Bulut için giriş yap"}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+              </button>
+
+              {/* Çıkış Yap */}
+              {currentUser && onLogout && (
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
+                      <LogOut className="w-5 h-5" />
+                    </div>
+                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      Çıkış Yap
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+              )}
+
+              {/* Hesabı Kalıcı Sil */}
+              <button
+                type="button"
+                onClick={() => setIsDeleteModalOpen(true)}
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-rose-50 dark:hover:bg-rose-950/25 transition cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
+                    <Trash2 className="w-5 h-5" />
+                  </div>
+                  <div className="text-[15px] font-bold text-rose-600 dark:text-rose-400 truncate">
+                    Hesabı ve Verileri Sil
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-rose-400 shrink-0" />
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* FOCUSED SUB-VIEW: KARAKTER SEÇİMİ                             */}
+      {/* ============================================================ */}
+      {currentView === "companion" && onSelectAssistantCompanion && setShowAssistantRobot && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {ASSISTANT_COMPANIONS.map((item) => {
+              const isSelected = item.id === assistantCompanionId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectAssistantCompanion(item.id);
+                    if (!showAssistantRobot) {
+                      setShowAssistantRobot(true);
+                      localStorage.setItem("show_assistant_robot", "1");
+                    }
+                    onSuccessToast(`✨ Asistan karakteri "${item.name}" olarak değiştirildi!`);
+                  }}
+                  className={`relative p-4 rounded-2xl border flex flex-col items-center justify-center gap-2 transition cursor-pointer active:scale-98 ${
+                    isSelected
+                      ? "bg-sky-50 dark:bg-sky-950/50 border-sky-500 ring-2 ring-sky-500/25 shadow-xs"
+                      : "bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:border-sky-300 dark:hover:border-cyan-600"
+                  }`}
+                >
+                  {isSelected && (
+                    <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-sky-500 text-white flex items-center justify-center">
+                      <Check className="w-3 h-3 stroke-[3]" />
+                    </span>
+                  )}
+                  <CompanionAvatar id={item.id} className="w-14 h-16" />
+                  <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                    {item.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium text-center">
+            Tek tıkta farklı hareketler, ard arda tıkta kalp ve sersemleme tepkileri! Uzun basarak Asistanı açabilirsin.
+          </p>
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* FOCUSED SUB-VIEW: TEMA MODU                                   */}
+      {/* ============================================================ */}
+      {currentView === "theme" && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 shadow-xs">
+          {[
+            {
+              mode: "light" as const,
+              title: "Gündüz Modu",
+              desc: "Yumuşak krem (#F4F6F9) aydınlık arayüz",
+              icon: <Sun className="w-5 h-5" />,
+              iconCls: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+              toast: "☀️ Gündüz Modu Etkinleştirildi!",
+            },
+            {
+              mode: "dark" as const,
+              title: "Gece Modu",
+              desc: "Derin antrasit (#0F172A) karanlık arayüz",
+              icon: <Moon className="w-5 h-5" />,
+              iconCls: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
+              toast: "🌙 Gece Modu Etkinleştirildi!",
+            },
+            {
+              mode: "auto" as const,
+              title: "Sistemle Senkron",
+              desc: "Telefonun tema ayarına göre otomatik değişir",
+              icon: <Smartphone className="w-5 h-5" />,
+              iconCls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+              toast: "📱 Telefona Uyumlu Otomatik Mod Etkinleştirildi!",
+            },
+          ].map((opt) => {
+            const selected = themeMode === opt.mode;
+            return (
+              <button
+                key={opt.mode}
+                type="button"
+                onClick={() => {
+                  if (onSelectThemeMode) onSelectThemeMode(opt.mode);
+                  onSuccessToast(opt.toast);
+                }}
+                className="w-full px-4 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${opt.iconCls}`}>
+                    {opt.icon}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100">{opt.title}</div>
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{opt.desc}</div>
+                  </div>
+                </div>
+                {selected && (
+                  <span className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                    <Check className="w-3.5 h-3.5 stroke-[3]" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* FOCUSED SUB-VIEW: BANT HIZI & AKIŞ                            */}
+      {/* ============================================================ */}
+      {currentView === "marquee" && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-5 shadow-xs">
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                {currentMarqueePaused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}
+              </div>
+              <div>
+                <div className="text-sm font-black text-slate-800 dark:text-slate-100">
+                  {currentMarqueePaused ? "Akış Duraklatıldı" : "Akış Oynatılıyor"}
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                  {currentMarqueePaused ? "Bant şu anda sabit duruyor" : "Uyarılar belirlenen hızda kayıyor"}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleToggleMarqueePaused}
+              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer active:scale-95 ${
+                currentMarqueePaused
+                  ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                  : "bg-rose-600 hover:bg-rose-700 text-white"
+              }`}
+            >
+              {currentMarqueePaused ? "Başlat" : "Duraklat"}
+            </button>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 flex items-center justify-between">
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Akış Süresi</span>
+              <span className="text-2xl font-black text-amber-600 dark:text-amber-400 font-mono">
+                {currentMarqueeSpeed} <span className="text-xs font-bold text-slate-500">sn/tur</span>
+              </span>
+            </div>
+            <span className="text-xs font-black px-3 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
+              {currentMarqueeSpeed <= 30
+                ? "Çok Hızlı"
+                : currentMarqueeSpeed <= 45
+                ? "Hızlı"
+                : currentMarqueeSpeed <= 70
+                ? "Dengeli"
+                : currentMarqueeSpeed <= 100
+                ? "Sakin"
+                : "Çok Yavaş"}
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase">
+              <span>Hızlı (20s)</span>
+              <span>Standart (55s)</span>
+              <span>Yavaş (240s)</span>
+            </div>
+            <input
+              type="range"
+              min="20"
+              max="240"
+              step="5"
+              value={currentMarqueeSpeed}
+              onChange={(e) => handleUpdateMarqueeSpeed(parseInt(e.target.value, 10))}
+              className="w-full accent-amber-600 cursor-pointer h-2 bg-slate-200 dark:bg-slate-800 rounded-lg"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { val: 25, label: "Çok Hızlı (25s)" },
+              { val: 40, label: "Hızlı (40s)" },
+              { val: 55, label: "Dengeli (55s)" },
+              { val: 80, label: "Sakin (80s)" },
+            ].map((p) => (
+              <button
+                key={p.val}
+                type="button"
+                onClick={() => handleUpdateMarqueeSpeed(p.val, p.label)}
+                className={`py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                  currentMarqueeSpeed === p.val
+                    ? "bg-amber-600 text-white border-amber-700"
+                    : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* FOCUSED SUB-VIEW: UYGULAMA KİLİDİ (PIN)                       */}
+      {/* ============================================================ */}
+      {currentView === "pin" && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-5 shadow-xs">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                  settings.isEnabled
+                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                    : "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
+                }`}>
+                  <Shield className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-black text-slate-900 dark:text-white">
+                    4 Haneli PIN Koruması
+                  </div>
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {settings.isEnabled ? "Şifre kilidi şu anda aktif" : "Şifresiz doğrudan erişim açık"}
+                  </div>
+                </div>
+              </div>
+              {renderToggle(
+                settings.isEnabled,
+                handleToggleSecurity,
+                settings.isEnabled ? "PIN Kilidini Kapat" : "PIN Kilidini Aç",
+                "bg-emerald-500"
+              )}
+            </div>
+
+            {settings.isEnabled && setupMode === "idle" && (
+              <button
+                type="button"
+                onClick={startSetupFlow}
+                className="w-full py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-black flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <Key className="w-4 h-4 text-indigo-500" />
+                <span>Şifreyi ve Kurtarma Sorusunu Değiştir</span>
+              </button>
+            )}
+
             <AnimatePresence mode="wait">
               {setupMode === "set_pin" && (
                 <motion.div
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  className="p-5 bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-900/40 rounded-3xl space-y-4 overflow-hidden"
+                  className="p-4 bg-indigo-50/60 dark:bg-indigo-950/25 border border-indigo-200 dark:border-indigo-900/40 rounded-2xl space-y-4 overflow-hidden"
                 >
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Key className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                      <span className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-wider">
-                        {step === 1 ? "1. Yeni PIN Kodunu Belirleyin" : step === 2 ? "2. PIN Kodunu Doğrulayın" : "3. Şifre Kurtarma Sorusu"}
-                      </span>
-                    </div>
-                    <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">Adım {step} / 3</span>
+                    <span className="text-xs font-black text-slate-800 dark:text-slate-100">
+                      {step === 1 ? "Yeni PIN Kodunu Belirle" : step === 2 ? "PIN Kodunu Doğrula" : "Kurtarma Sorusu"}
+                    </span>
+                    <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">
+                      Adım {step} / 3
+                    </span>
                   </div>
 
                   {step === 1 && (
-                    <form onSubmit={handlePinNext} className="space-y-4">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                          Yeni 4 Haneli PIN Kodunu Girin
-                        </label>
-                        <input
-                          type="password"
-                          inputMode="numeric"
-                          maxLength={4}
-                          value={pinTemp}
-                          onChange={(e) => setPinTemp(e.target.value.replace(/\D/g, ""))}
-                          className="w-full text-center tracking-[0.6em] text-xl font-black bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-2xl py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
-                          placeholder="••••"
-                          autoFocus
-                        />
-                      </div>
-
+                    <form onSubmit={handlePinNext} className="space-y-3">
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={pinTemp}
+                        onChange={(e) => setPinTemp(e.target.value.replace(/\D/g, ""))}
+                        className="w-full text-center tracking-[0.6em] text-xl font-black bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-2xl py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100"
+                        placeholder="••••"
+                      />
                       {validationError && (
-                        <div className="p-3 bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 text-rose-600 text-xs font-bold rounded-xl flex items-center gap-2">
-                          <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                        <div className="p-2.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 text-rose-600 text-xs font-bold rounded-xl flex items-center gap-2">
+                          <AlertCircle className="w-4 h-4 shrink-0" />
                           <span>{validationError}</span>
                         </div>
                       )}
-
                       <div className="flex gap-2 justify-end">
                         <button
                           type="button"
                           onClick={() => setSetupMode("idle")}
-                          className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-black rounded-xl cursor-pointer"
+                          className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-xl cursor-pointer"
                         >
                           İptal
                         </button>
                         <button
                           type="submit"
                           disabled={pinTemp.length !== 4}
-                          className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl disabled:opacity-50 cursor-pointer shadow-md shadow-indigo-600/20"
+                          className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl disabled:opacity-50 cursor-pointer"
                         >
-                          Devam Et ➔
+                          Devam Et
                         </button>
                       </div>
                     </form>
                   )}
 
                   {step === 2 && (
-                    <form onSubmit={handlePinConfirmNext} className="space-y-4">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                          Doğrulamak İçin PIN Kodunu Tekrar Girin
-                        </label>
-                        <input
-                          type="password"
-                          inputMode="numeric"
-                          maxLength={4}
-                          value={pinConfirm}
-                          onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, ""))}
-                          className="w-full text-center tracking-[0.6em] text-xl font-black bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-2xl py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
-                          placeholder="••••"
-                          autoFocus
-                        />
-                      </div>
-
+                    <form onSubmit={handlePinConfirmNext} className="space-y-3">
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={pinConfirm}
+                        onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, ""))}
+                        className="w-full text-center tracking-[0.6em] text-xl font-black bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-2xl py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100"
+                        placeholder="••••"
+                      />
                       {validationError && (
-                        <div className="p-3 bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 text-rose-600 text-xs font-bold rounded-xl flex items-center gap-2">
-                          <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                        <div className="p-2.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 text-rose-600 text-xs font-bold rounded-xl flex items-center gap-2">
+                          <AlertCircle className="w-4 h-4 shrink-0" />
                           <span>{validationError}</span>
                         </div>
                       )}
-
                       <div className="flex gap-2 justify-end">
                         <button
                           type="button"
                           onClick={() => setStep(1)}
-                          className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-black rounded-xl cursor-pointer"
+                          className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-xl cursor-pointer"
                         >
                           Geri
                         </button>
                         <button
                           type="submit"
                           disabled={pinConfirm.length !== 4}
-                          className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl disabled:opacity-50 cursor-pointer shadow-md shadow-indigo-600/20"
+                          className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl disabled:opacity-50 cursor-pointer"
                         >
-                          Kurtarma Sorusuna Geç ➔
+                          Kurtarma Sorusu
                         </button>
                       </div>
                     </form>
                   )}
 
                   {step === 3 && (
-                    <form onSubmit={handleRecoverySave} className="space-y-4">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                          Kurtarma Güvenlik Sorusu
-                        </label>
-                        <select
-                          value={recoveryQuestion}
-                          onChange={(e) => setRecoveryQuestion(e.target.value)}
-                          className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-2xl py-2.5 px-3.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
-                        >
-                          <option value="İlkokul öğretmeninizin adı nedir?">İlkokul öğretmeninizin adı nedir?</option>
-                          <option value="En sevdiğiniz evcil hayvanın adı nedir?">En sevdiğiniz evcil hayvanın adı nedir?</option>
-                          <option value="Doğduğunuz şehir hangisidir?">Doğduğunuz şehir hangisidir?</option>
-                          <option value="İlk arabanızın markası nedir?">İlk arabanızın markası nedir?</option>
-                        </select>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                          Sorunun Gizli Yanıtı
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={40}
-                          value={recoveryAnswer}
-                          onChange={(e) => setRecoveryAnswer(e.target.value)}
-                          placeholder="Cevabınızı buraya yazın..."
-                          className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-2xl py-2.5 px-3.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
-                        />
-                      </div>
-
+                    <form onSubmit={handleRecoverySave} className="space-y-3">
+                      <select
+                        value={recoveryQuestion}
+                        onChange={(e) => setRecoveryQuestion(e.target.value)}
+                        className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-2xl py-2.5 px-3.5 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
+                      >
+                        <option value="İlkokul öğretmeninizin adı nedir?">İlkokul öğretmeninizin adı nedir?</option>
+                        <option value="En sevdiğiniz evcil hayvanın adı nedir?">En sevdiğiniz evcil hayvanın adı nedir?</option>
+                        <option value="Doğduğunuz şehir hangisidir?">Doğduğunuz şehir hangisidir?</option>
+                        <option value="İlk arabanızın markası nedir?">İlk arabanızın markası nedir?</option>
+                      </select>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={recoveryAnswer}
+                        onChange={(e) => setRecoveryAnswer(e.target.value)}
+                        placeholder="Gizli yanıtınız..."
+                        className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-2xl py-2.5 px-3.5 text-xs font-bold text-slate-800 dark:text-slate-100"
+                      />
                       {validationError && (
-                        <div className="p-3 bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 text-rose-600 text-xs font-bold rounded-xl flex items-center gap-2">
-                          <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                        <div className="p-2.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 text-rose-600 text-xs font-bold rounded-xl flex items-center gap-2">
+                          <AlertCircle className="w-4 h-4 shrink-0" />
                           <span>{validationError}</span>
                         </div>
                       )}
-
                       <div className="flex gap-2 justify-end">
                         <button
                           type="button"
                           onClick={() => setStep(2)}
-                          className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-black rounded-xl cursor-pointer"
+                          className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-xl cursor-pointer"
                         >
                           Geri
                         </button>
                         <button
                           type="submit"
                           disabled={!recoveryAnswer.trim()}
-                          className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl disabled:opacity-50 cursor-pointer shadow-md shadow-emerald-600/20"
+                          className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl disabled:opacity-50 cursor-pointer"
                         >
-                          Kaydet ve Kilidi Başlat 🔒
+                          Kaydet &amp; Başlat
                         </button>
                       </div>
                     </form>
@@ -1417,398 +1552,122 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
             </AnimatePresence>
           </div>
 
-          {/* Biyometrik Kilit (Parmak İzi / Yüz Tanıma) PRO Section */}
-          <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                biometricLock
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                  : "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/30"
-              }`}>
-                <Fingerprint className="w-6 h-6 animate-pulse" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="text-sm font-black text-slate-800 dark:text-slate-100">
-                    Biyometrik Kilit (Parmak İzi / Yüz Tanıma)
-                  </h4>
-                  <span className="px-2.5 py-0.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 text-white text-[9.5px] font-black rounded-lg uppercase tracking-wider shadow-xs animate-pulse">
-                    ⏳ ÇOK YAKINDA
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                  Cihazınızdaki parmak izi veya Face ID sensörü ile PIN girmeden anında güvenli giriş (Çok yakında aktif olacaktır).
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleToggleBiometricLock}
-              role="switch"
-              aria-checked={false}
-              className="relative inline-flex h-8 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none bg-slate-300 dark:bg-slate-700 opacity-85 hover:opacity-100"
-              title="Biyometrik Kilit (Çok Yakında)"
-            >
-              <span
-                className="pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out translate-x-0"
-              />
-            </button>
-          </div>
-
-          {/* Görünüm ve Tema Tercihi (Gündüz #F4F6F9 / Gece #0F172A / Otomatik) */}
-          <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0">
-                  <Palette className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-sm font-black text-slate-800 dark:text-slate-100">
-                      Görünüm & Tema Modu
-                    </h4>
-                    <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
-                      {themeMode === "auto" ? "📱 SİSTEME UYUMLU" : themeMode === "dark" ? "🌙 GECE MODU" : "☀️ GÜNDÜZ MODU"}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                    Gündüz modunda modern yumuşak krem (#F4F6F9), gece modunda derin lacivert antrasit (#0F172A) arka plan ve (#1E293B) kart tonları kullanılır.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-              <button
-                type="button"
-                onClick={() => {
-                  if (onSelectThemeMode) {
-                    onSelectThemeMode("light");
-                  }
-                  onSuccessToast("☀️ Gündüz Modu (Yumuşak Krem / Kırık Beyaz) Etkinleştirildi!");
-                }}
-                className={`p-3.5 rounded-2xl border transition-all text-left flex items-center justify-between cursor-pointer active:scale-98 ${
-                  themeMode === "light"
-                    ? "bg-amber-500/10 border-amber-500 text-amber-950 dark:text-amber-200 ring-2 ring-amber-500/20 shadow-md"
-                    : "bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-600 flex items-center justify-center shrink-0">
-                    <Sun className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h5 className="text-xs font-black">Gündüz Modu</h5>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Yumuşak Krem (#F4F6F9)</p>
-                  </div>
-                </div>
-                {themeMode === "light" && <Check className="w-4 h-4 text-amber-600 shrink-0" />}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (onSelectThemeMode) {
-                    onSelectThemeMode("dark");
-                  }
-                  onSuccessToast("🌙 Gece Modu (Derin Antrasit / Gece Mavisi) Etkinleştirildi!");
-                }}
-                className={`p-3.5 rounded-2xl border transition-all text-left flex items-center justify-between cursor-pointer active:scale-98 ${
-                  themeMode === "dark"
-                    ? "bg-indigo-500/15 border-indigo-500 text-indigo-950 dark:text-indigo-200 ring-2 ring-indigo-500/20 shadow-md"
-                    : "bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
-                    <Moon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h5 className="text-xs font-black">Gece Modu</h5>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Derin Gece (#0F172A)</p>
-                  </div>
-                </div>
-                {themeMode === "dark" && <Check className="w-4 h-4 text-indigo-400 shrink-0" />}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (onSelectThemeMode) {
-                    onSelectThemeMode("auto");
-                  }
-                  onSuccessToast("📱 Telefona Uyumlu Otomatik Mod Etkinleştirildi!");
-                }}
-                className={`p-3.5 rounded-2xl border transition-all text-left flex items-center justify-between cursor-pointer active:scale-98 ${
-                  themeMode === "auto"
-                    ? "bg-emerald-500/10 border-emerald-500 text-emerald-950 dark:text-emerald-200 ring-2 ring-emerald-500/20 shadow-md"
-                    : "bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                    <Smartphone className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h5 className="text-xs font-black">Sistemle Senkron</h5>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Telefon Ayarına Göre</p>
-                  </div>
-                </div>
-                {themeMode === "auto" && <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Hızlı Ekleme Butonu (FAB) Ayarı */}
-          <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 flex items-center justify-center shrink-0">
-                <Sliders className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="text-sm font-black text-slate-800 dark:text-slate-100">
-                    Hızlı Ekleme Butonunu Göster (FAB)
-                  </h4>
-                  <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider ${
-                    isPremium
-                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                      : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1"
-                  }`}>
-                    {isPremium ? "👑 PRO ÖZELLİK" : "🔒 PRO KİLİTLİ"}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                  Sağ alt köşede sabit duran yuvarlak Gelir, Gider ve Borç hızlı ekleme baloncuğunu gösterir veya gizler.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!isPremium) {
-                  onSuccessToast("⭐ Hızlı Ekleme Butonu (FAB) Ayarı Bütçem PRO özelliğidir.");
-                  if (onOpenUpgradeModal) onOpenUpgradeModal("Hızlı Ekleme Butonu (FAB) Ayarı");
-                  return;
-                }
-                const next = !showQuickAddFab;
-                if (setShowQuickAddFab) setShowQuickAddFab(next);
-                localStorage.setItem("show_quick_add_fab", next ? "1" : "0");
-                onSuccessToast(next ? "⚡ Hızlı Ekleme Butonu Gösteriliyor" : "⚡ Hızlı Ekleme Butonu Gizlendi");
-              }}
-              role="switch"
-              aria-checked={showQuickAddFab}
-              className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                !isPremium ? "opacity-60 bg-amber-500/30" : showQuickAddFab ? "bg-indigo-600" : "bg-slate-300 dark:bg-slate-700"
-              }`}
-              title={!isPremium ? "Pro Üyelere Özel Özellik (Kilitli)" : "Hızlı Ekleme Butonunu Göster/Gizle"}
-            >
-              <span
-                className={`pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                  showQuickAddFab && isPremium ? "translate-x-6" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
-
-          {/* Vade Uyarı Bandı & Akış Ayarları (Kayan Bant) */}
-          <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs space-y-5">
-            {/* Header row with on/off switch */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0">
-                  <Sliders className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-sm font-black text-slate-800 dark:text-slate-100">
-                      Vade Uyarı Bandı & Canlı Akış Ayarları
-                    </h4>
-                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider ${
-                      currentMarqueeEnabled
-                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                        : "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
-                    }`}>
-                      {currentMarqueeEnabled ? "GÖSTERİLİYOR 🟢" : "KAPATILDI 🚫"}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                    Ana sayfanın üstünde yaklaşan ve geciken borç taksitlerini kayan bant şeklinde gösterir. İstenildiğinde tamamen kapatılabilir.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleToggleMarqueeEnabled}
-                role="switch"
-                aria-checked={currentMarqueeEnabled}
-                className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none self-start sm:self-center ${
-                  currentMarqueeEnabled ? "bg-amber-600" : "bg-slate-300 dark:bg-slate-700"
-                }`}
-                title={currentMarqueeEnabled ? "Vade Uyarı Bandını Kapat" : "Vade Uyarı Bandını Aç"}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                    currentMarqueeEnabled ? "translate-x-6" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </div>
-
-            {/* Additional Controls visible when banner is enabled */}
-            {currentMarqueeEnabled && (
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 space-y-4">
-                {/* Play / Pause toggle button */}
-                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-base">{currentMarqueePaused ? "⏸️" : "▶️"}</span>
-                    <div>
-                      <h5 className="text-xs font-black text-slate-800 dark:text-slate-100">
-                        {currentMarqueePaused ? "Bant Akışı Duraklatıldı" : "Bant Akışı Oynatılıyor"}
-                      </h5>
-                      <p className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium">
-                        {currentMarqueePaused ? "Bant şu anda hareketsiz sabit duruyor" : "Uyarılar belirlenen hızda kaymaya devam ediyor"}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleToggleMarqueePaused}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer shadow-xs active:scale-95 ${
-                      currentMarqueePaused
-                        ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                        : "bg-rose-600 hover:bg-rose-700 text-white"
-                    }`}
-                  >
-                    {currentMarqueePaused ? "▶ Başlat" : "⏸ Duraklat"}
-                  </button>
-                </div>
-
-                {/* Speed Card */}
-                <div className="p-4 rounded-2xl bg-amber-500/5 dark:bg-amber-500/5 border border-amber-500/20 flex items-center justify-between">
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Seçili Akış Süresi</span>
-                    <span className="text-2xl font-black text-amber-600 dark:text-amber-400 font-mono">
-                      {currentMarqueeSpeed} <span className="text-xs font-bold text-slate-500">saniye/tur</span>
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Hız Seviyesi</span>
-                    <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 inline-block mt-0.5">
-                      {currentMarqueeSpeed <= 30
-                        ? "🚀 Çok Hızlı"
-                        : currentMarqueeSpeed <= 45
-                        ? "⚡ Hızlı"
-                        : currentMarqueeSpeed <= 70
-                        ? "✨ Dengeli (Önerilen)"
-                        : currentMarqueeSpeed <= 100
-                        ? "🐢 Sakin / Rahat"
-                        : "☕ Çok Yavaş"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Speed Slider */}
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase">
-                    <span>Çok Hızlı (20s)</span>
-                    <span>Standart (55s)</span>
-                    <span>Çok Yavaş (240s)</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="20"
-                    max="240"
-                    step="5"
-                    value={currentMarqueeSpeed}
-                    onChange={(e) => handleUpdateMarqueeSpeed(parseInt(e.target.value, 10))}
-                    className="w-full accent-amber-600 cursor-pointer h-2 bg-slate-200 dark:bg-slate-800 rounded-lg"
-                  />
-                </div>
-
-                {/* Preset Chips */}
-                <div className="space-y-1.5">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Hazır Hız Şablonları</span>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {[
-                      { val: 25, label: "🚀 Çok Hızlı (25s)" },
-                      { val: 40, label: "⚡ Hızlı (40s)" },
-                      { val: 55, label: "✨ Dengeli (55s)" },
-                      { val: 80, label: "🐢 Sakin (80s)" }
-                    ].map((p) => (
-                      <button
-                        key={p.val}
-                        type="button"
-                        onClick={() => handleUpdateMarqueeSpeed(p.val, p.label)}
-                        className={`py-2 px-2 rounded-xl text-[10.5px] font-black transition cursor-pointer border ${
-                          currentMarqueeSpeed === p.val
-                            ? "bg-amber-600 text-white border-amber-700 shadow-md shadow-amber-600/20"
-                            : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Help Info Card */}
-          <div className="p-5 bg-slate-50 dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 flex gap-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-            <HelpCircle className="w-5 h-5 mt-0.5 shrink-0 text-indigo-500" />
-            <div className="space-y-1">
-              <p className="font-black text-slate-800 dark:text-slate-200">💡 Güvenlik Kalkanı Nasıl Çalışır?</p>
-              <p>
-                Uygulama arka plana atıldığında veya kapatılıp açıldığında güvenlik kalkanı devreye girer. Şifreyi 5 kez üst üste yanlış girmeniz durumunda sistem güvenlik amacıyla 30 saniye süreyle beklemeye geçer. Şifrenizi unutursanız kurtarma sorunuzu yanıtlayarak kilidi sıfırlayabilirsiniz.
-              </p>
-            </div>
+          <div className="p-4 bg-slate-50 dark:bg-slate-900/80 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex gap-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+            <HelpCircle className="w-4 h-4 mt-0.5 shrink-0 text-indigo-500" />
+            <span>
+              Şifre 5 kez yanlış girildiğinde sistem 30 saniye beklemeye geçer. Unutursan kurtarma sorusuyla kilidi sıfırlayabilirsin.
+            </span>
           </div>
         </div>
       )}
-    </div>
 
-
-
-        {/* ============================================================ */}
-        {/* SECTION 4: HESABIMI VE TÜM VERİLERİMİ SİL (GOOGLE PLAY / GDPR) */}
-        {/* ============================================================ */}
-        <div className="bg-rose-500/5 dark:bg-rose-950/20 rounded-3xl border border-rose-500/30 p-5 sm:p-6 space-y-4 shadow-xs">
-          <div className="flex items-start gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0">
-              <Trash2 className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-sm sm:text-base font-black text-rose-600 dark:text-rose-400">
-                Hesabımı ve Tüm Verilerimi Kalıcı Olarak Sil
-              </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
-                Google Play Store kullanıcı veri güvenliği standartları gereğince, dilediğiniz zaman hesabınızı ve buluttaki (Firebase RTDB) ile cihazınızdaki tüm borç, gelir, gider, taksit ve profil verilerinizi tek dokunuşla kalıcı olarak silebilirsiniz.
-              </p>
-            </div>
+      {/* ============================================================ */}
+      {/* FOCUSED SUB-VIEW: BULUT EŞİTLEME                              */}
+      {/* ============================================================ */}
+      {currentView === "cloud_sync" && (
+        <div className="bg-gradient-to-br from-sky-600 via-indigo-600 to-sky-800 rounded-3xl p-6 text-white shadow-lg space-y-5">
+          <div className="space-y-1.5">
+            <span className="text-[10px] font-black uppercase tracking-widest text-sky-200 flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5" />
+              FIREBASE FIRESTORE
+            </span>
+            <h3 className="text-lg font-black">Anlık Bulut Senkronizasyonu</h3>
+            <p className="text-xs text-sky-100/90 font-medium leading-relaxed">
+              Borç, gelir, harcama ve taksit planların 256-bit şifreli buluta tek dokunuşla aktarılır.
+            </p>
           </div>
 
-          <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-rose-500/15">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
-              <span>Bu işlem geri alınamaz ve tüm finansal geçmişinizi kalıcı olarak yok eder.</span>
-            </div>
+          <button
+            type="button"
+            onClick={handleRunCloudSyncNow}
+            disabled={isCloudSyncing}
+            className={`w-full py-3.5 rounded-2xl font-black text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-[0.98] ${
+              !isPremium
+                ? "bg-amber-400 hover:bg-amber-300 text-slate-950"
+                : "bg-white hover:bg-slate-100 text-sky-700"
+            }`}
+          >
+            {!isPremium ? (
+              <>
+                <Lock className="w-4 h-4 text-slate-950" />
+                <span>PRO&apos;ya Yükselt &amp; Eşitle</span>
+              </>
+            ) : (
+              <>
+                <RefreshCw className={`w-4 h-4 ${isCloudSyncing ? "animate-spin" : ""}`} />
+                <span>{isCloudSyncing ? "Senkronize Ediliyor..." : "Şimdi Buluta Eşitle"}</span>
+              </>
+            )}
+          </button>
 
-            <button
-              type="button"
-              onClick={() => setIsDeleteModalOpen(true)}
-              className="px-5 py-3 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white rounded-2xl text-xs font-black transition-all shadow-lg shadow-rose-600/30 flex items-center justify-center gap-2 cursor-pointer shrink-0"
-            >
-              <Trash2 className="w-4 h-4" />
-              <span>Hesabımı ve Tüm Verilerimi Sil</span>
-            </button>
+          {isCloudSyncing && (
+            <div className="p-3.5 bg-black/25 rounded-2xl space-y-2 border border-white/10">
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span className="truncate">{syncStatusStep}</span>
+                <span>%{syncProgress}</span>
+              </div>
+              <div className="w-full h-2 bg-white/20 rounded-full overflow-hidden">
+                <div className="h-full bg-emerald-400 transition-all duration-300 rounded-full" style={{ width: `${syncProgress}%` }} />
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between text-xs text-sky-100/85 pt-3 border-t border-white/15">
+            <span>Son: <strong className="text-white">{lastSyncTime}</strong></span>
+            <span className="flex items-center gap-1 font-bold">
+              <ShieldCheck className="w-4 h-4 text-emerald-300" />
+              SSL/TLS
+            </span>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* FOCUSED SUB-VIEW: YEDEK DOSYA ADI                             */}
+      {/* ============================================================ */}
+      {currentView === "backup_name" && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-xs">
+          <div className="space-y-2">
+            <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+              Dosya Adı (.json)
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={customBackupName}
+                onChange={(e) => setCustomBackupName(e.target.value)}
+                placeholder="butcem_pro_yedek"
+                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
+              />
+              <span className="text-xs font-mono font-black text-slate-400 shrink-0">.json</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setCustomBackupName(`butcem_yedek_${new Date().toISOString().slice(0, 10)}`)}
+              className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <Calendar className="w-3.5 h-3.5 text-sky-500" /> Bugünün Tarihi
+            </button>
+            <button
+              type="button"
+              onClick={() => setCustomBackupName("butcem_pro_tam_yedek")}
+              className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
+            >
+              Bütçem Pro Tam Yedek
+            </button>
+          </div>
+
+          <div className="p-3.5 bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 rounded-2xl flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <p className="text-xs text-amber-800 dark:text-amber-300 font-medium leading-relaxed">
+              Geri yükleme mevcut verilerin üzerine yazar. Öncesinde güncel yedeğini almanı öneririz.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Onay Pop-Up Modalı (Hesap ve Veri Silme) */}
       {isDeleteModalOpen && (

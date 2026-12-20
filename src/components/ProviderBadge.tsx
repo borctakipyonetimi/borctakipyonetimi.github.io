@@ -20,7 +20,8 @@ import {
   X,
   ChevronDown,
   Sparkles,
-  Tag
+  Tag,
+  Home
 } from "lucide-react";
 import { DEBT_PROVIDERS, DebtProvider, getProviderById, detectProviderFromName } from "../data/providers";
 import { ProviderLogo } from "./ProviderLogo";
@@ -61,6 +62,10 @@ export const ProviderBadge: React.FC<ProviderBadgeProps> = ({
         return <Tv className="w-3.5 h-3.5" />;
       case "shopping":
         return <ShoppingBag className="w-3.5 h-3.5" />;
+      case "ai":
+        return <Sparkles className="w-3.5 h-3.5" />;
+      case "housing_finance":
+        return <Home className="w-3.5 h-3.5" />;
       default:
         return <CreditCard className="w-3.5 h-3.5" />;
     }
@@ -135,6 +140,8 @@ export const ProviderSelector: React.FC<ProviderSelectorProps> = ({
     { id: "telecom", name: language === "tr" ? "Telefon & GSM" : "Telecom" },
     { id: "utility", name: language === "tr" ? "Elektrik/Su/Gaz/Net" : "Utilities" },
     { id: "subscription", name: language === "tr" ? "Abonelikler" : "Subscriptions" },
+    { id: "ai", name: language === "tr" ? "Yapay Zeka" : "AI & Tools" },
+    { id: "housing_finance", name: language === "tr" ? "Ev & Tasarruf" : "Savings Finance" },
     { id: "shopping", name: language === "tr" ? "Alışveriş" : "Shopping" }
   ];
 
@@ -260,8 +267,8 @@ export const ProviderSelector: React.FC<ProviderSelectorProps> = ({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={
                       language === "tr"
-                        ? "Ziraat, Garanti, Turkcell, İSKİ, Netflix ara..."
-                        : "Search Ziraat, Garanti, Turkcell, ISKI, Netflix..."
+                        ? "Ziraat, FuzulEv, Eminevim, ChatGPT, Netflix ara..."
+                        : "Search Ziraat, FuzulEv, Eminevim, ChatGPT, Netflix..."
                     }
                     className="w-full pl-9 pr-4 py-2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 rounded-2xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
@@ -324,7 +331,9 @@ export const ProviderSelector: React.FC<ProviderSelectorProps> = ({
                              provider.category === "telecom" ? "GSM / Telefon" :
                              provider.category === "utility" ? "Fatura / Hizmet" :
                              provider.category === "subscription" ? "Dijital Abonelik" :
-                             provider.category === "shopping" ? "Alışveriş & Taksit" : "Kurum / Kart"}
+                             provider.category === "ai" ? "Yapay Zeka / Asistan" :
+                             provider.category === "housing_finance" ? "Ev & Tasarruf Finansmanı" :
+                             provider.category === "shopping" ? "Alışveriş & Üyelik" : "Kurum / Kart"}
                           </p>
                         </div>
                       </div>
