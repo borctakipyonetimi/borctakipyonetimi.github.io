@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { 
@@ -23,6 +23,17 @@ import {
 import { Debt, Expense, Income, KumbaraEntry, KumbaraType } from "../types";
 import { detectProviderFromName } from "../data/providers";
 import { KumbaraLogo } from "./KumbaraLogo";
+import { useMascotPerch } from "../utils/mascotPerch";
+import {
+  CategoryTileGrid,
+  QuickAmountChips,
+  INCOME_CATEGORY_PRESETS,
+  loadCustomIncomeCategories,
+  saveCustomIncomeCategory,
+  buildCustomIncomeTile,
+  getExpenseTileVisual,
+  type StoredCustomIncomeCat
+} from "./CategoryTileGrid";
 
 interface FloatingQuickAddProps {
   onSaveIncome?: (income: Partial<Income>) => void;
@@ -47,12 +58,18 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<"income" | "expense" | "debt" | "kumbara" | null>(null);
+  const quickModalCardRef = useRef<HTMLDivElement | null>(null);
+  useMascotPerch(Boolean(activeModal), quickModalCardRef);
 
   // Income Form State
   const [incomeName, setIncomeName] = useState("");
   const [incomeAmount, setIncomeAmount] = useState("");
   const [incomeDate, setIncomeDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [incomeRecurring, setIncomeRecurring] = useState(false);
+  const [selectedIncomePresetId, setSelectedIncomePresetId] = useState<string | null>(null);
+  const [customIncomeCats, setCustomIncomeCats] = useState<StoredCustomIncomeCat[]>(() => loadCustomIncomeCategories());
+  const [isAddingCustomIncomeCat, setIsAddingCustomIncomeCat] = useState(false);
+  const [customIncomeCatInput, setCustomIncomeCatInput] = useState("");
 
   // Expense Form State
   const [expenseDesc, setExpenseDesc] = useState("");
@@ -82,6 +99,9 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
     setIncomeAmount("");
     setIncomeDate(new Date().toISOString().slice(0, 10));
     setIncomeRecurring(false);
+    setSelectedIncomePresetId(null);
+    setIsAddingCustomIncomeCat(false);
+    setCustomIncomeCatInput("");
 
     setExpenseDesc("");
     setExpenseAmount("");
@@ -232,18 +252,85 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
     handleCloseModal();
   };
 
-  const expenseCategories = [
-    "Market & Mutfak",
-    "Faturalar",
-    "Ulaşım & Yakıt",
-    "Kira & Aidat",
-    "Eğlence & Sosyal",
-    "Sağlık",
-    "Eğitim",
-    "Giyim",
-    "Teknoloji",
-    "Diğer",
+  const expenseCategories: Array<{ value: string; label: string }> = [
+    { value: "Market & Mutfak", label: "Market" },
+    { value: "Kira & Aidat", label: "Kira" },
+    { value: "Faturalar", label: "Fatura" },
+    { value: "Ulaşım & Yakıt", label: "Ulaşım" },
+    { value: "Yemek & Kafe", label: "Yemek" },
+    { value: "Abonelikler", label: "Abonelik" },
+    { value: "Eğlence & Sosyal", label: "Eğlence" },
+    { value: "Sağlık", label: "Sağlık" },
+    { value: "Giyim", label: "Giyim" },
+    { value: "Eğitim", label: "Eğitim" },
+    { value: "Kişisel Bakım", label: "Bakım" },
+    { value: "Bağış", label: "Bağış" },
+    { value: "Birikim", label: "Birikim" },
+    { value: "Teknoloji", label: "Teknoloji" },
+    { value: "Borç Ödemesi", label: "Borç" },
+    { value: "Diğer", label: "Diğer" },
   ];
+
+  const incomeTileItems = useMemo(
+    () => [
+      ...INCOME_CATEGORY_PRESETS,
+      ...customIncomeCats.map(buildCustomIncomeTile),
+    ],
+    [customIncomeCats]
+  );
+
+  const expenseTileItems = useMemo(
+    () =>
+      expenseCategories.map((cat) => {
+        const visual = getExpenseTileVisual(cat.value);
+        return {
+          id: cat.value,
+          label: cat.label,
+          icon: visual.icon,
+          tintBg: visual.tintBg,
+          tintText: visual.tintText,
+          activeBg: visual.activeBg,
+          activeRing: visual.activeRing,
+        };
+      }),
+    []
+  );
+
+  const handleSelectIncomeTile = (tileId: string) => {
+    setSelectedIncomePresetId(tileId);
+    const preset = INCOME_CATEGORY_PRESETS.find((p) => p.id === tileId);
+    const custom = customIncomeCats.find((c) => c.id === tileId);
+    const chosenLabel = preset?.defaultName || custom?.label || "";
+    if (!chosenLabel) return;
+
+    const currentTrim = incomeName.trim();
+    const isPresetName =
+      !currentTrim ||
+      INCOME_CATEGORY_PRESETS.some(
+        (p) => p.label === currentTrim || p.defaultName === currentTrim
+      ) ||
+      customIncomeCats.some((c) => c.label === currentTrim);
+    if (isPresetName) {
+      setIncomeName(chosenLabel);
+    }
+    if (preset?.suggestedRecurring !== undefined) {
+      setIncomeRecurring(Boolean(preset.suggestedRecurring));
+    }
+  };
+
+  const handleAddCustomIncomeCat = () => {
+    const clean = customIncomeCatInput.trim();
+    if (!clean) return;
+    const updated = saveCustomIncomeCategory(clean);
+    setCustomIncomeCats(updated);
+    const added = updated.find((c) => c.label.toLowerCase() === clean.toLowerCase());
+    if (added) {
+      setSelectedIncomePresetId(added.id);
+      setIncomeName(added.label);
+    }
+    setCustomIncomeCatInput("");
+    setIsAddingCustomIncomeCat(false);
+  };
 
   const debtCategories = [
     "Kredi Kartı",
@@ -394,13 +481,14 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
       {typeof document !== "undefined" && createPortal(
         <AnimatePresence>
           {activeModal && (
-            <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto overscroll-contain animate-fade-in">
+            <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3 pt-14 sm:p-4 sm:pt-14 bg-slate-950/75 backdrop-blur-sm overflow-y-auto overscroll-contain animate-fade-in">
               <motion.div
+                ref={quickModalCardRef}
                 initial={{ opacity: 0, scale: 0.94, y: 12 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.94, y: 12 }}
                 transition={{ type: "spring", damping: 26, stiffness: 320 }}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl relative my-auto"
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl relative my-auto max-h-[86vh] overflow-y-auto"
               >
                 {/* Modal Header */}
                 <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
@@ -422,7 +510,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                       {activeModal === "kumbara" && <KumbaraLogo className="w-6 h-6" />}
                     </div>
                     <div>
-                      <h3 className="text-base font-black text-slate-900 dark:text-white">
+                      <h3 data-mascot-anchor="true" className="text-base font-black text-slate-900 dark:text-white w-fit">
                         {activeModal === "income" && "Hızlı Gelir Ekle"}
                         {activeModal === "expense" && "Hızlı Gider Ekle"}
                         {activeModal === "debt" && "Hızlı Borç Ekle"}
@@ -447,36 +535,91 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
 
                 {/* 1. GELİR FORMU */}
                 {activeModal === "income" && (
-                  <form onSubmit={handleSubmitIncome} className="space-y-4 pt-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Gelir Başlığı
+                  <form onSubmit={handleSubmitIncome} className="space-y-3.5 pt-4">
+                    <div className="rounded-2xl border border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 space-y-2">
+                      <label className="block text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                        Tutar (₺)
                       </label>
                       <input
-                        type="text"
+                        type="number"
+                        step="any"
                         required
-                        value={incomeName}
-                        onChange={(e) => setIncomeName(e.target.value)}
-                        placeholder="Örn: Aylık Maaş, Ekstra Prim, Kira Geliri"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                        autoFocus
+                        min="0.01"
+                        value={incomeAmount}
+                        onChange={(e) => setIncomeAmount(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-lg font-mono tabular-nums font-black focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                      <QuickAmountChips
+                        currentAmount={incomeAmount}
+                        onChangeAmount={setIncomeAmount}
+                        accent="emerald"
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                          Gelir Kategorisi
+                        </label>
+                        {isAddingCustomIncomeCat && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsAddingCustomIncomeCat(false);
+                              setCustomIncomeCatInput("");
+                            }}
+                            className="text-[11px] font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                          >
+                            İptal
+                          </button>
+                        )}
+                      </div>
+                      <CategoryTileGrid
+                        items={incomeTileItems}
+                        selectedId={selectedIncomePresetId}
+                        onSelect={handleSelectIncomeTile}
+                        onAddCustom={() => setIsAddingCustomIncomeCat((v) => !v)}
+                        addLabel="Ekle"
+                      />
+                      {isAddingCustomIncomeCat && (
+                        <div className="flex items-center gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={customIncomeCatInput}
+                            onChange={(e) => setCustomIncomeCatInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleAddCustomIncomeCat();
+                              }
+                            }}
+                            placeholder="Özel kategori adı (örn: Temettü)"
+                            className="flex-1 px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAddCustomIncomeCat}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                          >
+                            Ekle
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Tutar (₺)
+                          Gelir Başlığı
                         </label>
                         <input
-                          type="number"
-                          step="any"
+                          type="text"
                           required
-                          min="0.01"
-                          value={incomeAmount}
-                          onChange={(e) => setIncomeAmount(e.target.value)}
-                          placeholder="0.00"
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          value={incomeName}
+                          onChange={(e) => setIncomeName(e.target.value)}
+                          placeholder="Örn: Aylık Maaş, Ek Prim"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         />
                       </div>
                       <div>
@@ -538,7 +681,39 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
 
                 {/* 2. GİDER FORMU */}
                 {activeModal === "expense" && (
-                  <form onSubmit={handleSubmitExpense} className="space-y-4 pt-4">
+                  <form onSubmit={handleSubmitExpense} className="space-y-3.5 pt-4">
+                    <div className="rounded-2xl border border-rose-200/70 dark:border-rose-900/50 bg-rose-50/40 dark:bg-rose-950/20 p-3 space-y-2">
+                      <label className="block text-[11px] font-bold text-rose-700 dark:text-rose-400">
+                        Tutar (₺)
+                      </label>
+                      <input
+                        type="number"
+                        step="any"
+                        required
+                        min="0.01"
+                        value={expenseAmount}
+                        onChange={(e) => setExpenseAmount(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-lg font-mono tabular-nums font-black focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                      <QuickAmountChips
+                        currentAmount={expenseAmount}
+                        onChangeAmount={setExpenseAmount}
+                        accent="rose"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        Kategori
+                      </label>
+                      <CategoryTileGrid
+                        items={expenseTileItems}
+                        selectedId={expenseCategory}
+                        onSelect={(catValue) => setExpenseCategory(catValue)}
+                      />
+                    </div>
+
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Harcama Açıklaması
@@ -550,42 +725,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                         onChange={(e) => setExpenseDesc(e.target.value)}
                         placeholder="Örn: Haftalık Market Alışverişi, Benzin"
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
-                        autoFocus
                       />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Tutar (₺)
-                        </label>
-                        <input
-                          type="number"
-                          step="any"
-                          required
-                          min="0.01"
-                          value={expenseAmount}
-                          onChange={(e) => setExpenseAmount(e.target.value)}
-                          placeholder="0.00"
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-rose-500"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Kategori
-                        </label>
-                        <select
-                          value={expenseCategory}
-                          onChange={(e) => setExpenseCategory(e.target.value)}
-                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-rose-500"
-                        >
-                          {expenseCategories.map((cat) => (
-                            <option key={cat} value={cat}>
-                              {cat}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">

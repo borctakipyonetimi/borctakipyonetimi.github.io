@@ -853,6 +853,35 @@ html.ad-transition-dark-lock header[data-app-header="true"] {
   }
 }
 
+@keyframes robotPointArmLeft {
+  0%, 100% {
+    transform: rotate(52deg) translate3d(-1px, 0, 0);
+  }
+  50% {
+    transform: rotate(68deg) translate3d(-3px, -1px, 0);
+  }
+}
+
+@keyframes robotPointBounce {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(-3px, -2.5px, 0) rotate(-7deg);
+  }
+}
+
+@keyframes robotPointerNudge {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(-4px, 0, 0);
+    opacity: 1;
+  }
+}
+
 .robot-idle-float {
   animation: robotIdleFloat 3.4s ease-in-out infinite;
   will-change: transform;
@@ -913,6 +942,24 @@ html.ad-transition-dark-lock header[data-app-header="true"] {
   will-change: transform;
 }
 
+.robot-point-arm {
+  animation: robotPointArmLeft 1.05s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 80% 22%;
+  will-change: transform;
+}
+
+.robot-anim-point {
+  animation: robotPointBounce 1.4s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.robot-pointer-nudge {
+  animation: robotPointerNudge 0.95s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 .robot-eye-blink {
   animation: robotEyeBlink 4.8s ease-in-out infinite;
   transform-box: fill-box;
@@ -946,9 +993,12 @@ html.ad-transition-dark-lock header[data-app-header="true"] {
   .robot-anim-spin,
   .robot-anim-dizzy,
   .robot-anim-heart,
+  .robot-anim-point,
   .robot-float-heart,
   .robot-star-orbit,
   .robot-wave-arm,
+  .robot-point-arm,
+  .robot-pointer-nudge,
   .robot-eye-blink,
   .robot-antenna-glow,
   .robot-bubble-pop {

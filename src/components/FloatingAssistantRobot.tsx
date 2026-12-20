@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { Sparkles, EyeOff, Hand, X, Heart } from "lucide-react";
 import {
   ASSISTANT_COMPANIONS,
@@ -12,6 +13,11 @@ import {
   CompanionMood,
   getCompanionById
 } from "./AssistantCompanionSvg";
+import {
+  getActiveMascotPerch,
+  MASCOT_PERCH_EVENT,
+  type MascotPerchDetail
+} from "../utils/mascotPerch";
 
 interface RobotPosition {
   x: number;
@@ -64,6 +70,10 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
   const [heartBurstKey, setHeartBurstKey] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [perchDetail, setPerchDetail] = useState<MascotPerchDetail | null>(() => getActiveMascotPerch());
+  const [isReturningFromPerch, setIsReturningFromPerch] = useState(false);
+  const lastPerchIdRef = useRef<string | null>(null);
+  const returnTimerRef = useRef<number | null>(null);
 
   const companion = getCompanionById(companionId);
 
@@ -216,6 +226,7 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
       if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
       if (heartTimerRef.current) window.clearTimeout(heartTimerRef.current);
       if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+      if (returnTimerRef.current) window.clearTimeout(returnTimerRef.current);
     };
   }, []);
 
@@ -310,6 +321,53 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
     }
   }, [playMood]);
 
+  // Listen for open add/edit modals so the mascot automatically perches on top of them
+  useEffect(() => {
+    const handlePerch = (evt: Event) => {
+      const detail = (evt as CustomEvent<MascotPerchDetail | null>).detail ?? null;
+      if (detail) {
+        if (returnTimerRef.current) {
+          window.clearTimeout(returnTimerRef.current);
+          returnTimerRef.current = null;
+        }
+        setIsReturningFromPerch(false);
+        setMenuOpen(false);
+        setIsDragging(false);
+        pointerDownRef.current = null;
+        const isNewModal = lastPerchIdRef.current !== detail.id;
+        lastPerchIdRef.current = detail.id;
+        setPerchDetail(detail);
+        if (isNewModal) {
+          if (actionTimerRef.current) {
+            window.clearTimeout(actionTimerRef.current);
+            actionTimerRef.current = null;
+          }
+          setAction("idle");
+          setNoteText("");
+        }
+      } else if (lastPerchIdRef.current !== null) {
+        lastPerchIdRef.current = null;
+        setPerchDetail(null);
+        setIsReturningFromPerch(true);
+        if (returnTimerRef.current) window.clearTimeout(returnTimerRef.current);
+        returnTimerRef.current = window.setTimeout(() => {
+          setIsReturningFromPerch(false);
+          returnTimerRef.current = null;
+        }, 480);
+      }
+    };
+
+    window.addEventListener(MASCOT_PERCH_EVENT, handlePerch);
+    const initial = getActiveMascotPerch();
+    if (initial) {
+      lastPerchIdRef.current = initial.id;
+      setPerchDetail(initial);
+    }
+    return () => {
+      window.removeEventListener(MASCOT_PERCH_EVENT, handlePerch);
+    };
+  }, [playMood]);
+
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
     longPressFiredRef.current = false;
@@ -350,6 +408,10 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
       clearLongPress();
       setIsDragging(true);
       setMenuOpen(false);
+    }
+
+    if (perchDetail) {
+      return;
     }
 
     if (down.moved) {
@@ -402,32 +464,70 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
     setNoteText("");
   };
 
+  // Compute perched coordinates directly beside the modal title (Gelir Ekle, Gider Ekle, Borç Ekle, etc.)
+  const isPerched = Boolean(perchDetail);
+  const effectiveMood: CompanionMood = isPerched && action === "idle" ? "point" : action;
+  const effectivePos: RobotPosition = (() => {
+    if (!perchDetail || typeof window === "undefined") {
+      return position;
+    }
+    const { rect, anchorRect } = perchDetail;
+    const minX = 8;
+    const maxX = Math.max(minX, window.innerWidth - ROBOT_WIDTH - 8);
+    if (anchorRect) {
+      // Place mascot directly to the right of the heading text, keeping clear of the modal's X button
+      const rightEdgeLimit = rect.right - ROBOT_WIDTH - 48;
+      const desiredX = anchorRect.right + 14;
+      const targetX = Math.min(
+        maxX,
+        Math.max(minX, Math.min(desiredX, rightEdgeLimit))
+      );
+      const centerY = anchorRect.top + anchorRect.height / 2 - ROBOT_HEIGHT / 2;
+      const targetY = Math.max(8, Math.min(window.innerHeight - ROBOT_HEIGHT - 12, centerY - 2));
+      return { x: Math.round(targetX), y: Math.round(targetY) };
+    }
+    const targetX = Math.min(maxX, Math.max(minX, rect.right - ROBOT_WIDTH - 52));
+    const targetY = Math.max(8, Math.min(window.innerHeight - ROBOT_HEIGHT - 12, rect.top + 8));
+    return { x: Math.round(targetX), y: Math.round(targetY) };
+  })();
+
   const isOnRightHalf =
-    typeof window !== "undefined" ? position.x + ROBOT_WIDTH / 2 > window.innerWidth / 2 : true;
+    typeof window !== "undefined" ? effectivePos.x + ROBOT_WIDTH / 2 > window.innerWidth / 2 : true;
 
   const bodyMotionClass = isDragging
     ? ""
-    : action === "jump"
+    : effectiveMood === "jump"
       ? "robot-anim-jump"
-      : action === "wink"
+      : effectiveMood === "wink"
         ? "robot-anim-wink"
-        : action === "spin"
+        : effectiveMood === "spin"
           ? "robot-anim-spin"
-          : action === "dizzy"
+          : effectiveMood === "dizzy"
             ? "robot-anim-dizzy"
-            : action === "heart"
+            : effectiveMood === "heart"
               ? "robot-anim-heart"
-              : "robot-idle-float";
+              : effectiveMood === "point"
+                ? "robot-anim-point"
+                : "robot-idle-float";
 
-  return (
+  const robotNode = (
     <div
       ref={containerRef}
       style={{
-        transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
+        transform: `translate3d(${effectivePos.x}px, ${effectivePos.y}px, 0) scale(${isPerched ? 0.84 : 1})`,
+        transformOrigin: "center center",
         width: `${ROBOT_WIDTH}px`,
-        height: `${ROBOT_HEIGHT}px`
+        height: `${ROBOT_HEIGHT}px`,
+        transition:
+          isDragging
+            ? "none"
+            : isPerched || isReturningFromPerch
+              ? "transform 420ms cubic-bezier(0.34, 1.38, 0.64, 1)"
+              : "none"
       }}
-      className="fixed top-0 left-0 z-[55] select-none touch-none"
+      className={`fixed top-0 left-0 select-none touch-none ${
+        isPerched || isReturningFromPerch ? "z-[120000]" : "z-[55]"
+      }`}
     >
       {/* Floating Hearts Burst on rapid taps / heart action */}
       {showHearts && (
@@ -604,7 +704,7 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
         <div className={`w-full h-full flex flex-col items-center justify-center ${bodyMotionClass}`}>
           <CompanionAvatar
             id={companionId}
-            mood={action}
+            mood={effectiveMood}
             className="w-[58px] h-[64px] drop-shadow-[0_6px_12px_rgba(14,165,233,0.34)]"
           />
         </div>
@@ -612,10 +712,12 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
         {/* Soft shadow underneath */}
         <span
           className={`pointer-events-none absolute -bottom-0.5 w-8 h-1.5 rounded-full bg-slate-900/25 dark:bg-cyan-950/45 blur-[1px] ${
-            isDragging ? "opacity-15 scale-75" : "robot-idle-shadow"
+            isDragging ? "opacity-15 scale-75" : isPerched ? "opacity-15 scale-90" : "robot-idle-shadow"
           }`}
         />
       </button>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(robotNode, document.body) : robotNode;
 };

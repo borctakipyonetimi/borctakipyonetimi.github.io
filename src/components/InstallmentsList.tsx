@@ -22,6 +22,7 @@ import { downloadFileWithCustomName, savePdfDocument, printHtmlReport } from "..
 import { isAndroidAlarmBridgeAvailable, shareAndroidNativeBackupFile, saveAndroidNativeBackupFile } from "../utils/androidAlarmBridge";
 import { RewardedFeatureType } from "../utils/rewardedAdService";
 import { FeatureAccessBadge, useFeatureAccess } from "./FeatureAccessBadge";
+import { useMascotPerch } from "../utils/mascotPerch";
 
 interface InstallmentsListProps {
   installmentDebts: InstallmentDebt[];
@@ -68,6 +69,8 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
   const { hasAccess: hasInstallmentsProAccess } = useFeatureAccess("installments", isPremium);
   const showAds = auth.shouldShowAds && !isPremium && !auth.isPremium && !auth.isTrialActive;
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const instModalCardRef = useRef<HTMLDivElement | null>(null);
+  useMascotPerch(isModalOpen, instModalCardRef);
   const [modalTitle, setModalTitle] = useState("Yeni Taksitli Borç Planı");
   const [instId, setInstId] = useState<number | undefined>(undefined);
   const [name, setName] = useState("");
@@ -907,10 +910,15 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
 
       {/* Installment Add/Edit Modal and Form */}
       {isModalOpen && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain animate-fade-in">
-          <div className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-3xl p-5 sm:p-6 w-full max-w-sm sm:max-w-md space-y-4 shadow-2xl border border-slate-200/60 dark:border-slate-700/60 max-h-[90vh] overflow-y-auto my-auto relative">
-            <h4 className="text-base font-bold flex items-center gap-1.5 border-b pb-2 dark:border-slate-700">
-              <CalendarDays className="w-5 h-5 text-indigo-500" /> {modalTitle}
+        <div className="fixed inset-0 z-[99999] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 pt-14 overflow-y-auto overscroll-contain animate-fade-in">
+          <div
+            ref={instModalCardRef}
+            className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-3xl p-5 sm:p-6 w-full max-w-sm sm:max-w-md space-y-4 shadow-2xl border border-slate-200/60 dark:border-slate-700/60 max-h-[86vh] overflow-y-auto my-auto relative"
+          >
+            <h4 className="text-base font-bold border-b pb-2 dark:border-slate-700">
+              <span data-mascot-anchor="true" className="inline-flex items-center gap-1.5 w-fit">
+                <CalendarDays className="w-5 h-5 text-indigo-500" /> {modalTitle}
+              </span>
             </h4>
             <div className="space-y-3">
               <ProviderSelector

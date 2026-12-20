@@ -39,6 +39,16 @@ import { AdMobBanner } from "./AdMobBanner";
 import { useAuth } from "../context/AuthContext";
 import { RewardedFeatureType } from "../utils/rewardedAdService";
 import { FeatureAccessBadge, useFeatureAccess } from "./FeatureAccessBadge";
+import { useMascotPerch } from "../utils/mascotPerch";
+import {
+  CategoryTileGrid,
+  QuickAmountChips,
+  INCOME_CATEGORY_PRESETS,
+  loadCustomIncomeCategories,
+  saveCustomIncomeCategory,
+  buildCustomIncomeTile,
+  type StoredCustomIncomeCat
+} from "./CategoryTileGrid";
 
 interface IncomesListProps {
   incomes: Income[];
@@ -93,6 +103,13 @@ export const IncomesList: React.FC<IncomesListProps> = ({
   // Add/Edit Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalTitle, setModalTitle] = useState("Gelir Ekle");
+  const incomeModalCardRef = useRef<HTMLDivElement | null>(null);
+  useMascotPerch(isModalOpen, incomeModalCardRef);
+
+  const [selectedIncomePresetId, setSelectedIncomePresetId] = useState<string | null>("inc_salary");
+  const [customIncomeCats, setCustomIncomeCats] = useState<StoredCustomIncomeCat[]>(() => loadCustomIncomeCategories());
+  const [isAddingCustomIncomeCat, setIsAddingCustomIncomeCat] = useState(false);
+  const [customIncomeCatDraft, setCustomIncomeCatDraft] = useState("");
 
   // Save Template Modal
   const [isSaveTemplateModalOpen, setIsSaveTemplateModalOpen] = useState(false);
@@ -139,6 +156,9 @@ export const IncomesList: React.FC<IncomesListProps> = ({
   const handleOpenAdd = () => {
     setModalTitle("Gelir Ekle");
     setIncomeId(undefined);
+    setSelectedIncomePresetId("inc_salary");
+    setIsAddingCustomIncomeCat(false);
+    setCustomIncomeCatDraft("");
     setName("");
     setAmount("");
     setDate(new Date().toISOString().slice(0, 10));
@@ -149,6 +169,14 @@ export const IncomesList: React.FC<IncomesListProps> = ({
   const handleOpenEdit = (inc: Income) => {
     setModalTitle("Gelir Düzenle");
     setIncomeId(inc.id);
+    setIsAddingCustomIncomeCat(false);
+    setCustomIncomeCatDraft("");
+    const lower = (inc.name || "").toLowerCase();
+    const matchedPreset = [
+      ...INCOME_CATEGORY_PRESETS,
+      ...customIncomeCats.map(buildCustomIncomeTile)
+    ].find((p) => lower.includes(p.label.toLowerCase()) || lower.includes(p.defaultName.toLowerCase()));
+    setSelectedIncomePresetId(matchedPreset ? matchedPreset.id : null);
     setName(inc.name);
     setAmount(inc.amount.toString());
     setDate(inc.date ? inc.date.slice(0, 10) : new Date().toISOString().slice(0, 10));
@@ -661,43 +689,167 @@ export const IncomesList: React.FC<IncomesListProps> = ({
 
       {/* Income Add/Edit Modal */}
       {isModalOpen && createPortal(
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-[99999] overflow-y-auto">
-          <div className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-xl my-auto">
-            <h4 className="text-base font-bold flex items-center gap-1.5 border-b pb-2 dark:border-slate-700">
-              <DollarSign className="w-5 h-5 text-emerald-500" /> {modalTitle}
-            </h4>
-            <div className="space-y-3">
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 pt-14 z-[99999] overflow-y-auto overscroll-contain">
+          <div
+            ref={incomeModalCardRef}
+            className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-3xl p-5 sm:p-6 w-full max-w-md space-y-4 shadow-2xl border border-slate-200/70 dark:border-slate-700/70 max-h-[86vh] overflow-y-auto my-auto relative"
+          >
+            <div className="flex items-center justify-between border-b pb-2.5 dark:border-slate-700">
+              <h4 data-mascot-anchor="true" className="text-base font-black flex items-center gap-1.5 w-fit">
+                <DollarSign className="w-5 h-5 text-emerald-500" /> {modalTitle}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                aria-label="Kapat"
+                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3.5">
+              {/* Amount + Quick Chips */}
               <div>
-                <label className="text-[10px] font-bold text-slate-400 block mb-1">GELİR BAŞLIĞI</label>
+                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+                  GELİR TUTARI ({currencySymbol})
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder={`Örn: 25000`}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl text-base font-black font-mono dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                />
+                <QuickAmountChips
+                  currentAmount={amount}
+                  onChangeAmount={setAmount}
+                  accent="emerald"
+                />
+              </div>
+
+              {/* Bespoke Bütçem Pro Income Category Tile Grid */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                  KATEGORİ
+                </label>
+                <CategoryTileGrid
+                  items={[
+                    ...INCOME_CATEGORY_PRESETS,
+                    ...customIncomeCats.map(buildCustomIncomeTile)
+                  ]}
+                  selectedId={selectedIncomePresetId}
+                  onSelect={(id) => {
+                    const allTiles = [
+                      ...INCOME_CATEGORY_PRESETS,
+                      ...customIncomeCats.map(buildCustomIncomeTile)
+                    ];
+                    const picked = allTiles.find((t) => t.id === id);
+                    if (!picked) return;
+                    setSelectedIncomePresetId(picked.id);
+                    const wasPresetName =
+                      !name.trim() ||
+                      allTiles.some(
+                        (t) =>
+                          t.label.toLowerCase() === name.trim().toLowerCase() ||
+                          t.defaultName.toLowerCase() === name.trim().toLowerCase()
+                      );
+                    if (wasPresetName || !incomeId) {
+                      setName(picked.defaultName);
+                    }
+                    if (!incomeId && picked.suggestedRecurring !== undefined) {
+                      setIsRecurring(picked.suggestedRecurring);
+                    }
+                  }}
+                  onAddCustom={() => setIsAddingCustomIncomeCat((v) => !v)}
+                  addLabel="Ekle"
+                />
+
+                {isAddingCustomIncomeCat && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <input
+                      type="text"
+                      value={customIncomeCatDraft}
+                      onChange={(e) => setCustomIncomeCatDraft(e.target.value)}
+                      placeholder="Özel gelir kategorisi..."
+                      className="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const clean = customIncomeCatDraft.trim();
+                        if (!clean) return;
+                        const updated = saveCustomIncomeCategory(clean);
+                        setCustomIncomeCats(updated);
+                        const added = updated.find((c) => c.label.toLowerCase() === clean.toLowerCase());
+                        if (added) {
+                          setSelectedIncomePresetId(added.id);
+                          setName(added.label);
+                        }
+                        setCustomIncomeCatDraft("");
+                        setIsAddingCustomIncomeCat(false);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer shrink-0"
+                    >
+                      Ekle
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+                  GELİR BAŞLIĞI
+                </label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Maaş, prim, kira geliri vb."
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white"
-                  autoFocus
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold dark:text-white"
                 />
               </div>
-              <div>
-                <label className="text-[10px] font-bold text-slate-400 block mb-1">GELİR MİKTARI</label>
-                <input
-                  type="number"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="₺15000"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white"
-                />
+
+              {/* Date + Quick Day Buttons */}
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                  TAHSİLAT TARİHİ
+                </label>
+                <div className="flex items-center gap-1.5">
+                  {[
+                    { label: "Bugün", offset: 0 },
+                    { label: "Dün", offset: -1 }
+                  ].map((chip) => {
+                    const targetDt = new Date();
+                    targetDt.setDate(targetDt.getDate() + chip.offset);
+                    const iso = targetDt.toISOString().slice(0, 10);
+                    const active = date === iso;
+                    return (
+                      <button
+                        key={chip.label}
+                        type="button"
+                        onClick={() => setDate(iso)}
+                        className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                          active
+                            ? "bg-emerald-600 text-white border-emerald-600"
+                            : "bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
+                  <input
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="flex-1 min-w-0 px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="text-[10px] font-bold text-slate-400 block mb-1">TAHSİLAT TARİHİ</label>
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white"
-                />
-              </div>
-              <div className="flex items-center gap-2 pt-1">
+
+              <div className="flex items-center gap-2 pt-0.5">
                 <input
                   type="checkbox"
                   id="isRecurring"
@@ -709,7 +861,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                   Sabit Gelir (Her Ay Otomatik Devretsin)
                 </label>
               </div>
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex items-center gap-2 pt-0.5">
                 <input
                   type="checkbox"
                   id="incomeAlarmOpt"
@@ -746,14 +898,16 @@ export const IncomesList: React.FC<IncomesListProps> = ({
 
             <div className="flex gap-2 pt-2">
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 rounded-xl font-bold text-xs cursor-pointer"
+                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 rounded-2xl font-bold text-xs cursor-pointer"
               >
                 İptal
               </button>
               <button
+                type="button"
                 onClick={handleSave}
-                className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs cursor-pointer"
+                className="flex-[1.5] py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-xs shadow-md shadow-emerald-600/20 cursor-pointer"
               >
                 Kaydet
               </button>

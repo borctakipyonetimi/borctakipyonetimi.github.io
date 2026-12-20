@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { VirtualList } from "./VirtualList";
 import { ExpenseCardItem } from "./ExpenseCardItem";
@@ -40,6 +40,12 @@ import { useAuth } from "../context/AuthContext";
 import { RewardedFeatureType } from "../utils/rewardedAdService";
 import { FeatureAccessBadge, useFeatureAccess } from "./FeatureAccessBadge";
 import { KumbaraLogo } from "./KumbaraLogo";
+import { useMascotPerch } from "../utils/mascotPerch";
+import {
+  CategoryTileGrid,
+  QuickAmountChips,
+  getExpenseTileVisual
+} from "./CategoryTileGrid";
 
 interface ExpensesListProps {
   expenses: Expense[];
@@ -1117,6 +1123,8 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   // Expense Dialog states
   const [isExpModalOpen, setIsExpModalOpen] = useState(false);
   const [expModalTitle, setExpModalTitle] = useState("Gider Ekle");
+  const expenseModalCardRef = useRef<HTMLDivElement | null>(null);
+  useMascotPerch(isExpModalOpen, expenseModalCardRef);
 
   useEffect(() => {
     if (localStorage.getItem("auto_open_add_expense") === "true") {
@@ -2511,96 +2519,99 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
 
       {/* Expense Add/Edit Modal Dial */}
       {isExpModalOpen && createPortal(
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-[99999] overflow-y-auto">
-          <div className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-xl my-auto">
-            <h4 className="text-base font-bold flex items-center gap-1.5 border-b pb-2 dark:border-slate-700">
-              <ShoppingCart className="w-5 h-5 text-rose-500" /> {expModalTitle}
-            </h4>
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 pt-14 z-[99999] overflow-y-auto overscroll-contain">
+          <div
+            ref={expenseModalCardRef}
+            className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-3xl p-5 sm:p-6 w-full max-w-md space-y-4 shadow-2xl border border-slate-200/70 dark:border-slate-700/70 max-h-[86vh] overflow-y-auto my-auto relative"
+          >
+            <div className="flex items-center justify-between border-b pb-2.5 dark:border-slate-700">
+              <h4 data-mascot-anchor="true" className="text-base font-black flex items-center gap-1.5 w-fit">
+                <ShoppingCart className="w-5 h-5 text-rose-500" /> {expModalTitle}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setIsExpModalOpen(false)}
+                aria-label="Kapat"
+                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
             {/* Quick scanning action */}
             <button
-               onClick={() => {
-                 if (!hasExpensesProAccess) {
-                   if (onOpenRewardedModal) {
-                     onOpenRewardedModal("expenses", () => {
-                       setIsExpModalOpen(false);
-                       setTimeout(() => setIsScannerOpen(true), 150);
-                     });
-                   } else {
-                     onUpgradeClick?.();
-                   }
-                 } else {
-                   setIsExpModalOpen(false); // Close to avoid overlay collision
-                   setTimeout(() => setIsScannerOpen(true), 150);
-                 }
-               }}
+              type="button"
+              onClick={() => {
+                if (!hasExpensesProAccess) {
+                  if (onOpenRewardedModal) {
+                    onOpenRewardedModal("expenses", () => {
+                      setIsExpModalOpen(false);
+                      setTimeout(() => setIsScannerOpen(true), 150);
+                    });
+                  } else {
+                    onUpgradeClick?.();
+                  }
+                } else {
+                  setIsExpModalOpen(false);
+                  setTimeout(() => setIsScannerOpen(true), 150);
+                }
+              }}
               className="w-full py-2 sm:py-2.5 bg-indigo-50 dark:bg-indigo-950/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 text-xs font-bold rounded-xl border border-dashed border-indigo-500/40 flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-3xs"
             >
               <Sparkles className="w-3.5 h-3.5 text-indigo-500 animate-pulse animate-duration-1000" /> Fiş Fotoğrafı ile Otomatik Doldur
               <FeatureAccessBadge featureKey="expenses" isPremiumProp={isPremium} compact hideWhenPaid />
             </button>
 
-            <div className="space-y-3">
-              <div className="relative">
-                <label className="text-[10px] font-bold text-slate-400 block mb-1">
-                  KATEGORİ SEÇİN
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setIsCatDropdownOpen(!isCatDropdownOpen)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white flex items-center justify-between hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                >
-                  <span className="flex items-center gap-1.5 font-bold">
-                    {(() => {
-                      const selectedC = expenseCategories.find(c => c.id === categoryId);
-                      return selectedC ? (
-                        <>
-                          <span className="text-sm">{selectedC.icon || "🛒"}</span>
-                          <span>{selectedC.name}</span>
-                        </>
-                      ) : (
-                        "Kategori Seçin"
-                      );
-                    })()}
-                  </span>
-                  <span className={`text-[10px] text-slate-400 font-extrabold transition-transform duration-200 ${isCatDropdownOpen ? "rotate-180" : ""}`}>
-                    ▼
-                  </span>
-                </button>
-                {isCatDropdownOpen && (
-                  <>
-                    <div className="fixed inset-0 z-10" onClick={() => setIsCatDropdownOpen(false)} />
-                    <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-20 divide-y divide-slate-100 dark:divide-slate-700/50">
-                      {expenseCategories.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            setCategoryId(c.id);
-                            setIsCategoryManuallySelected(true);
-                            setIsCatDropdownOpen(false);
-                          }}
-                          className={`w-full px-3 py-2 text-left text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-705 flex items-center gap-2 transition cursor-pointer ${c.id === categoryId ? "bg-rose-50/40 dark:bg-rose-950/20 font-bold" : ""}`}
-                        >
-                          <span className="text-sm shrink-0">{c.icon || "🛒"}</span>
-                          <span className="flex-1 shrink-0">{c.name}</span>
-                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
+            <div className="space-y-3.5">
+              {/* Amount + Quick Increment Chips */}
               <div>
-                <label className="text-[10px] font-bold text-slate-400 block mb-1">
+                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
                   HARCAMA TUTARI
                 </label>
                 <input
                   type="number"
+                  step="any"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  placeholder="₺350"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white"
+                  placeholder="Örn: 250,50"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl text-base font-black font-mono dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/35"
+                />
+                <QuickAmountChips
+                  currentAmount={amount}
+                  onChangeAmount={setAmount}
+                  accent="rose"
+                />
+              </div>
+
+              {/* Bespoke Bütçem Pro 4-column Expense Category Tile Grid */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                  KATEGORİ
+                </label>
+                <CategoryTileGrid
+                  items={expenseCategories.map((c) => {
+                    const vis = getExpenseTileVisual(c.name, c.color);
+                    return {
+                      id: String(c.id),
+                      label: c.name,
+                      icon: vis.icon,
+                      tintBg: vis.tintBg,
+                      tintText: vis.tintText,
+                      activeBg: vis.activeBg,
+                      activeRing: vis.activeRing,
+                      customColor: c.color
+                    };
+                  })}
+                  selectedId={categoryId}
+                  onSelect={(id) => {
+                    setCategoryId(Number(id));
+                    setIsCategoryManuallySelected(true);
+                    setIsCatDropdownOpen(false);
+                  }}
+                  onAddCustom={() => {
+                    handleOpenAddCategory();
+                  }}
+                  addLabel="Ekle"
                 />
               </div>
               <div>
