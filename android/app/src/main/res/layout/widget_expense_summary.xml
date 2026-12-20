@@ -22,22 +22,69 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <ImageView
+                android:id="@+id/widget_logo"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_marginRight="6dp"
+                android:contentDescription="Bütçem Pro"
+                android:scaleType="centerCrop"
+                android:src="@mipmap/ic_launcher_round" />
+
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:singleLine="true"
                 android:text="Bütçem Pro"
                 android:textColor="#FFFFFF"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/widget_month_name"
+            <!-- Compact Month Switcher -->
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Aralık"
-                android:textColor="#E2E8F0"
-                android:textSize="12sp" />
+                android:background="@drawable/widget_badge_bg"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="2dp"
+                android:paddingTop="1dp"
+                android:paddingRight="2dp"
+                android:paddingBottom="1dp">
+
+                <TextView
+                    android:id="@+id/widget_btn_prev_month"
+                    android:layout_width="22dp"
+                    android:layout_height="20dp"
+                    android:gravity="center"
+                    android:text="‹"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_month_name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingLeft="3dp"
+                    android:paddingRight="3dp"
+                    android:singleLine="true"
+                    android:text="Aralık"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_btn_next_month"
+                    android:layout_width="22dp"
+                    android:layout_height="20dp"
+                    android:gravity="center"
+                    android:text="›"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
 
         <TextView
@@ -76,14 +123,14 @@
                 android:paddingRight="8dp"
                 android:paddingBottom="3dp"
                 android:singleLine="true"
-                android:text="Bu ayki özet"
+                android:text="Bu ay harcama yok"
                 android:textColor="#FFFFFF"
                 android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 7-day section -->
+    <!-- Chart Section Header -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -94,9 +141,11 @@
         android:paddingRight="2dp">
 
         <TextView
+            android:id="@+id/widget_chart_label"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:singleLine="true"
             android:text="Son 7 gün"
             android:textColor="#64748B"
             android:textSize="11sp" />
@@ -105,6 +154,7 @@
             android:id="@+id/widget_today_amount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:singleLine="true"
             android:text="Bugün 0 ₺"
             android:textColor="#0F172A"
             android:textSize="11sp"
@@ -118,7 +168,7 @@
         android:layout_marginTop="6dp"
         android:layout_marginBottom="8dp"
         android:layout_weight="1"
-        android:contentDescription="Son 7 gün harcama grafiği"
+        android:contentDescription="Harcama grafiği"
         android:scaleType="fitXY" />
 
     <!-- Quick Action Buttons -->

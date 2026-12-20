@@ -9575,11 +9575,17 @@ export default function App() {
     return () => window.removeEventListener("nav-to-ai", handleNavToAi);
   }, []);
 
-  // Keep native Android home screen widgets synced with real totals
+  // Keep native Android home screen widgets synced with selected month & real totals
   useEffect(() => {
-    const snapshot = computeWidgetSnapshot(expenses, debts, installmentDebts, false);
+    const now = new Date();
+    const targetYear = selectedYear ?? now.getFullYear();
+    const targetMonth = selectedMonth ?? now.getMonth();
+    const snapshot = computeWidgetSnapshot(expenses, debts, installmentDebts, false, {
+      year: targetYear,
+      month: targetMonth
+    });
     syncWidgetDataToAndroid(snapshot);
-  }, [expenses, debts, installmentDebts]);
+  }, [expenses, debts, installmentDebts, selectedMonth, selectedYear]);
 
   // Handle quick-action events from native Android home screen widget buttons
   useEffect(() => {
@@ -15822,6 +15828,8 @@ export default function App() {
         expenses={expenses}
         debts={debts}
         installmentDebts={installmentDebts}
+        selectedMonth={selectedMonth}
+        selectedYear={selectedYear}
         onQuickAction={(action) => {
           if (action === "quick_add") {
             handleNavClick("expenses");

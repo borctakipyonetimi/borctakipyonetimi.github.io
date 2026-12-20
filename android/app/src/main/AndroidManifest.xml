@@ -93,6 +93,8 @@
             android:label="Harcama özeti (4x3)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.butcetakip.app.WIDGET_PREV_MONTH" />
+                <action android:name="com.butcetakip.app.WIDGET_NEXT_MONTH" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -105,6 +107,8 @@
             android:label="Bu ay (2x2)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.butcetakip.app.WIDGET_PREV_MONTH" />
+                <action android:name="com.butcetakip.app.WIDGET_NEXT_MONTH" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -117,6 +121,8 @@
             android:label="Yaklaşan Borçlar (4x2)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.butcetakip.app.WIDGET_PREV_MONTH" />
+                <action android:name="com.butcetakip.app.WIDGET_NEXT_MONTH" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
