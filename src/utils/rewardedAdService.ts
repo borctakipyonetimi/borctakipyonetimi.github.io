@@ -717,16 +717,18 @@ export async function showNativeInterstitialAd(options?: {
 }
 
 /**
- * Prepares and shows official Google Test Rewarded (Ödüllü) Video Ad
- * Calls onRewarded() synchronously once the ad settles cleanly.
+ * Prepares and shows official Google Test Rewarded (Ödüllü) Video Ad.
+ * Strictly requires RewardAdPluginEvents.Rewarded before calling onRewarded().
+ * Calls onNotRewarded() if the user dismisses the ad without earning the reward.
  */
 export async function showNativeRewardedAd(callbacks: {
   onRewarded: () => void;
+  onNotRewarded?: () => void;
   onDismissed?: () => void;
   onError?: (err: any) => void;
 }): Promise<{ success: boolean; error?: string }> {
   if (!Capacitor.isNativePlatform()) {
-    console.info("[AdMob Rewarded] Native platform not active (Web environment). Falling back to web handler.");
+    console.info("[AdMob Rewarded] Native platform not active (Web environment).");
     return { success: false, error: "Native platform required" };
   }
 
@@ -768,7 +770,14 @@ export async function showNativeRewardedAd(callbacks: {
       } catch (cbErr) {
         console.error("[AdMob Rewarded] Callback onRewarded error:", cbErr);
       }
+    } else if (callbacks.onNotRewarded) {
+      try {
+        callbacks.onNotRewarded();
+      } catch {
+        // Safe fallback
+      }
     }
+
     if (triggerDismissedCallback && callbacks.onDismissed) {
       try {
         callbacks.onDismissed();
@@ -781,13 +790,14 @@ export async function showNativeRewardedAd(callbacks: {
   try {
     await initNativeAdMobSdk();
 
-    // 1. Record reward earned; wait for Dismissed event (with safety fallback)
+    // 1. Only mark rewardEarned=true when the SDK explicitly emits Rewarded
     const rewardedHandle = await AdMob.addListener(
       RewardAdPluginEvents.Rewarded,
       (reward) => {
         console.log("[AdMob Rewarded] User earned reward!", reward);
         rewardEarned = true;
         if (safetyFlushTimer) clearTimeout(safetyFlushTimer);
+        // Safety fallback only after Rewarded has already fired, in case Dismissed is dropped
         safetyFlushTimer = setTimeout(() => {
           settleAfterAdClose(false).catch(() => {});
         }, 1800);
@@ -799,11 +809,11 @@ export async function showNativeRewardedAd(callbacks: {
       listenerHandles.push(rewardedHandle);
     }
 
-    // 2. Listen for ad dismissal event and return directly without extra curtains
+    // 2. On dismissal, settle strictly based on rewardEarned
     const dismissedHandle = await AdMob.addListener(
       RewardAdPluginEvents.Dismissed,
       async () => {
-        console.log("[AdMob Rewarded] Ad dismissed by user.");
+        console.log("[AdMob Rewarded] Ad dismissed by user. rewardEarned=", rewardEarned);
         await settleAfterAdClose(true);
       }
     );
@@ -832,24 +842,53 @@ export async function showNativeRewardedAd(callbacks: {
       listenerHandles.push(failedToLoadHandle);
     }
 
-    // 4. Prepare Rewarded Video with official Google Test ID
+    // 4. Listen for show failure event
+    const failedToShowHandle = await AdMob.addListener(
+      RewardAdPluginEvents.FailedToShow,
+      async (err) => {
+        console.warn("[AdMob Rewarded] Ad failed to show:", err);
+        if (settled) return;
+        if (rewardEarned) {
+          await settleAfterAdClose(false);
+          return;
+        }
+        settled = true;
+        await cleanupListeners();
+        if (callbacks.onError) {
+          callbacks.onError(err);
+        }
+      }
+    );
+    if (cleaned) {
+      try { await failedToShowHandle.remove(); } catch {}
+    } else {
+      listenerHandles.push(failedToShowHandle);
+    }
+
+    // 5. Prepare Rewarded Video with official Google Test ID (duration controlled solely by AdMob SDK)
     console.log("[AdMob Rewarded] Preparing rewarded video with Test ID:", ADMOB_CONFIG.REWARDED_VIDEO_ID);
     await AdMob.prepareRewardVideoAd({
       adId: ADMOB_CONFIG.REWARDED_VIDEO_ID,
       isTesting: true,
     });
 
-    // 5. Show Rewarded Video
+    // 6. Show Rewarded Video
     console.log("[AdMob Rewarded] Showing rewarded video ad...");
     await AdMob.showRewardVideoAd();
 
     return { success: true };
   } catch (err: any) {
     console.warn("[AdMob Rewarded] Native rewarded ad preparation/show exception:", err);
-    settled = true;
-    await cleanupListeners();
-    if (callbacks.onError) {
-      callbacks.onError(err);
+    if (rewardEarned && !settled) {
+      await settleAfterAdClose(false);
+      return { success: true };
+    }
+    if (!settled) {
+      settled = true;
+      await cleanupListeners();
+      if (callbacks.onError) {
+        callbacks.onError(err);
+      }
     }
     return {
       success: false,

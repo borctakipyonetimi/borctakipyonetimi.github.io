@@ -9568,9 +9568,11 @@ export default function App() {
     );
   };
 
+  const handleNavClickRef = useRef<(tabId: string) => void>(() => {});
+
   // Handle external navigation events (from child components)
   useEffect(() => {
-    const handleNavToAi = () => setActiveTab("aiStrategy");
+    const handleNavToAi = () => handleNavClickRef.current("aiStrategy");
     window.addEventListener("nav-to-ai", handleNavToAi);
     return () => window.removeEventListener("nav-to-ai", handleNavToAi);
   }, []);
@@ -9594,7 +9596,7 @@ export default function App() {
       if (action === "quick_add" || action === "receipt") {
         setActiveTab("expenses");
       } else if (action === "voice") {
-        setActiveTab("aiStrategy");
+        handleNavClickRef.current("aiStrategy");
       } else if (action === "debts") {
         setActiveTab("debts");
       } else if (action === "widgets") {
@@ -9776,9 +9778,19 @@ export default function App() {
     }
     scrollPageToTop();
 
-    // KURAL 1: Misafir veya denemesi bitmiş kullanıcılara geçiş reklamları zorunlu olarak gösterilir
-    // KURAL 2 & 3: Premium ve aktif 7 günlük deneme kullanıcılarına KESİNLİKLE reklam gösterilmez
-    if (!hasProAccess) {
+    const proRewardedFeatureMap: Record<string, RewardedFeatureType> = {
+      aiStrategy: "ai",
+      contacts: "contacts",
+      financialTools: "tools",
+      notifications: "alarms",
+      kumbara: "kumbara",
+    };
+
+    const rewardedKey = proRewardedFeatureMap[tabId];
+
+    // KURAL 1: Rewarded-kilitli Pro özelliklerde (Akıllı Asistan vb.) kısa/geçilebilir geçiş reklamı gösterilmez;
+    // yalnızca Ödüllü Video (Rewarded) reklam birimi kullanılır.
+    if (!hasProAccess && !rewardedKey) {
       guestNavClickCountRef.current += 1;
       if (guestNavClickCountRef.current % 4 === 0) {
         showNativeInterstitialAd().catch(() => {});
@@ -9800,7 +9812,6 @@ export default function App() {
       return;
     }
 
-
     if (tabId === "currency" || tabId === "markets") {
       startNavTransition(() => setActiveTab("gplay_enhancements"));
       setTimeout(() => {
@@ -9815,15 +9826,6 @@ export default function App() {
       return;
     }
 
-    const proRewardedFeatureMap: Record<string, RewardedFeatureType> = {
-      aiStrategy: "ai",
-      contacts: "contacts",
-      financialTools: "tools",
-      notifications: "alarms",
-      kumbara: "kumbara",
-    };
-
-    const rewardedKey = proRewardedFeatureMap[tabId];
     if (rewardedKey) {
       if (!hasProAccess && !isPassActive(rewardedKey)) {
         openRewardedModal(rewardedKey, () => {
@@ -9848,6 +9850,7 @@ export default function App() {
       setActiveTab(tabId);
     });
   };
+  handleNavClickRef.current = handleNavClick;
 
   const splashOverlay =
     typeof document !== "undefined"

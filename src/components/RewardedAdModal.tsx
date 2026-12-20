@@ -17,7 +17,6 @@ import {
   BrainCircuit,
   Gift,
   Zap,
-  ArrowRight,
   ShieldCheck,
   FileSpreadsheet,
   Film,
@@ -26,7 +25,8 @@ import {
   Sparkles,
   Activity,
   AlertCircle,
-  Vault
+  Vault,
+  RefreshCw
 } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import {
@@ -46,15 +46,19 @@ interface RewardedAdModalProps {
   isPremium?: boolean;
 }
 
-// Live High-Definition Video Creatives
+// Web-only preview video creatives (used strictly when native AdMob SDK is unavailable in browsers)
 const VIDEO_AD_SOURCES = [
   "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
   "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
   "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
 ];
 
-const REQUIRED_WATCH_SECONDS = 10; // 10 seconds required viewing
+function formatSecondsMMSS(sec: number): string {
+  const safe = Math.max(0, Math.ceil(Number.isFinite(sec) ? sec : 0));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
 
 export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
   isOpen,
@@ -67,20 +71,21 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
   const [isPlayingAd, setIsPlayingAd] = useState(false);
   const [isNativeAdLoading, setIsNativeAdLoading] = useState(false);
   const [adFeedbackMessage, setAdFeedbackMessage] = useState<string | null>(null);
-  const [countdown, setCountdown] = useState(REQUIRED_WATCH_SECONDS);
+  const [adErrorMessage, setAdErrorMessage] = useState<string | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [adFinished, setAdFinished] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const [isVideoPaused, setIsVideoPaused] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
   const [activePassTime, setActivePassTime] = useState<string | null>(null);
   const [videoIndex, setVideoIndex] = useState(0);
+  const [webVideoError, setWebVideoError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const timerRef = useRef<any>(null);
   const videoStartTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const fallbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevOpenRef = useRef(false);
   const rewardClaimedRef = useRef(false);
+  const rewardVerifiedRef = useRef(false);
   const isMountedRef = useRef(true);
 
   const onCloseRef = useRef(onClose);
@@ -88,11 +93,9 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
   const onRewardGrantedRef = useRef(onRewardGranted);
   onRewardGrantedRef.current = onRewardGranted;
 
-  const effectiveIsPremium = Boolean(
-    isPremium || isUserAdFree()
-  );
+  const effectiveIsPremium = Boolean(isPremium || isUserAdFree());
 
-  // Premium users NEVER see rewarded ads - grant once and close immediately without re-render loops
+  // Premium / active 7-day trial users NEVER see rewarded ads
   useEffect(() => {
     if (isOpen && effectiveIsPremium && !rewardClaimedRef.current) {
       rewardClaimedRef.current = true;
@@ -103,14 +106,11 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
     }
   }, [isOpen, effectiveIsPremium]);
 
-  // Initialize ONLY when the modal transitions from closed to open
+  // Reset state whenever the modal transitions from closed to open
   useEffect(() => {
     if (isOpen && !effectiveIsPremium && !prevOpenRef.current) {
       rewardClaimedRef.current = false;
-      if (fallbackTimeoutRef.current) {
-        clearTimeout(fallbackTimeoutRef.current);
-        fallbackTimeoutRef.current = null;
-      }
+      rewardVerifiedRef.current = false;
       if (videoStartTimeoutRef.current) {
         clearTimeout(videoStartTimeoutRef.current);
         videoStartTimeoutRef.current = null;
@@ -118,7 +118,9 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
       setIsPlayingAd(false);
       setIsNativeAdLoading(false);
       setAdFeedbackMessage(null);
-      setCountdown(REQUIRED_WATCH_SECONDS);
+      setAdErrorMessage(null);
+      setWebVideoError(null);
+      setRemainingSeconds(null);
       setAdFinished(false);
       setVideoProgress(0);
       setIsVideoPaused(false);
@@ -128,14 +130,9 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
       setIsPlayingAd(false);
       setIsNativeAdLoading(false);
       setAdFeedbackMessage(null);
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-      if (fallbackTimeoutRef.current) {
-        clearTimeout(fallbackTimeoutRef.current);
-        fallbackTimeoutRef.current = null;
-      }
+      setAdErrorMessage(null);
+      setWebVideoError(null);
+      rewardVerifiedRef.current = false;
       if (videoStartTimeoutRef.current) {
         clearTimeout(videoStartTimeoutRef.current);
         videoStartTimeoutRef.current = null;
@@ -149,14 +146,6 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-      if (fallbackTimeoutRef.current) {
-        clearTimeout(fallbackTimeoutRef.current);
-        fallbackTimeoutRef.current = null;
-      }
       if (videoStartTimeoutRef.current) {
         clearTimeout(videoStartTimeoutRef.current);
         videoStartTimeoutRef.current = null;
@@ -164,35 +153,66 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
     };
   }, []);
 
-  // Handle Video Time Update and Sync Progress
+  // Track real HTML5 video duration/progress (no hardcoded countdown timer)
+  const handleLoadedMetadata = () => {
+    if (!videoRef.current) return;
+    const duration = videoRef.current.duration;
+    if (Number.isFinite(duration) && duration > 0) {
+      setRemainingSeconds(Math.max(0, duration - (videoRef.current.currentTime || 0)));
+    }
+  };
+
   const handleTimeUpdate = () => {
     if (!videoRef.current) return;
     const current = videoRef.current.currentTime || 0;
-    const duration = videoRef.current.duration || REQUIRED_WATCH_SECONDS;
-    setVideoProgress((current / duration) * 100);
-
-    if (current >= REQUIRED_WATCH_SECONDS && !adFinished) {
-      setAdFinished(true);
-      setCountdown(0);
+    const duration = videoRef.current.duration || 0;
+    if (Number.isFinite(duration) && duration > 0) {
+      setVideoProgress(Math.min(100, (current / duration) * 100));
+      setRemainingSeconds(Math.max(0, duration - current));
     }
   };
 
+  // Reward on web ONLY becomes claimable after the video actually ends
   const handleVideoEnded = () => {
+    rewardVerifiedRef.current = true;
+    setVideoProgress(100);
+    setRemainingSeconds(0);
     setAdFinished(true);
-    setCountdown(0);
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
   };
 
-  // In-app fallback video runner
-  const startInAppVideo = () => {
+  const handleWebVideoError = () => {
+    setWebVideoError("Ödüllü video şu anda yüklenemedi. Lütfen internet bağlantınızı kontrol edip tekrar deneyin.");
+    setAdFinished(false);
+    rewardVerifiedRef.current = false;
+  };
+
+  // Close web video player early WITHOUT granting reward
+  const handleCloseWebVideoEarly = () => {
+    if (videoStartTimeoutRef.current) {
+      clearTimeout(videoStartTimeoutRef.current);
+      videoStartTimeoutRef.current = null;
+    }
+    setIsPlayingAd(false);
+    setAdFinished(false);
+    setVideoProgress(0);
+    setRemainingSeconds(null);
+    setWebVideoError(null);
+    rewardVerifiedRef.current = false;
+    setAdErrorMessage(
+      "Video sonuna kadar izlenmediği için özellik açılmadı. Kilidi açmak için ödüllü videoyu tamamlayın."
+    );
+  };
+
+  // Web-only HTML5 Rewarded Video preview runner (no native fallback!)
+  const startWebRewardedVideo = () => {
+    setAdErrorMessage(null);
+    setWebVideoError(null);
     setIsPlayingAd(true);
-    setCountdown(REQUIRED_WATCH_SECONDS);
+    setRemainingSeconds(null);
     setAdFinished(false);
     setVideoProgress(0);
     setIsVideoPaused(false);
+    rewardVerifiedRef.current = false;
 
     if (videoStartTimeoutRef.current) {
       clearTimeout(videoStartTimeoutRef.current);
@@ -208,31 +228,18 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
           if (playPromise !== undefined) {
             playPromise.catch((err) => {
               console.info("[RewardedAd] Video autoplay notice:", err);
+              setIsVideoPaused(true);
             });
           }
         } catch (playErr) {
           console.info("[RewardedAd] Play attempt handled:", playErr);
+          setIsVideoPaused(true);
         }
       }
     }, 80);
-
-    if (timerRef.current) clearInterval(timerRef.current);
-    timerRef.current = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          if (timerRef.current) {
-            clearInterval(timerRef.current);
-            timerRef.current = null;
-          }
-          setAdFinished(true);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
   };
 
-  // Main Action: Trigger Native Rewarded Ad or Web Video Player
+  // Main Action: Strictly use Native AdMob Rewarded Video on Android/iOS (NO interstitial / NO short timer fallback)
   const handleStartWatchVideo = async (e?: React.MouseEvent) => {
     if (e) {
       e.preventDefault();
@@ -240,20 +247,36 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
     }
     if (isNativeAdLoading || rewardClaimedRef.current) return;
 
-    // 1. CAPACITOR ANDROID/IOS NATIVE ADMOB REWARDED AD FLOW
+    setAdErrorMessage(null);
+    rewardVerifiedRef.current = false;
+
+    // 1. CAPACITOR ANDROID/IOS NATIVE ADMOB REWARDED VIDEO FLOW
     if (Capacitor.isNativePlatform()) {
       setIsNativeAdLoading(true);
-      setAdFeedbackMessage("Google AdMob Test Ödüllü Reklamı Yükleniyor...");
+      setAdFeedbackMessage("Ödüllü video reklam yükleniyor...");
 
       try {
         const result = await showNativeRewardedAd({
           onRewarded: () => {
             console.log("[RewardedAdModal] Native AdMob reward confirmed by SDK!");
+            rewardVerifiedRef.current = true;
             if (isMountedRef.current) {
               setIsNativeAdLoading(false);
               setAdFeedbackMessage(null);
+              setAdErrorMessage(null);
             }
             handleClaimReward();
+          },
+          onNotRewarded: () => {
+            console.log("[RewardedAdModal] Native AdMob video closed before reward earned.");
+            rewardVerifiedRef.current = false;
+            if (isMountedRef.current) {
+              setIsNativeAdLoading(false);
+              setAdFeedbackMessage(null);
+              setAdErrorMessage(
+                "Reklam videosu sonuna kadar izlenmediği için özellik açılmadı. Kilidi açmak için ödüllü videoyu tamamlayın."
+              );
+            }
           },
           onDismissed: () => {
             console.log("[RewardedAdModal] Native AdMob ad dismissed.");
@@ -263,44 +286,41 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
             }
           },
           onError: (err) => {
-            console.warn("[RewardedAdModal] Native AdMob failed to load, falling back to simulator:", err);
+            console.warn("[RewardedAdModal] Native AdMob rewarded video failed:", err);
+            rewardVerifiedRef.current = false;
             if (!isMountedRef.current || !prevOpenRef.current) return;
             setIsNativeAdLoading(false);
-            setAdFeedbackMessage("Native reklam yüklenemedi. Test simülasyon videosuna aktarılıyor...");
-            if (fallbackTimeoutRef.current) clearTimeout(fallbackTimeoutRef.current);
-            fallbackTimeoutRef.current = setTimeout(() => {
-              fallbackTimeoutRef.current = null;
-              if (!isMountedRef.current || !prevOpenRef.current) return;
-              setAdFeedbackMessage(null);
-              startInAppVideo();
-            }, 600);
+            setAdFeedbackMessage(null);
+            setAdErrorMessage(
+              "Ödüllü video reklam şu anda yüklenemedi. Lütfen internet bağlantınızı kontrol edip tekrar deneyin."
+            );
           }
         });
 
-        if (!result.success && isMountedRef.current && prevOpenRef.current && !rewardClaimedRef.current) {
+        if (!result.success && isMountedRef.current && prevOpenRef.current && !rewardClaimedRef.current && !rewardVerifiedRef.current) {
           setIsNativeAdLoading(false);
-          setAdFeedbackMessage("Native reklam yüklenemedi. Test simülasyon videosuna aktarılıyor...");
-          if (fallbackTimeoutRef.current) clearTimeout(fallbackTimeoutRef.current);
-          fallbackTimeoutRef.current = setTimeout(() => {
-            fallbackTimeoutRef.current = null;
-            if (!isMountedRef.current || !prevOpenRef.current) return;
-            setAdFeedbackMessage(null);
-            startInAppVideo();
-          }, 500);
+          setAdFeedbackMessage(null);
+          setAdErrorMessage(
+            "Ödüllü video reklam şu anda başlatılamadı. Lütfen birkaç saniye sonra tekrar deneyin."
+          );
         }
         return;
       } catch (nativeErr: any) {
         console.warn("[RewardedAdModal] Native showRewardedAd caught exception:", nativeErr);
+        rewardVerifiedRef.current = false;
         if (isMountedRef.current) {
           setIsNativeAdLoading(false);
-          startInAppVideo();
+          setAdFeedbackMessage(null);
+          setAdErrorMessage(
+            "Ödüllü video reklam şu anda yüklenemedi. Lütfen tekrar deneyin."
+          );
         }
         return;
       }
     }
 
-    // 2. WEB / BROWSER FLOW
-    startInAppVideo();
+    // 2. WEB / BROWSER PREVIEW FLOW (waits strictly for full video playback end event)
+    startWebRewardedVideo();
   };
 
   const toggleVideoPlay = (e?: React.MouseEvent) => {
@@ -323,14 +343,6 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
   };
 
   const closeImmediately = (callbackAfterClose?: () => void) => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    if (fallbackTimeoutRef.current) {
-      clearTimeout(fallbackTimeoutRef.current);
-      fallbackTimeoutRef.current = null;
-    }
     if (videoStartTimeoutRef.current) {
       clearTimeout(videoStartTimeoutRef.current);
       videoStartTimeoutRef.current = null;
@@ -339,6 +351,8 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
       setIsPlayingAd(false);
       setIsNativeAdLoading(false);
       setAdFeedbackMessage(null);
+      setAdErrorMessage(null);
+      setWebVideoError(null);
     }
     onCloseRef.current();
     if (callbackAfterClose) {
@@ -351,7 +365,8 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
       e.preventDefault();
       e.stopPropagation();
     }
-    if (rewardClaimedRef.current) return;
+    // Strictly block unlock unless reward completion event has been verified
+    if (!rewardVerifiedRef.current || rewardClaimedRef.current) return;
     rewardClaimedRef.current = true;
 
     // 1. Grant 24-hour pass ONLY for non-trial7days features
@@ -359,7 +374,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
       grant24HourPass(targetFeature);
     }
 
-    // 2. Return directly to the main screen without extra transition curtains or delays
+    // 2. Close modal and invoke target feature callback
     closeImmediately(() => {
       if (onRewardGrantedRef.current) {
         onRewardGrantedRef.current();
@@ -369,11 +384,11 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
 
   if (!isOpen || effectiveIsPremium) return null;
 
-  const featureTitleMap: Record<string, { 
-    title: string; 
-    shortName: string; 
-    desc: string; 
-    icon: React.ElementType; 
+  const featureTitleMap: Record<string, {
+    title: string;
+    shortName: string;
+    desc: string;
+    icon: React.ElementType;
     color: string;
     badge: string;
   }> = {
@@ -395,15 +410,15 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
     },
     ai: {
       title: "Yapay Zekâ Finans Danışmanı (Gemini AI)",
-      shortName: "Yapay Zeka Analizi",
+      shortName: "Akıllı Asistan",
       desc: "Yapay zeka ile kişiselleştirilmiş bütçe analizi, kartopu borç kapatma stratejileri ve finansal tavsiyeler.",
       icon: BrainCircuit,
       color: "from-indigo-600 via-purple-600 to-indigo-700",
-      badge: "SADECE YAPAY ZEKA KİLİDİ"
+      badge: "SADECE AKILLI ASİSTAN KİLİDİ"
     },
     export: {
       title: "Veri Dışa Aktarma & Yedekleme",
-      shortName: "Dışa Aktarma",
+      shortName: "Veri Yedeği Alma",
       desc: "Tüm borç, taksit, gelir ve bütçe kayıtlarınızı JSON, CSV, WhatsApp ve Google Drive formatlarında tek tuşla indirin ve paylaşın.",
       icon: Download,
       color: "from-blue-600 via-cyan-600 to-teal-600",
@@ -484,7 +499,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
     any: {
       title: "Kısıtlı Finansal Özellik",
       shortName: "Seçili Özellik",
-      desc: "Kısa bir video izleyerek bu özelliği 24 saat boyunca sınırsız kullanın.",
+      desc: "Ödüllü video reklamı sonuna kadar izleyerek bu özelliği 24 saat boyunca sınırsız kullanın.",
       icon: Gift,
       color: "from-amber-500 to-orange-600",
       badge: "24 SAATLİK ERİŞİM"
@@ -495,7 +510,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
   const FeatureIcon = featureInfo.icon;
 
   // ==========================================
-  // 1. FULLSCREEN VIDEO AD PLAYER
+  // 1. WEB-ONLY FULLSCREEN REWARDED VIDEO PLAYER
   // ==========================================
   if (isPlayingAd) {
     const playerContent = (
@@ -503,11 +518,11 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
         className="fixed inset-0 z-[160000] w-screen h-screen bg-[#0f172a] text-white flex flex-col justify-between select-none overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Header Bar with Badges & Timer */}
+        {/* Top Header Bar */}
         <div className="relative z-30 flex items-center justify-between w-full px-4 sm:px-6 py-3 bg-gradient-to-b from-[#0f172a] via-[#0f172a]/70 to-transparent">
           <div className="flex items-center gap-2 sm:gap-3">
             <span className="px-2.5 py-1 bg-amber-500 text-black text-[11px] sm:text-xs font-black uppercase rounded-lg tracking-wider flex items-center gap-1.5 shadow-md">
-              <Film className="w-3.5 h-3.5 text-black" /> SPONSORLU VİDEO REKLAM
+              <Film className="w-3.5 h-3.5 text-black" /> ÖDÜLLÜ VİDEO REKLAM
             </span>
           </div>
 
@@ -522,10 +537,10 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
               {isMuted ? <VolumeX className="w-4 h-4 text-amber-400" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
             </button>
 
-            {/* Countdown / Reward Badge */}
+            {/* Video Status Badge */}
             <div className={`px-3.5 py-1.5 rounded-xl font-mono font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg border ${
-              adFinished 
-                ? "bg-emerald-600 text-white border-emerald-400 animate-pulse" 
+              adFinished
+                ? "bg-emerald-600 text-white border-emerald-400 animate-pulse"
                 : "bg-[#0f172a]/90 text-amber-400 border-amber-500/50"
             }`}>
               {adFinished ? (
@@ -535,45 +550,92 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
                 </>
               ) : (
                 <>
-                  <Clock className="w-4 h-4 animate-spin text-amber-400" />
-                  <span>Ödüle: {countdown} sn</span>
+                  <Clock className="w-4 h-4 text-amber-400" />
+                  <span>
+                    {remainingSeconds !== null ? `Kalan: ${formatSecondsMMSS(remainingSeconds)}` : "Yükleniyor..."}
+                  </span>
                 </>
               )}
             </div>
+
+            {/* Early close button (does NOT grant reward) */}
+            {!adFinished && (
+              <button
+                type="button"
+                onClick={handleCloseWebVideoEarly}
+                className="p-2 text-slate-200 bg-[#0f172a]/80 hover:bg-rose-600 rounded-xl border border-white/20 transition cursor-pointer"
+                title="Videoyu Kapat (Ödül verilmez)"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Top Progress Bar */}
+        {/* Top Progress Bar tied to real video playback */}
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-white/20 z-40">
           <div
-            className="h-full bg-gradient-to-r from-amber-400 via-orange-500 to-emerald-400 transition-all duration-300 ease-linear"
-            style={{ width: `${Math.min(100, Math.max(videoProgress, ((REQUIRED_WATCH_SECONDS - countdown) / REQUIRED_WATCH_SECONDS) * 100))}%` }}
+            className="h-full bg-gradient-to-r from-amber-400 via-orange-500 to-emerald-400 transition-all duration-200 ease-linear"
+            style={{ width: `${Math.min(100, videoProgress)}%` }}
           />
         </div>
 
-        {/* Center Video Stage (HTML5 Real Video Element) */}
-        <div 
+        {/* Center Video Stage */}
+        <div
           className="relative flex-1 flex items-center justify-center bg-[#0f172a] cursor-pointer overflow-hidden"
           onClick={toggleVideoPlay}
         >
-          <video
-            ref={videoRef}
-            src={VIDEO_AD_SOURCES[videoIndex]}
-            className="w-full h-full object-contain"
-            playsInline
-            autoPlay
-            muted={isMuted}
-            onTimeUpdate={handleTimeUpdate}
-            onEnded={handleVideoEnded}
-          />
-
-          {/* Pause overlay icon */}
-          {isVideoPaused && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-xs">
-              <div className="w-16 h-16 rounded-full bg-amber-500 text-black flex items-center justify-center shadow-xl animate-scale-up">
-                <Play className="w-8 h-8 fill-current ml-1" />
+          {webVideoError ? (
+            <div className="max-w-sm mx-4 p-5 rounded-2xl bg-slate-900 border border-rose-500/40 text-center space-y-3">
+              <AlertCircle className="w-10 h-10 text-rose-400 mx-auto" />
+              <p className="text-sm font-bold text-white">{webVideoError}</p>
+              <div className="flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startWebRewardedVideo();
+                  }}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Tekrar Dene</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleCloseWebVideoEarly();
+                  }}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer"
+                >
+                  Kapat
+                </button>
               </div>
             </div>
+          ) : (
+            <>
+              <video
+                ref={videoRef}
+                src={VIDEO_AD_SOURCES[videoIndex]}
+                className="w-full h-full object-contain"
+                playsInline
+                autoPlay
+                muted={isMuted}
+                onLoadedMetadata={handleLoadedMetadata}
+                onTimeUpdate={handleTimeUpdate}
+                onEnded={handleVideoEnded}
+                onError={handleWebVideoError}
+              />
+
+              {isVideoPaused && !adFinished && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-xs">
+                  <div className="w-16 h-16 rounded-full bg-amber-500 text-black flex items-center justify-center shadow-xl">
+                    <Play className="w-8 h-8 fill-current ml-1" />
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -587,11 +649,11 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
               <Sparkles className="w-4 h-4 text-amber-400" /> {featureInfo.title}
             </p>
             <p className="text-[11px] text-slate-300 font-medium">
-              {adFinished 
+              {adFinished
                 ? targetFeature === "trial7days"
                   ? "Tebrikler! Video tamamlandı. Ödülünüzü alarak 7 gün boyunca reklamsız & sınırsız PRO kullanıma geçebilirsiniz."
-                  : "Tebrikler! Reklam tamamlandı. Ödülünüzü alarak özelliği 24 saatliğine aktif edebilirsiniz." 
-                : "Ödülü kazanmak için videoyu en az 10 saniye boyunca izleyin."}
+                  : "Tebrikler! Reklam tamamlandı. Ödülünüzü alarak özelliği 24 saatliğine aktif edebilirsiniz."
+                : "Ödülü kazanmak için videoyu sonuna kadar izleyin. Erken kapatırsanız özellik açılmaz."}
             </p>
           </div>
 
@@ -611,8 +673,10 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
                 disabled
                 className="w-full sm:w-auto px-5 py-2.5 bg-white/10 text-slate-400 font-bold text-xs rounded-xl flex items-center justify-center gap-2 cursor-not-allowed border border-white/10"
               >
-                <Clock className="w-4 h-4 text-slate-400 animate-spin" />
-                <span>Lütfen bekleyin ({countdown}s)...</span>
+                <Clock className="w-4 h-4 text-slate-400" />
+                <span>
+                  {remainingSeconds !== null ? `Video devam ediyor (${formatSecondsMMSS(remainingSeconds)})` : "Video hazırlanıyor..."}
+                </span>
               </button>
             )}
           </div>
@@ -634,7 +698,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
       className="fixed inset-0 h-[100dvh] w-full z-[150000] flex items-start justify-center px-3 sm:px-4 bg-[#0f172a]/90 overflow-y-auto overscroll-contain"
       onClick={() => closeImmediately()}
     >
-      <div 
+      <div
         className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shrink-0 my-auto text-slate-900 dark:text-white"
         onClick={(e) => e.stopPropagation()}
       >
@@ -670,7 +734,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
             </div>
           </div>
 
-          {/* Ad Feedback or Status Message */}
+          {/* Ad Loading Message */}
           {adFeedbackMessage && (
             <div className="p-3 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 rounded-2xl flex items-center gap-2 text-xs text-indigo-700 dark:text-indigo-300 font-bold animate-fade-in">
               <Activity className="w-4 h-4 animate-spin shrink-0 text-indigo-500" />
@@ -678,27 +742,35 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
             </div>
           )}
 
+          {/* Incomplete / Load Error Message (Feature stays strictly locked) */}
+          {adErrorMessage && (
+            <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300 font-bold animate-fade-in">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
+              <span>{adErrorMessage}</span>
+            </div>
+          )}
+
           {/* Ad Policy / Specific unlock rule notice */}
           <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-700/70 space-y-2">
             <div className="text-[10px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-indigo-500 shrink-0" />
-              <span>GOOGLE ADMOB TEST REKLAM PROTOKOLÜ:</span>
+              <span>ÖDÜLLÜ VİDEO REKLAM KURALI:</span>
             </div>
             <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium leading-relaxed">
               {targetFeature === "trial7days" ? (
                 <>
-                  Google Test Ödüllü Video reklamı tamamlandığında hesabınız için{" "}
+                  Ödüllü video reklamı sonuna kadar izlenip ödül onaylandığında hesabınız için{" "}
                   <strong className="text-slate-900 dark:text-slate-200 font-bold">
                     7 gün boyunca tüm reklamlar kapanır ve tüm PRO özellikler sınırsız açılır.
                   </strong>
                 </>
               ) : (
                 <>
-                  Google Test Ödüllü Video reklamı tamamlandığında{" "}
+                  Ödüllü video reklamı sonuna kadar izlenip ödül onaylandığında{" "}
                   <strong className="text-slate-900 dark:text-slate-200 font-bold">
                     sadece {featureInfo.shortName}
                   </strong>{" "}
-                  özelliği 24 saatliğine (1 tam gün) anında açılır.
+                  özelliği 24 saatliğine (1 tam gün) açılır. Videoyu erken kapatırsanız kilit açılmaz.
                 </>
               )}
             </p>
@@ -728,15 +800,17 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
               {isNativeAdLoading ? (
                 <>
                   <Activity className="w-4 h-4 text-slate-950 animate-spin" />
-                  <span>Google Test Reklamı Yükleniyor...</span>
+                  <span>Ödüllü Video Yükleniyor...</span>
                 </>
               ) : (
                 <>
                   <PlayCircle className="w-4 h-4 text-slate-950 fill-current" />
                   <span>
-                    {targetFeature === "trial7days"
-                      ? "1 Video İzle & 7 Gün Reklamsız Aç"
-                      : "Ödüllü Reklamı Başlat & Aç (24 Saat)"}
+                    {adErrorMessage
+                      ? "Ödüllü Videoyu Tekrar Dene"
+                      : targetFeature === "trial7days"
+                        ? "Ödüllü Video İzle & 7 Gün Reklamsız Aç"
+                        : "Ödüllü Video İzle & Aç (24 Saat)"}
                   </span>
                 </>
               )}
