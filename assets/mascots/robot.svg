@@ -1,0 +1,40 @@
+<svg viewBox="0 0 80 88" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="cBotShell" x1="16" y1="14" x2="64" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#E0F2FE" />
+      <stop offset="100%" stop-color="#99F6E4" />
+    </linearGradient>
+    <linearGradient id="cBotAccent" x1="12" y1="10" x2="68" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0EA5E9" />
+      <stop offset="50%" stop-color="#06B6D4" />
+      <stop offset="100%" stop-color="#14B8A6" />
+    </linearGradient>
+    <linearGradient id="cBotVisor" x1="22" y1="24" x2="58" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#164E63" />
+    </linearGradient>
+  </defs>
+  <line x1="40" y1="19" x2="40" y2="10" stroke="url(#cBotAccent)" stroke-width="3.2" stroke-linecap="round" />
+  <circle cx="40" cy="8.5" r="4.4" fill="#22D3EE" />
+  <circle cx="38.8" cy="7.2" r="1.4" fill="#FFFFFF" opacity="0.85" />
+  <rect x="11" y="31" width="6.5" height="14" rx="3.2" fill="url(#cBotAccent)" />
+  <rect x="62.5" y="31" width="6.5" height="14" rx="3.2" fill="url(#cBotAccent)" />
+  <rect x="16" y="55" width="8.5" height="16" rx="4.2" transform="rotate(14 20 57)" fill="url(#cBotAccent)" />
+  <circle cx="17.5" cy="70" r="3.4" fill="#E0F2FE" />
+  <rect x="55.5" y="55" width="8.5" height="16" rx="4.2" transform="rotate(-14 60 57)" fill="url(#cBotAccent)" />
+  <circle cx="62.5" cy="70" r="3.4" fill="#E0F2FE" />
+  <rect x="24" y="53" width="32" height="24" rx="11" fill="url(#cBotShell)" stroke="url(#cBotAccent)" stroke-width="2.4" />
+  <circle cx="40" cy="65" r="5.5" fill="url(#cBotAccent)" />
+  <path d="M40 61.8 L41 64 L43.2 65 L41 66 L40 68.2 L39 66 L36.8 65 L39 64 Z" fill="#FFFFFF" />
+  <rect x="16.5" y="18.5" width="47" height="36" rx="15" fill="url(#cBotShell)" stroke="url(#cBotAccent)" stroke-width="2.8" />
+  <path d="M26 23.5 H50" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" opacity="0.85" />
+  <rect x="23" y="26" width="34" height="21" rx="9" fill="url(#cBotVisor)" />
+  <ellipse cx="28.2" cy="40.8" rx="2.9" ry="1.6" fill="#22D3EE" opacity="0.52" />
+  <ellipse cx="51.8" cy="40.8" rx="2.9" ry="1.6" fill="#22D3EE" opacity="0.52" />
+  <ellipse cx="33" cy="35" rx="3.2" ry="3.7" fill="#38BDF8" />
+  <circle cx="31.95" cy="33.75" r="1.25" fill="#FFFFFF" />
+  <ellipse cx="47" cy="35" rx="3.2" ry="3.7" fill="#5EEAD4" />
+  <circle cx="45.95" cy="33.75" r="1.25" fill="#FFFFFF" />
+  <path d="M36.6 41.2 Q40 44.1 43.4 41.2" stroke="#7DD3FC" stroke-width="2" stroke-linecap="round" fill="none" />
+</svg>

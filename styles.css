@@ -1047,8 +1047,11 @@ button {
 
 .shot-thumbs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(7, minmax(56px, 1fr));
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
 }
 
 .shot-thumb-btn {
@@ -1570,6 +1573,170 @@ button {
   color: var(--gold-bright);
 }
 
+/* Interactive Mascot Showcase */
+@keyframes mascotBob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.mascot-showcase-card {
+  background: linear-gradient(155deg, rgba(7, 27, 68, 0.92), rgba(3, 17, 45, 0.96));
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 24px;
+  padding: 28px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  box-shadow: 0 22px 52px rgba(2, 11, 31, 0.55);
+}
+
+@media (min-width: 760px) {
+  .mascot-showcase-card {
+    padding: 36px 34px;
+  }
+}
+
+.mascot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .mascot-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1020px) {
+  .mascot-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.mascot-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid var(--border-hairline);
+  border-radius: 18px;
+  padding: 18px 12px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  transition: transform 220ms var(--ease-out), border-color 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
+}
+
+.mascot-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow: 0 12px 28px rgba(6, 182, 212, 0.16);
+}
+
+.mascot-avatar-wrap {
+  width: 82px;
+  height: 90px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.16), transparent 72%);
+}
+
+.mascot-img {
+  width: 72px;
+  height: 79px;
+  display: block;
+  animation: mascotBob 4.2s ease-in-out infinite;
+  filter: drop-shadow(0 8px 14px rgba(2, 11, 31, 0.5));
+}
+
+.mascot-card:nth-child(2) .mascot-img { animation-delay: 0.4s; }
+.mascot-card:nth-child(3) .mascot-img { animation-delay: 0.8s; }
+.mascot-card:nth-child(4) .mascot-img { animation-delay: 1.2s; }
+.mascot-card:nth-child(5) .mascot-img { animation-delay: 1.6s; }
+.mascot-card:nth-child(6) .mascot-img { animation-delay: 2.0s; }
+
+.mascot-name {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mascot-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.mascot-quote {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.mascot-capabilities-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .mascot-capabilities-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1020px) {
+  .mascot-capabilities-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.mascot-cap-card {
+  background: rgba(3, 17, 45, 0.72);
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mascot-cap-card h3 {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.mascot-cap-card p {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--text-body);
+  margin: 0;
+}
+
+.mascot-cap-kicker {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #38bdf8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -1583,7 +1750,8 @@ button {
   .float-b,
   .scan-beam,
   .shot-sheen,
-  .ken-burns {
+  .ken-burns,
+  .mascot-img {
     animation: none !important;
   }
 }
