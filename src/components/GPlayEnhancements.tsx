@@ -4,7 +4,6 @@ import {
   Sparkles,
   Shield,
   MessageSquare,
-  DollarSign,
   TrendingUp,
   RefreshCw,
   BellRing,
@@ -50,7 +49,6 @@ import {
 } from "lucide-react";
 import { Debt, Income, Expense, InstallmentDebt, ExpenseCategory, Alarm, NotificationItem, PaymentLog } from "../types";
 import { translations } from "../utils/translations";
-import { useCurrency } from "../utils/CurrencyContext";
 import { getApiUrl } from "../utils/api";
 
 interface GPlayEnhancementsProps {
@@ -99,7 +97,7 @@ interface ProFeatureItem {
   title: string;
   subtitle: string;
   description: string;
-  category: "ai" | "security" | "markets" | "tools";
+  category: "ai" | "security" | "tools";
   highlights: string[];
   actionText: string;
   actionTab?: string;
@@ -141,7 +139,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
   onOpenUpgradeModal,
   onOpenAddExpense
 }) => {
-  const [activeCategoryFilter, setActiveCategoryFilter] = useState<"all" | "ai" | "security" | "markets" | "tools">("all");
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState<"all" | "ai" | "security" | "tools">("all");
   
   const t = (key: keyof typeof translations.tr) => {
     return translations[language][key] || translations.tr[key];
@@ -310,106 +308,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
     }
   };
 
-  // Live Exchange Rates & Market State from CurrencyContext
-  const [convertAmount, setConvertAmount] = useState<string>("1000");
-  const [fromCurrency, setFromCurrency] = useState<string>("USD");
-  const [toCurrency, setToCurrency] = useState<string>("TRY");
-  const [marketCategoryTab, setMarketCategoryTab] = useState<"all" | "gold" | "forex" | "crypto">("all");
-  
-  const { 
-    rates: mainRates, 
-    rateDetails, 
-    updateRatesFromAPI, 
-    lastUpdated, 
-    nextRefreshSec, 
-    isFetching: isContextFetching, 
-    isLive 
-  } = useCurrency();
-
-  // Unified rates mapping strictly from live/last-valid CurrencyContext values
-  const exchangeRates = useMemo<Record<string, number>>(() => {
-    const usd = mainRates?.USD && mainRates.USD > 0 ? mainRates.USD : 0;
-    return {
-      TRY: 1.0,
-      USD: usd,
-      EUR: mainRates?.EUR || 0,
-      GBP: mainRates?.GBP || 0,
-      CHF: mainRates?.CHF || 0,
-      GOLD_GRAM: mainRates?.GOLD_GRAM || 0,
-      GOLD_CEYREK: mainRates?.GOLD_CEYREK || 0,
-      GOLD_YARIM: mainRates?.GOLD_YARIM || 0,
-      GOLD_TAM: mainRates?.GOLD_TAM || 0,
-      GOLD_CUMHURIYET: mainRates?.GOLD_CUMHURIYET || 0,
-      GOLD_ONS: mainRates?.GOLD_ONS || 0,
-      BTC: mainRates?.BTC_TRY || (mainRates?.BTC_USD && usd ? mainRates.BTC_USD * usd : 0),
-      BTC_USD: mainRates?.BTC_USD || 0,
-      ETH: mainRates?.ETH_TRY || (mainRates?.ETH_USD && usd ? mainRates.ETH_USD * usd : 0),
-      ETH_USD: mainRates?.ETH_USD || 0,
-      SOL: mainRates?.SOL_TRY || (mainRates?.SOL_USD && usd ? mainRates.SOL_USD * usd : 0),
-      SOL_USD: mainRates?.SOL_USD || 0,
-      BNB: mainRates?.BNB_TRY || (mainRates?.BNB_USD && usd ? mainRates.BNB_USD * usd : 0),
-      BNB_USD: mainRates?.BNB_USD || 0,
-      XRP: mainRates?.XRP_TRY || (mainRates?.XRP_USD && usd ? mainRates.XRP_USD * usd : 0),
-      XRP_USD: mainRates?.XRP_USD || 0,
-      AVAX: mainRates?.AVAX_TRY || (mainRates?.AVAX_USD && usd ? mainRates.AVAX_USD * usd : 0),
-      AVAX_USD: mainRates?.AVAX_USD || 0,
-      DOGE: mainRates?.DOGE_TRY || (mainRates?.DOGE_USD && usd ? mainRates.DOGE_USD * usd : 0),
-      DOGE_USD: mainRates?.DOGE_USD || 0,
-      ADA: mainRates?.ADA_TRY || (mainRates?.ADA_USD && usd ? mainRates.ADA_USD * usd : 0),
-      ADA_USD: mainRates?.ADA_USD || 0,
-      TON: mainRates?.TON_TRY || (mainRates?.TON_USD && usd ? mainRates.TON_USD * usd : 0),
-      TON_USD: mainRates?.TON_USD || 0,
-      USDT: mainRates?.USDT_TRY || usd,
-      USDT_USD: usd ? 1.0 : 0
-    };
-  }, [mainRates]);
-
-  // Conversion result calculation
-  const convertResult = useMemo(() => {
-    const amt = parseFloat(convertAmount) || 0;
-    if (amt <= 0) return 0;
-
-    // Convert to TRY baseline first
-    let inTry = 0;
-    if (fromCurrency === "TRY") {
-      inTry = amt;
-    } else if (fromCurrency === "GOLD_ONS") {
-      if (!exchangeRates.GOLD_ONS || !exchangeRates.USD) return 0;
-      inTry = amt * exchangeRates.GOLD_ONS * exchangeRates.USD;
-    } else {
-      const fromRate = exchangeRates[fromCurrency];
-      if (!fromRate || fromRate <= 0) return 0;
-      inTry = amt * fromRate;
-    }
-
-    // Convert from TRY baseline to target
-    if (toCurrency === "TRY") {
-      return inTry;
-    } else if (toCurrency === "GOLD_ONS") {
-      const onsInTry = exchangeRates.GOLD_ONS * exchangeRates.USD;
-      return onsInTry > 0 ? inTry / onsInTry : 0;
-    } else {
-      const toRate = exchangeRates[toCurrency];
-      return toRate && toRate > 0 ? inTry / toRate : 0;
-    }
-  }, [convertAmount, fromCurrency, toCurrency, exchangeRates]);
-
-  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
-
-  const handleRefreshRates = async () => {
-    setIsManualRefreshing(true);
-    try {
-      await updateRatesFromAPI(true);
-      triggerToast(language === "tr" ? "✅ Canlı Döviz ve Altın Fiyatları Güncellendi!" : "✅ Live Currency & Gold Rates Updated!");
-    } catch (e) {
-      console.error(e);
-      triggerToast(language === "tr" ? "Kurlar güncellenirken hata oluştu" : "Error updating rates");
-    } finally {
-      setIsManualRefreshing(false);
-    }
-  };
-
-  // 9 Pro Features Data Catalog
+  // 8 Pro Features Data Catalog
   const proFeaturesList: ProFeatureItem[] = [
     {
       id: "ai_advisor",
@@ -488,28 +387,9 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
       iconColor: "text-amber-500"
     },
     {
-      id: "live_markets",
-      icon: DollarSign,
-      title: "5. Canlı Döviz, Altın & Kripto Piyasaları",
-      subtitle: "Anlık Serbest Piyasa Kurları ve Çift Yönlü Döviz Çevirici",
-      description: "Dolar (USD), Euro (EUR), Sterlin (GBP), Altın ve Bitcoin (BTC) kurlarını canlı takip edin. Dövizli borç ve harcamalarınızı güncel piyasa kurları üzerinden Türk Lirası karşılığıyla anında görün.",
-      category: "markets",
-      highlights: [
-        "Canlı Piyasa ve Merkez Bankası Kur Verileri",
-        "Döviz Cinsinden Borçların Otomatik TL Karşılığı Hesaplanması",
-        "Saniyeler İçinde Çift Yönlü Döviz ve Kripto Çevirici"
-      ],
-      actionText: "Canlı Kurları Aç",
-      actionTab: "currency",
-      badge: "CANLI PİYASA",
-      badgeColor: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30",
-      iconBg: "bg-rose-500/10 dark:bg-rose-500/20",
-      iconColor: "text-rose-500"
-    },
-    {
       id: "cloud_sync",
       icon: Cloud,
-      title: "6. Bulut Yedekleme & Google Drive / Firebase Senkronizasyonu",
+      title: "5. Bulut Yedekleme & Google Drive / Firebase Senkronizasyonu",
       subtitle: "Cihazınız Sıfırlansa Bile Verileriniz Güvende",
       description: "Telefonunuzu yenilediğinizde veya sıfırladığınızda verileriniz kaybolmaz. Google hesabınızla tek tıkla şifreli bulut yedeklemesi yapın, APK veya diğer cihazlarınızla senkronize edin ve dilediğiniz an geri yükleyin.",
       category: "tools",
@@ -528,7 +408,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
     {
       id: "financial_reports",
       icon: BarChart3,
-      title: "7. İleri Seviye Finansal Raporlama & PDF/Excel Dışa Aktarımı",
+      title: "6. İleri Seviye Finansal Raporlama & PDF/Excel Dışa Aktarımı",
       subtitle: "Profesyonel İnteraktif Grafikler ve Fatura Dökümleri",
       description: "Harcamalarınızı renkli pasta ve çubuk grafiklerle inceleyin. Aylık karşılaştırmalı gelir-gider raporları oluşturun ve tüm verilerinizi PDF fatura özeti, Excel (.xlsx) veya JSON dosyası olarak indirin.",
       category: "tools",
@@ -547,7 +427,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
     {
       id: "contacts_messaging",
       icon: Users,
-      title: "8. Kişi & Rehber Bazlı Borç-Alacak Takibi & WhatsApp Hatırlatma",
+      title: "7. Kişi & Rehber Bazlı Borç-Alacak Takibi & WhatsApp Hatırlatma",
       subtitle: "Rehberinizdeki Kişilere Borç Hesabı ve Şablonlu Mesajlaşma",
       description: "Telefon rehberinizdeki arkadaşlarınıza veya müşterilerinize borç-alacak hesabı tanımlayın. Kimin ne kadar bakiyesi kaldığını görün ve tek tıkla şablonlu kibar WhatsApp/SMS ödeme hatırlatma mesajı iletin.",
       category: "tools",
@@ -566,7 +446,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
     {
       id: "unlimited_adfree",
       icon: Zap,
-      title: "9. %100 Reklamsız Deneyim & Sınırsız Kategori/Kayıt",
+      title: "8. %100 Reklamsız Deneyim & Sınırsız Kategori/Kayıt",
       subtitle: "Kesintisiz Hız, Özel İkonlar ve Sınırsız Bütçe Özgürlüğü",
       description: "Tüm reklamları kalıcı olarak kaldırın. Sınırsız harcama kategorisi oluşturun, özel renk ve simgelerle bütçenizi kişiselleştirin ve en yüksek hızda finansal özgürlüğün tadını çıkarın.",
       category: "tools",
@@ -613,10 +493,10 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
             👑 BÜTÇEM PRO PREMİUM SÜRÜM KATALOĞU
           </span>
           <h3 className="text-lg sm:text-xl font-black tracking-tight text-white">
-            Finansal Özgürlüğünüz İçin Tasarlanmış 9 Güçlü Pro Özellik
+            Finansal Özgürlüğünüz İçin Tasarlanmış 8 Güçlü Pro Özellik
           </h3>
           <p className="text-xs text-slate-300 font-medium leading-relaxed">
-            Yapay zeka finansal danışmanı, kamera ile fiş tarama, biyometrik güvenlik kilidi, kilit ekranı bildirimleri, bulut yedekleme & Google Drive senkronizasyonu ve canlı piyasa kurları ile tüm bütçeniz kontrol altında.
+            Yapay zeka finansal danışmanı, kamera ile fiş tarama, biyometrik güvenlik kilidi, kilit ekranı bildirimleri ve bulut yedekleme & Google Drive senkronizasyonu ile tüm bütçeniz kontrol altında.
           </p>
         </div>
       </div>
@@ -705,7 +585,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
           }`}
         >
-          Tüm Pro Özellikler (9)
+          Tüm Pro Özellikler (8)
         </button>
         <button
           type="button"
@@ -728,17 +608,6 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
           }`}
         >
           <Shield className="w-3.5 h-3.5 text-emerald-400" /> Güvenlik & Bildirim
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveCategoryFilter("markets")}
-          className={`px-4 py-2 rounded-2xl text-xs font-black transition-all cursor-pointer border flex items-center gap-1.5 ${
-            activeCategoryFilter === "markets"
-              ? "bg-indigo-600 text-white border-indigo-500 shadow-md scale-105"
-              : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
-          }`}
-        >
-          <DollarSign className="w-3.5 h-3.5 text-rose-400" /> Canlı Kurlar
         </button>
         <button
           type="button"
@@ -816,11 +685,6 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                         el.scrollIntoView({ behavior: "smooth" });
                         setCloudActiveTab("sync");
                       }
-                      return;
-                    }
-                    if (item.id === "live_markets" || item.actionTab === "currency") {
-                      const el = document.getElementById("live-currency-converter-widget");
-                      if (el) el.scrollIntoView({ behavior: "smooth" });
                       return;
                     }
                     if (onNavigate) onNavigate(item.actionTab!);
@@ -1405,656 +1269,6 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
             <div className="p-2.5 bg-white dark:bg-slate-800 rounded-xl border border-slate-200/60 dark:border-slate-700 flex flex-col items-center justify-center text-center col-span-2 sm:col-span-1">
               <span className="text-xs font-black text-blue-500">{contactsCount} Kişi ({contactTxsCount} Cari)</span>
               <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Rehber Kayıtları</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Live FX, Gold & Crypto Comprehensive Market Center Widget */}
-      <div id="live-currency-converter-widget" className="p-6 md:p-8 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-xl space-y-6">
-        {/* Header with Live Status Indicator & Auto-Refresh Info */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-150 dark:border-slate-700 pb-5">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h3 className="text-base md:text-lg font-black flex items-center gap-2 text-slate-800 dark:text-white">
-                <DollarSign className="w-5 h-5 text-amber-500" />
-                🏆 Canlı Piyasa: Döviz, Altın & Kripto Takip Merkezi
-              </h3>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black tracking-wide uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                CANLI PİYASA
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
-              Kapalıçarşı serbest piyasa altınları, TCMB kurları ve uluslararası borsa gerçek verileri
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="px-3 py-1.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-600 dark:text-slate-300 text-[11px] font-bold flex items-center gap-2">
-              <Clock className="w-3.5 h-3.5 text-indigo-500" />
-              <span>Son Veri: <strong className="font-mono text-indigo-600 dark:text-indigo-400">{lastUpdated || "Canlı"}</strong></span>
-            </div>
-
-            <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-700 dark:text-amber-300 text-[11px] font-bold flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-amber-600" />
-              <span>Oto-Yenileme: <strong className="font-mono">{nextRefreshSec}s</strong></span>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleRefreshRates}
-              disabled={isManualRefreshing || isContextFetching}
-              className="py-2 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition-all flex items-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer shadow-md shadow-indigo-500/20"
-            >
-              <RefreshCw className={`w-4 h-4 ${isManualRefreshing || isContextFetching ? "animate-spin" : ""}`} />
-              <span>Şimdi Yenile</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Live Market Categories Tabs */}
-        <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-3 overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setMarketCategoryTab("all")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
-              marketCategoryTab === "all"
-                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs"
-                : "bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
-            }`}
-          >
-            📊 Tüm Piyasalar
-          </button>
-          <button
-            type="button"
-            onClick={() => setMarketCategoryTab("gold")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
-              marketCategoryTab === "gold"
-                ? "bg-amber-500 text-white shadow-xs"
-                : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100"
-            }`}
-          >
-            🥇 Altın Piyasası (Kapalıçarşı)
-          </button>
-          <button
-            type="button"
-            onClick={() => setMarketCategoryTab("forex")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
-              marketCategoryTab === "forex"
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
-            }`}
-          >
-            💱 Döviz Kurları (Serbest Piyasa)
-          </button>
-          <button
-            type="button"
-            onClick={() => setMarketCategoryTab("crypto")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
-              marketCategoryTab === "crypto"
-                ? "bg-indigo-600 text-white shadow-xs"
-                : "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100"
-            }`}
-          >
-            🪙 Kripto Varlıklar
-          </button>
-        </div>
-
-        {/* Live Rates Cards Matrix */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {/* Gold Group */}
-          {(marketCategoryTab === "all" || marketCategoryTab === "gold") && (
-            <>
-              {/* Gram Altın */}
-              <div className="p-3.5 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border border-amber-200 dark:border-amber-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-amber-900 dark:text-amber-200 flex items-center gap-1">
-                    🥇 Gram Altın (24K)
-                  </span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    (rateDetails.GOLD_GRAM?.change || 0) >= 0
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                  }`}>
-                    {(rateDetails.GOLD_GRAM?.change || 0) >= 0 ? "+" : ""}{rateDetails.GOLD_GRAM?.change || -0.74}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ₺{exchangeRates.GOLD_GRAM?.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono flex justify-between">
-                  <span>Alış: ₺{(rateDetails.GOLD_GRAM?.buying || exchangeRates.GOLD_GRAM * 0.998).toLocaleString("tr-TR", { maximumFractionDigits: 0 })}</span>
-                  <span>Satış: ₺{exchangeRates.GOLD_GRAM?.toLocaleString("tr-TR", { maximumFractionDigits: 0 })}</span>
-                </div>
-              </div>
-
-              {/* Çeyrek Altın */}
-              <div className="p-3.5 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border border-amber-200 dark:border-amber-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-amber-900 dark:text-amber-200 flex items-center gap-1">
-                    🪙 Çeyrek Altın
-                  </span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    (rateDetails.GOLD_CEYREK?.change || 0) >= 0
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                  }`}>
-                    {(rateDetails.GOLD_CEYREK?.change || 0) >= 0 ? "+" : ""}{rateDetails.GOLD_CEYREK?.change || -1.14}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ₺{exchangeRates.GOLD_CEYREK?.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono flex justify-between">
-                  <span>Alış: ₺{(rateDetails.GOLD_CEYREK?.buying || 10908).toLocaleString("tr-TR", { maximumFractionDigits: 0 })}</span>
-                  <span>Satış: ₺{exchangeRates.GOLD_CEYREK?.toLocaleString("tr-TR", { maximumFractionDigits: 0 })}</span>
-                </div>
-              </div>
-
-              {/* Yarım Altın */}
-              <div className="p-3.5 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border border-amber-200 dark:border-amber-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-amber-900 dark:text-amber-200 flex items-center gap-1">
-                    🪙 Yarım Altın
-                  </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                    -1.14%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ₺{exchangeRates.GOLD_YARIM?.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono flex justify-between">
-                  <span>Alış: ₺{(rateDetails.GOLD_YARIM?.buying || 21749).toLocaleString("tr-TR", { maximumFractionDigits: 0 })}</span>
-                  <span>Satış: ₺{exchangeRates.GOLD_YARIM?.toLocaleString("tr-TR", { maximumFractionDigits: 0 })}</span>
-                </div>
-              </div>
-
-              {/* Cumhuriyet Altını */}
-              <div className="p-3.5 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border border-amber-200 dark:border-amber-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-amber-900 dark:text-amber-200 flex items-center gap-1">
-                    👑 Cumhuriyet Altını
-                  </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                    -1.43%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ₺{exchangeRates.GOLD_CUMHURIYET?.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono flex justify-between">
-                  <span>Alış: ₺{(rateDetails.GOLD_CUMHURIYET?.buying || 45276).toLocaleString("tr-TR", { maximumFractionDigits: 0 })}</span>
-                  <span>Satış: ₺{exchangeRates.GOLD_CUMHURIYET?.toLocaleString("tr-TR", { maximumFractionDigits: 0 })}</span>
-                </div>
-              </div>
-
-              {/* Ons Altın ($) */}
-              <div className="p-3.5 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border border-amber-200 dark:border-amber-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-amber-900 dark:text-amber-200 flex items-center gap-1">
-                    🌍 Ons Altın ($ XAU)
-                  </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                    +0.15%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ${exchangeRates.GOLD_ONS?.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                  Uluslararası Spot Altın
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* Forex Group */}
-          {(marketCategoryTab === "all" || marketCategoryTab === "forex") && (
-            <>
-              {/* USD */}
-              <div className="p-3.5 bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-emerald-900 dark:text-emerald-200 flex items-center gap-1">
-                    🇺🇸 Dolar (USD)
-                  </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                    +{(rateDetails.USD?.change || 0.22)}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ₺{exchangeRates.USD?.toFixed(4)}
-                </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono flex justify-between">
-                  <span>Alış: ₺{(rateDetails.USD?.buying || exchangeRates.USD * 0.998).toFixed(4)}</span>
-                  <span>Satış: ₺{exchangeRates.USD?.toFixed(4)}</span>
-                </div>
-              </div>
-
-              {/* EUR */}
-              <div className="p-3.5 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/20 border border-blue-200 dark:border-blue-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-blue-900 dark:text-blue-200 flex items-center gap-1">
-                    🇪🇺 Euro (EUR)
-                  </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                    {(rateDetails.EUR?.change || -0.25)}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ₺{exchangeRates.EUR?.toFixed(4)}
-                </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono flex justify-between">
-                  <span>Alış: ₺{(rateDetails.EUR?.buying || exchangeRates.EUR * 0.998).toFixed(4)}</span>
-                  <span>Satış: ₺{exchangeRates.EUR?.toFixed(4)}</span>
-                </div>
-              </div>
-
-              {/* GBP */}
-              <div className="p-3.5 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-950/30 dark:to-pink-950/20 border border-purple-200 dark:border-purple-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-purple-900 dark:text-purple-200 flex items-center gap-1">
-                    🇬🇧 Sterlin (GBP)
-                  </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                    {(rateDetails.GBP?.change || -0.22)}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ₺{exchangeRates.GBP?.toFixed(4)}
-                </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono flex justify-between">
-                  <span>Alış: ₺{(rateDetails.GBP?.buying || exchangeRates.GBP * 0.998).toFixed(4)}</span>
-                  <span>Satış: ₺{exchangeRates.GBP?.toFixed(4)}</span>
-                </div>
-              </div>
-
-              {/* CHF */}
-              <div className="p-3.5 bg-gradient-to-br from-slate-50 to-zinc-50 dark:from-slate-900 dark:to-zinc-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-slate-900 dark:text-slate-200 flex items-center gap-1">
-                    🇨🇭 Frank (CHF)
-                  </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                    +0.06%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ₺{exchangeRates.CHF?.toFixed(4)}
-                </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono flex justify-between">
-                  <span>Alış: ₺{(rateDetails.CHF?.buying || exchangeRates.CHF * 0.998).toFixed(4)}</span>
-                  <span>Satış: ₺{exchangeRates.CHF?.toFixed(4)}</span>
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* Crypto Group (Diversified) */}
-          {(marketCategoryTab === "all" || marketCategoryTab === "crypto") && (
-            <>
-              {/* BTC */}
-              <div className="p-3.5 bg-gradient-to-br from-amber-50 to-yellow-50 dark:from-amber-950/30 dark:to-yellow-950/20 border border-amber-300 dark:border-amber-700/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-amber-900 dark:text-amber-200 flex items-center gap-1">
-                    ₿ Bitcoin (BTC)
-                  </span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    (rateDetails.BTC?.change || 0) >= 0
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                  }`}>
-                    {(rateDetails.BTC?.change || 0) >= 0 ? "+" : ""}{(rateDetails.BTC?.change || 0.85).toFixed(2)}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ${(exchangeRates.BTC_USD || 79614).toLocaleString("en-US", { maximumFractionDigits: 0 })}
-                </div>
-                <div className="text-[10px] text-amber-700 dark:text-amber-300 font-mono font-bold">
-                  ₺{exchangeRates.BTC?.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} TL
-                </div>
-              </div>
-
-              {/* ETH */}
-              <div className="p-3.5 bg-gradient-to-br from-indigo-50 to-blue-50 dark:from-indigo-950/30 dark:to-blue-950/20 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-indigo-900 dark:text-indigo-200 flex items-center gap-1">
-                    ⟠ Ethereum (ETH)
-                  </span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    (rateDetails.ETH?.change || 0) >= 0
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                  }`}>
-                    {(rateDetails.ETH?.change || 0) >= 0 ? "+" : ""}{(rateDetails.ETH?.change || 1.45).toFixed(2)}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ${(exchangeRates.ETH_USD || 2680).toLocaleString("en-US", { maximumFractionDigits: 0 })}
-                </div>
-                <div className="text-[10px] text-indigo-700 dark:text-indigo-300 font-mono font-bold">
-                  ₺{exchangeRates.ETH?.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} TL
-                </div>
-              </div>
-
-              {/* SOL */}
-              <div className="p-3.5 bg-gradient-to-br from-purple-50 to-violet-50 dark:from-purple-950/30 dark:to-violet-950/20 border border-purple-200 dark:border-purple-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-purple-900 dark:text-purple-200 flex items-center gap-1">
-                    ◎ Solana (SOL)
-                  </span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    (rateDetails.SOL?.change || 0) >= 0
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                  }`}>
-                    {(rateDetails.SOL?.change || 0) >= 0 ? "+" : ""}{(rateDetails.SOL?.change || 2.15).toFixed(2)}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ${(exchangeRates.SOL_USD || 185.5).toFixed(2)}
-                </div>
-                <div className="text-[10px] text-purple-700 dark:text-purple-300 font-mono font-bold">
-                  ₺{exchangeRates.SOL?.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} TL
-                </div>
-              </div>
-
-              {/* BNB */}
-              <div className="p-3.5 bg-gradient-to-br from-yellow-50 to-amber-50 dark:from-yellow-950/30 dark:to-amber-950/20 border border-yellow-200 dark:border-yellow-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-yellow-900 dark:text-yellow-200 flex items-center gap-1">
-                    🟡 Binance Coin (BNB)
-                  </span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    (rateDetails.BNB?.change || 0) >= 0
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                  }`}>
-                    {(rateDetails.BNB?.change || 0) >= 0 ? "+" : ""}{(rateDetails.BNB?.change || -0.45).toFixed(2)}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ${(exchangeRates.BNB_USD || 645).toFixed(1)}
-                </div>
-                <div className="text-[10px] text-yellow-700 dark:text-yellow-300 font-mono font-bold">
-                  ₺{exchangeRates.BNB?.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} TL
-                </div>
-              </div>
-
-              {/* XRP */}
-              <div className="p-3.5 bg-gradient-to-br from-slate-50 to-gray-50 dark:from-slate-900 dark:to-gray-900 border border-slate-300 dark:border-slate-700 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-slate-900 dark:text-slate-100 flex items-center gap-1">
-                    ✕ Ripple (XRP)
-                  </span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    (rateDetails.XRP?.change || 0) >= 0
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                  }`}>
-                    {(rateDetails.XRP?.change || 0) >= 0 ? "+" : ""}{(rateDetails.XRP?.change || 1.10).toFixed(2)}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ${(exchangeRates.XRP_USD || 2.15).toFixed(3)}
-                </div>
-                <div className="text-[10px] text-slate-600 dark:text-slate-300 font-mono font-bold">
-                  ₺{(exchangeRates.XRP || 104.1).toFixed(2)} TL
-                </div>
-              </div>
-
-              {/* AVAX */}
-              <div className="p-3.5 bg-gradient-to-br from-red-50 to-rose-50 dark:from-red-950/30 dark:to-rose-950/20 border border-red-200 dark:border-red-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-red-900 dark:text-red-200 flex items-center gap-1">
-                    🔺 Avalanche (AVAX)
-                  </span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    (rateDetails.AVAX?.change || 0) >= 0
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                  }`}>
-                    {(rateDetails.AVAX?.change || 0) >= 0 ? "+" : ""}{(rateDetails.AVAX?.change || 2.80).toFixed(2)}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ${(exchangeRates.AVAX_USD || 28.5).toFixed(2)}
-                </div>
-                <div className="text-[10px] text-red-700 dark:text-red-300 font-mono font-bold">
-                  ₺{exchangeRates.AVAX?.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} TL
-                </div>
-              </div>
-
-              {/* DOGE */}
-              <div className="p-3.5 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border border-amber-200 dark:border-amber-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-amber-900 dark:text-amber-200 flex items-center gap-1">
-                    🐶 Dogecoin (DOGE)
-                  </span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    (rateDetails.DOGE?.change || 0) >= 0
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                  }`}>
-                    {(rateDetails.DOGE?.change || 0) >= 0 ? "+" : ""}{(rateDetails.DOGE?.change || 0.55).toFixed(2)}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ${(exchangeRates.DOGE_USD || 0.22).toFixed(3)}
-                </div>
-                <div className="text-[10px] text-amber-700 dark:text-amber-300 font-mono font-bold">
-                  ₺{(exchangeRates.DOGE || 10.65).toFixed(2)} TL
-                </div>
-              </div>
-
-              {/* TON */}
-              <div className="p-3.5 bg-gradient-to-br from-sky-50 to-cyan-50 dark:from-sky-950/30 dark:to-cyan-950/20 border border-sky-200 dark:border-sky-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-sky-900 dark:text-sky-200 flex items-center gap-1">
-                    💎 Toncoin (TON)
-                  </span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    (rateDetails.TON?.change || 0) >= 0
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                  }`}>
-                    {(rateDetails.TON?.change || 0) >= 0 ? "+" : ""}{(rateDetails.TON?.change || 1.85).toFixed(2)}%
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ${(exchangeRates.TON_USD || 5.4).toFixed(2)}
-                </div>
-                <div className="text-[10px] text-sky-700 dark:text-sky-300 font-mono font-bold">
-                  ₺{(exchangeRates.TON || 261.47).toFixed(2)} TL
-                </div>
-              </div>
-
-              {/* USDT */}
-              <div className="p-3.5 bg-gradient-to-br from-teal-50 to-emerald-50 dark:from-teal-950/30 dark:to-emerald-950/20 border border-teal-200 dark:border-teal-800/60 rounded-2xl space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-teal-900 dark:text-teal-200 flex items-center gap-1">
-                    🟢 Tether (USDT)
-                  </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                    Stable
-                  </span>
-                </div>
-                <div className="text-base font-black font-mono text-slate-900 dark:text-white">
-                  ${(exchangeRates.USDT_USD || 1.0).toFixed(2)}
-                </div>
-                <div className="text-[10px] text-teal-700 dark:text-teal-300 font-mono font-bold">
-                  ₺{(exchangeRates.USDT || exchangeRates.USD || 48.45).toFixed(2)} TL
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Currency & Gold Converter Engine */}
-        <div className="p-5 md:p-6 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5 tracking-wider">
-              <Zap className="w-4 h-4" />
-              ÇİFT YÖNLÜ CANLI DÖVİZ & ALTIN ÇEVİRİCİ
-            </span>
-            <span className="text-[10.5px] text-slate-400 dark:text-slate-500 font-bold">
-              Anlık piyasa kuru üzerinden anında hesaplanır
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-            {/* Input Amount */}
-            <div className="md:col-span-4 space-y-1">
-              <label className="text-[10.5px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wide">
-                Çevrilecek Miktar / Adet
-              </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                value={convertAmount}
-                onChange={(e) => setConvertAmount(e.target.value)}
-                placeholder="Örn: 10"
-                className="w-full px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-base font-black font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100 transition-all shadow-xs"
-              />
-            </div>
-
-            {/* Source Currency */}
-            <div className="md:col-span-3 space-y-1">
-              <label className="text-[10.5px] font-extrabold text-slate-400 uppercase tracking-wide">
-                Kaynak Birim
-              </label>
-              <select
-                value={fromCurrency}
-                onChange={(e) => setFromCurrency(e.target.value)}
-                className="w-full px-3 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-xs"
-              >
-                <option value="TRY">₺ Türk Lirası (TRY)</option>
-                <option value="USD">🇺🇸 Amerikan Doları ($)</option>
-                <option value="EUR">🇪🇺 Euro (€)</option>
-                <option value="GBP">🇬🇧 İngiliz Sterlini (£)</option>
-                <option value="CHF">🇨🇭 İsviçre Frangı (CHF)</option>
-                <option value="GOLD_GRAM">🥇 Gram Altın (24K)</option>
-                <option value="GOLD_CEYREK">🪙 Çeyrek Altın</option>
-                <option value="GOLD_YARIM">🪙 Yarım Altın</option>
-                <option value="GOLD_TAM">👑 Tam Altın</option>
-                <option value="GOLD_CUMHURIYET">👑 Cumhuriyet Altını</option>
-                <option value="GOLD_ONS">🌍 Ons Altın ($ XAU)</option>
-                <option value="BTC">₿ Bitcoin (BTC)</option>
-                <option value="ETH">⟠ Ethereum (ETH)</option>
-                <option value="SOL">◎ Solana (SOL)</option>
-                <option value="BNB">🟡 Binance Coin (BNB)</option>
-                <option value="XRP">✕ Ripple (XRP)</option>
-                <option value="AVAX">🔺 Avalanche (AVAX)</option>
-                <option value="DOGE">🐶 Dogecoin (DOGE)</option>
-                <option value="ADA">🔷 Cardano (ADA)</option>
-                <option value="TON">💎 Toncoin (TON)</option>
-                <option value="USDT">🟢 Tether (USDT)</option>
-              </select>
-            </div>
-
-            {/* Swap Button */}
-            <div className="md:col-span-1 flex items-center justify-center pt-5">
-              <button
-                type="button"
-                onClick={() => {
-                  const temp = fromCurrency;
-                  setFromCurrency(toCurrency);
-                  setToCurrency(temp);
-                }}
-                title="Birimleri Değiştir"
-                className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200 dark:border-indigo-800 transition-all cursor-pointer active:scale-90"
-              >
-                ⇄
-              </button>
-            </div>
-
-            {/* Target Currency */}
-            <div className="md:col-span-4 space-y-1">
-              <label className="text-[10.5px] font-extrabold text-slate-400 uppercase tracking-wide">
-                Hedef Birim
-              </label>
-              <select
-                value={toCurrency}
-                onChange={(e) => setToCurrency(e.target.value)}
-                className="w-full px-3 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-xs"
-              >
-                <option value="TRY">₺ Türk Lirası (TRY)</option>
-                <option value="USD">🇺🇸 Amerikan Doları ($)</option>
-                <option value="EUR">🇪🇺 Euro (€)</option>
-                <option value="GBP">🇬🇧 İngiliz Sterlini (£)</option>
-                <option value="CHF">🇨🇭 İsviçre Frangı (CHF)</option>
-                <option value="GOLD_GRAM">🥇 Gram Altın (24K)</option>
-                <option value="GOLD_CEYREK">🪙 Çeyrek Altın</option>
-                <option value="GOLD_YARIM">🪙 Yarım Altın</option>
-                <option value="GOLD_TAM">👑 Tam Altın</option>
-                <option value="GOLD_CUMHURIYET">👑 Cumhuriyet Altını</option>
-                <option value="GOLD_ONS">🌍 Ons Altın ($ XAU)</option>
-                <option value="BTC">₿ Bitcoin (BTC)</option>
-                <option value="ETH">⟠ Ethereum (ETH)</option>
-                <option value="SOL">◎ Solana (SOL)</option>
-                <option value="BNB">🟡 Binance Coin (BNB)</option>
-                <option value="XRP">✕ Ripple (XRP)</option>
-                <option value="AVAX">🔺 Avalanche (AVAX)</option>
-                <option value="DOGE">🐶 Dogecoin (DOGE)</option>
-                <option value="ADA">🔷 Cardano (ADA)</option>
-                <option value="TON">💎 Toncoin (TON)</option>
-                <option value="USDT">🟢 Tether (USDT)</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Quick Presets */}
-          <div className="flex items-center gap-2 flex-wrap pt-1">
-            <span className="text-[10px] font-extrabold text-slate-400 uppercase">Hızlı Butonlar:</span>
-            <button
-              type="button"
-              onClick={() => { setConvertAmount("1"); setFromCurrency("GOLD_GRAM"); setToCurrency("TRY"); }}
-              className="text-[11px] font-bold px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 hover:border-indigo-400 cursor-pointer transition-all"
-            >
-              🥇 1 Gram Altın Kaç TL?
-            </button>
-            <button
-              type="button"
-              onClick={() => { setConvertAmount("1"); setFromCurrency("GOLD_CEYREK"); setToCurrency("TRY"); }}
-              className="text-[11px] font-bold px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 hover:border-indigo-400 cursor-pointer transition-all"
-            >
-              🪙 1 Çeyrek Altın Kaç TL?
-            </button>
-            <button
-              type="button"
-              onClick={() => { setConvertAmount("100"); setFromCurrency("USD"); setToCurrency("TRY"); }}
-              className="text-[11px] font-bold px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 hover:border-indigo-400 cursor-pointer transition-all"
-            >
-              🇺🇸 100 Dolar Kaç TL?
-            </button>
-            <button
-              type="button"
-              onClick={() => { setConvertAmount("100000"); setFromCurrency("TRY"); setToCurrency("GOLD_GRAM"); }}
-              className="text-[11px] font-bold px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 hover:border-indigo-400 cursor-pointer transition-all"
-            >
-              💰 100.000 TL Kaç Gram Altın?
-            </button>
-          </div>
-
-          {/* Result Output Card */}
-          <div className="p-4 md:p-5 bg-gradient-to-r from-indigo-600 via-indigo-700 to-indigo-800 text-white rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
-            <div className="space-y-0.5 text-center sm:text-left">
-              <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-indigo-200">
-                HESAPLANAN DÖNÜŞÜM SONUCU
-              </span>
-              <p className="text-xs text-indigo-100/90 font-medium">
-                {convertAmount || "0"} {fromCurrency} karşılığı
-              </p>
-            </div>
-            <div className="text-2xl md:text-3xl font-black font-mono tracking-tight text-center sm:text-right">
-              {convertResult.toLocaleString("tr-TR", {
-                minimumFractionDigits: toCurrency === "TRY" || toCurrency === "USD" || toCurrency === "EUR" ? 2 : 2,
-                maximumFractionDigits: toCurrency === "BTC" ? 6 : (toCurrency === "GOLD_GRAM" || toCurrency === "GOLD_CEYREK" ? 3 : 2)
-              })}{" "}
-              <span className="text-lg font-extrabold text-amber-300">
-                {toCurrency === "TRY" ? "₺" : toCurrency === "USD" ? "$" : toCurrency === "EUR" ? "€" : toCurrency === "GBP" ? "£" : toCurrency}
-              </span>
             </div>
           </div>
         </div>

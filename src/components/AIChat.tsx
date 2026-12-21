@@ -28,7 +28,6 @@ import { getApiUrl } from "../utils/api";
 import { t } from "../utils/translations";
 import { parseDateParts } from "../utils/dateUtils";
 import { useCurrency } from "../utils/CurrencyContext";
-import { LiveMarketCenterWidget } from "./LiveMarketCenterWidget";
 import { useAuth } from "../context/AuthContext";
 import { 
   getTemporaryPassTimeRemaining,
@@ -65,6 +64,8 @@ interface AIChatProps {
   isPremium?: boolean;
   isTrialActive?: boolean;
   trialDaysRemaining?: number;
+  initialPrompt?: string | null;
+  onConsumeInitialPrompt?: () => void;
 }
 
 const TURKISH_MONTHS = [
@@ -265,6 +266,8 @@ export const AIChat: React.FC<AIChatProps> = ({
   isPremium,
   isTrialActive: isTrialActiveProp,
   trialDaysRemaining: trialDaysRemainingProp,
+  initialPrompt,
+  onConsumeInitialPrompt,
 }) => {
   const auth = useAuth();
   const translate = (txt: string) => t(txt, language as "tr" | "en");
@@ -1150,6 +1153,22 @@ export const AIChat: React.FC<AIChatProps> = ({
     handleSend(qn);
   };
 
+  useEffect(() => {
+    if (!initialPrompt || !initialPrompt.trim() || loading) return;
+    const promptToSend = initialPrompt;
+    onConsumeInitialPrompt?.();
+    chatTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => {
+      if (chatContainerRef.current) {
+        chatContainerRef.current.scrollTo({
+          top: chatContainerRef.current.scrollHeight,
+          behavior: "smooth",
+        });
+      }
+    }, 200);
+    handleSend(promptToSend);
+  }, [initialPrompt, loading]);
+
   const handleGenerateMonthlyReport = () => {
     const mNum = selectedMonth !== null && selectedMonth !== undefined ? selectedMonth : new Date().getMonth();
     const yNum = selectedYear !== null && selectedYear !== undefined ? selectedYear : new Date().getFullYear();
@@ -1673,24 +1692,6 @@ ${installmentDetailsStr}`;
         </div>
 
       </div>
-
-      {/* Live Comprehensive Currency, Gold, BIST & Crypto Market Center */}
-      <LiveMarketCenterWidget
-        onAskAI={(prompt) => {
-          chatTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-          setTimeout(() => {
-            if (chatContainerRef.current) {
-              chatContainerRef.current.scrollTo({
-                top: chatContainerRef.current.scrollHeight,
-                behavior: "smooth",
-              });
-            }
-          }, 220);
-          if (!loading) {
-            handleSend(prompt);
-          }
-        }}
-      />
 
       {/* Advanced API Key / Engine Settings Drawer */}
       <div ref={apiKeySettingsRef} className="overflow-hidden bg-slate-50/70 dark:bg-[#082219]/70 border border-slate-200/80 dark:border-emerald-500/20 rounded-3xl p-4 sm:p-5 shadow-2xs">

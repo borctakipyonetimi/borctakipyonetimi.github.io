@@ -165,6 +165,7 @@ import {
 } from "./data/moneyFlowers";
 import { SplashScreen } from "./components/SplashScreen";
 import { AIChat } from "./components/AIChat";
+import { LiveMarketCenterWidget } from "./components/LiveMarketCenterWidget";
 import { HelpAndGuides } from "./components/HelpAndGuides";
 import { ProviderLoginModal } from "./components/ProviderLoginModal";
 import { GuestCheckoutAuthModal } from "./components/GuestCheckoutAuthModal";
@@ -379,6 +380,7 @@ export default function App() {
 
   // Navigation & Page routing state
   const [activeTab, setActiveTab] = useState("overview");
+  const [pendingAiPrompt, setPendingAiPrompt] = useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   // Sol Menü Akordiyon Kategori Durumu (Varsayılan olarak Genel Bakış / Takip açık)
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({
@@ -9634,7 +9636,8 @@ export default function App() {
       items: [
         { id: "overview", label: "GENEL BAKIŞ", icon: LayoutDashboard },
         { id: "monthly", label: "AYLIK TAKİP", icon: Calendar },
-        { id: "yearly", label: "YILLIK TAKİP", icon: Activity }
+        { id: "yearly", label: "YILLIK TAKİP", icon: Activity },
+        { id: "markets", label: "CANLI PİYASA & PORTFÖY", icon: TrendingUp }
       ]
     },
     {
@@ -9813,11 +9816,7 @@ export default function App() {
     }
 
     if (tabId === "currency" || tabId === "markets") {
-      startNavTransition(() => setActiveTab("gplay_enhancements"));
-      setTimeout(() => {
-        const el = document.getElementById("live-currency-converter-widget");
-        if (el) el.scrollIntoView({ behavior: "smooth" });
-      }, 150);
+      startNavTransition(() => setActiveTab("markets"));
       return;
     }
 
@@ -13122,6 +13121,18 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === "markets" && (
+          <div className="w-full max-w-5xl mx-auto">
+            <LiveMarketCenterWidget
+              triggerToast={triggerToast}
+              onAskAI={(prompt) => {
+                setPendingAiPrompt(prompt);
+                handleNavClick("aiStrategy");
+              }}
+            />
+          </div>
+        )}
+
         {activeTab === "aiStrategy" && (
           <AIChat
             debts={debts}
@@ -13138,6 +13149,8 @@ export default function App() {
             isPremium={isPaidPremium}
             isTrialActive={effectiveIsTrialActive}
             trialDaysRemaining={effectiveTrialDaysRemaining}
+            initialPrompt={pendingAiPrompt}
+            onConsumeInitialPrompt={() => setPendingAiPrompt(null)}
           />
         )}
 
