@@ -2498,7 +2498,8 @@ app.get("/api/market/news", async (_req, res) => {
 
   const feeds = [
     { name: "Bloomberg HT", url: "https://www.bloomberght.com/rss" },
-    { name: "TRT Haber Ekonomi", url: "https://www.trthaber.com/ekonomi_articles.rss" }
+    { name: "TRT Haber Ekonomi", url: "https://www.trthaber.com/ekonomi_articles.rss" },
+    { name: "AA Ekonomi", url: "https://www.aa.com.tr/tr/rss/default?cat=ekonomi" }
   ];
 
   const collected: MarketNewsCacheItem[] = [];

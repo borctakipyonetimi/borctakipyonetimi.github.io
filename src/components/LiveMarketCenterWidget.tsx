@@ -1335,25 +1335,39 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
             <span>Güncel Finans Haberleri & İpuçları</span>
           </div>
 
-          <div className={`inline-flex items-center gap-1 rounded-lg border p-0.5 ${p.tabBar}`}>
-            <button
-              type="button"
-              onClick={() => setInfoTab("news")}
-              className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
-                infoTab === "news" ? p.activeTab : p.inactiveTab
-              }`}
-            >
-              Haberler
-            </button>
-            <button
-              type="button"
-              onClick={() => setInfoTab("tips")}
-              className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
-                infoTab === "tips" ? p.activeTab : p.inactiveTab
-              }`}
-            >
-              İpuçları
-            </button>
+          <div className="flex items-center gap-1.5">
+            {infoTab === "news" && (
+              <button
+                type="button"
+                onClick={() => refreshNews()}
+                disabled={isNewsLoading}
+                title="Haberleri yenile"
+                aria-label="Haberleri yenile"
+                className={`p-1.5 rounded-lg border transition-colors cursor-pointer disabled:opacity-60 ${p.btnSecondary}`}
+              >
+                <RefreshCw className={`w-3 h-3 ${isNewsLoading ? "animate-spin" : ""}`} />
+              </button>
+            )}
+            <div className={`inline-flex items-center gap-1 rounded-lg border p-0.5 ${p.tabBar}`}>
+              <button
+                type="button"
+                onClick={() => setInfoTab("news")}
+                className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                  infoTab === "news" ? p.activeTab : p.inactiveTab
+                }`}
+              >
+                Haberler
+              </button>
+              <button
+                type="button"
+                onClick={() => setInfoTab("tips")}
+                className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                  infoTab === "tips" ? p.activeTab : p.inactiveTab
+                }`}
+              >
+                İpuçları
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1369,18 +1383,19 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                 <button
                   type="button"
                   onClick={() => refreshNews()}
-                  className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${p.btnSecondary}`}
+                  disabled={isNewsLoading}
+                  className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer disabled:opacity-60 ${p.btnSecondary}`}
                 >
                   Yenile
                 </button>
               </div>
             ) : (
               <>
-                <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
-                  {newsItems.slice(0, 6).map((item, idx) => (
+                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+                  {newsItems.slice(0, 8).map((item, idx) => (
                     <a
                       key={`${item.link}_${idx}`}
-                      href={item.link}
+                      href={/^https?:\/\//i.test(item.link) ? item.link : "#"}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`group flex items-start justify-between gap-2 rounded-lg border px-2.5 py-2 transition-colors ${p.card} ${p.cardBorder}`}

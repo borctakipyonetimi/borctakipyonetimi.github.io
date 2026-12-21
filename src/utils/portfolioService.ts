@@ -383,25 +383,120 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs =
   }
 }
 
+const NEWS_DIRECT_FEEDS = [
+  { name: "Bloomberg HT", url: "https://www.bloomberght.com/rss" },
+  { name: "TRT Haber Ekonomi", url: "https://www.trthaber.com/ekonomi_articles.rss" },
+  { name: "AA Ekonomi", url: "https://www.aa.com.tr/tr/rss/default?cat=ekonomi" }
+];
+
+function cleanNewsText(raw: string): string {
+  return String(raw || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => {
+      const n = parseInt(hex, 16);
+      return Number.isFinite(n) && n > 0 ? String.fromCharCode(n) : "";
+    })
+    .replace(/&#(\d+);/g, (_m, code) => {
+      const n = Number(code);
+      return Number.isFinite(n) && n > 0 ? String.fromCharCode(n) : "";
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function formatNewsDate(raw: string): string {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/);
+  if (isoMatch) {
+    return `${isoMatch[3]}.${isoMatch[2]}.${isoMatch[1]} ${isoMatch[4]}`;
+  }
+  const parsed = new Date(s);
+  if (!Number.isNaN(parsed.getTime())) {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${pad(parsed.getDate())}.${pad(parsed.getMonth() + 1)}.${parsed.getFullYear()} ${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
+  }
+  return "";
+}
+
+function normalizeNewsItems(rawItems: any[]): MarketNewsItem[] {
+  const results: MarketNewsItem[] = [];
+  for (const it of rawItems) {
+    const title = cleanNewsText(it?.title);
+    const link = String(it?.link || "").trim();
+    const source = cleanNewsText(it?.source) || "Ekonomi";
+    const publishedAt = formatNewsDate(it?.publishedAt || it?.pubDate || "");
+    if (!title || !/^https?:\/\//i.test(link)) continue;
+    if (!results.some((r) => r.title === title)) {
+      results.push({ title, link, source, publishedAt });
+    }
+    if (results.length >= 8) break;
+  }
+  return results;
+}
+
 export async function fetchMarketNews(): Promise<{ items: MarketNewsItem[]; stale: boolean }> {
   const existing = getCachedMarketNews();
   const url = getApiUrl(`/api/market/news?t=${Date.now()}`);
   const shouldTryProxy = url.startsWith("http") || !isCapacitorOrStaticLocalOrigin();
 
+  // 1. Primary on web/server hosts: backend RSS proxy (/api/market/news)
   if (shouldTryProxy) {
     const res = await fetchWithTimeout(url, { cache: "no-store" }, 6500);
     if (res && res.ok) {
       const data = await res.json().catch(() => null);
       if (data?.success && Array.isArray(data.items) && data.items.length > 0) {
-        try {
-          localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify(data.items));
-        } catch {
-          // ignore
+        const cleaned = normalizeNewsItems(data.items);
+        if (cleaned.length > 0) {
+          try {
+            localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify(cleaned));
+          } catch {
+            // ignore
+          }
+          return { items: cleaned, stale: Boolean(data.stale) };
         }
-        return { items: data.items, stale: Boolean(data.stale) };
       }
     }
   }
+
+  // 2. Direct CORS-simple fallback (works inside Capacitor APK & static builds without backend proxy)
+  const collected: MarketNewsItem[] = [];
+  for (const feed of NEWS_DIRECT_FEEDS) {
+    const rss2JsonUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.url)}`;
+    const res = await fetchWithTimeout(rss2JsonUrl, { cache: "no-store" }, 6500);
+    if (!res || !res.ok) continue;
+    const data = await res.json().catch(() => null);
+    if (data?.status !== "ok" || !Array.isArray(data.items)) continue;
+    for (const rawItem of data.items.slice(0, 5)) {
+      const title = cleanNewsText(rawItem?.title);
+      const link = String(rawItem?.link || "").trim();
+      const publishedAt = formatNewsDate(rawItem?.pubDate || "");
+      if (!title || !/^https?:\/\//i.test(link)) continue;
+      if (!collected.some((c) => c.title === title)) {
+        collected.push({ title, link, source: feed.name, publishedAt });
+      }
+      if (collected.length >= 8) break;
+    }
+    if (collected.length >= 8) break;
+  }
+
+  if (collected.length > 0) {
+    const finalItems = collected.slice(0, 8);
+    try {
+      localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify(finalItems));
+    } catch {
+      // ignore
+    }
+    return { items: finalItems, stale: false };
+  }
+
   return { items: existing, stale: existing.length > 0 };
 }
 
