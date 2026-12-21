@@ -165,12 +165,37 @@
         }
       },
       "required": ["to", "subject", "status", "createdAt"]
+    },
+    "PortfolioState": {
+      "title": "Investment Portfolio State",
+      "description": "User investment buy/sell tracking records and custom BIST/crypto watchlist",
+      "type": "object",
+      "properties": {
+        "transactions": {
+          "type": "array",
+          "description": "List of manual buy/sell records for personal P/L tracking"
+        },
+        "customWatchlist": {
+          "type": "array",
+          "description": "User-added custom BIST stock or crypto tickers"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp of the latest portfolio update"
+        }
+      },
+      "required": ["transactions", "customWatchlist", "updatedAt"]
     }
   },
   "firestore": {
     "users/{userId}": {
       "schema": "UserWorkspace",
       "description": "Dynamic workspace for matching owner profile"
+    },
+    "users/{userId}/portfolio/{docId}": {
+      "schema": "PortfolioState",
+      "description": "Per-user investment tracking records and custom market watchlist"
     },
     "mail_queue/{mailId}": {
       "schema": "MailQueueItem",

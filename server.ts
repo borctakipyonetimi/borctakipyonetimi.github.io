@@ -1122,33 +1122,36 @@ function getSmartFallbackResponse(query: string, context: any, reason: string): 
     q.includes("piyasa") || q.includes("ons") || q.includes("çeyrek") || q.includes("ceyrek") ||
     q.includes("gram") || q.includes("btc") || q.includes("bitcoin")
   ) {
-    const rates = context?.rates || {};
-    const details = context?.rateDetails || {};
-    const lastUpdated = context?.lastUpdated || new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-    const usdSelling = rates.USD || 49.60;
-    const usdBuying = details.USD?.buying || (usdSelling - 0.02);
-    const eurSelling = rates.EUR || 55.78;
-    const eurBuying = details.EUR?.buying || (eurSelling - 0.02);
-    const gbpSelling = rates.GBP || 66.52;
-    const gbpBuying = details.GBP?.buying || (gbpSelling - 0.02);
-    const goldGramSelling = rates.GOLD_GRAM || 6595.94;
-    const goldGramBuying = details.GOLD_GRAM?.buying || (goldGramSelling - 0.73);
-    const goldCeyrekSelling = rates.GOLD_CEYREK || 10761.15;
-    const goldCeyrekBuying = details.GOLD_CEYREK?.buying || 10520.69;
-    const goldOns = rates.GOLD_ONS || 4136.90;
-    const btcUsd = rates.BTC_USD || 84648;
+    const rates = (context?.rates && Number(context.rates.USD) > 0) ? context.rates : (cachedRatesPayload?.rates || {});
+    const details = (context?.rateDetails && context.rateDetails.USD) ? context.rateDetails : (cachedRatesPayload?.details || {});
+    const lastUpdated = context?.lastUpdated || cachedRatesPayload?.lastUpdated || "Veri bekleniyor";
+    const usdSelling = Number(rates.USD) || 0;
+    const usdBuying = Number(details.USD?.buying) || usdSelling;
+    const eurSelling = Number(rates.EUR) || 0;
+    const eurBuying = Number(details.EUR?.buying) || eurSelling;
+    const gbpSelling = Number(rates.GBP) || 0;
+    const gbpBuying = Number(details.GBP?.buying) || gbpSelling;
+    const goldGramSelling = Number(rates.GOLD_GRAM) || 0;
+    const goldGramBuying = Number(details.GOLD_GRAM?.buying) || goldGramSelling;
+    const goldCeyrekSelling = Number(rates.GOLD_CEYREK) || 0;
+    const goldCeyrekBuying = Number(details.GOLD_CEYREK?.buying) || goldCeyrekSelling;
+    const goldOns = Number(rates.GOLD_ONS) || 0;
+    const btcUsd = Number(rates.BTC_USD) || 0;
+
+    const fmtTl = (v: number, dec = 2) => (v > 0 ? `₺${v.toLocaleString("tr-TR", { minimumFractionDigits: dec, maximumFractionDigits: dec })}` : "Veri bekleniyor");
+    const fmtUs = (v: number) => (v > 0 ? `$${Math.round(v).toLocaleString("en-US")} USD` : "Veri bekleniyor");
 
     advice += `💱 **CANLI PİYASA & DÖVİZ / ALTIN KURLARI RAPORU**\n\n`;
-    advice += `Standart Serbest Piyasa veri kaynağından alınan güncel kurlar (Son Güncelleme: **${lastUpdated}**):\n\n`;
+    advice += `Canlı piyasa veri kaynağından alınan son geçerli kurlar (Son Güncelleme: **${lastUpdated}**):\n\n`;
     advice += `| Varlık Türü | Sembol | Satış (Esas Alınan) | Alış Fiyatı | Birim |\n`;
     advice += `| :--- | :---: | :---: | :---: | :---: |\n`;
-    advice += `| **Amerikan Doları** | 🇺🇸 USD | **₺${usdSelling.toFixed(2)}** | ₺${usdBuying.toFixed(2)} | 1 Dolar |\n`;
-    advice += `| **Euro** | 🇪🇺 EUR | **₺${eurSelling.toFixed(2)}** | ₺${eurBuying.toFixed(2)} | 1 Euro |\n`;
-    advice += `| **İngiliz Sterlini** | 🇬🇧 GBP | **₺${gbpSelling.toFixed(2)}** | ₺${gbpBuying.toFixed(2)} | 1 Sterlin |\n`;
-    advice += `| **Gram Altın (24K)** | 🥇 Gram | **₺${Math.round(goldGramSelling).toLocaleString("tr-TR")} TL** | ₺${Math.round(goldGramBuying).toLocaleString("tr-TR")} TL | 1 Gram |\n`;
-    advice += `| **Çeyrek Altın** | 🪙 Çeyrek | **₺${Math.round(goldCeyrekSelling).toLocaleString("tr-TR")} TL** | ₺${Math.round(goldCeyrekBuying).toLocaleString("tr-TR")} TL | 1 Adet |\n`;
-    advice += `| **Ons Altın ($)** | 🪙 Ons | **$${Math.round(goldOns).toLocaleString("en-US")} USD** | $${Math.round(goldOns).toLocaleString("en-US")} USD | 1 Ons (31.1g) |\n`;
-    advice += `| **Bitcoin (BTC)** | ₿ BTC | **$${Math.round(btcUsd).toLocaleString("en-US")} USD** | $${Math.round(btcUsd).toLocaleString("en-US")} USD | 1 BTC |\n\n`;
+    advice += `| **Amerikan Doları** | 🇺🇸 USD | **${fmtTl(usdSelling)}** | ${fmtTl(usdBuying)} | 1 Dolar |\n`;
+    advice += `| **Euro** | 🇪🇺 EUR | **${fmtTl(eurSelling)}** | ${fmtTl(eurBuying)} | 1 Euro |\n`;
+    advice += `| **İngiliz Sterlini** | 🇬🇧 GBP | **${fmtTl(gbpSelling)}** | ${fmtTl(gbpBuying)} | 1 Sterlin |\n`;
+    advice += `| **Gram Altın (24K)** | 🥇 Gram | **${fmtTl(goldGramSelling, 2)}** | ${fmtTl(goldGramBuying, 2)} | 1 Gram |\n`;
+    advice += `| **Çeyrek Altın** | 🪙 Çeyrek | **${fmtTl(goldCeyrekSelling, 0)}** | ${fmtTl(goldCeyrekBuying, 0)} | 1 Adet |\n`;
+    advice += `| **Ons Altın ($)** | 🪙 Ons | **${fmtUs(goldOns)}** | ${fmtUs(goldOns)} | 1 Ons (31.1g) |\n`;
+    advice += `| **Bitcoin (BTC)** | ₿ BTC | **${fmtUs(btcUsd)}** | ${fmtUs(btcUsd)} | 1 BTC |\n\n`;
 
     advice += `📌 *Not: Bütçem Pro hesaplamalarında parite tutarlılığı için **Serbest Piyasa Satış Fiyatı** standart parite olarak kabul edilmektedir.*\n\n`;
     advice += `💡 **Finans Koçu Analizi & Önerisi**:\n`;
@@ -1227,21 +1230,21 @@ app.post("/api/chat", async (req, res) => {
       ? `${TURKISH_MONTHS[context.selectedMonth] || ""} ${context.selectedYear}`
       : "Mevcut Ay";
 
-    const cRates = context?.rates || {};
-    const cDetails = context?.rateDetails || {};
-    const lastUpdatedLabel = context?.lastUpdated || new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-    const usd = cRates.USD || 49.60;
-    const usdBuying = cDetails.USD?.buying || (usd - 0.02);
-    const eur = cRates.EUR || 55.78;
-    const eurBuying = cDetails.EUR?.buying || (eur - 0.02);
-    const gbp = cRates.GBP || 66.52;
-    const gbpBuying = cDetails.GBP?.buying || (gbp - 0.02);
-    const goldGram = cRates.GOLD_GRAM || 6595.94;
-    const goldGramBuying = cDetails.GOLD_GRAM?.buying || (goldGram - 0.73);
-    const goldCeyrek = cRates.GOLD_CEYREK || 10761.15;
-    const goldCeyrekBuying = cDetails.GOLD_CEYREK?.buying || 10520.69;
-    const goldOns = cRates.GOLD_ONS || 4136.90;
-    const btcUsd = cRates.BTC_USD || 84648;
+    const cRates = (context?.rates && Number(context.rates.USD) > 0) ? context.rates : (cachedRatesPayload?.rates || {});
+    const cDetails = (context?.rateDetails && context.rateDetails.USD) ? context.rateDetails : (cachedRatesPayload?.details || {});
+    const lastUpdatedLabel = context?.lastUpdated || cachedRatesPayload?.lastUpdated || "Veri bekleniyor";
+    const usd = Number(cRates.USD) || 0;
+    const usdBuying = Number(cDetails.USD?.buying) || usd;
+    const eur = Number(cRates.EUR) || 0;
+    const eurBuying = Number(cDetails.EUR?.buying) || eur;
+    const gbp = Number(cRates.GBP) || 0;
+    const gbpBuying = Number(cDetails.GBP?.buying) || gbp;
+    const goldGram = Number(cRates.GOLD_GRAM) || 0;
+    const goldGramBuying = Number(cDetails.GOLD_GRAM?.buying) || goldGram;
+    const goldCeyrek = Number(cRates.GOLD_CEYREK) || 0;
+    const goldCeyrekBuying = Number(cDetails.GOLD_CEYREK?.buying) || goldCeyrek;
+    const goldOns = Number(cRates.GOLD_ONS) || 0;
+    const btcUsd = Number(cRates.BTC_USD) || 0;
 
     // Deduplicate active debts for Gemini prompt to eliminate repeated listings
     const debtsArr = Array.isArray(context?.debts) ? context.debts : [];
@@ -1821,12 +1824,136 @@ app.post("/api/scan-receipt", async (req, res) => {
   }
 });
 
-// In-memory cache for rates to keep response sub-millisecond while avoiding upstream rate limits
-const RATES_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes TTL
-let cachedRatesPayload: any = null;
+// In-memory cache for live market data — never fall back to invented/hardcoded prices
+const TROY_OZ_TO_GRAM = 31.1034768;
+const RATES_CACHE_TTL_MS = 60 * 1000; // 60 seconds TTL for fresh quotes
+const QUOTE_CACHE_TTL_MS = 60 * 1000;
+
+interface MarketDetail {
+  buying: number;
+  selling: number;
+  change: number;
+}
+
+interface MarketSnapshotPayload {
+  success: true;
+  rates: Record<string, number>;
+  details: Record<string, MarketDetail>;
+  lastUpdated: string;
+  updatedAtIso: string;
+  source: string;
+  cached?: boolean;
+  stale?: boolean;
+  notice?: string;
+}
+
+interface CachedTickerQuote {
+  symbol: string;
+  price: number;
+  priceUsd?: number;
+  priceTry: number;
+  prevClose?: number;
+  changePct: number | null;
+  currency: string;
+  updatedAt: string;
+  updatedAtMs: number;
+  stale?: boolean;
+}
+
+let cachedRatesPayload: MarketSnapshotPayload | null = null;
 let cachedRatesTimestamp = 0;
 
-// API Route for currency exchange rates proxy (Server-side bypass of CORS/adblock restrictions)
+const bistQuoteCache = new Map<string, CachedTickerQuote>();
+const cryptoQuoteCache = new Map<string, CachedTickerQuote>();
+
+function formatTrTimestamp(date: Date = new Date()): string {
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function formatTruncgilDate(raw: unknown): string {
+  if (typeof raw !== "string" || !raw.trim()) return formatTrTimestamp();
+  const s = raw.trim();
+  // Match "YYYY-MM-DD HH:mm:ss"
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}:\d{2})/);
+  if (m) return `${m[3]}.${m[2]}.${m[1]} ${m[4]}`;
+  return s;
+}
+
+function parseMarketNumber(val: unknown): number | null {
+  if (typeof val === "number") {
+    return Number.isFinite(val) ? val : null;
+  }
+  if (typeof val !== "string") return null;
+  let cleaned = val.trim().replace(/[^\d.,\-+]/g, "");
+  if (!cleaned) return null;
+
+  const hasComma = cleaned.includes(",");
+  const hasDot = cleaned.includes(".");
+  if (hasComma && hasDot) {
+    if (cleaned.lastIndexOf(",") > cleaned.lastIndexOf(".")) {
+      // Turkish format: 1.234,56
+      cleaned = cleaned.replace(/\./g, "").replace(",", ".");
+    } else {
+      // US format: 1,234.56
+      cleaned = cleaned.replace(/,/g, "");
+    }
+  } else if (hasComma) {
+    cleaned = cleaned.replace(",", ".");
+  }
+
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : null;
+}
+
+function extractTruncgilEntry(entry: any): MarketDetail | null {
+  if (!entry || typeof entry !== "object") return null;
+  const buying = parseMarketNumber(entry.Buying ?? entry["Alış"] ?? entry.alis);
+  const selling = parseMarketNumber(entry.Selling ?? entry["Satış"] ?? entry.satis);
+  const change = parseMarketNumber(entry.Change ?? entry["Değişim"] ?? entry.degisim) ?? 0;
+
+  const validSell = selling && selling > 0 ? selling : (buying && buying > 0 ? buying : null);
+  const validBuy = buying && buying > 0 ? buying : validSell;
+  if (!validSell || !validBuy) return null;
+
+  return {
+    buying: Number(validBuy.toFixed(4)),
+    selling: Number(validSell.toFixed(4)),
+    change: Number(change.toFixed(2))
+  };
+}
+
+async function fetchJsonWithTimeout(url: string, timeoutMs = 5000, headers: Record<string, string> = {}): Promise<any | null> {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: ctrl.signal,
+      headers: {
+        "Accept": "application/json",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        ...headers
+      }
+    });
+    if (!res.ok) return null;
+    return await res.json().catch(() => null);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+async function resolveCurrentUsdRate(): Promise<number | null> {
+  if (cachedRatesPayload?.rates?.USD && cachedRatesPayload.rates.USD > 0) {
+    return cachedRatesPayload.rates.USD;
+  }
+  const tData = await fetchJsonWithTimeout("https://finans.truncgil.com/v4/today.json", 4500);
+  const usd = extractTruncgilEntry(tData?.USD);
+  return usd ? usd.selling : null;
+}
+
+// API Route for consistent live currency, gold, silver & core crypto rates
 app.get("/api/rates", async (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
   res.setHeader("Pragma", "no-cache");
@@ -1835,340 +1962,364 @@ app.get("/api/rates", async (req, res) => {
   const now = Date.now();
   const isForce = req.query.force === "true";
 
-  // Return cached payload if less than 5 minutes old unless explicitly forced via ?force=true
   if (cachedRatesPayload && (now - cachedRatesTimestamp < RATES_CACHE_TTL_MS) && !isForce) {
-    return res.json({ ...cachedRatesPayload, cached: true });
+    return res.json({ ...cachedRatesPayload, cached: true, stale: false });
   }
 
-  // Realistic fallback levels (Standard Serbest Piyasa Satış Fiyatı)
-  let usdRate = 49.60;
-  let eurRate = 55.78;
-  let gbpRate = 66.52;
-  let chfRate = 60.19;
-  let goldOns = 4136.90;
-  let goldGram = 6595.94;
-  let goldCeyrek = 10761.15;
-  let goldYarim = 21522.30;
-  let goldTam = 42912.97;
-  let goldCumhuriyet = 44274.00;
-  let silverGram = 91.92;
-  let btcUsd = 84648.00;
+  // 1. Primary authoritative Turkish market source: Truncgil Finance API
+  let tData = await fetchJsonWithTimeout("https://finans.truncgil.com/v4/today.json", 6000);
+  let loadedSource = tData ? "Truncgil Finans (Canlı TR)" : "";
 
-  const details: Record<string, { buying: number; selling: number; change: number }> = {
-    USD: { buying: 49.58, selling: 49.60, change: 0.06 },
-    EUR: { buying: 55.76, selling: 55.78, change: 0.06 },
-    GBP: { buying: 66.50, selling: 66.52, change: 0.24 },
-    CHF: { buying: 60.15, selling: 60.19, change: 0.12 },
-    GOLD_GRAM: { buying: 6595.21, selling: 6595.94, change: 0.34 },
-    GOLD_CEYREK: { buying: 10520.69, selling: 10761.15, change: 0.13 },
-    GOLD_YARIM: { buying: 20975.62, selling: 21522.30, change: 0.13 },
-    GOLD_TAM: { buying: 42082.75, selling: 42912.97, change: 0.13 },
-    GOLD_CUMHURIYET: { buying: 43613.00, selling: 44274.00, change: 0.11 },
-    GOLD_ONS: { buying: 4136.90, selling: 4136.90, change: 0.25 },
-    SILVER_GRAM: { buying: 91.84, selling: 91.92, change: -0.59 },
-    BTC: { buying: 84648, selling: 84648, change: 1.20 }
-  };
-
-  let loadedSource = "";
-
-  // 1. Primary: Fetch real Turkish market rates from Truncgil Finance API (Free, Real-Time Kapalıçarşı & Serbest Piyasa)
-  try {
-    const truncCtrl = new AbortController();
-    const truncTimeout = setTimeout(() => truncCtrl.abort(), 5000);
-    // Try clean JSON endpoint without query params that could trigger Cloudflare/CDN rate-limiting
-    let truncRes = await fetch("https://finans.truncgil.com/v4/today.json", {
-      signal: truncCtrl.signal,
-      headers: {
-        "Accept": "application/json",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-      }
-    }).catch(() => null);
-    clearTimeout(truncTimeout);
-
-    // Secondary backup endpoint on Truncgil if v4 fails
-    if (!truncRes || !truncRes.ok) {
-      const fallbackCtrl = new AbortController();
-      const fallbackTimeout = setTimeout(() => fallbackCtrl.abort(), 3000);
-      truncRes = await fetch("https://finans.truncgil.com/today.json", {
-        signal: fallbackCtrl.signal,
-        headers: { "Accept": "application/json" }
-      }).catch(() => null);
-      clearTimeout(fallbackTimeout);
-    }
-
-    if (truncRes && truncRes.ok) {
-      const tData: any = await truncRes.json().catch(() => null);
-      if (tData) {
-        if (tData.USD && tData.USD.Selling) {
-          usdRate = Number(tData.USD.Selling) || usdRate;
-          details.USD = {
-            buying: Number(tData.USD.Buying) || usdRate,
-            selling: usdRate,
-            change: Number(tData.USD.Change) || 0
-          };
-        }
-        if (tData.EUR && tData.EUR.Selling) {
-          eurRate = Number(tData.EUR.Selling) || eurRate;
-          details.EUR = {
-            buying: Number(tData.EUR.Buying) || eurRate,
-            selling: eurRate,
-            change: Number(tData.EUR.Change) || 0
-          };
-        }
-        if (tData.GBP && tData.GBP.Selling) {
-          gbpRate = Number(tData.GBP.Selling) || gbpRate;
-          details.GBP = {
-            buying: Number(tData.GBP.Buying) || gbpRate,
-            selling: gbpRate,
-            change: Number(tData.GBP.Change) || 0
-          };
-        }
-        if (tData.CHF && tData.CHF.Selling) {
-          chfRate = Number(tData.CHF.Selling) || chfRate;
-          details.CHF = {
-            buying: Number(tData.CHF.Buying) || chfRate,
-            selling: chfRate,
-            change: Number(tData.CHF.Change) || 0
-          };
-        }
-        if (tData.GRA && tData.GRA.Selling) {
-          goldGram = Number(tData.GRA.Selling) || goldGram;
-          details.GOLD_GRAM = {
-            buying: Number(tData.GRA.Buying) || goldGram,
-            selling: goldGram,
-            change: Number(tData.GRA.Change) || 0
-          };
-        }
-        if (tData.CEYREKALTIN && tData.CEYREKALTIN.Selling) {
-          goldCeyrek = Number(tData.CEYREKALTIN.Selling) || goldCeyrek;
-          details.GOLD_CEYREK = {
-            buying: Number(tData.CEYREKALTIN.Buying) || goldCeyrek,
-            selling: goldCeyrek,
-            change: Number(tData.CEYREKALTIN.Change) || 0
-          };
-        }
-        if (tData.YARIMALTIN && tData.YARIMALTIN.Selling) {
-          goldYarim = Number(tData.YARIMALTIN.Selling) || goldYarim;
-          details.GOLD_YARIM = {
-            buying: Number(tData.YARIMALTIN.Buying) || goldYarim,
-            selling: goldYarim,
-            change: Number(tData.YARIMALTIN.Change) || 0
-          };
-        }
-        if (tData.TAMALTIN && tData.TAMALTIN.Selling) {
-          goldTam = Number(tData.TAMALTIN.Selling) || goldTam;
-          details.GOLD_TAM = {
-            buying: Number(tData.TAMALTIN.Buying) || goldTam,
-            selling: goldTam,
-            change: Number(tData.TAMALTIN.Change) || 0
-          };
-        }
-        if (tData.CUMHURIYETALTINI && tData.CUMHURIYETALTINI.Selling) {
-          goldCumhuriyet = Number(tData.CUMHURIYETALTINI.Selling) || goldCumhuriyet;
-          details.GOLD_CUMHURIYET = {
-            buying: Number(tData.CUMHURIYETALTINI.Buying) || goldCumhuriyet,
-            selling: goldCumhuriyet,
-            change: Number(tData.CUMHURIYETALTINI.Change) || 0
-          };
-        }
-        if (tData.GUMUS && tData.GUMUS.Selling) {
-          silverGram = Number(tData.GUMUS.Selling) || silverGram;
-          details.SILVER_GRAM = {
-            buying: Number(tData.GUMUS.Buying) || silverGram,
-            selling: silverGram,
-            change: Number(tData.GUMUS.Change) || 0
-          };
-        }
-        loadedSource = "Truncgil Financial Markets API (TR)";
-      }
-    }
-  } catch (_e) {
-    // Primary market provider temporarily unavailable; seamlessly fallback to secondary global forex providers
+  if (!tData) {
+    tData = await fetchJsonWithTimeout("https://finans.truncgil.com/today.json", 5000);
+    if (tData) loadedSource = "Truncgil Finans (Yedek Uç Nokta)";
   }
 
-  // If primary provider failed and we have existing cachedRatesPayload, return it with timestamp
-  if (!loadedSource && cachedRatesPayload) {
-    return res.json({
-      ...cachedRatesPayload,
-      cached: true,
-      fallback: true,
-      notice: `Son başarılı piyasa verileri gösteriliyor (Önbellek: ${cachedRatesPayload.lastUpdated})`
+  const prevDetails = cachedRatesPayload?.details || {};
+  const prevRates = cachedRatesPayload?.rates || {};
+  const nextDetails: Record<string, MarketDetail> = { ...prevDetails };
+  const nextRates: Record<string, number> = { ...prevRates, TRY: 1 };
+
+  let hasCoreFxAndGold = false;
+
+  if (tData && typeof tData === "object") {
+    const mapSpec: Array<{ srcKey: string; outKey: string; decimals: number }> = [
+      { srcKey: "USD", outKey: "USD", decimals: 4 },
+      { srcKey: "EUR", outKey: "EUR", decimals: 4 },
+      { srcKey: "GBP", outKey: "GBP", decimals: 4 },
+      { srcKey: "CHF", outKey: "CHF", decimals: 4 },
+      { srcKey: "CAD", outKey: "CAD", decimals: 4 },
+      { srcKey: "AUD", outKey: "AUD", decimals: 4 },
+      { srcKey: "GRA", outKey: "GOLD_GRAM", decimals: 2 },
+      { srcKey: "HAS", outKey: "GOLD_HAS", decimals: 2 },
+      { srcKey: "CEYREKALTIN", outKey: "GOLD_CEYREK", decimals: 2 },
+      { srcKey: "YARIMALTIN", outKey: "GOLD_YARIM", decimals: 2 },
+      { srcKey: "TAMALTIN", outKey: "GOLD_TAM", decimals: 2 },
+      { srcKey: "CUMHURIYETALTINI", outKey: "GOLD_CUMHURIYET", decimals: 2 },
+      { srcKey: "GUMUS", outKey: "SILVER_GRAM", decimals: 2 }
+    ];
+
+    let mappedCount = 0;
+    for (const item of mapSpec) {
+      const parsed = extractTruncgilEntry(tData[item.srcKey]);
+      if (parsed) {
+        nextDetails[item.outKey] = parsed;
+        nextRates[item.outKey] = Number(parsed.selling.toFixed(item.decimals));
+        mappedCount++;
+      }
+    }
+
+    // Fallback Turkish names from legacy today.json if v4 keys were absent
+    if (mappedCount < 2) {
+      const legacyMap: Array<{ srcKey: string; outKey: string; decimals: number }> = [
+        { srcKey: "USD", outKey: "USD", decimals: 4 },
+        { srcKey: "EUR", outKey: "EUR", decimals: 4 },
+        { srcKey: "GBP", outKey: "GBP", decimals: 4 },
+        { srcKey: "CHF", outKey: "CHF", decimals: 4 },
+        { srcKey: "CAD", outKey: "CAD", decimals: 4 },
+        { srcKey: "AUD", outKey: "AUD", decimals: 4 },
+        { srcKey: "gram-altin", outKey: "GOLD_GRAM", decimals: 2 },
+        { srcKey: "gram-has-altin", outKey: "GOLD_HAS", decimals: 2 },
+        { srcKey: "ceyrek-altin", outKey: "GOLD_CEYREK", decimals: 2 },
+        { srcKey: "yarim-altin", outKey: "GOLD_YARIM", decimals: 2 },
+        { srcKey: "tam-altin", outKey: "GOLD_TAM", decimals: 2 },
+        { srcKey: "cumhuriyet-altini", outKey: "GOLD_CUMHURIYET", decimals: 2 },
+        { srcKey: "gumus", outKey: "SILVER_GRAM", decimals: 2 }
+      ];
+      for (const item of legacyMap) {
+        const parsed = extractTruncgilEntry(tData[item.srcKey]);
+        if (parsed) {
+          nextDetails[item.outKey] = parsed;
+          nextRates[item.outKey] = Number(parsed.selling.toFixed(item.decimals));
+          mappedCount++;
+        }
+      }
+    }
+
+    if (nextRates.USD > 0 && nextRates.GOLD_GRAM > 0) {
+      hasCoreFxAndGold = true;
+    }
+  }
+
+  // If primary Turkish source failed, keep last valid snapshot untouched with its original timestamp
+  if (!hasCoreFxAndGold) {
+    if (cachedRatesPayload) {
+      return res.json({
+        ...cachedRatesPayload,
+        cached: true,
+        stale: true,
+        notice: `Canlı bağlantı sağlanamadı. Son geçerli fiyat korunuyor (${cachedRatesPayload.lastUpdated}).`
+      });
+    }
+    return res.status(503).json({
+      success: false,
+      stale: true,
+      message: "Canlı piyasa verisine şu an ulaşılamıyor. Lütfen biraz sonra tekrar deneyin."
     });
   }
 
-  // 2. Fetch live Ons Altın ($ XAU)
-  try {
-    const goldCtrl = new AbortController();
-    const goldTimeout = setTimeout(() => goldCtrl.abort(), 4000);
-    const goldRes = await fetch("https://api.gold-api.com/price/XAU", {
-      signal: goldCtrl.signal,
-      headers: { "Accept": "application/json" }
-    }).catch(() => null);
-    clearTimeout(goldTimeout);
-    if (goldRes && goldRes.ok) {
-      const gData: any = await goldRes.json().catch(() => null);
-      if (gData && gData.price) {
-        goldOns = Number(gData.price);
-        details.GOLD_ONS = { buying: goldOns, selling: goldOns, change: 0.15 };
-        // If goldGram wasn't loaded from Turkish API, calculate mathematically
-        if (!loadedSource) {
-          goldGram = (goldOns * usdRate) / 31.1034768;
-          goldCeyrek = goldGram * 1.635;
-          goldYarim = goldCeyrek * 2;
-          goldTam = goldCeyrek * 4;
-          goldCumhuriyet = goldCeyrek * 4.12;
-        }
-      }
-    } else {
-      // If external gold-api didn't respond or timed out, calculate Ons from Gram Altın if loaded from Truncgil
-      if (goldGram > 0 && usdRate > 0) {
-        goldOns = Number(((goldGram * 31.1034768) / usdRate).toFixed(2));
-        details.GOLD_ONS = { buying: goldOns, selling: goldOns, change: 0.15 };
-      }
-    }
-  } catch (_e) {
-    // Graceful fallback to default/calculated gold levels without throwing warnings
-    if (goldGram > 0 && usdRate > 0) {
-      goldOns = Number(((goldGram * 31.1034768) / usdRate).toFixed(2));
-      details.GOLD_ONS = { buying: goldOns, selling: goldOns, change: 0.15 };
-    }
-  }
+  const usdRate = nextRates.USD;
+  const goldGram = nextRates.GOLD_GRAM;
 
-  // Realistic crypto baseline levels
-  let cryptos: Record<string, { usd: number; change: number }> = {
-    BTC: { usd: 84648.00, change: 1.20 },
-    ETH: { usd: 2680.00, change: 1.42 },
-    SOL: { usd: 185.50, change: 2.80 },
-    BNB: { usd: 645.00, change: 0.95 },
-    XRP: { usd: 2.15, change: -1.10 },
-    AVAX: { usd: 28.50, change: 3.25 },
-    DOGE: { usd: 0.22, change: -0.65 },
-    ADA: { usd: 0.78, change: 1.15 },
-    TON: { usd: 5.40, change: 0.50 },
-    USDT: { usd: 1.00, change: 0.02 }
-  };
+  // 2. Live Ons Altın (XAU/USD) — cross-validated against Turkish Gram Altın unit conversion
+  const expectedOnsFromGram = (goldGram * TROY_OZ_TO_GRAM) / usdRate;
+  const gData = await fetchJsonWithTimeout("https://api.gold-api.com/price/XAU", 4500);
+  const rawSpotOns = parseMarketNumber(gData?.price);
+  const onsChange = nextDetails.GOLD_GRAM?.change ?? 0;
 
-  // 3. Fetch real-time diversified crypto prices from Binance (BTC, ETH, SOL, BNB, XRP, AVAX, DOGE, ADA)
-  try {
-    const cryptoCtrl = new AbortController();
-    const cryptoTimeout = setTimeout(() => cryptoCtrl.abort(), 4000);
-    const symbolsParam = JSON.stringify([
-      "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT",
-      "XRPUSDT", "AVAXUSDT", "DOGEUSDT", "ADAUSDT"
-    ]);
-    const cryptoRes = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(symbolsParam)}`, {
-      signal: cryptoCtrl.signal
-    }).catch(() => null);
-    clearTimeout(cryptoTimeout);
-    if (cryptoRes && cryptoRes.ok) {
-      const cryptoData: any = await cryptoRes.json().catch(() => null);
-      if (Array.isArray(cryptoData)) {
-        for (const item of cryptoData) {
-          const sym = item.symbol.replace("USDT", "");
-          const price = Number(item.lastPrice);
-          const chg = Number(item.priceChangePercent) || 0;
-          if (price > 0 && cryptos[sym]) {
-            cryptos[sym] = { usd: price, change: chg };
-          }
-        }
-      }
-    }
-  } catch (_e) {
-    // Graceful fallback to default crypto levels without throwing warnings
-  }
-
-  // Populate crypto details
-  btcUsd = cryptos.BTC.usd;
-  for (const [sym, data] of Object.entries(cryptos)) {
-    details[sym] = {
-      buying: data.usd,
-      selling: data.usd,
-      change: data.change
+  if (rawSpotOns && rawSpotOns > 0) {
+    const deviationRatio = Math.abs(rawSpotOns - expectedOnsFromGram) / expectedOnsFromGram;
+    // Reject mismatched unit/provider outlier (>25% drift from Turkish gram gold parity)
+    const trustedOns = deviationRatio <= 0.25 ? rawSpotOns : expectedOnsFromGram;
+    nextRates.GOLD_ONS = Number(trustedOns.toFixed(2));
+    nextDetails.GOLD_ONS = {
+      buying: Number(trustedOns.toFixed(2)),
+      selling: Number(trustedOns.toFixed(2)),
+      change: onsChange
+    };
+  } else {
+    nextRates.GOLD_ONS = Number(expectedOnsFromGram.toFixed(2));
+    nextDetails.GOLD_ONS = {
+      buying: Number(expectedOnsFromGram.toFixed(2)),
+      selling: Number(expectedOnsFromGram.toFixed(2)),
+      change: onsChange
     };
   }
 
-  // 4. Secondary Forex Fallback if USD rate was not loaded
-  if (!loadedSource) {
-    const apis = [
-      "https://open.er-api.com/v6/latest/USD",
-      "https://api.exchangerate-api.com/v4/latest/USD"
-    ];
-    for (const baseUrl of apis) {
-      try {
-        const controller = new AbortController();
-        const id = setTimeout(() => controller.abort(), 3000);
-        const res = await fetch(`${baseUrl}?t=${Date.now()}`, { signal: controller.signal });
-        clearTimeout(id);
-        if (res.ok) {
-          const data: any = await res.json();
-          if (data && data.rates && data.rates.TRY) {
-            usdRate = Number(data.rates.TRY) || usdRate;
-            eurRate = (data.rates.TRY / (data.rates.EUR || 0.86)) || eurRate;
-            gbpRate = (data.rates.TRY / (data.rates.GBP || 0.74)) || gbpRate;
-            goldGram = (goldOns * usdRate) / 31.1034768;
-            goldCeyrek = goldGram * 1.635;
-            goldYarim = goldCeyrek * 2;
-            goldTam = goldCeyrek * 4;
-            goldCumhuriyet = goldCeyrek * 4.12;
-            loadedSource = baseUrl;
-            break;
-          }
-        }
-      } catch (err: any) {
-        // continue
+  // 3. Live Crypto Prices from Binance (no invented fallback prices)
+  const coreCryptos = ["BTC", "ETH", "SOL", "BNB", "XRP", "AVAX", "DOGE", "ADA"];
+  const symbolsParam = JSON.stringify(coreCryptos.map((s) => `${s}USDT`));
+  const cryptoData = await fetchJsonWithTimeout(
+    `https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(symbolsParam)}`,
+    4500
+  );
+
+  if (Array.isArray(cryptoData)) {
+    for (const item of cryptoData) {
+      const sym = String(item?.symbol || "").replace("USDT", "");
+      const priceUsd = parseMarketNumber(item?.lastPrice);
+      const chg = parseMarketNumber(item?.priceChangePercent) ?? 0;
+      if (priceUsd && priceUsd > 0 && coreCryptos.includes(sym)) {
+        const dec = priceUsd < 2 ? 4 : 2;
+        nextRates[`${sym}_USD`] = Number(priceUsd.toFixed(dec));
+        nextRates[`${sym}_TRY`] = Number((priceUsd * usdRate).toFixed(2));
+        nextDetails[sym] = {
+          buying: Number(priceUsd.toFixed(dec)),
+          selling: Number(priceUsd.toFixed(dec)),
+          change: Number(chg.toFixed(2))
+        };
+      }
+    }
+  } else {
+    // Recompute TRY equivalents strictly from previously validated live USD prices
+    for (const sym of coreCryptos) {
+      const prevUsd = prevRates[`${sym}_USD`];
+      if (prevUsd && prevUsd > 0) {
+        nextRates[`${sym}_TRY`] = Number((prevUsd * usdRate).toFixed(2));
       }
     }
   }
 
-  const btcTry = btcUsd * usdRate;
+  // USDT tracks 1 USD directly
+  nextRates.USDT_USD = 1;
+  nextRates.USDT_TRY = Number(usdRate.toFixed(2));
+  nextDetails.USDT = { buying: 1, selling: 1, change: nextDetails.USD?.change ?? 0 };
 
-  const d = new Date();
-  const pad = (n: number) => n.toString().padStart(2, "0");
-  const stamp = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const sourceStamp = formatTruncgilDate(tData?.Update_Date);
 
   cachedRatesPayload = {
     success: true,
-    rates: {
-      TRY: 1,
-      USD: Number(usdRate.toFixed(4)),
-      EUR: Number(eurRate.toFixed(4)),
-      GBP: Number(gbpRate.toFixed(4)),
-      CHF: Number(chfRate.toFixed(4)),
-      GOLD_ONS: Number(goldOns.toFixed(2)),
-      GOLD_GRAM: Number(goldGram.toFixed(2)),
-      GOLD_CEYREK: Number(goldCeyrek.toFixed(2)),
-      GOLD_YARIM: Number(goldYarim.toFixed(2)),
-      GOLD_TAM: Number(goldTam.toFixed(2)),
-      GOLD_CUMHURIYET: Number(goldCumhuriyet.toFixed(2)),
-      SILVER_GRAM: Number(silverGram.toFixed(2)),
-      BTC_USD: Number(cryptos.BTC.usd.toFixed(2)),
-      BTC_TRY: Number((cryptos.BTC.usd * usdRate).toFixed(2)),
-      ETH_USD: Number(cryptos.ETH.usd.toFixed(2)),
-      ETH_TRY: Number((cryptos.ETH.usd * usdRate).toFixed(2)),
-      SOL_USD: Number(cryptos.SOL.usd.toFixed(2)),
-      SOL_TRY: Number((cryptos.SOL.usd * usdRate).toFixed(2)),
-      BNB_USD: Number(cryptos.BNB.usd.toFixed(2)),
-      BNB_TRY: Number((cryptos.BNB.usd * usdRate).toFixed(2)),
-      XRP_USD: Number(cryptos.XRP.usd.toFixed(4)),
-      XRP_TRY: Number((cryptos.XRP.usd * usdRate).toFixed(2)),
-      AVAX_USD: Number(cryptos.AVAX.usd.toFixed(2)),
-      AVAX_TRY: Number((cryptos.AVAX.usd * usdRate).toFixed(2)),
-      DOGE_USD: Number(cryptos.DOGE.usd.toFixed(4)),
-      DOGE_TRY: Number((cryptos.DOGE.usd * usdRate).toFixed(2)),
-      ADA_USD: Number(cryptos.ADA.usd.toFixed(4)),
-      ADA_TRY: Number((cryptos.ADA.usd * usdRate).toFixed(2)),
-      TON_USD: Number(cryptos.TON.usd.toFixed(2)),
-      TON_TRY: Number((cryptos.TON.usd * usdRate).toFixed(2)),
-      USDT_USD: Number(cryptos.USDT.usd.toFixed(4)),
-      USDT_TRY: Number((cryptos.USDT.usd * usdRate).toFixed(2))
-    },
-    details,
-    lastUpdated: stamp,
-    source: loadedSource || "Live Market Hybrid Engine"
+    rates: nextRates,
+    details: nextDetails,
+    lastUpdated: sourceStamp,
+    updatedAtIso: new Date(now).toISOString(),
+    source: loadedSource
   };
   cachedRatesTimestamp = now;
 
-  return res.json(cachedRatesPayload);
+  return res.json({ ...cachedRatesPayload, cached: false, stale: false });
+});
+
+// API Route for BIST Stock Quotes (Yahoo Finance .IS) with stale-preserving cache
+app.get("/api/market/bist", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  const rawSymbols = typeof req.query.symbols === "string" ? req.query.symbols : "";
+  const symbols = Array.from(
+    new Set(
+      rawSymbols
+        .split(",")
+        .map((s) => s.trim().toUpperCase().replace(/\.IS$/, ""))
+        .filter((s) => /^[A-Z0-9]{2,10}$/.test(s))
+    )
+  ).slice(0, 30);
+
+  if (symbols.length === 0) {
+    return res.json({ success: true, quotes: {}, stale: false });
+  }
+
+  const now = Date.now();
+  const quotes: Record<string, CachedTickerQuote> = {};
+  let anyStale = false;
+
+  await Promise.all(
+    symbols.map(async (sym) => {
+      const cached = bistQuoteCache.get(sym);
+      if (cached && now - cached.updatedAtMs < QUOTE_CACHE_TTL_MS) {
+        quotes[sym] = { ...cached, stale: false };
+        return;
+      }
+
+      const data = await fetchJsonWithTimeout(
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}.IS?range=1d&interval=1d`,
+        5500
+      );
+
+      const meta = data?.chart?.result?.[0]?.meta;
+      const price = parseMarketNumber(meta?.regularMarketPrice);
+      const prevClose = parseMarketNumber(meta?.chartPreviousClose ?? meta?.previousClose);
+      const marketTimeSec = parseMarketNumber(meta?.regularMarketTime);
+
+      if (price && price > 0) {
+        const changePct =
+          prevClose && prevClose > 0
+            ? Number((((price - prevClose) / prevClose) * 100).toFixed(2))
+            : null;
+        const updatedAtDate = marketTimeSec && marketTimeSec > 0 ? new Date(marketTimeSec * 1000) : new Date(now);
+        const quote: CachedTickerQuote = {
+          symbol: sym,
+          price: Number(price.toFixed(2)),
+          priceTry: Number(price.toFixed(2)),
+          prevClose: prevClose && prevClose > 0 ? Number(prevClose.toFixed(2)) : undefined,
+          changePct,
+          currency: String(meta?.currency || "TRY"),
+          updatedAt: formatTrTimestamp(updatedAtDate),
+          updatedAtMs: now,
+          stale: false
+        };
+        bistQuoteCache.set(sym, quote);
+        quotes[sym] = quote;
+      } else if (cached) {
+        anyStale = true;
+        quotes[sym] = { ...cached, stale: true };
+      }
+    })
+  );
+
+  return res.json({ success: true, quotes, stale: anyStale });
+});
+
+// API Route for Live Crypto Quotes (Binance ticker/24hr) with stale-preserving cache
+app.get("/api/market/crypto", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  const rawSymbols = typeof req.query.symbols === "string" ? req.query.symbols : "";
+  const symbols = Array.from(
+    new Set(
+      rawSymbols
+        .split(",")
+        .map((s) => s.trim().toUpperCase().replace(/USDT$/, ""))
+        .filter((s) => /^[A-Z0-9]{2,12}$/.test(s))
+    )
+  ).slice(0, 30);
+
+  if (symbols.length === 0) {
+    return res.json({ success: true, quotes: {}, stale: false });
+  }
+
+  const usdRate = await resolveCurrentUsdRate();
+  const now = Date.now();
+  const quotes: Record<string, CachedTickerQuote> = {};
+  let anyStale = false;
+
+  const symbolsToFetch: string[] = [];
+  for (const sym of symbols) {
+    if (sym === "USDT") {
+      if (usdRate && usdRate > 0) {
+        const q: CachedTickerQuote = {
+          symbol: "USDT",
+          price: 1,
+          priceUsd: 1,
+          priceTry: Number(usdRate.toFixed(2)),
+          changePct: cachedRatesPayload?.details?.USD?.change ?? 0,
+          currency: "USD",
+          updatedAt: cachedRatesPayload?.lastUpdated || formatTrTimestamp(new Date(now)),
+          updatedAtMs: now,
+          stale: false
+        };
+        cryptoQuoteCache.set("USDT", q);
+        quotes.USDT = q;
+      } else if (cryptoQuoteCache.has("USDT")) {
+        anyStale = true;
+        quotes.USDT = { ...cryptoQuoteCache.get("USDT")!, stale: true };
+      }
+      continue;
+    }
+    const cached = cryptoQuoteCache.get(sym);
+    if (cached && now - cached.updatedAtMs < QUOTE_CACHE_TTL_MS) {
+      quotes[sym] = {
+        ...cached,
+        priceTry: usdRate && usdRate > 0 && cached.priceUsd ? Number((cached.priceUsd * usdRate).toFixed(2)) : cached.priceTry,
+        stale: false
+      };
+    } else {
+      symbolsToFetch.push(sym);
+    }
+  }
+
+  if (symbolsToFetch.length > 0) {
+    // Batch fetch via Binance; if a custom symbol is invalid, Binance rejects the whole batch, so fall back per symbol
+    const batchParam = JSON.stringify(symbolsToFetch.map((s) => `${s}USDT`));
+    let list = await fetchJsonWithTimeout(
+      `https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(batchParam)}`,
+      5000
+    );
+
+    if (!Array.isArray(list)) {
+      const singles = await Promise.all(
+        symbolsToFetch.map((sym) =>
+          fetchJsonWithTimeout(`https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(`${sym}USDT`)}`, 4000)
+        )
+      );
+      list = singles.filter(Boolean);
+    }
+
+    const foundSet = new Set<string>();
+    for (const item of list) {
+      const sym = String(item?.symbol || "").replace("USDT", "");
+      const priceUsd = parseMarketNumber(item?.lastPrice);
+      const chg = parseMarketNumber(item?.priceChangePercent);
+      if (sym && priceUsd && priceUsd > 0) {
+        foundSet.add(sym);
+        const dec = priceUsd < 2 ? 4 : 2;
+        const cached = cryptoQuoteCache.get(sym);
+        const effectiveUsdTry = usdRate && usdRate > 0 ? usdRate : (cached?.priceUsd ? cached.priceTry / cached.priceUsd : 0);
+        const quote: CachedTickerQuote = {
+          symbol: sym,
+          price: Number(priceUsd.toFixed(dec)),
+          priceUsd: Number(priceUsd.toFixed(dec)),
+          priceTry: effectiveUsdTry > 0 ? Number((priceUsd * effectiveUsdTry).toFixed(2)) : 0,
+          changePct: chg !== null ? Number(chg.toFixed(2)) : null,
+          currency: "USD",
+          updatedAt: formatTrTimestamp(new Date(now)),
+          updatedAtMs: now,
+          stale: false
+        };
+        cryptoQuoteCache.set(sym, quote);
+        quotes[sym] = quote;
+      }
+    }
+
+    for (const sym of symbolsToFetch) {
+      if (!foundSet.has(sym)) {
+        const cached = cryptoQuoteCache.get(sym);
+        if (cached) {
+          anyStale = true;
+          quotes[sym] = { ...cached, stale: true };
+        }
+      }
+    }
+  }
+
+  return res.json({ success: true, quotes, usdTry: usdRate, stale: anyStale });
 });
 
 // Weather API Proxy to avoid CORS, ad-blocker, and network fetch failures in client iframe

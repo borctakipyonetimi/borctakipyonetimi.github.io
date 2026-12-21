@@ -1,0 +1,500 @@
+import { getApiUrl } from "./api";
+import { parseMarketNumber } from "./CurrencyContext";
+import {
+  auth,
+  deepCleanForFirestore,
+  doc,
+  firestore,
+  getDoc,
+  handleFirestoreError,
+  OperationType,
+  setDoc
+} from "./firebase";
+
+export const MARKET_DISCLAIMER_TEXT =
+  "Bu bölümde gerçek alım-satım işlemi yapılmaz. Gösterilen fiyatlar ve kâr/zarar hesaplamaları yalnızca kişisel takip ve bilgi amaçlıdır; yatırım tavsiyesi niteliği taşımaz.";
+
+export type MarketTabId = "forex" | "gold" | "bist" | "crypto";
+export type InvestmentSide = "buy" | "sell";
+
+export interface InvestmentTransaction {
+  id: string;
+  assetId: string; // e.g., "USD", "GOLD_GRAM", "BIST:THYAO", "CRYPTO:BTC"
+  symbol: string;
+  name: string;
+  market: MarketTabId;
+  side: InvestmentSide;
+  quantity: number;
+  unitPrice: number; // TRY per unit
+  date: string; // YYYY-MM-DD
+  note?: string;
+  createdAt: number;
+}
+
+export interface CustomWatchlistAsset {
+  id: string; // "BIST:TCELL" or "CRYPTO:LINK"
+  symbol: string;
+  name: string;
+  market: "bist" | "crypto";
+  unitLabel: string;
+  addedAt: number;
+}
+
+export interface AssetDefinition {
+  id: string;
+  symbol: string;
+  name: string;
+  market: MarketTabId;
+  unitLabel: string;
+  isCustom?: boolean;
+}
+
+export interface AssetQuote {
+  symbol: string;
+  priceTry: number;
+  priceUsd?: number;
+  buyingTry?: number;
+  sellingTry?: number;
+  changePct: number | null;
+  updatedAt: string | null;
+  stale?: boolean;
+}
+
+export interface AssetPositionSummary {
+  assetId: string;
+  quantityHeld: number;
+  averageCost: number;
+  totalInvested: number; // Remaining cost basis of open position
+  totalBoughtAmount: number;
+  currentValue: number;
+  unrealizedPnl: number;
+  realizedPnl: number;
+  netPnl: number;
+  marginPct: number;
+  hasLivePrice: boolean;
+  transactionCount: number;
+}
+
+export interface PortfolioState {
+  transactions: InvestmentTransaction[];
+  customWatchlist: CustomWatchlistAsset[];
+  updatedAt: string;
+}
+
+export const DEFAULT_FOREX_ASSETS: AssetDefinition[] = [
+  { id: "USD", symbol: "USD", name: "Amerikan Doları", market: "forex", unitLabel: "1 USD" },
+  { id: "EUR", symbol: "EUR", name: "Euro", market: "forex", unitLabel: "1 EUR" },
+  { id: "GBP", symbol: "GBP", name: "İngiliz Sterlini", market: "forex", unitLabel: "1 GBP" },
+  { id: "CHF", symbol: "CHF", name: "İsviçre Frangı", market: "forex", unitLabel: "1 CHF" },
+  { id: "CAD", symbol: "CAD", name: "Kanada Doları", market: "forex", unitLabel: "1 CAD" },
+  { id: "AUD", symbol: "AUD", name: "Avustralya Doları", market: "forex", unitLabel: "1 AUD" }
+];
+
+export const DEFAULT_GOLD_ASSETS: AssetDefinition[] = [
+  { id: "GOLD_GRAM", symbol: "GRA", name: "Gram Altın (24K)", market: "gold", unitLabel: "1 Gram" },
+  { id: "GOLD_HAS", symbol: "HAS", name: "Gram Has Altın", market: "gold", unitLabel: "1 Gram" },
+  { id: "GOLD_CEYREK", symbol: "CEY", name: "Çeyrek Altın", market: "gold", unitLabel: "1 Adet" },
+  { id: "GOLD_YARIM", symbol: "YRM", name: "Yarım Altın", market: "gold", unitLabel: "1 Adet" },
+  { id: "GOLD_TAM", symbol: "TAM", name: "Tam Altın", market: "gold", unitLabel: "1 Adet" },
+  { id: "GOLD_CUMHURIYET", symbol: "CMR", name: "Cumhuriyet Altını", market: "gold", unitLabel: "1 Adet" },
+  { id: "GOLD_ONS", symbol: "XAU", name: "Ons Altın (Uluslararası)", market: "gold", unitLabel: "1 Ons" },
+  { id: "SILVER_GRAM", symbol: "XAG", name: "Gram Gümüş", market: "gold", unitLabel: "1 Gram" }
+];
+
+export const DEFAULT_BIST_ASSETS: AssetDefinition[] = [
+  { id: "BIST:THYAO", symbol: "THYAO", name: "Türk Hava Yolları", market: "bist", unitLabel: "1 Pay" },
+  { id: "BIST:ASELS", symbol: "ASELS", name: "Aselsan", market: "bist", unitLabel: "1 Pay" },
+  { id: "BIST:KCHOL", symbol: "KCHOL", name: "Koç Holding", market: "bist", unitLabel: "1 Pay" },
+  { id: "BIST:TUPRS", symbol: "TUPRS", name: "Tüpraş", market: "bist", unitLabel: "1 Pay" },
+  { id: "BIST:AKBNK", symbol: "AKBNK", name: "Akbank", market: "bist", unitLabel: "1 Pay" },
+  { id: "BIST:BIMAS", symbol: "BIMAS", name: "BİM Mağazalar", market: "bist", unitLabel: "1 Pay" },
+  { id: "BIST:EREGL", symbol: "EREGL", name: "Ereğli Demir Çelik", market: "bist", unitLabel: "1 Pay" },
+  { id: "BIST:SASA", symbol: "SASA", name: "SASA Polyester", market: "bist", unitLabel: "1 Pay" }
+];
+
+export const DEFAULT_CRYPTO_ASSETS: AssetDefinition[] = [
+  { id: "CRYPTO:BTC", symbol: "BTC", name: "Bitcoin", market: "crypto", unitLabel: "1 Adet" },
+  { id: "CRYPTO:ETH", symbol: "ETH", name: "Ethereum", market: "crypto", unitLabel: "1 Adet" },
+  { id: "CRYPTO:SOL", symbol: "SOL", name: "Solana", market: "crypto", unitLabel: "1 Adet" },
+  { id: "CRYPTO:BNB", symbol: "BNB", name: "BNB", market: "crypto", unitLabel: "1 Adet" },
+  { id: "CRYPTO:XRP", symbol: "XRP", name: "Ripple (XRP)", market: "crypto", unitLabel: "1 Adet" },
+  { id: "CRYPTO:AVAX", symbol: "AVAX", name: "Avalanche", market: "crypto", unitLabel: "1 Adet" },
+  { id: "CRYPTO:DOGE", symbol: "DOGE", name: "Dogecoin", market: "crypto", unitLabel: "1 Adet" },
+  { id: "CRYPTO:ADA", symbol: "ADA", name: "Cardano", market: "crypto", unitLabel: "1 Adet" },
+  { id: "CRYPTO:USDT", symbol: "USDT", name: "Tether (USDT)", market: "crypto", unitLabel: "1 Adet" }
+];
+
+const BIST_CACHE_KEY = "butcem_bist_quotes_cache_v1";
+const CRYPTO_CACHE_KEY = "butcem_crypto_quotes_cache_v1";
+
+function getPortfolioStorageKey(): string {
+  const user = auth.currentUser;
+  const scope = user?.uid || (user?.email ? user.email.toLowerCase().replace(/[^a-z0-9]/g, "_") : "guest");
+  return `butcem_portfolio_state_v1_${scope}`;
+}
+
+export function loadLocalPortfolioState(): PortfolioState {
+  try {
+    const raw = localStorage.getItem(getPortfolioStorageKey());
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        transactions: Array.isArray(parsed?.transactions) ? parsed.transactions : [],
+        customWatchlist: Array.isArray(parsed?.customWatchlist) ? parsed.customWatchlist : [],
+        updatedAt: typeof parsed?.updatedAt === "string" ? parsed.updatedAt : ""
+      };
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return { transactions: [], customWatchlist: [], updatedAt: "" };
+}
+
+export function saveLocalPortfolioState(state: PortfolioState): void {
+  try {
+    localStorage.setItem(getPortfolioStorageKey(), JSON.stringify(state));
+  } catch {
+    // ignore quota error
+  }
+}
+
+export async function loadPortfolioStateFromCloud(): Promise<PortfolioState> {
+  const localState = loadLocalPortfolioState();
+  const user = auth.currentUser;
+  if (!user?.uid) {
+    return localState;
+  }
+
+  const path = `users/${user.uid}/portfolio/state`;
+  try {
+    const snap = await getDoc(doc(firestore, "users", user.uid, "portfolio", "state"));
+    if (snap.exists()) {
+      const data = snap.data() as Partial<PortfolioState>;
+      const cloudState: PortfolioState = {
+        transactions: Array.isArray(data.transactions) ? data.transactions : [],
+        customWatchlist: Array.isArray(data.customWatchlist) ? data.customWatchlist : [],
+        updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : ""
+      };
+
+      const cloudTime = cloudState.updatedAt ? Date.parse(cloudState.updatedAt) : 0;
+      const localTime = localState.updatedAt ? Date.parse(localState.updatedAt) : 0;
+
+      if (cloudTime >= localTime || localState.transactions.length === 0 && localState.customWatchlist.length === 0) {
+        saveLocalPortfolioState(cloudState);
+        return cloudState;
+      }
+    }
+    return localState;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+    return localState;
+  }
+}
+
+export async function savePortfolioState(state: PortfolioState): Promise<void> {
+  const stamped: PortfolioState = {
+    transactions: state.transactions,
+    customWatchlist: state.customWatchlist,
+    updatedAt: new Date().toISOString()
+  };
+
+  saveLocalPortfolioState(stamped);
+
+  const user = auth.currentUser;
+  if (!user?.uid) return;
+
+  const path = `users/${user.uid}/portfolio/state`;
+  try {
+    const cleaned = deepCleanForFirestore(stamped);
+    await setDoc(doc(firestore, "users", user.uid, "portfolio", "state"), cleaned, { merge: true });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export function calculateAssetPosition(
+  assetId: string,
+  transactions: InvestmentTransaction[],
+  currentPriceTry: number
+): AssetPositionSummary {
+  const assetTxs = transactions
+    .filter((t) => t.assetId === assetId && t.quantity > 0 && t.unitPrice >= 0)
+    .sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+
+  let heldQty = 0;
+  let totalCostBasis = 0;
+  let totalBoughtAmount = 0;
+  let realizedPnl = 0;
+
+  for (const tx of assetTxs) {
+    if (tx.side === "buy") {
+      heldQty += tx.quantity;
+      totalCostBasis += tx.quantity * tx.unitPrice;
+      totalBoughtAmount += tx.quantity * tx.unitPrice;
+    } else {
+      const avgBefore = heldQty > 0 ? totalCostBasis / heldQty : 0;
+      const soldQty = Math.min(tx.quantity, heldQty);
+      if (soldQty > 0) {
+        realizedPnl += soldQty * (tx.unitPrice - avgBefore);
+        totalCostBasis = Math.max(0, totalCostBasis - soldQty * avgBefore);
+        heldQty = Math.max(0, heldQty - soldQty);
+      }
+    }
+  }
+
+  // Normalize tiny floating point residues
+  if (heldQty < 1e-10) {
+    heldQty = 0;
+    totalCostBasis = 0;
+  }
+
+  const hasLivePrice = currentPriceTry > 0;
+  const averageCost = heldQty > 0 ? totalCostBasis / heldQty : 0;
+  const currentValue = hasLivePrice ? heldQty * currentPriceTry : 0;
+  const unrealizedPnl = hasLivePrice && heldQty > 0 ? currentValue - totalCostBasis : 0;
+  const netPnl = unrealizedPnl + realizedPnl;
+
+  let marginPct = 0;
+  if (totalCostBasis > 0 && hasLivePrice) {
+    marginPct = (unrealizedPnl / totalCostBasis) * 100;
+  } else if (totalBoughtAmount > 0 && Math.abs(realizedPnl) > 0) {
+    marginPct = (realizedPnl / totalBoughtAmount) * 100;
+  }
+
+  return {
+    assetId,
+    quantityHeld: heldQty,
+    averageCost,
+    totalInvested: totalCostBasis,
+    totalBoughtAmount,
+    currentValue,
+    unrealizedPnl,
+    realizedPnl,
+    netPnl,
+    marginPct,
+    hasLivePrice,
+    transactionCount: assetTxs.length
+  };
+}
+
+function loadQuoteCache(key: string): Record<string, AssetQuote> {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function saveQuoteCache(key: string, cache: Record<string, AssetQuote>): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(cache));
+  } catch {
+    // ignore
+  }
+}
+
+export function getCachedBistQuotes(): Record<string, AssetQuote> {
+  return loadQuoteCache(BIST_CACHE_KEY);
+}
+
+export function getCachedCryptoQuotes(): Record<string, AssetQuote> {
+  return loadQuoteCache(CRYPTO_CACHE_KEY);
+}
+
+function formatNowTr(): string {
+  const d = new Date();
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+export async function fetchBistQuotes(
+  symbols: string[]
+): Promise<{ quotes: Record<string, AssetQuote>; stale: boolean }> {
+  const cleanSymbols = Array.from(
+    new Set(
+      symbols
+        .map((s) => s.trim().toUpperCase().replace(/\.IS$/, ""))
+        .filter((s) => /^[A-Z0-9]{2,10}$/.test(s))
+    )
+  );
+  const existing = loadQuoteCache(BIST_CACHE_KEY);
+  if (cleanSymbols.length === 0) {
+    return { quotes: existing, stale: false };
+  }
+
+  const next: Record<string, AssetQuote> = { ...existing };
+  let stale = false;
+
+  try {
+    const res = await fetch(
+      getApiUrl(`/api/market/bist?symbols=${encodeURIComponent(cleanSymbols.join(","))}&t=${Date.now()}`),
+      { headers: { "Cache-Control": "no-cache" } }
+    );
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.success && data.quotes && typeof data.quotes === "object") {
+        for (const [sym, q] of Object.entries<any>(data.quotes)) {
+          const priceTry = parseMarketNumber(q?.priceTry ?? q?.price);
+          if (priceTry && priceTry > 0) {
+            next[sym] = {
+              symbol: sym,
+              priceTry: Number(priceTry.toFixed(2)),
+              changePct: q?.changePct !== null && q?.changePct !== undefined ? Number(q.changePct) : null,
+              updatedAt: typeof q?.updatedAt === "string" ? q.updatedAt : formatNowTr(),
+              stale: Boolean(q?.stale)
+            };
+          }
+        }
+        stale = Boolean(data.stale);
+        saveQuoteCache(BIST_CACHE_KEY, next);
+        return { quotes: next, stale };
+      }
+    }
+    stale = true;
+  } catch {
+    stale = true;
+  }
+
+  // Mark existing cached quotes as stale without overwriting their valid prices or timestamps
+  for (const sym of cleanSymbols) {
+    if (next[sym]) {
+      next[sym] = { ...next[sym], stale: true };
+    }
+  }
+  return { quotes: next, stale };
+}
+
+export async function fetchCryptoQuotes(
+  symbols: string[],
+  usdTry: number
+): Promise<{ quotes: Record<string, AssetQuote>; stale: boolean }> {
+  const cleanSymbols = Array.from(
+    new Set(
+      symbols
+        .map((s) => s.trim().toUpperCase().replace(/USDT$/, ""))
+        .filter((s) => /^[A-Z0-9]{2,12}$/.test(s))
+    )
+  );
+  const existing = loadQuoteCache(CRYPTO_CACHE_KEY);
+  if (cleanSymbols.length === 0) {
+    return { quotes: existing, stale: false };
+  }
+
+  const next: Record<string, AssetQuote> = { ...existing };
+  let stale = false;
+  let loadedFromProxy = false;
+
+  // 1. Try server proxy first
+  try {
+    const res = await fetch(
+      getApiUrl(`/api/market/crypto?symbols=${encodeURIComponent(cleanSymbols.join(","))}&t=${Date.now()}`),
+      { headers: { "Cache-Control": "no-cache" } }
+    );
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.success && data.quotes && typeof data.quotes === "object") {
+        const effUsd = Number(data.usdTry) > 0 ? Number(data.usdTry) : usdTry;
+        for (const [sym, q] of Object.entries<any>(data.quotes)) {
+          const priceUsd = parseMarketNumber(q?.priceUsd ?? q?.price);
+          const rawTry = parseMarketNumber(q?.priceTry);
+          const priceTry = rawTry && rawTry > 0 ? rawTry : (priceUsd && effUsd > 0 ? priceUsd * effUsd : 0);
+          if (priceUsd && priceUsd > 0) {
+            next[sym] = {
+              symbol: sym,
+              priceUsd,
+              priceTry: priceTry > 0 ? Number(priceTry.toFixed(2)) : (existing[sym]?.priceTry || 0),
+              changePct: q?.changePct !== null && q?.changePct !== undefined ? Number(q.changePct) : null,
+              updatedAt: typeof q?.updatedAt === "string" ? q.updatedAt : formatNowTr(),
+              stale: Boolean(q?.stale)
+            };
+          }
+        }
+        stale = Boolean(data.stale);
+        loadedFromProxy = true;
+        saveQuoteCache(CRYPTO_CACHE_KEY, next);
+        return { quotes: next, stale };
+      }
+    }
+  } catch {
+    // Fallback to direct Binance call (standalone Android APK)
+  }
+
+  // 2. Direct Binance fallback for standalone builds
+  if (!loadedFromProxy) {
+    try {
+      const nonStable = cleanSymbols.filter((s) => s !== "USDT");
+      if (cleanSymbols.includes("USDT") && usdTry > 0) {
+        next.USDT = {
+          symbol: "USDT",
+          priceUsd: 1,
+          priceTry: Number(usdTry.toFixed(2)),
+          changePct: 0,
+          updatedAt: formatNowTr(),
+          stale: false
+        };
+      }
+      if (nonStable.length > 0) {
+        const param = JSON.stringify(nonStable.map((s) => `${s}USDT`));
+        let bRes = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(param)}`, {
+          cache: "no-store"
+        }).catch(() => null);
+        let list: any[] = [];
+        if (bRes && bRes.ok) {
+          const parsed = await bRes.json().catch(() => null);
+          if (Array.isArray(parsed)) list = parsed;
+        }
+        if (list.length === 0) {
+          const singles = await Promise.all(
+            nonStable.map(async (s) => {
+              const r = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(`${s}USDT`)}`, {
+                cache: "no-store"
+              }).catch(() => null);
+              if (!r || !r.ok) return null;
+              return await r.json().catch(() => null);
+            })
+          );
+          list = singles.filter(Boolean);
+        }
+        if (list.length > 0) {
+          const stamp = formatNowTr();
+          for (const item of list) {
+            const sym = String(item?.symbol || "").replace("USDT", "");
+            const priceUsd = parseMarketNumber(item?.lastPrice);
+            const chg = parseMarketNumber(item?.priceChangePercent);
+            if (sym && priceUsd && priceUsd > 0) {
+              const dec = priceUsd < 2 ? 4 : 2;
+              next[sym] = {
+                symbol: sym,
+                priceUsd: Number(priceUsd.toFixed(dec)),
+                priceTry: usdTry > 0 ? Number((priceUsd * usdTry).toFixed(2)) : (existing[sym]?.priceTry || 0),
+                changePct: chg !== null ? Number(chg.toFixed(2)) : null,
+                updatedAt: stamp,
+                stale: false
+              };
+            }
+          }
+          saveQuoteCache(CRYPTO_CACHE_KEY, next);
+          return { quotes: next, stale: false };
+        }
+      }
+    } catch {
+      stale = true;
+    }
+  }
+
+  stale = true;
+  for (const sym of cleanSymbols) {
+    if (next[sym]) {
+      next[sym] = { ...next[sym], stale: true };
+    }
+  }
+  return { quotes: next, stale };
+}

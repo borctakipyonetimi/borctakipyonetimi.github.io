@@ -326,40 +326,41 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
     isLive 
   } = useCurrency();
 
-  // Unified rates mapping (with full fallback to live market baseline)
+  // Unified rates mapping strictly from live/last-valid CurrencyContext values
   const exchangeRates = useMemo<Record<string, number>>(() => {
+    const usd = mainRates?.USD && mainRates.USD > 0 ? mainRates.USD : 0;
     return {
       TRY: 1.0,
-      USD: mainRates?.USD || 48.42,
-      EUR: mainRates?.EUR || 56.25,
-      GBP: mainRates?.GBP || 65.45,
-      CHF: mainRates?.CHF || 59.72,
-      GOLD_GRAM: mainRates?.GOLD_GRAM || 6898.85,
-      GOLD_CEYREK: mainRates?.GOLD_CEYREK || 11165.67,
-      GOLD_YARIM: mainRates?.GOLD_YARIM || 22331.33,
-      GOLD_TAM: mainRates?.GOLD_TAM || 44526.08,
-      GOLD_CUMHURIYET: mainRates?.GOLD_CUMHURIYET || 45961.00,
-      GOLD_ONS: mainRates?.GOLD_ONS || 4431.10,
-      BTC: mainRates?.BTC_TRY || (mainRates?.BTC_USD || 79614.00) * (mainRates?.USD || 48.42),
-      BTC_USD: mainRates?.BTC_USD || 79614.00,
-      ETH: mainRates?.ETH_TRY || (mainRates?.ETH_USD || 2680.00) * (mainRates?.USD || 48.42),
-      ETH_USD: mainRates?.ETH_USD || 2680.00,
-      SOL: mainRates?.SOL_TRY || (mainRates?.SOL_USD || 185.50) * (mainRates?.USD || 48.42),
-      SOL_USD: mainRates?.SOL_USD || 185.50,
-      BNB: mainRates?.BNB_TRY || (mainRates?.BNB_USD || 645.00) * (mainRates?.USD || 48.42),
-      BNB_USD: mainRates?.BNB_USD || 645.00,
-      XRP: mainRates?.XRP_TRY || (mainRates?.XRP_USD || 2.15) * (mainRates?.USD || 48.42),
-      XRP_USD: mainRates?.XRP_USD || 2.15,
-      AVAX: mainRates?.AVAX_TRY || (mainRates?.AVAX_USD || 28.50) * (mainRates?.USD || 48.42),
-      AVAX_USD: mainRates?.AVAX_USD || 28.50,
-      DOGE: mainRates?.DOGE_TRY || (mainRates?.DOGE_USD || 0.22) * (mainRates?.USD || 48.42),
-      DOGE_USD: mainRates?.DOGE_USD || 0.22,
-      ADA: mainRates?.ADA_TRY || (mainRates?.ADA_USD || 0.78) * (mainRates?.USD || 48.42),
-      ADA_USD: mainRates?.ADA_USD || 0.78,
-      TON: mainRates?.TON_TRY || (mainRates?.TON_USD || 5.40) * (mainRates?.USD || 48.42),
-      TON_USD: mainRates?.TON_USD || 5.40,
-      USDT: mainRates?.USDT_TRY || mainRates?.USD || 48.45,
-      USDT_USD: mainRates?.USDT_USD || 1.00
+      USD: usd,
+      EUR: mainRates?.EUR || 0,
+      GBP: mainRates?.GBP || 0,
+      CHF: mainRates?.CHF || 0,
+      GOLD_GRAM: mainRates?.GOLD_GRAM || 0,
+      GOLD_CEYREK: mainRates?.GOLD_CEYREK || 0,
+      GOLD_YARIM: mainRates?.GOLD_YARIM || 0,
+      GOLD_TAM: mainRates?.GOLD_TAM || 0,
+      GOLD_CUMHURIYET: mainRates?.GOLD_CUMHURIYET || 0,
+      GOLD_ONS: mainRates?.GOLD_ONS || 0,
+      BTC: mainRates?.BTC_TRY || (mainRates?.BTC_USD && usd ? mainRates.BTC_USD * usd : 0),
+      BTC_USD: mainRates?.BTC_USD || 0,
+      ETH: mainRates?.ETH_TRY || (mainRates?.ETH_USD && usd ? mainRates.ETH_USD * usd : 0),
+      ETH_USD: mainRates?.ETH_USD || 0,
+      SOL: mainRates?.SOL_TRY || (mainRates?.SOL_USD && usd ? mainRates.SOL_USD * usd : 0),
+      SOL_USD: mainRates?.SOL_USD || 0,
+      BNB: mainRates?.BNB_TRY || (mainRates?.BNB_USD && usd ? mainRates.BNB_USD * usd : 0),
+      BNB_USD: mainRates?.BNB_USD || 0,
+      XRP: mainRates?.XRP_TRY || (mainRates?.XRP_USD && usd ? mainRates.XRP_USD * usd : 0),
+      XRP_USD: mainRates?.XRP_USD || 0,
+      AVAX: mainRates?.AVAX_TRY || (mainRates?.AVAX_USD && usd ? mainRates.AVAX_USD * usd : 0),
+      AVAX_USD: mainRates?.AVAX_USD || 0,
+      DOGE: mainRates?.DOGE_TRY || (mainRates?.DOGE_USD && usd ? mainRates.DOGE_USD * usd : 0),
+      DOGE_USD: mainRates?.DOGE_USD || 0,
+      ADA: mainRates?.ADA_TRY || (mainRates?.ADA_USD && usd ? mainRates.ADA_USD * usd : 0),
+      ADA_USD: mainRates?.ADA_USD || 0,
+      TON: mainRates?.TON_TRY || (mainRates?.TON_USD && usd ? mainRates.TON_USD * usd : 0),
+      TON_USD: mainRates?.TON_USD || 0,
+      USDT: mainRates?.USDT_TRY || usd,
+      USDT_USD: usd ? 1.0 : 0
     };
   }, [mainRates]);
 
@@ -373,20 +374,23 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
     if (fromCurrency === "TRY") {
       inTry = amt;
     } else if (fromCurrency === "GOLD_ONS") {
-      inTry = amt * (exchangeRates.GOLD_ONS || 4431.10) * (exchangeRates.USD || 48.42);
+      if (!exchangeRates.GOLD_ONS || !exchangeRates.USD) return 0;
+      inTry = amt * exchangeRates.GOLD_ONS * exchangeRates.USD;
     } else {
-      inTry = amt * (exchangeRates[fromCurrency] || 1);
+      const fromRate = exchangeRates[fromCurrency];
+      if (!fromRate || fromRate <= 0) return 0;
+      inTry = amt * fromRate;
     }
 
     // Convert from TRY baseline to target
     if (toCurrency === "TRY") {
       return inTry;
     } else if (toCurrency === "GOLD_ONS") {
-      const onsInTry = (exchangeRates.GOLD_ONS || 4431.10) * (exchangeRates.USD || 48.42);
-      return inTry / (onsInTry || 1);
+      const onsInTry = exchangeRates.GOLD_ONS * exchangeRates.USD;
+      return onsInTry > 0 ? inTry / onsInTry : 0;
     } else {
-      const toRate = exchangeRates[toCurrency] || 1;
-      return inTry / toRate;
+      const toRate = exchangeRates[toCurrency];
+      return toRate && toRate > 0 ? inTry / toRate : 0;
     }
   }, [convertAmount, fromCurrency, toCurrency, exchangeRates]);
 

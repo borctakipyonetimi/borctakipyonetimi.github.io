@@ -124,16 +124,16 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
   // Exchange rate custom manual edit controls
   const [isEditingRates, setIsEditingRates] = useState(false);
-  const [usdRateInput, setUsdRateInput] = useState(rates.USD.toString());
-  const [eurRateInput, setEurRateInput] = useState(rates.EUR.toString());
-  const [gbpRateInput, setGbpRateInput] = useState(rates.GBP.toString());
+  const [usdRateInput, setUsdRateInput] = useState(() => (rates.USD != null && rates.USD > 0 ? String(rates.USD) : ""));
+  const [eurRateInput, setEurRateInput] = useState(() => (rates.EUR != null && rates.EUR > 0 ? String(rates.EUR) : ""));
+  const [gbpRateInput, setGbpRateInput] = useState(() => (rates.GBP != null && rates.GBP > 0 ? String(rates.GBP) : ""));
 
   // Synchronize manual input states when online exchange rates update successfully in background
   useEffect(() => {
     if (!isEditingRates) {
-      setUsdRateInput(rates.USD.toString());
-      setEurRateInput(rates.EUR.toString());
-      setGbpRateInput(rates.GBP.toString());
+      setUsdRateInput(rates.USD != null && rates.USD > 0 ? String(rates.USD) : "");
+      setEurRateInput(rates.EUR != null && rates.EUR > 0 ? String(rates.EUR) : "");
+      setGbpRateInput(rates.GBP != null && rates.GBP > 0 ? String(rates.GBP) : "");
     }
   }, [rates.USD, rates.EUR, rates.GBP, isEditingRates]);
 

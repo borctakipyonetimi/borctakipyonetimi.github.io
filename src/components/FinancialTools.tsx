@@ -473,11 +473,11 @@ export function FinancialTools({
     }
   }, [reportStatusMessage]);
 
-  // Live exchange rates from context
+  // Live exchange rates from context (strictly live/last-valid, no invented fallbacks)
   const { rates } = useCurrency();
-  const usdRate = rates.USD || 48.49;
-  const eurRate = rates.EUR || 56.36;
-  const goldRate = rates.GOLD_GRAM || 6898.85; // Gram Gold
+  const usdRate = rates.USD && rates.USD > 0 ? rates.USD : 0;
+  const eurRate = rates.EUR && rates.EUR > 0 ? rates.EUR : 0;
+  const goldRate = rates.GOLD_GRAM && rates.GOLD_GRAM > 0 ? rates.GOLD_GRAM : 0; // Gram Gold
   const [pegCalculatorInput, setPegCalculatorInput] = useState<string>("10000");
   const [pegCalculatorResult, setPegCalculatorResult] = useState({ usd: 0, eur: 0, gold: 0 });
 

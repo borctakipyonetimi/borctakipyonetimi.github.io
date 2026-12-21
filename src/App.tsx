@@ -15789,8 +15789,8 @@ export default function App() {
       document.body
       )}
 
-      {/* Floating Action Button (FAB) for Quick Add - Gelir, Gider, Borç (Only for Premium / Pro Access users) */}
-      {isUnlocked && showQuickAddFab && hasProAccess && activeTab !== "garden" && (
+      {/* Floating Action Button (FAB) for Quick Add - Gelir, Gider, Borç (Only for Premium / Pro Access users; hidden on garden & aiStrategy so it never overlaps the chat Send button) */}
+      {isUnlocked && showQuickAddFab && hasProAccess && activeTab !== "garden" && activeTab !== "aiStrategy" && (
         <FloatingQuickAdd
           onSaveIncome={handleSaveIncome}
           onSaveExpense={handleSaveExpense}
@@ -15809,7 +15809,7 @@ export default function App() {
           companionId={assistantCompanionId}
           onSelectCompanion={handleSelectAssistantCompanion}
           hasBottomBanner={!hasProAccess}
-          hasQuickAddFab={Boolean(showQuickAddFab && hasProAccess && activeTab !== "garden")}
+          hasQuickAddFab={Boolean(showQuickAddFab && hasProAccess && activeTab !== "garden" && activeTab !== "aiStrategy")}
           onOpenAssistant={() => handleNavClick("aiStrategy")}
           onHideRobot={() => {
             setShowAssistantRobot(false);

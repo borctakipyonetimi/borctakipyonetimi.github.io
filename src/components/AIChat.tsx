@@ -80,7 +80,7 @@ const renderFormattedSpan = (text: string) => {
       return (
         <strong 
           key={i} 
-          className="font-bold text-slate-900 dark:text-white bg-indigo-100/70 dark:bg-indigo-400/20 px-1.5 py-0.5 rounded-md text-[11px] sm:text-xs tracking-tight"
+          className="font-bold text-slate-900 dark:text-emerald-50 bg-emerald-100/75 dark:bg-emerald-500/20 px-1.5 py-0.5 rounded-md text-[11px] sm:text-xs tracking-tight"
         >
           {part}
         </strong>
@@ -97,7 +97,7 @@ const renderFormattedSpan = (text: string) => {
               return (
                 <span 
                   key={j} 
-                  className="font-bold text-indigo-700 dark:text-indigo-300 font-mono text-[11px] sm:text-xs"
+                  className="font-bold text-emerald-700 dark:text-emerald-300 font-mono text-[11px] sm:text-xs"
                 >
                   {mp}
                 </span>
@@ -156,10 +156,10 @@ const FormattedText: React.FC<{ text: string }> = ({ text }) => {
           const dataRows = rows.slice(1).filter(r => !r.every(c => /^:?-+:?$/.test(c)));
 
           return (
-            <div key={bIdx} className="my-3 overflow-x-auto rounded-xl border border-slate-200 dark:border-indigo-500/30 shadow-xs">
+            <div key={bIdx} className="my-3 overflow-x-auto rounded-xl border border-slate-200 dark:border-emerald-500/25 shadow-xs">
               <table className="w-full text-left text-[11px] sm:text-xs border-collapse">
                 <thead>
-                  <tr className="bg-indigo-50 dark:bg-indigo-500/20 text-indigo-950 dark:text-indigo-200 font-bold border-b border-indigo-100 dark:border-indigo-500/20">
+                  <tr className="bg-emerald-50 dark:bg-emerald-500/15 text-emerald-950 dark:text-emerald-200 font-bold border-b border-emerald-100 dark:border-emerald-500/20">
                     {headerRow.map((h, hIdx) => (
                       <th key={hIdx} className="p-2 sm:p-2.5 whitespace-nowrap">
                         {renderFormattedSpan(h)}
@@ -167,9 +167,9 @@ const FormattedText: React.FC<{ text: string }> = ({ text }) => {
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-indigo-500/20 bg-white dark:bg-[#070c1d]">
+                <tbody className="divide-y divide-slate-200 dark:divide-emerald-500/15 bg-white dark:bg-[#061510]">
                   {dataRows.map((r, rIdx) => (
-                    <tr key={rIdx} className="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition">
+                    <tr key={rIdx} className="hover:bg-emerald-50/50 dark:hover:bg-emerald-500/10 transition">
                       {r.map((cell, cIdx) => (
                         <td key={cIdx} className="p-2 sm:p-2.5 whitespace-nowrap text-slate-900 dark:text-slate-200 font-medium">
                           {renderFormattedSpan(cell)}
@@ -201,7 +201,7 @@ const FormattedText: React.FC<{ text: string }> = ({ text }) => {
           return (
             <div 
               key={bIdx} 
-              className="mt-3.5 mb-1.5 p-2 bg-gradient-to-r from-indigo-50 via-purple-50/60 to-transparent dark:from-indigo-500/20 dark:via-purple-500/10 dark:to-transparent rounded-lg border-l-3.5 border-indigo-600 dark:border-indigo-400 font-bold text-slate-950 dark:text-white flex items-center gap-1.5 text-xs sm:text-sm tracking-tight shadow-2xs"
+              className="mt-3.5 mb-1.5 p-2 bg-gradient-to-r from-emerald-50 via-teal-50/60 to-transparent dark:from-emerald-500/15 dark:via-teal-500/10 dark:to-transparent rounded-lg border-l-3.5 border-emerald-600 dark:border-emerald-400 font-bold text-slate-950 dark:text-emerald-50 flex items-center gap-1.5 text-xs sm:text-sm tracking-tight shadow-2xs"
             >
               <span>{renderFormattedSpan(cleanText)}</span>
             </div>
@@ -216,9 +216,9 @@ const FormattedText: React.FC<{ text: string }> = ({ text }) => {
           return (
             <div 
               key={bIdx} 
-              className="flex items-start gap-2.5 p-2.5 rounded-xl bg-indigo-50/70 dark:bg-[#070c1d] border border-indigo-100 dark:border-indigo-500/25 my-1.5 transition hover:border-indigo-300 dark:hover:border-indigo-500/40 shadow-2xs"
+              className="flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-50/60 dark:bg-[#061510] border border-emerald-100 dark:border-emerald-500/20 my-1.5 transition hover:border-emerald-300 dark:hover:border-emerald-500/35 shadow-2xs"
             >
-              <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+              <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 text-white font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
                 {stepNumber}
               </div>
               <div className="flex-1 text-slate-900 dark:text-slate-100 font-medium">
@@ -233,7 +233,7 @@ const FormattedText: React.FC<{ text: string }> = ({ text }) => {
           const cleanText = trimmed.replace(/^[•\-\*]\s*/, "");
           return (
             <div key={bIdx} className="flex items-start gap-2 pl-1 sm:pl-2 py-0.5 text-slate-900 dark:text-slate-200">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400 mt-2 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 mt-2 shrink-0" />
               <div className="flex-1 leading-relaxed font-normal">{renderFormattedSpan(cleanText)}</div>
             </div>
           );
@@ -311,8 +311,8 @@ export const AIChat: React.FC<AIChatProps> = ({
   }, [currentUser]);
 
   const initialBotWelcome = language === "tr"
-    ? "Merhaba! 🌟 Ben en güncel Gemini 3.7 Flash altyapısıyla güçlendirilen Bütçem Pro akıllı finans koçunuz.\n\n### 💡 Size Nasıl Yardımcı Olabilirim?\n• **Borç Kapatma Stratejisi**: Kartopu veya Çığ yöntemleriyle borçlarınızı en az faizle kapatma yol haritası.\n• **Aylık Gelir/Gider Analizi**: 50/30/20 kuralına göre bütçe disiplininizi değerlendirme.\n• **Tasarruf Tavsiyeleri**: Kategori bazlı harcama kısıntısı fırsatları.\n• **Güncel Piyasa & Döviz**: Canlı Google Arama entegrasyonu ile Dolar, Euro, Altın ve piyasa faiz oranları.\n\nAşağıdaki hızlı butonları kullanabilir veya sorunuzu doğrudan yazabilirsiniz!"
-    : "Hello! 🌟 I am your Bütçem Pro AI financial advisor powered by Gemini 3.7 Flash.\n\n### 💡 How can I assist you today?\n• **Debt Payoff Roadmap**: Snowball or Avalanche strategies tailored to your loans.\n• **Cash Flow Analysis**: 50/30/20 budget review and balance management.\n• **Savings Recommendations**: Actionable ways to reduce discretionary expenses.\n• **Market Rates**: Live Google Search grounding for USD, EUR, Gold and inflation.\n\nFeel free to choose a prompt below or ask any financial question!";
+    ? "Merhaba! 🌟 Ben Bütçem Asistan, sizin Akıllı Finans Koçu'nuz.\n\n### 💡 Size Nasıl Yardımcı Olabilirim?\n• **Borç Kapatma Stratejisi**: Kartopu veya Çığ yöntemleriyle borçlarınızı en az faizle kapatma yol haritası.\n• **Aylık Gelir/Gider Analizi**: 50/30/20 kuralına göre bütçe disiplininizi değerlendirme.\n• **Tasarruf Tavsiyeleri**: Kategori bazlı harcama kısıntısı fırsatları.\n• **Güncel Piyasa & Döviz**: Dolar, Euro, Altın ve piyasa gelişmeleri hakkında anlık bilgi.\n\nYukarıdaki hızlı soruları kullanabilir veya sorunuzu aşağıya doğrudan yazabilirsiniz!"
+    : "Hello! 🌟 I am Bütçem Asistan, your Smart Finance Coach.\n\n### 💡 How can I assist you today?\n• **Debt Payoff Roadmap**: Snowball or Avalanche strategies tailored to your loans.\n• **Cash Flow Analysis**: 50/30/20 budget review and balance management.\n• **Savings Recommendations**: Actionable ways to reduce discretionary expenses.\n• **Market Rates**: Live updates for USD, EUR, Gold and inflation.\n\nFeel free to choose a quick prompt above or type your question below!";
 
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
@@ -1340,126 +1340,137 @@ ${installmentDetailsStr}`;
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6 animate-fade-in w-full max-w-3xl mx-auto px-0 flex flex-col items-stretch">
+    <div className="space-y-3.5 sm:space-y-4 pb-6 animate-fade-in w-full max-w-3xl mx-auto px-0 flex flex-col items-stretch">
       
-      {/* Modern AI Header with Gemini 3.7 Flash badge and actions */}
-      <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl shadow-lg border border-indigo-500/30 relative overflow-hidden">
-        {/* Background glow effects */}
-        <div className="absolute top-0 right-0 w-48 h-48 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-36 h-36 bg-purple-500/20 rounded-full blur-xl pointer-events-none" />
+      {/* Clean Single-Row Dark Emerald Header Card */}
+      <div className="p-3.5 sm:p-4 bg-gradient-to-br from-[#062319] via-[#0b3325] to-[#051a13] text-white rounded-3xl shadow-lg shadow-emerald-950/25 border border-emerald-500/30 relative overflow-hidden">
+        <div className="absolute -top-10 -right-10 w-36 h-36 bg-emerald-400/15 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-teal-400/10 rounded-full blur-xl pointer-events-none" />
         
-        <div className="relative flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 text-center sm:text-left">
-            <div className="relative">
-              <motion.div
-                className="absolute -inset-1 bg-gradient-to-tr from-indigo-500 to-purple-500 rounded-2xl blur-xs"
-                animate={{ opacity: [0.5, 0.9, 0.5] }}
-                transition={{ repeat: Infinity, duration: 2.5 }}
-              />
-              <div className="relative p-3 bg-gradient-to-tr from-indigo-600 to-violet-600 rounded-2xl text-white shadow-lg shadow-indigo-500/30">
-                <Bot className="w-6 h-6 text-white" />
-              </div>
+        <div className="relative flex items-center justify-between gap-2.5">
+          {/* Left: Icon + Single-line Title */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2.5 bg-gradient-to-tr from-emerald-600 to-teal-500 rounded-2xl text-white shadow-md shadow-emerald-900/40 border border-emerald-300/25 shrink-0">
+              <Bot className="w-5 h-5 text-white" />
             </div>
-            <div>
-              <div className="flex items-center gap-2 justify-center sm:justify-start">
-                <h3 className="text-base sm:text-lg font-black tracking-tight uppercase bg-gradient-to-r from-white via-indigo-100 to-purple-200 bg-clip-text text-transparent">
-                  Bütçem AI Finans Asistanı
-                </h3>
-                <span className="px-2.5 py-0.5 text-[9.5px] font-black uppercase tracking-wider bg-gradient-to-r from-indigo-500/30 to-purple-500/30 text-indigo-200 border border-indigo-400/40 rounded-full flex items-center gap-1 shadow-xs">
-                  <Sparkles className="w-3 h-3 text-amber-300 animate-pulse" />
-                  Gemini 3.7 Flash
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 font-medium mt-0.5 flex items-center justify-center sm:justify-start gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                <span className="text-emerald-300 font-semibold">Canlı Finans Koçu & Piyasa Analizi Aktif</span>
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-black tracking-tight text-white truncate whitespace-nowrap leading-tight">
+                Bütçem Asistan
+              </h3>
+              <p className="text-[11px] text-emerald-300/90 font-semibold mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                <span>Akıllı Finans Koçu</span>
               </p>
             </div>
           </div>
 
-          {/* Quick Chat Control Buttons */}
-          <div className="flex items-center gap-2">
+          {/* Right: Reset Icon + Monthly Report Action */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <motion.button
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.96 }}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.94 }}
               onClick={handleClearChat}
-              title="Sohbeti Temizle"
-              className="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl border border-white/20 flex items-center gap-1.5 transition cursor-pointer shadow-xs active:scale-95"
+              title="Sohbeti Sıfırla"
+              aria-label="Sohbeti Sıfırla"
+              className="w-9 h-9 bg-white/10 hover:bg-white/20 text-emerald-100 rounded-xl border border-emerald-400/25 flex items-center justify-center transition cursor-pointer active:scale-95 shrink-0"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Temizle</span>
+              <RotateCcw className="w-4 h-4" />
             </motion.button>
 
             <motion.button
-              whileHover={{ scale: 1.04 }}
+              whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.96 }}
               onClick={handleGenerateMonthlyReport}
               disabled={loading}
-              className="px-4 py-2 bg-gradient-to-r from-indigo-500 via-indigo-600 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white text-xs font-black rounded-xl shadow-md shadow-indigo-500/25 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 active:scale-95"
+              className="px-3 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-emerald-950 text-[11px] sm:text-xs font-black rounded-xl shadow-md shadow-emerald-950/30 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 active:scale-95 whitespace-nowrap"
             >
-              <TrendingUp className="w-3.5 h-3.5" />
+              <TrendingUp className="w-3.5 h-3.5 shrink-0" />
               <span>Aylık Rapor Üret</span>
             </motion.button>
           </div>
         </div>
 
-        {/* Status Section: Strictly shows Premium ONLY for paid subscribers, otherwise trial/ad remaining days */}
+        {/* Streamlined Single Status Row */}
         {effectiveIsPremium ? (
-          <div className="mt-3.5 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500/25 via-yellow-500/25 to-amber-600/25 text-amber-300 font-black text-xs border border-amber-400/40 shadow-xs">
-                <Crown className="w-3.5 h-3.5 text-amber-400 fill-amber-400/40" />
-                👑 Premium Üye
-              </span>
-              <span className="text-[11px] text-indigo-200/90 font-medium hidden sm:inline">
-                Yapay Zeka Finans Koçu sınırsız kullanımınızda
-              </span>
-            </div>
-            <span className="font-mono font-black text-amber-300 bg-black/40 px-2.5 py-1 rounded-lg border border-amber-400/30 text-[11px] flex items-center gap-1.5 shadow-xs">
-              <Sparkles className="w-3 h-3 text-amber-400" />
-              Sınırsız Premium
+          <div className="mt-3 pt-2.5 border-t border-emerald-400/15 flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 font-black text-[10px] tracking-wider uppercase border border-emerald-400/35">
+              <Crown className="w-3 h-3 text-emerald-300" />
+              PRO AKTİF
+            </span>
+            <span className="text-[11px] text-emerald-100/75 font-medium truncate">
+              Akıllı Finans Koçu sınırsız kullanımınızda
             </span>
           </div>
         ) : effectiveTrialActive ? (
-          <div className="mt-3.5 pt-3 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
-            <span className="flex items-center gap-1.5 font-bold text-indigo-200">
-              <span>🎁</span>
-              <span>7 Günlük Deneme Aktif</span>
+          <div className="mt-3 pt-2.5 border-t border-emerald-400/15 flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 font-black text-[10px] tracking-wider uppercase border border-emerald-400/35">
+              7 Günlük Deneme
             </span>
-            <span className="font-mono font-black text-amber-300 bg-black/40 px-2.5 py-0.5 rounded-lg border border-amber-400/30 shrink-0">
+            <span className="font-mono font-bold text-emerald-200 text-[11px] shrink-0">
               {effectiveTrialDays} Gün Kaldı
             </span>
           </div>
         ) : passRemaining ? (
-          <div className="mt-3.5 pt-3 border-t border-white/10 flex items-center justify-between gap-2 text-xs flex-wrap">
-            <span className="flex items-center gap-1.5 font-bold text-emerald-300">
-              <span>🎬</span>
-              <span>Reklam İzlenerek Açıldı</span>
+          <div className="mt-3 pt-2.5 border-t border-emerald-400/15 flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-bold text-emerald-200 text-[11px]">
+              Reklamla Açıldı
             </span>
-            <span className="font-mono font-black text-amber-300 bg-black/40 px-2.5 py-0.5 rounded-lg border border-amber-400/30 shrink-0">
+            <span className="font-mono font-bold text-emerald-200 text-[11px] shrink-0">
               {Math.max(1, passDaysRemaining)} Gün Kaldı ({passRemaining})
             </span>
           </div>
         ) : (
-          <div className="mt-3.5 pt-3 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
-            <span className="flex items-center gap-1.5 font-bold text-slate-300">
-              <span>🆓</span>
-              <span>Ücretsiz / Misafir Modu</span>
+          <div className="mt-3 pt-2.5 border-t border-emerald-400/15 flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-emerald-100/80 text-[11px]">
+              Ücretsiz / Misafir Modu
             </span>
-            <span className="font-mono font-black text-amber-300 bg-black/40 px-2.5 py-0.5 rounded-lg border border-amber-400/30 shrink-0">
+            <span className="font-mono font-bold text-emerald-300 text-[11px] shrink-0">
               Reklamla Açılabilir
             </span>
           </div>
         )}
       </div>
 
-      {/* Compact Gemini API Key Explanation Notice when not yet configured */}
+      {/* Horizontal Scrollable Quick Questions Row (Right under the welcome card) */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none -mx-0.5 px-0.5">
+        {[
+          {
+            text: "Borcum kaç senede biter?",
+            label: "⏳ Borcum ne zaman biter?",
+          },
+          {
+            text: "Hangi borcumu öncelikli olarak ödemeliyim?",
+            label: "⚖️ Hangi borç öncelikli?",
+          },
+          {
+            text: "Gereksiz harcamaları azaltıp nasıl tasarruf fonu yaparım?",
+            label: "🎯 Nasıl tasarruf ederim?",
+          },
+          {
+            text: "Bugün güncel dolar, euro kuru ve altın fiyatları ne kadar?",
+            label: "📈 Güncel kur & altın",
+          },
+        ].map((qn, i) => (
+          <motion.button
+            key={i}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.96 }}
+            onClick={() => handleQuickQuestion(qn.text)}
+            disabled={loading}
+            className="whitespace-nowrap px-3.5 py-2 bg-white hover:bg-emerald-50 text-slate-800 hover:text-emerald-800 text-xs font-bold rounded-full border border-emerald-200/80 hover:border-emerald-400 dark:bg-[#082219] dark:text-emerald-100 dark:hover:text-white dark:border-emerald-500/30 dark:hover:border-emerald-400/60 dark:hover:bg-[#0c3124] transition-all shadow-2xs cursor-pointer shrink-0 disabled:opacity-40"
+          >
+            {qn.label}
+          </motion.button>
+        ))}
+      </div>
+
+      {/* Compact API Key Notice when not yet configured */}
       {!hasAnyApiKey && (
         <div className="px-3.5 py-2.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 min-w-0">
             <Key className="w-4 h-4 text-amber-500 shrink-0" />
             <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-200 leading-snug">
-              Yapay zekâ asistanı ve fiş tarama için kendi Gemini API anahtarınızın girilmesi gerekir.
+              Yapay zekâ asistanı ve fiş tarama için kendi API anahtarınızın girilmesi gerekir.
             </span>
           </div>
           <button
@@ -1472,24 +1483,24 @@ ${installmentDetailsStr}`;
             }}
             className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-[10px] rounded-xl shrink-0 cursor-pointer transition"
           >
-            API Anahtarı Gir
+            Anahtar Gir
           </button>
         </div>
       )}
 
-      {/* Main Chat Conversation Container (Positioned ABOVE Live Rates) */}
-      <div className="relative border border-slate-200/80 dark:border-indigo-500/25 bg-white dark:bg-[#070c1d] rounded-3xl shadow-xl shadow-slate-200/50 dark:shadow-2xl dark:shadow-indigo-950/40 overflow-hidden flex flex-col w-full mx-auto">
+      {/* Main Chat Conversation Container */}
+      <div className="relative border border-slate-200/80 dark:border-emerald-500/25 bg-white dark:bg-[#061510] rounded-3xl shadow-xl shadow-slate-200/50 dark:shadow-2xl dark:shadow-black/40 overflow-hidden flex flex-col w-full mx-auto">
         
-        {/* Floating in-chat notification if browser warning or toast is triggered */}
+        {/* Floating in-chat notification */}
         <AnimatePresence>
           {chatToast && (
             <motion.div
               initial={{ opacity: 0, y: -20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -15, scale: 0.95 }}
-              className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2 bg-slate-900/90 dark:bg-indigo-950/90 text-white text-xs font-semibold rounded-full shadow-lg border border-slate-700/50 backdrop-blur-md flex items-center gap-2"
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2 bg-[#062319]/95 text-emerald-100 text-xs font-semibold rounded-full shadow-lg border border-emerald-500/30 backdrop-blur-md flex items-center gap-2"
             >
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>{chatToast}</span>
             </motion.div>
           )}
@@ -1498,7 +1509,7 @@ ${installmentDetailsStr}`;
         {/* Messages Scroll Viewport */}
         <div
           ref={chatContainerRef}
-          className="h-[400px] sm:h-[460px] md:h-[500px] overflow-y-auto p-3.5 sm:p-5 space-y-4 scrollbar-thin scrollbar-thumb-indigo-400/40 dark:scrollbar-thumb-indigo-500/40 scroll-smooth bg-slate-50/60 dark:bg-gradient-to-b dark:from-[#091124] dark:via-[#060a18] dark:to-[#030611]"
+          className="h-[380px] sm:h-[440px] md:h-[480px] overflow-y-auto p-3.5 sm:p-5 space-y-4 scrollbar-thin scrollbar-thumb-emerald-500/30 scroll-smooth bg-slate-50/70 dark:bg-gradient-to-b dark:from-[#081d16] dark:via-[#061510] dark:to-[#040f0b]"
         >
           <AnimatePresence initial={false}>
             {messages.map((msg, idx) => {
@@ -1512,10 +1523,10 @@ ${installmentDetailsStr}`;
                   className={`flex flex-col ${isUser ? "items-end ml-auto" : "items-stretch"} w-full`}
                 >
                   {/* Sender Header Badge */}
-                  <div className={`flex items-center gap-1.5 mb-1.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 px-1 ${isUser ? "flex-row-reverse" : "flex-row"}`}>
+                  <div className={`flex items-center gap-1.5 mb-1.5 text-[10px] font-bold text-slate-500 dark:text-emerald-300/70 px-1 ${isUser ? "flex-row-reverse" : "flex-row"}`}>
                     <span className="flex items-center gap-1">
                       {isUser ? (
-                        <div className="w-4 h-4 rounded-full bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
+                        <div className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
                           <User className="w-2.5 h-2.5" />
                         </div>
                       ) : (
@@ -1523,7 +1534,7 @@ ${installmentDetailsStr}`;
                           <Bot className="w-2.5 h-2.5" />
                         </div>
                       )}
-                      <span className="font-extrabold">{isUser ? "Siz" : "Gemini 3.7 Flash Asistan"}</span>
+                      <span className="font-extrabold">{isUser ? "Siz" : "Bütçem Asistan"}</span>
                     </span>
                     {msg.timestamp && (
                       <span className="text-[9px] opacity-75 font-mono">
@@ -1536,8 +1547,8 @@ ${installmentDetailsStr}`;
                   <div
                     className={`rounded-2xl sm:rounded-3xl transition-all shadow-sm ${
                       isUser
-                        ? "max-w-[90%] sm:max-w-[80%] p-3.5 sm:p-4 bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 text-white rounded-tr-xs border border-indigo-400/40 shadow-md shadow-indigo-500/20"
-                        : "w-full p-4 sm:p-5 bg-white dark:bg-[#0c142b] text-slate-900 dark:text-slate-100 rounded-tl-xs border border-slate-200/90 dark:border-indigo-500/25 shadow-md dark:shadow-black/40"
+                        ? "max-w-[90%] sm:max-w-[80%] p-3.5 sm:p-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-tr-xs border border-emerald-400/35 shadow-md shadow-emerald-950/20"
+                        : "w-full p-4 sm:p-5 bg-white dark:bg-[#0a231a] text-slate-900 dark:text-emerald-50/95 rounded-tl-xs border border-slate-200/90 dark:border-emerald-500/20 shadow-md dark:shadow-black/30"
                     }`}
                   >
                     {isUser ? (
@@ -1548,31 +1559,29 @@ ${installmentDetailsStr}`;
                       <div className="space-y-2.5">
                         <FormattedText text={msg.text} />
                         
-                        {/* Bot Action Bar (Copy & Voice Speak) */}
-                        <div className="pt-2.5 mt-2.5 border-t border-slate-200 dark:border-indigo-500/20 flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
+                        {/* Bot Action Bar */}
+                        <div className="pt-2.5 mt-2.5 border-t border-slate-200 dark:border-emerald-500/20 flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-emerald-200/70">
                           <span className="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
                             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                             <span>Doğrulanmış Finansal Analiz</span>
                           </span>
 
-
-
-                            <button
-                              onClick={() => handleCopyMessage(msg.text, idx)}
-                              title="Metni Kopyala"
-                              className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-[#070c1d] dark:hover:bg-[#0e172e] dark:text-slate-200 dark:border-indigo-500/25 transition cursor-pointer flex items-center gap-1 active:scale-95"
-                            >
-                              {copiedIdx === idx ? (
-                                <>
-                                  <CheckCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                  <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-black">Kopyalandı</span>
-                                </>
-                              ) : (
-                                <Copy className="w-3.5 h-3.5" />
-                              )}
-                            </button>
-                          </div>
+                          <button
+                            onClick={() => handleCopyMessage(msg.text, idx)}
+                            title="Metni Kopyala"
+                            className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-[#061510] dark:hover:bg-[#0d2c21] dark:text-emerald-100 dark:border-emerald-500/25 transition cursor-pointer flex items-center gap-1 active:scale-95"
+                          >
+                            {copiedIdx === idx ? (
+                              <>
+                                <CheckCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-black">Kopyalandı</span>
+                              </>
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
                         </div>
+                      </div>
                     )}
                   </div>
                 </motion.div>
@@ -1580,96 +1589,49 @@ ${installmentDetailsStr}`;
             })}
           </AnimatePresence>
 
-          {/* Loading Animation with Gemini Shimmer */}
+          {/* Loading Animation */}
           {loading && (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               className="flex items-start gap-3 w-full"
             >
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md animate-pulse shrink-0">
-                <Sparkles className="w-4 h-4 text-amber-300" />
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-md animate-pulse shrink-0">
+                <Sparkles className="w-4 h-4 text-emerald-100" />
               </div>
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#0c142b] border border-slate-200 dark:border-indigo-500/25 shadow-md space-y-2 w-full">
-                <div className="flex items-center gap-2 text-xs font-black text-indigo-700 dark:text-indigo-300">
-                  <span>Gemini 3.7 Flash bütçenizi analiz ediyor</span>
+              <div className="p-4 rounded-2xl bg-white dark:bg-[#0a231a] border border-emerald-200 dark:border-emerald-500/25 shadow-md space-y-2 w-full">
+                <div className="flex items-center gap-2 text-xs font-black text-emerald-700 dark:text-emerald-300">
+                  <span>Bütçem Asistan bütçenizi analiz ediyor</span>
                   <span className="flex items-center gap-0.5">
                     <motion.span
                       animate={{ y: [0, -3, 0] }}
                       transition={{ repeat: Infinity, duration: 0.6, delay: 0 }}
-                      className="w-1.5 h-1.5 bg-indigo-500 dark:bg-indigo-400 rounded-full"
+                      className="w-1.5 h-1.5 bg-emerald-500 dark:bg-emerald-400 rounded-full"
                     />
                     <motion.span
                       animate={{ y: [0, -3, 0] }}
                       transition={{ repeat: Infinity, duration: 0.6, delay: 0.15 }}
-                      className="w-1.5 h-1.5 bg-indigo-500 dark:bg-indigo-400 rounded-full"
+                      className="w-1.5 h-1.5 bg-emerald-500 dark:bg-emerald-400 rounded-full"
                     />
                     <motion.span
                       animate={{ y: [0, -3, 0] }}
                       transition={{ repeat: Infinity, duration: 0.6, delay: 0.3 }}
-                      className="w-1.5 h-1.5 bg-indigo-500 dark:bg-indigo-400 rounded-full"
+                      className="w-1.5 h-1.5 bg-emerald-500 dark:bg-emerald-400 rounded-full"
                     />
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-600 dark:text-slate-300 font-medium">
-                  Borç vadeleri, nakit akışı ve piyasa parametreleri taranıyor...
+                <p className="text-[10px] text-slate-600 dark:text-emerald-200/70 font-medium">
+                  Borç vadeleri, nakit akışı ve piyasa verileri inceleniyor...
                 </p>
               </div>
             </motion.div>
           )}
         </div>
 
-        {/* Quick Suggested Questions Bar */}
-        <div className="px-3.5 py-3 bg-white/95 dark:bg-[#070c1d] border-t border-slate-200/80 dark:border-indigo-500/20">
-          <div className="flex items-center gap-1.5 text-[10.5px] font-black text-indigo-700 dark:text-indigo-300 uppercase tracking-wider mb-2">
-            <MessageSquareCode className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span>Hızlı Finansal Sorular (Dokunarak Sorun):</span>
-          </div>
-          <div className="flex gap-2 overflow-x-auto pb-1.5 scrollbar-none">
-            {[
-              {
-                text: "Borcum kaç senede biter?",
-                label: "⏳ Borcum Kaç Senede Biter?",
-              },
-              {
-                text: "Hangi borcumu öncelikli olarak ödemeliyim?",
-                label: "⚖️ Borç Önceliği",
-              },
-              {
-                text: "Mevcut bütçemin genel risk durumu nedir?",
-                label: "🔍 Bütçe Risk Durumum",
-              },
-              {
-                text: "Borçlarımı en hızlı nasıl kapatabilirim? Kartopu mu Avalanche mi?",
-                label: "🚀 Borç Kapatma Planı",
-              },
-              {
-                text: "Gereksiz harcamaları azaltıp nasıl tasarruf fonu yaparım?",
-                label: "🎯 Tasarruf Yönetimi",
-              },
-              {
-                text: "Bugün güncel dolar, euro kuru ve altın fiyatları ne kadar?",
-                label: "📈 Güncel Dolar & Altın",
-              },
-            ].map((qn, i) => (
-              <motion.button
-                key={i}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => handleQuickQuestion(qn.text)}
-                disabled={loading}
-                className="whitespace-nowrap px-3.5 py-2 bg-slate-50 hover:bg-indigo-50 text-slate-800 hover:text-indigo-700 text-xs font-bold rounded-xl border border-slate-200 hover:border-indigo-300 dark:bg-gradient-to-r dark:from-[#091124] dark:via-[#0c142b] dark:to-[#091124] dark:text-indigo-200 dark:hover:text-white dark:border-indigo-500/30 dark:hover:border-indigo-400 dark:hover:from-indigo-600 dark:hover:to-purple-600 transition-all shadow-2xs cursor-pointer shrink-0 disabled:opacity-40"
-              >
-                {qn.label}
-              </motion.button>
-            ))}
-          </div>
-        </div>
-
-        {/* High-Visibility Writing & Input Bar with Voice Mic and Send Button */}
-        <div className="p-3 sm:p-4 bg-white dark:bg-[#070c1d] border-t border-slate-200/80 dark:border-indigo-500/25">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="relative flex-1">
+        {/* Sticky Bottom Writing & Input Bar (no overlapping FAB on this tab) */}
+        <div className="sticky bottom-0 z-20 p-3 sm:p-3.5 bg-white/95 dark:bg-[#061812]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-emerald-500/25">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="relative flex-1 min-w-0">
               <input
                 type="text"
                 value={inputValue}
@@ -1678,15 +1640,15 @@ ${installmentDetailsStr}`;
                   if (e.key === "Enter" && !loading && inputValue.trim()) handleSend();
                 }}
                 disabled={loading}
-                placeholder="Finansal sorunuzu yazın (Örn: Bu ay ne kadar tasarruf edebilirim?)"
-                className="w-full pl-4 pr-10 py-3.5 bg-slate-50 dark:bg-[#0c142b] text-slate-900 dark:text-white border-2 border-slate-200 hover:border-indigo-400 focus:border-indigo-500 dark:border-indigo-500/40 dark:hover:border-indigo-400 dark:focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20 rounded-2xl text-xs sm:text-sm focus:outline-none focus:bg-white dark:focus:bg-[#0c142b] placeholder-slate-400 dark:placeholder-slate-500 font-medium transition shadow-inner"
+                placeholder="Finansal sorunuzu yazın..."
+                className="w-full pl-4 pr-10 py-3 bg-slate-50 dark:bg-[#0b271e] text-slate-900 dark:text-white border border-slate-200 hover:border-emerald-400 focus:border-emerald-500 dark:border-emerald-500/35 dark:hover:border-emerald-400 dark:focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 rounded-2xl text-xs sm:text-sm focus:outline-none focus:bg-white dark:focus:bg-[#0d2f24] placeholder-slate-400 dark:placeholder-emerald-200/40 font-medium transition shadow-inner"
               />
               
               {inputValue && (
                 <button
                   type="button"
                   onClick={() => setInputValue("")}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 cursor-pointer transition"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 cursor-pointer transition"
                   title="Temizle"
                 >
                   <X className="w-4 h-4" />
@@ -1696,14 +1658,15 @@ ${installmentDetailsStr}`;
 
             {/* Send Message Button */}
             <motion.button
-              whileHover={{ scale: 1.06 }}
+              whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.94 }}
               onClick={() => handleSend()}
               disabled={loading || !inputValue.trim()}
-              className="w-12 h-12 bg-gradient-to-tr from-indigo-500 via-indigo-600 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white rounded-2xl flex items-center justify-center shadow-md shadow-indigo-500/30 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer transition active:scale-95 border border-indigo-400/30"
+              className="w-11 h-11 bg-gradient-to-tr from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white rounded-2xl flex items-center justify-center shadow-md shadow-emerald-900/30 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer transition active:scale-95 border border-emerald-400/30"
               title="Gönder"
+              aria-label="Gönder"
             >
-              <Send className="w-5 h-5" />
+              <Send className="w-4 h-4" />
             </motion.button>
           </div>
         </div>
@@ -1713,26 +1676,26 @@ ${installmentDetailsStr}`;
       {/* Live Comprehensive Currency, Gold & Crypto Market Center (Matches Screenshot Exactly) */}
       <LiveMarketCenterWidget onAskAI={(prompt) => handleSend(prompt)} />
 
-      {/* Advanced Gemini API Key / Engine Settings Drawer */}
-      <div ref={apiKeySettingsRef} className="overflow-hidden bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-2xs">
+      {/* Advanced API Key / Engine Settings Drawer */}
+      <div ref={apiKeySettingsRef} className="overflow-hidden bg-slate-50/70 dark:bg-[#082219]/70 border border-slate-200/80 dark:border-emerald-500/20 rounded-3xl p-4 sm:p-5 shadow-2xs">
         <button
           onClick={() => setShowApiKeyField(!showApiKeyField)}
           className="w-full flex items-center justify-between gap-3 text-left cursor-pointer focus:outline-none"
         >
           <div className="flex items-center gap-3">
-            <span className="p-2 bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 rounded-xl shrink-0">
+            <span className="p-2 bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-xl shrink-0">
               <Settings className="w-4 h-4" />
             </span>
             <div>
-              <span className="text-xs font-bold uppercase text-slate-800 dark:text-slate-200 block">
+              <span className="text-xs font-bold uppercase text-slate-800 dark:text-emerald-50 block">
                 Yapay Zekâ Motor Ayarları
               </span>
-              <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
-                Gemini API anahtarı girerek fiş tarama ve AI özelliklerini etkinleştirin
+              <p className="text-[10px] text-slate-500 dark:text-emerald-200/60 font-medium">
+                Kendi API anahtarınızı girerek fiş tarama ve asistan özelliklerini yönetin
               </p>
             </div>
           </div>
-          <span className="text-[10px] bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-3 py-1.5 rounded-xl font-bold transition uppercase tracking-wider">
+          <span className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-3 py-1.5 rounded-xl font-bold transition uppercase tracking-wider shrink-0">
             {showApiKeyField ? "Gizle ▲" : "Yapılandır ▼"}
           </span>
         </button>
@@ -1744,10 +1707,10 @@ ${installmentDetailsStr}`;
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeInOut" }}
-              className="overflow-hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-700/60 space-y-3"
+              className="overflow-hidden mt-3 pt-3 border-t border-slate-200 dark:border-emerald-500/20 space-y-3"
             >
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-normal">
-                Fiş tarama ve yapay zekâ destekli analizlerin doğrudan çalışabilmesi için Google AI Studio üzerinden alacağınız kendi <strong className="text-indigo-600 dark:text-indigo-400 font-semibold">Gemini API anahtarınızı</strong> girmeniz gerekir.
+              <p className="text-xs text-slate-600 dark:text-emerald-100/75 leading-relaxed font-normal">
+                Fiş tarama ve yapay zekâ destekli analizlerin doğrudan çalışabilmesi için Google AI Studio üzerinden alacağınız kendi <strong className="text-emerald-700 dark:text-emerald-300 font-semibold">Gemini API anahtarınızı</strong> girmeniz gerekir.
               </p>
               
               <div className="flex flex-col sm:flex-row gap-2 items-stretch max-w-lg">
@@ -1776,12 +1739,12 @@ ${installmentDetailsStr}`;
                       }
                     }}
                     placeholder="AIzaSy... API anahtarınızı yapıştırın"
-                    className="w-full pl-3.5 pr-9 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
+                    className="w-full pl-3.5 pr-9 py-2 text-xs bg-white dark:bg-[#061510] text-slate-900 dark:text-white border border-slate-200 dark:border-emerald-500/30 focus:border-emerald-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   />
                   <button
                     type="button"
                     onClick={() => setShowApiKeyValue((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-emerald-200 cursor-pointer"
                     title={showApiKeyValue ? "Gizle" : "Göster"}
                   >
                     {showApiKeyValue ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1798,7 +1761,7 @@ ${installmentDetailsStr}`;
                     setIsApiKeySaved(Boolean(saved));
                     setHasAnyApiKey(hasAnyGeminiApiKey(activeAccountHint));
                   }}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 font-bold text-xs text-white rounded-xl shadow-xs transition cursor-pointer shrink-0"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white rounded-xl shadow-xs transition cursor-pointer shrink-0"
                 >
                   Kaydet 💾
                 </button>
