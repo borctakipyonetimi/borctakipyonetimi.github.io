@@ -1584,75 +1584,85 @@ button {
 }
 
 .mascot-showcase-card {
-  background: linear-gradient(155deg, rgba(7, 27, 68, 0.92), rgba(3, 17, 45, 0.96));
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  border-radius: 24px;
-  padding: 28px 22px;
+  background: linear-gradient(155deg, rgba(7, 27, 68, 0.94), rgba(3, 17, 45, 0.98));
+  border: 1.5px solid rgba(56, 189, 248, 0.32);
+  border-radius: 22px;
+  padding: 20px 14px;
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  box-shadow: 0 22px 52px rgba(2, 11, 31, 0.55);
+  gap: 20px;
+  box-shadow: 0 20px 48px rgba(2, 11, 31, 0.55);
 }
 
 @media (min-width: 760px) {
   .mascot-showcase-card {
-    padding: 36px 34px;
+    padding: 28px 26px;
+    gap: 22px;
   }
 }
 
 .mascot-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
-@media (min-width: 640px) {
-  .mascot-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1020px) {
+@media (min-width: 900px) {
   .mascot-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
   }
 }
 
 .mascot-card {
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid var(--border-hairline);
-  border-radius: 18px;
-  padding: 18px 12px 16px;
+  background: linear-gradient(180deg, rgba(15, 29, 64, 0.92), rgba(7, 19, 46, 0.95));
+  border: 1.5px solid rgba(56, 189, 248, 0.28);
+  border-radius: 16px;
+  padding: 10px 8px 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 8px;
-  transition: transform 220ms var(--ease-out), border-color 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
+  gap: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 20px rgba(2, 11, 31, 0.35);
+  transition: transform 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
 .mascot-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(56, 189, 248, 0.5);
-  box-shadow: 0 12px 28px rgba(6, 182, 212, 0.16);
+  transform: translateY(-3px);
+  border-color: rgba(56, 189, 248, 0.6);
+  box-shadow: 0 12px 24px rgba(6, 182, 212, 0.2);
 }
 
 .mascot-avatar-wrap {
-  width: 82px;
-  height: 90px;
-  border-radius: 20px;
+  width: 62px;
+  height: 66px;
+  border-radius: 14px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.16), transparent 72%);
+  background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.22), rgba(3, 17, 45, 0.65) 75%);
+  padding: 4px;
 }
 
 .mascot-img {
-  width: 72px;
-  height: 79px;
+  width: 50px;
+  height: 55px;
   display: block;
   animation: mascotBob 4.2s ease-in-out infinite;
-  filter: drop-shadow(0 8px 14px rgba(2, 11, 31, 0.5));
+  filter: drop-shadow(0 5px 10px rgba(2, 11, 31, 0.5));
+}
+
+@media (min-width: 760px) {
+  .mascot-avatar-wrap {
+    width: 70px;
+    height: 74px;
+  }
+  .mascot-img {
+    width: 56px;
+    height: 62px;
+  }
 }
 
 .mascot-card:nth-child(2) .mascot-img { animation-delay: 0.4s; }
@@ -1663,17 +1673,18 @@ button {
 
 .mascot-name {
   font-family: "Plus Jakarta Sans", sans-serif;
-  font-size: 0.9375rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   color: var(--text-primary);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  line-height: 1.2;
 }
 
 .mascot-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   display: inline-block;
   flex-shrink: 0;
@@ -1681,56 +1692,52 @@ button {
 
 .mascot-quote {
   margin: 0;
-  font-size: 0.75rem;
-  line-height: 1.45;
+  font-size: 0.6875rem;
+  line-height: 1.35;
   color: var(--text-muted);
 }
 
 .mascot-capabilities-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
-@media (min-width: 640px) {
-  .mascot-capabilities-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1020px) {
+@media (min-width: 900px) {
   .mascot-capabilities-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
   }
 }
 
 .mascot-cap-card {
-  background: rgba(3, 17, 45, 0.72);
-  border: 1px solid var(--border-hairline);
-  border-radius: 16px;
-  padding: 18px;
+  background: rgba(3, 17, 45, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 14px;
+  padding: 13px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
 }
 
 .mascot-cap-card h3 {
-  font-size: 0.9375rem;
+  font-size: 0.84rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
+  line-height: 1.3;
 }
 
 .mascot-cap-card p {
-  font-size: 0.8125rem;
-  line-height: 1.55;
+  font-size: 0.75rem;
+  line-height: 1.45;
   color: var(--text-body);
   margin: 0;
 }
 
 .mascot-cap-kicker {
   font-family: "JetBrains Mono", monospace;
-  font-size: 0.7rem;
+  font-size: 0.65rem;
   font-weight: 600;
   color: #38bdf8;
   text-transform: uppercase;
