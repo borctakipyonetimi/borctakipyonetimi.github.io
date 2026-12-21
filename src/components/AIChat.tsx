@@ -334,6 +334,7 @@ export const AIChat: React.FC<AIChatProps> = ({
   const [isApiKeySaved, setIsApiKeySaved] = useState(() => Boolean(getStoredGeminiApiKey(activeAccountHint)));
   const [hasAnyApiKey, setHasAnyApiKey] = useState(() => hasAnyGeminiApiKey(activeAccountHint));
   const apiKeySettingsRef = useRef<HTMLDivElement>(null);
+  const chatTopRef = useRef<HTMLDivElement>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [effectiveIsPremium, setEffectiveIsPremium] = useState<boolean>(() => {
     if (typeof isPremium === "boolean") return isPremium && Boolean(auth?.isPremium ?? true);
@@ -1340,7 +1341,7 @@ ${installmentDetailsStr}`;
   };
 
   return (
-    <div className="space-y-3.5 sm:space-y-4 pb-6 animate-fade-in w-full max-w-3xl mx-auto px-0 flex flex-col items-stretch">
+    <div ref={chatTopRef} className="space-y-3.5 sm:space-y-4 pb-6 animate-fade-in w-full max-w-3xl mx-auto px-0 flex flex-col items-stretch scroll-mt-20">
       
       {/* Clean Single-Row Dark Emerald Header Card */}
       <div className="p-3.5 sm:p-4 bg-gradient-to-br from-[#062319] via-[#0b3325] to-[#051a13] text-white rounded-3xl shadow-lg shadow-emerald-950/25 border border-emerald-500/30 relative overflow-hidden">
@@ -1673,8 +1674,23 @@ ${installmentDetailsStr}`;
 
       </div>
 
-      {/* Live Comprehensive Currency, Gold & Crypto Market Center (Matches Screenshot Exactly) */}
-      <LiveMarketCenterWidget onAskAI={(prompt) => handleSend(prompt)} />
+      {/* Live Comprehensive Currency, Gold, BIST & Crypto Market Center */}
+      <LiveMarketCenterWidget
+        onAskAI={(prompt) => {
+          chatTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          setTimeout(() => {
+            if (chatContainerRef.current) {
+              chatContainerRef.current.scrollTo({
+                top: chatContainerRef.current.scrollHeight,
+                behavior: "smooth",
+              });
+            }
+          }, 220);
+          if (!loading) {
+            handleSend(prompt);
+          }
+        }}
+      />
 
       {/* Advanced API Key / Engine Settings Drawer */}
       <div ref={apiKeySettingsRef} className="overflow-hidden bg-slate-50/70 dark:bg-[#082219]/70 border border-slate-200/80 dark:border-emerald-500/20 rounded-3xl p-4 sm:p-5 shadow-2xs">

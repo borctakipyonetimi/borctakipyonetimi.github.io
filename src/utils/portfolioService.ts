@@ -315,9 +315,88 @@ function formatNowTr(): string {
   return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+export interface MarketNewsItem {
+  title: string;
+  link: string;
+  source: string;
+  publishedAt: string;
+}
+
+export interface MarketTipItem {
+  id: string;
+  title: string;
+  body: string;
+  tag: string;
+}
+
+export const MARKET_TIPS: MarketTipItem[] = [
+  {
+    id: "spread",
+    title: "Alış-Satış Makasına Dikkat Edin",
+    body: "Döviz ve altın alımlarında sadece satış fiyatını değil, alış-satış farkını (makas) da takip etmek gerçek maliyetinizi daha net görmenizi sağlar.",
+    tag: "Maliyet"
+  },
+  {
+    id: "dca",
+    title: "Kademeli Alım ve Ortalama Maliyet",
+    body: "Alım kayıtlarınızı tarihleriyle girdiğinizde ortalama maliyetiniz otomatik hesaplanır; tek seferde yüksek fiyat riskini takip etmenize yardımcı olur.",
+    tag: "Disiplin"
+  },
+  {
+    id: "emergency",
+    title: "Önce Acil Durum & Borç Dengesi",
+    body: "Yüksek maliyetli borçlar aktifken birikim planını dengede tutmak ve temel giderler için ayrı bir rezerv ayırmak bütçe stresini azaltır.",
+    tag: "Bütçe"
+  },
+  {
+    id: "diversify",
+    title: "Tek Varlığa Bağlı Kalmayın",
+    body: "Döviz, altın, hisse ve kripto takibini aynı ekranda izleyerek toplam dağılımınızı ve ağırlığınızı düzenli aralıklarla gözden geçirebilirsiniz.",
+    tag: "Risk"
+  }
+];
+
+const NEWS_CACHE_KEY = "butcem_market_news_cache_v1";
+
+export function getCachedMarketNews(): MarketNewsItem[] {
+  try {
+    const raw = localStorage.getItem(NEWS_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+export async function fetchMarketNews(): Promise<{ items: MarketNewsItem[]; stale: boolean }> {
+  const existing = getCachedMarketNews();
+  try {
+    const res = await fetch(getApiUrl(`/api/market/news?t=${Date.now()}`), {
+      headers: { "Cache-Control": "no-cache" }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.items) && data.items.length > 0) {
+        try {
+          localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify(data.items));
+        } catch {
+          // ignore
+        }
+        return { items: data.items, stale: Boolean(data.stale) };
+      }
+    }
+  } catch {
+    // preserve last cached news
+  }
+  return { items: existing, stale: existing.length > 0 };
+}
+
 export async function fetchBistQuotes(
   symbols: string[]
-): Promise<{ quotes: Record<string, AssetQuote>; stale: boolean }> {
+): Promise<{ quotes: Record<string, AssetQuote>; stale: boolean; failed?: boolean }> {
   const cleanSymbols = Array.from(
     new Set(
       symbols
@@ -332,14 +411,16 @@ export async function fetchBistQuotes(
 
   const next: Record<string, AssetQuote> = { ...existing };
   let stale = false;
+  let loadedCount = 0;
 
+  // 1. Primary: Backend proxy (/api/market/bist)
   try {
     const res = await fetch(
       getApiUrl(`/api/market/bist?symbols=${encodeURIComponent(cleanSymbols.join(","))}&t=${Date.now()}`),
       { headers: { "Cache-Control": "no-cache" } }
     );
     if (res.ok) {
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (data?.success && data.quotes && typeof data.quotes === "object") {
         for (const [sym, q] of Object.entries<any>(data.quotes)) {
           const priceTry = parseMarketNumber(q?.priceTry ?? q?.price);
@@ -351,25 +432,72 @@ export async function fetchBistQuotes(
               updatedAt: typeof q?.updatedAt === "string" ? q.updatedAt : formatNowTr(),
               stale: Boolean(q?.stale)
             };
+            loadedCount++;
           }
         }
-        stale = Boolean(data.stale);
-        saveQuoteCache(BIST_CACHE_KEY, next);
-        return { quotes: next, stale };
+        if (loadedCount > 0) {
+          stale = Boolean(data.stale);
+          saveQuoteCache(BIST_CACHE_KEY, next);
+          return { quotes: next, stale };
+        }
       }
     }
-    stale = true;
   } catch {
-    stale = true;
+    // Fall through to direct TradingView CORS scanner (works in Android APK & static hosting)
   }
 
-  // Mark existing cached quotes as stale without overwriting their valid prices or timestamps
+  // 2. Direct browser/APK fallback: TradingView Turkey Scanner (CORS-enabled)
+  try {
+    const tvRes = await fetch("https://scanner.tradingview.com/turkey/scan", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json"
+      },
+      body: JSON.stringify({
+        symbols: {
+          tickers: cleanSymbols.map((s) => `BIST:${s}`),
+          query: { types: [] }
+        },
+        columns: ["close", "change"]
+      })
+    });
+    if (tvRes.ok) {
+      const tvData: any = await tvRes.json().catch(() => null);
+      const rows = Array.isArray(tvData?.data) ? tvData.data : [];
+      const stamp = formatNowTr();
+      for (const row of rows) {
+        const sym = String(row?.s || "").replace(/^BIST:/i, "").toUpperCase();
+        const cols = Array.isArray(row?.d) ? row.d : [];
+        const priceTry = parseMarketNumber(cols[0]);
+        const changePct = parseMarketNumber(cols[1]);
+        if (sym && priceTry && priceTry > 0) {
+          next[sym] = {
+            symbol: sym,
+            priceTry: Number(priceTry.toFixed(2)),
+            changePct: changePct !== null ? Number(changePct.toFixed(2)) : null,
+            updatedAt: stamp,
+            stale: false
+          };
+          loadedCount++;
+        }
+      }
+      if (loadedCount > 0) {
+        saveQuoteCache(BIST_CACHE_KEY, next);
+        return { quotes: next, stale: false };
+      }
+    }
+  } catch {
+    // fall through to stale cache preservation
+  }
+
+  stale = true;
   for (const sym of cleanSymbols) {
     if (next[sym]) {
       next[sym] = { ...next[sym], stale: true };
     }
   }
-  return { quotes: next, stale };
+  return { quotes: next, stale, failed: loadedCount === 0 };
 }
 
 export async function fetchCryptoQuotes(

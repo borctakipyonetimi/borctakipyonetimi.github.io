@@ -2159,51 +2159,121 @@ app.get("/api/market/bist", async (req, res) => {
 
   const now = Date.now();
   const quotes: Record<string, CachedTickerQuote> = {};
+  const missingSymbols: string[] = [];
   let anyStale = false;
 
-  await Promise.all(
-    symbols.map(async (sym) => {
-      const cached = bistQuoteCache.get(sym);
-      if (cached && now - cached.updatedAtMs < QUOTE_CACHE_TTL_MS) {
-        quotes[sym] = { ...cached, stale: false };
-        return;
+  for (const sym of symbols) {
+    const cached = bistQuoteCache.get(sym);
+    if (cached && now - cached.updatedAtMs < QUOTE_CACHE_TTL_MS) {
+      quotes[sym] = { ...cached, stale: false };
+    } else {
+      missingSymbols.push(sym);
+    }
+  }
+
+  // 1. Primary: TradingView Turkey batch scanner (fast, single call, high reliability)
+  if (missingSymbols.length > 0) {
+    try {
+      const ctrl = new AbortController();
+      const id = setTimeout(() => ctrl.abort(), 6000);
+      const tvRes = await fetch("https://scanner.tradingview.com/turkey/scan", {
+        method: "POST",
+        signal: ctrl.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        },
+        body: JSON.stringify({
+          symbols: {
+            tickers: missingSymbols.map((s) => `BIST:${s}`),
+            query: { types: [] }
+          },
+          columns: ["close", "change", "name", "description"]
+        })
+      }).finally(() => clearTimeout(id));
+
+      if (tvRes.ok) {
+        const tvData: any = await tvRes.json().catch(() => null);
+        const rows = Array.isArray(tvData?.data) ? tvData.data : [];
+        const stamp = formatTrTimestamp(new Date(now));
+        for (const row of rows) {
+          const tickerRaw = String(row?.s || "");
+          const sym = tickerRaw.replace(/^BIST:/i, "").toUpperCase();
+          const cols = Array.isArray(row?.d) ? row.d : [];
+          const price = parseMarketNumber(cols[0]);
+          const changePct = parseMarketNumber(cols[1]);
+          if (sym && price && price > 0) {
+            const quote: CachedTickerQuote = {
+              symbol: sym,
+              price: Number(price.toFixed(2)),
+              priceTry: Number(price.toFixed(2)),
+              changePct: changePct !== null ? Number(changePct.toFixed(2)) : null,
+              currency: "TRY",
+              updatedAt: stamp,
+              updatedAtMs: now,
+              stale: false
+            };
+            bistQuoteCache.set(sym, quote);
+            quotes[sym] = quote;
+          }
+        }
       }
+    } catch {
+      // Fallback to Yahoo Finance below for any still-missing symbols
+    }
+  }
 
-      const data = await fetchJsonWithTimeout(
-        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}.IS?range=1d&interval=1d`,
-        5500
-      );
+  // 2. Secondary fallback: Yahoo Finance (.IS) per missing symbol
+  const stillMissing = missingSymbols.filter((sym) => !quotes[sym]);
+  if (stillMissing.length > 0) {
+    await Promise.all(
+      stillMissing.map(async (sym) => {
+        let data = await fetchJsonWithTimeout(
+          `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}.IS?range=1d&interval=1d`,
+          5000
+        );
+        if (!data?.chart?.result?.[0]?.meta) {
+          data = await fetchJsonWithTimeout(
+            `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}.IS?range=1d&interval=1d`,
+            5000
+          );
+        }
 
-      const meta = data?.chart?.result?.[0]?.meta;
-      const price = parseMarketNumber(meta?.regularMarketPrice);
-      const prevClose = parseMarketNumber(meta?.chartPreviousClose ?? meta?.previousClose);
-      const marketTimeSec = parseMarketNumber(meta?.regularMarketTime);
+        const meta = data?.chart?.result?.[0]?.meta;
+        const price = parseMarketNumber(meta?.regularMarketPrice);
+        const prevClose = parseMarketNumber(meta?.chartPreviousClose ?? meta?.previousClose);
+        const marketTimeSec = parseMarketNumber(meta?.regularMarketTime);
 
-      if (price && price > 0) {
-        const changePct =
-          prevClose && prevClose > 0
-            ? Number((((price - prevClose) / prevClose) * 100).toFixed(2))
-            : null;
-        const updatedAtDate = marketTimeSec && marketTimeSec > 0 ? new Date(marketTimeSec * 1000) : new Date(now);
-        const quote: CachedTickerQuote = {
-          symbol: sym,
-          price: Number(price.toFixed(2)),
-          priceTry: Number(price.toFixed(2)),
-          prevClose: prevClose && prevClose > 0 ? Number(prevClose.toFixed(2)) : undefined,
-          changePct,
-          currency: String(meta?.currency || "TRY"),
-          updatedAt: formatTrTimestamp(updatedAtDate),
-          updatedAtMs: now,
-          stale: false
-        };
-        bistQuoteCache.set(sym, quote);
-        quotes[sym] = quote;
-      } else if (cached) {
-        anyStale = true;
-        quotes[sym] = { ...cached, stale: true };
-      }
-    })
-  );
+        if (price && price > 0) {
+          const changePct =
+            prevClose && prevClose > 0
+              ? Number((((price - prevClose) / prevClose) * 100).toFixed(2))
+              : null;
+          const updatedAtDate = marketTimeSec && marketTimeSec > 0 ? new Date(marketTimeSec * 1000) : new Date(now);
+          const quote: CachedTickerQuote = {
+            symbol: sym,
+            price: Number(price.toFixed(2)),
+            priceTry: Number(price.toFixed(2)),
+            prevClose: prevClose && prevClose > 0 ? Number(prevClose.toFixed(2)) : undefined,
+            changePct,
+            currency: String(meta?.currency || "TRY"),
+            updatedAt: formatTrTimestamp(updatedAtDate),
+            updatedAtMs: now,
+            stale: false
+          };
+          bistQuoteCache.set(sym, quote);
+          quotes[sym] = quote;
+        } else {
+          const cached = bistQuoteCache.get(sym);
+          if (cached) {
+            anyStale = true;
+            quotes[sym] = { ...cached, stale: true };
+          }
+        }
+      })
+    );
+  }
 
   return res.json({ success: true, quotes, stale: anyStale });
 });
@@ -2320,6 +2390,114 @@ app.get("/api/market/crypto", async (req, res) => {
   }
 
   return res.json({ success: true, quotes, usdTry: usdRate, stale: anyStale });
+});
+
+// Live Turkish Finance News RSS Proxy (10-min cache, stale-preserving, no invented headlines)
+interface MarketNewsCacheItem {
+  title: string;
+  link: string;
+  source: string;
+  publishedAt: string;
+}
+
+const MARKET_NEWS_CACHE_TTL_MS = 10 * 60 * 1000;
+let cachedMarketNews: MarketNewsCacheItem[] = [];
+let cachedMarketNewsTimestamp = 0;
+
+function decodeXmlEntities(raw: string): string {
+  return raw
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#(\d+);/g, (_m, code) => {
+      const n = Number(code);
+      return Number.isFinite(n) && n > 0 ? String.fromCharCode(n) : "";
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function parseRssItems(xml: string, sourceName: string, limit = 8): MarketNewsCacheItem[] {
+  const results: MarketNewsCacheItem[] = [];
+  const matches = xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi);
+  for (const m of matches) {
+    if (results.length >= limit) break;
+    const block = m[1] || "";
+    const titleRaw = (block.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || "";
+    const linkRaw = (block.match(/<link>([\s\S]*?)<\/link>/i) || [])[1] || "";
+    const pubRaw = (block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [])[1] || "";
+
+    const title = decodeXmlEntities(titleRaw);
+    const link = decodeXmlEntities(linkRaw);
+    if (!title || !/^https?:\/\//i.test(link)) continue;
+
+    let publishedAt = "";
+    if (pubRaw.trim()) {
+      const d = new Date(pubRaw.trim());
+      if (!Number.isNaN(d.getTime())) {
+        publishedAt = formatTrTimestamp(d).slice(0, 16);
+      }
+    }
+
+    results.push({ title, link, source: sourceName, publishedAt });
+  }
+  return results;
+}
+
+app.get("/api/market/news", async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  const now = Date.now();
+  if (cachedMarketNews.length > 0 && now - cachedMarketNewsTimestamp < MARKET_NEWS_CACHE_TTL_MS) {
+    return res.json({ success: true, items: cachedMarketNews, stale: false });
+  }
+
+  const feeds = [
+    { name: "Bloomberg HT", url: "https://www.bloomberght.com/rss" },
+    { name: "TRT Haber Ekonomi", url: "https://www.trthaber.com/ekonomi_articles.rss" }
+  ];
+
+  const collected: MarketNewsCacheItem[] = [];
+  for (const feed of feeds) {
+    try {
+      const ctrl = new AbortController();
+      const id = setTimeout(() => ctrl.abort(), 5000);
+      const r = await fetch(feed.url, {
+        signal: ctrl.signal,
+        headers: {
+          "Accept": "application/rss+xml, application/xml, text/xml",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        }
+      }).finally(() => clearTimeout(id));
+      if (!r.ok) continue;
+      const xml = await r.text();
+      const items = parseRssItems(xml, feed.name, 5);
+      for (const it of items) {
+        if (!collected.some((c) => c.title === it.title)) {
+          collected.push(it);
+        }
+      }
+      if (collected.length >= 8) break;
+    } catch {
+      // continue to next feed
+    }
+  }
+
+  if (collected.length > 0) {
+    cachedMarketNews = collected.slice(0, 8);
+    cachedMarketNewsTimestamp = now;
+    return res.json({ success: true, items: cachedMarketNews, stale: false });
+  }
+
+  if (cachedMarketNews.length > 0) {
+    return res.json({ success: true, items: cachedMarketNews, stale: true });
+  }
+
+  return res.status(503).json({ success: false, items: [], stale: true });
 });
 
 // Weather API Proxy to avoid CORS, ad-blocker, and network fetch failures in client iframe

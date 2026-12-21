@@ -7,6 +7,9 @@ import {
   Clock,
   Coins,
   DollarSign,
+  ExternalLink,
+  Lightbulb,
+  Newspaper,
   Plus,
   RefreshCw,
   ShieldAlert,
@@ -18,6 +21,7 @@ import {
   X
 } from "lucide-react";
 import { useCurrency } from "../utils/CurrencyContext";
+import { useTheme } from "../utils/themeContext";
 import { auth, onAuthStateChanged } from "../utils/firebase";
 import {
   AssetDefinition,
@@ -30,13 +34,17 @@ import {
   DEFAULT_GOLD_ASSETS,
   fetchBistQuotes,
   fetchCryptoQuotes,
+  fetchMarketNews,
   getCachedBistQuotes,
   getCachedCryptoQuotes,
+  getCachedMarketNews,
   InvestmentSide,
   InvestmentTransaction,
   loadLocalPortfolioState,
   loadPortfolioStateFromCloud,
   MARKET_DISCLAIMER_TEXT,
+  MARKET_TIPS,
+  MarketNewsItem,
   MarketTabId,
   savePortfolioState
 } from "../utils/portfolioService";
@@ -47,6 +55,199 @@ interface LiveMarketCenterWidgetProps {
   showConverter?: boolean;
   triggerToast?: (msg: string) => void;
 }
+
+interface MarketThemePalette {
+  shell: string;
+  panel: string;
+  card: string;
+  cardBorder: string;
+  iconBox: string;
+  iconText: string;
+  activeTab: string;
+  inactiveTab: string;
+  tabBar: string;
+  btnSecondary: string;
+  btnPrimary: string;
+  btnAccent: string;
+  input: string;
+  divider: string;
+  mutedText: string;
+  subtleText: string;
+  headingAccent: string;
+  modalBg: string;
+  pillLive: string;
+}
+
+const THEME_PALETTES: Record<string, MarketThemePalette> = {
+  purple: {
+    shell: "border-purple-500/35 bg-gradient-to-br from-[#190d2e] via-[#21123a] to-[#120922]",
+    panel: "border-purple-500/25 bg-[#120924]/85",
+    card: "bg-gradient-to-br from-[#241340]/95 to-[#160b29]/95",
+    cardBorder: "border-purple-500/25 hover:border-amber-400/45",
+    iconBox: "bg-purple-500/20 border-purple-400/35",
+    iconText: "text-purple-200",
+    activeTab: "bg-gradient-to-r from-purple-600 to-fuchsia-500 text-white border-amber-400/40 shadow-md shadow-purple-950/60",
+    inactiveTab: "text-purple-200/75 hover:text-white hover:bg-purple-500/15 border-transparent",
+    tabBar: "bg-[#110820] border-purple-500/25",
+    btnSecondary: "bg-purple-500/15 hover:bg-purple-500/25 border-purple-400/35 text-purple-100",
+    btnPrimary: "bg-purple-500/25 hover:bg-purple-500/35 border-purple-400/40 text-white",
+    btnAccent: "bg-gradient-to-r from-purple-600 to-fuchsia-500 hover:from-purple-500 hover:to-fuchsia-400 text-white",
+    input: "bg-purple-950/75 border-purple-500/35 text-white placeholder-purple-200/40 focus:border-amber-400",
+    divider: "border-purple-500/20",
+    mutedText: "text-purple-200/75",
+    subtleText: "text-purple-200/55",
+    headingAccent: "text-amber-300",
+    modalBg: "border-purple-500/45 bg-gradient-to-br from-[#1d0e36] via-[#170b2b] to-[#0f061d]",
+    pillLive: "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+  },
+  green: {
+    shell: "border-emerald-500/35 bg-gradient-to-br from-[#062319] via-[#082b20] to-[#041711]",
+    panel: "border-emerald-500/25 bg-[#041912]/85",
+    card: "bg-gradient-to-br from-[#0b3124]/95 to-[#061e16]/95",
+    cardBorder: "border-emerald-500/25 hover:border-amber-400/45",
+    iconBox: "bg-emerald-500/20 border-emerald-400/35",
+    iconText: "text-emerald-200",
+    activeTab: "bg-gradient-to-r from-emerald-600 to-teal-500 text-white border-amber-400/40 shadow-md shadow-emerald-950/60",
+    inactiveTab: "text-emerald-200/75 hover:text-white hover:bg-emerald-500/15 border-transparent",
+    tabBar: "bg-[#041811] border-emerald-500/25",
+    btnSecondary: "bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-400/35 text-emerald-100",
+    btnPrimary: "bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/35 text-white",
+    btnAccent: "bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white",
+    input: "bg-emerald-950/75 border-emerald-500/35 text-white placeholder-emerald-200/40 focus:border-amber-400",
+    divider: "border-emerald-500/20",
+    mutedText: "text-emerald-200/75",
+    subtleText: "text-emerald-200/55",
+    headingAccent: "text-amber-300",
+    modalBg: "border-emerald-500/45 bg-gradient-to-br from-[#07261c] via-[#062018] to-[#041510]",
+    pillLive: "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+  },
+  blue: {
+    shell: "border-sky-500/35 bg-gradient-to-br from-[#081d33] via-[#0b2744] to-[#051324]",
+    panel: "border-sky-500/25 bg-[#061627]/85",
+    card: "bg-gradient-to-br from-[#0d2d4e]/95 to-[#081d33]/95",
+    cardBorder: "border-sky-500/25 hover:border-amber-400/45",
+    iconBox: "bg-sky-500/20 border-sky-400/35",
+    iconText: "text-sky-200",
+    activeTab: "bg-gradient-to-r from-sky-600 to-blue-500 text-white border-amber-400/40 shadow-md shadow-sky-950/60",
+    inactiveTab: "text-sky-200/75 hover:text-white hover:bg-sky-500/15 border-transparent",
+    tabBar: "bg-[#051424] border-sky-500/25",
+    btnSecondary: "bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/35 text-sky-100",
+    btnPrimary: "bg-sky-500/20 hover:bg-sky-500/30 border-sky-400/35 text-white",
+    btnAccent: "bg-gradient-to-r from-sky-600 to-blue-500 hover:from-sky-500 hover:to-blue-400 text-white",
+    input: "bg-sky-950/75 border-sky-500/35 text-white placeholder-sky-200/40 focus:border-amber-400",
+    divider: "border-sky-500/20",
+    mutedText: "text-sky-200/75",
+    subtleText: "text-sky-200/55",
+    headingAccent: "text-amber-300",
+    modalBg: "border-sky-500/45 bg-gradient-to-br from-[#09223b] via-[#071b30] to-[#04111f]",
+    pillLive: "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+  },
+  pink: {
+    shell: "border-pink-500/35 bg-gradient-to-br from-[#2a0c21] via-[#341028] to-[#1b0715]",
+    panel: "border-pink-500/25 bg-[#1f0818]/85",
+    card: "bg-gradient-to-br from-[#3a122e]/95 to-[#230a1b]/95",
+    cardBorder: "border-pink-500/25 hover:border-amber-400/45",
+    iconBox: "bg-pink-500/20 border-pink-400/35",
+    iconText: "text-pink-200",
+    activeTab: "bg-gradient-to-r from-pink-600 to-rose-500 text-white border-amber-400/40 shadow-md shadow-pink-950/60",
+    inactiveTab: "text-pink-200/75 hover:text-white hover:bg-pink-500/15 border-transparent",
+    tabBar: "bg-[#1a0714] border-pink-500/25",
+    btnSecondary: "bg-pink-500/15 hover:bg-pink-500/25 border-pink-400/35 text-pink-100",
+    btnPrimary: "bg-pink-500/20 hover:bg-pink-500/30 border-pink-400/35 text-white",
+    btnAccent: "bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white",
+    input: "bg-pink-950/75 border-pink-500/35 text-white placeholder-pink-200/40 focus:border-amber-400",
+    divider: "border-pink-500/20",
+    mutedText: "text-pink-200/75",
+    subtleText: "text-pink-200/55",
+    headingAccent: "text-amber-300",
+    modalBg: "border-pink-500/45 bg-gradient-to-br from-[#2f0e25] via-[#260b1e] to-[#170612]",
+    pillLive: "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+  },
+  orange: {
+    shell: "border-amber-500/35 bg-gradient-to-br from-[#261807] via-[#301e09] to-[#1a1004]",
+    panel: "border-amber-500/25 bg-[#1b1105]/85",
+    card: "bg-gradient-to-br from-[#36220a]/95 to-[#211406]/95",
+    cardBorder: "border-amber-500/25 hover:border-amber-300/55",
+    iconBox: "bg-amber-500/20 border-amber-400/35",
+    iconText: "text-amber-200",
+    activeTab: "bg-gradient-to-r from-amber-600 to-orange-500 text-white border-amber-300/45 shadow-md shadow-amber-950/60",
+    inactiveTab: "text-amber-200/75 hover:text-white hover:bg-amber-500/15 border-transparent",
+    tabBar: "bg-[#170e04] border-amber-500/25",
+    btnSecondary: "bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/35 text-amber-100",
+    btnPrimary: "bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/35 text-white",
+    btnAccent: "bg-gradient-to-r from-amber-600 to-orange-500 hover:from-amber-500 hover:to-orange-400 text-white",
+    input: "bg-amber-950/75 border-amber-500/35 text-white placeholder-amber-200/40 focus:border-amber-300",
+    divider: "border-amber-500/20",
+    mutedText: "text-amber-100/75",
+    subtleText: "text-amber-200/55",
+    headingAccent: "text-amber-300",
+    modalBg: "border-amber-500/45 bg-gradient-to-br from-[#2a1a08] via-[#221506] to-[#140c03]",
+    pillLive: "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+  },
+  cyan: {
+    shell: "border-cyan-500/35 bg-gradient-to-br from-[#062229] via-[#092d36] to-[#04161b]",
+    panel: "border-cyan-500/25 bg-[#051a20]/85",
+    card: "bg-gradient-to-br from-[#0b333d]/95 to-[#062027]/95",
+    cardBorder: "border-cyan-500/25 hover:border-amber-400/45",
+    iconBox: "bg-cyan-500/20 border-cyan-400/35",
+    iconText: "text-cyan-200",
+    activeTab: "bg-gradient-to-r from-cyan-600 to-teal-500 text-white border-amber-400/40 shadow-md shadow-cyan-950/60",
+    inactiveTab: "text-cyan-200/75 hover:text-white hover:bg-cyan-500/15 border-transparent",
+    tabBar: "bg-[#04151a] border-cyan-500/25",
+    btnSecondary: "bg-cyan-500/15 hover:bg-cyan-500/25 border-cyan-400/35 text-cyan-100",
+    btnPrimary: "bg-cyan-500/20 hover:bg-cyan-500/30 border-cyan-400/35 text-white",
+    btnAccent: "bg-gradient-to-r from-cyan-600 to-teal-500 hover:from-cyan-500 hover:to-teal-400 text-white",
+    input: "bg-cyan-950/75 border-cyan-500/35 text-white placeholder-cyan-200/40 focus:border-amber-400",
+    divider: "border-cyan-500/20",
+    mutedText: "text-cyan-200/75",
+    subtleText: "text-cyan-200/55",
+    headingAccent: "text-amber-300",
+    modalBg: "border-cyan-500/45 bg-gradient-to-br from-[#07262e] via-[#061f26] to-[#031317]",
+    pillLive: "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+  },
+  coral: {
+    shell: "border-rose-500/35 bg-gradient-to-br from-[#2a0e16] via-[#34121c] to-[#1b080e]",
+    panel: "border-rose-500/25 bg-[#1e0a10]/85",
+    card: "bg-gradient-to-br from-[#3a1420]/95 to-[#240c14]/95",
+    cardBorder: "border-rose-500/25 hover:border-amber-400/45",
+    iconBox: "bg-rose-500/20 border-rose-400/35",
+    iconText: "text-rose-200",
+    activeTab: "bg-gradient-to-r from-rose-600 to-pink-500 text-white border-amber-400/40 shadow-md shadow-rose-950/60",
+    inactiveTab: "text-rose-200/75 hover:text-white hover:bg-rose-500/15 border-transparent",
+    tabBar: "bg-[#19080d] border-rose-500/25",
+    btnSecondary: "bg-rose-500/15 hover:bg-rose-500/25 border-rose-400/35 text-rose-100",
+    btnPrimary: "bg-rose-500/20 hover:bg-rose-500/30 border-rose-400/35 text-white",
+    btnAccent: "bg-gradient-to-r from-rose-600 to-pink-500 hover:from-rose-500 hover:to-pink-400 text-white",
+    input: "bg-rose-950/75 border-rose-500/35 text-white placeholder-rose-200/40 focus:border-amber-400",
+    divider: "border-rose-500/20",
+    mutedText: "text-rose-200/75",
+    subtleText: "text-rose-200/55",
+    headingAccent: "text-amber-300",
+    modalBg: "border-rose-500/45 bg-gradient-to-br from-[#2f1019] via-[#260c14] to-[#17070c]",
+    pillLive: "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+  },
+  indigo: {
+    shell: "border-indigo-500/35 bg-gradient-to-br from-[#11132e] via-[#171a3e] to-[#0b0c20]",
+    panel: "border-indigo-500/25 bg-[#0d0f24]/85",
+    card: "bg-gradient-to-br from-[#1a1d47]/95 to-[#10122e]/95",
+    cardBorder: "border-indigo-500/25 hover:border-amber-400/45",
+    iconBox: "bg-indigo-500/20 border-indigo-400/35",
+    iconText: "text-indigo-200",
+    activeTab: "bg-gradient-to-r from-indigo-600 to-violet-500 text-white border-amber-400/40 shadow-md shadow-indigo-950/60",
+    inactiveTab: "text-indigo-200/75 hover:text-white hover:bg-indigo-500/15 border-transparent",
+    tabBar: "bg-[#0a0c1f] border-indigo-500/25",
+    btnSecondary: "bg-indigo-500/15 hover:bg-indigo-500/25 border-indigo-400/35 text-indigo-100",
+    btnPrimary: "bg-indigo-500/20 hover:bg-indigo-500/30 border-indigo-400/35 text-white",
+    btnAccent: "bg-gradient-to-r from-indigo-600 to-violet-500 hover:from-indigo-500 hover:to-violet-400 text-white",
+    input: "bg-indigo-950/75 border-indigo-500/35 text-white placeholder-indigo-200/40 focus:border-amber-400",
+    divider: "border-indigo-500/20",
+    mutedText: "text-indigo-200/75",
+    subtleText: "text-indigo-200/55",
+    headingAccent: "text-amber-300",
+    modalBg: "border-indigo-500/45 bg-gradient-to-br from-[#141738] via-[#10122d] to-[#090a1b]",
+    pillLive: "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+  }
+};
 
 const formatTry = (val: number, maxDecimals = 2): string => {
   if (!Number.isFinite(val)) return "—";
@@ -114,7 +315,11 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
     hasLiveSnapshot
   } = useCurrency();
 
+  const { activeTheme } = useTheme();
+  const p = THEME_PALETTES[activeTheme?.id || "indigo"] || THEME_PALETTES.indigo;
+
   const [activeTab, setActiveTab] = useState<MarketTabId>("forex");
+  const [infoTab, setInfoTab] = useState<"news" | "tips">("news");
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
   const [inlineNotice, setInlineNotice] = useState<{ type: "info" | "error" | "success"; text: string } | null>(null);
 
@@ -130,6 +335,12 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
   const [isCryptoLoading, setIsCryptoLoading] = useState(false);
   const [isBistStale, setIsBistStale] = useState(false);
   const [isCryptoStale, setIsCryptoStale] = useState(false);
+  const [bistFailed, setBistFailed] = useState(false);
+
+  // Market news state
+  const [newsItems, setNewsItems] = useState<MarketNewsItem[]>(() => getCachedMarketNews());
+  const [isNewsLoading, setIsNewsLoading] = useState(false);
+  const [isNewsStale, setIsNewsStale] = useState(false);
 
   // Custom watchlist add form
   const [showAddAssetForm, setShowAddAssetForm] = useState(false);
@@ -163,7 +374,6 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
     [triggerToast]
   );
 
-  // Auto-dismiss transient inline notice
   useEffect(() => {
     if (!inlineNotice) return;
     const t = setTimeout(() => setInlineNotice(null), 4500);
@@ -183,8 +393,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
     syncPortfolio().catch(() => {});
 
     const unsub = onAuthStateChanged(auth, (u) => {
-      const nextUid = u?.uid || null;
-      setCurrentUserId(nextUid);
+      setCurrentUserId(u?.uid || null);
       loadPortfolioStateFromCloud()
         .then((loaded) => {
           if (!active) return;
@@ -213,7 +422,6 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
     []
   );
 
-  // Combined asset lists per tab
   const bistAssets = useMemo<AssetDefinition[]>(() => {
     const custom = customWatchlist
       .filter((a) => a.market === "bist")
@@ -248,14 +456,16 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
 
   const usdRate = rates.USD && rates.USD > 0 ? rates.USD : 0;
 
-  // Refresh BIST & Crypto quotes
   const refreshBist = useCallback(async (extraSymbols: string[] = []) => {
     const syms = Array.from(new Set([...bistAssets.map((a) => a.symbol), ...extraSymbols]));
     setIsBistLoading(true);
+    setBistFailed(false);
     try {
-      const { quotes, stale } = await fetchBistQuotes(syms);
+      const { quotes, stale, failed } = await fetchBistQuotes(syms);
       setBistQuotes(quotes);
       setIsBistStale(stale);
+      const hasAnyPrice = syms.some((s) => quotes[s]?.priceTry > 0);
+      setBistFailed(Boolean(failed) && !hasAnyPrice);
       return quotes;
     } finally {
       setIsBistLoading(false);
@@ -278,7 +488,17 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
     [cryptoAssets, usdRate]
   );
 
-  // Fetch BIST/Crypto when visiting tabs or having open positions in them
+  const refreshNews = useCallback(async () => {
+    setIsNewsLoading(true);
+    try {
+      const { items, stale } = await fetchMarketNews();
+      setNewsItems(items);
+      setIsNewsStale(stale);
+    } finally {
+      setIsNewsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     const hasBistPositions = transactions.some((t) => t.market === "bist");
     if (activeTab === "bist" || hasBistPositions) {
@@ -293,7 +513,10 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
     }
   }, [activeTab, transactions.length, refreshCrypto]);
 
-  // Resolve current unified quote for any asset
+  useEffect(() => {
+    refreshNews().catch(() => {});
+  }, [refreshNews]);
+
   const getAssetQuote = useCallback(
     (asset: AssetDefinition): AssetQuote => {
       if (asset.market === "forex") {
@@ -345,13 +568,11 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
         return { symbol: asset.symbol, priceTry: 0, changePct: null, updatedAt: null, stale: false };
       }
 
-      // Crypto
       const cq = cryptoQuotes[asset.symbol];
       if (cq && (cq.priceTry > 0 || (cq.priceUsd && cq.priceUsd > 0))) {
         const priceTry = cq.priceUsd && usdRate > 0 ? cq.priceUsd * usdRate : cq.priceTry;
         return { ...cq, priceTry };
       }
-      // Fallback to core rates from CurrencyContext (also strictly live/last-valid)
       const ctxUsd = rates[`${asset.symbol}_USD`] || 0;
       const ctxTry = rates[`${asset.symbol}_TRY`] || (ctxUsd > 0 && usdRate > 0 ? ctxUsd * usdRate : 0);
       const ctxDetail = rateDetails[asset.symbol];
@@ -370,7 +591,6 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
     [rates, rateDetails, lastUpdated, isRatesStale, usdRate, bistQuotes, cryptoQuotes]
   );
 
-  // Portfolio global summary across all assets
   const portfolioSummary = useMemo(() => {
     const assetIds = Array.from(new Set(transactions.map((t) => t.assetId)));
     let totalInvested = 0;
@@ -391,7 +611,6 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
           totalCurrentValue += pos.currentValue;
           totalUnrealizedPnl += pos.unrealizedPnl;
         } else {
-          // If live quote isn't loaded yet, keep cost basis to avoid showing misleading -100%
           totalCurrentValue += pos.totalInvested;
         }
       }
@@ -424,7 +643,8 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
       const [ratesOk] = await Promise.all([
         updateRatesFromAPI(true),
         activeTab === "bist" || transactions.some((t) => t.market === "bist") ? refreshBist() : Promise.resolve(null),
-        activeTab === "crypto" || transactions.some((t) => t.market === "crypto") ? refreshCrypto() : Promise.resolve(null)
+        activeTab === "crypto" || transactions.some((t) => t.market === "crypto") ? refreshCrypto() : Promise.resolve(null),
+        refreshNews()
       ]);
       if (ratesOk) {
         showNotice("success", "Piyasa verileri güncellendi.");
@@ -436,7 +656,6 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
     }
   };
 
-  // Add custom BIST or Crypto symbol to watchlist
   const handleAddCustomAsset = async (e: React.FormEvent) => {
     e.preventDefault();
     setAddAssetError(null);
@@ -451,8 +670,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
 
     const prefix = activeTab === "bist" ? "BIST" : "CRYPTO";
     const assetId = `${prefix}:${rawSym}`;
-    const alreadyExists = allAssets.some((a) => a.id === assetId);
-    if (alreadyExists) {
+    if (allAssets.some((a) => a.id === assetId)) {
       setAddAssetError(`${rawSym} zaten takip listenizde bulunuyor.`);
       return;
     }
@@ -500,7 +718,6 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
     showNotice("info", `${asset.symbol} takip listesinden çıkarıldı.`);
   };
 
-  // Open Buy/Sell modal for an asset
   const openTradeModal = (asset: AssetDefinition) => {
     const q = getAssetQuote(asset);
     setSelectedAsset(asset);
@@ -588,10 +805,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
       await persistPortfolio([newTx, ...transactions], customWatchlist);
       setTradeQty("");
       setTradeNote("");
-      showNotice(
-        "success",
-        `${selectedAsset.symbol} ${tradeSide === "buy" ? "alış" : "satış"} kaydı eklendi.`
-      );
+      showNotice("success", `${selectedAsset.symbol} ${tradeSide === "buy" ? "alış" : "satış"} kaydı eklendi.`);
     } catch {
       setTradeError("Kayıt sırasında bir sorun oluştu. Lütfen tekrar deneyin.");
     } finally {
@@ -605,7 +819,6 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
     showNotice("info", "İşlem kaydı silindi.");
   };
 
-  // Converter calculation (strictly using valid live/last-valid rates)
   const converterOptions = useMemo(
     () => [
       { id: "TRY", label: "TRY (₺)" },
@@ -642,20 +855,20 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
 
   const tradePreviewTotal = useMemo(() => {
     const q = parseDecimalInput(tradeQty);
-    const p = parseDecimalInput(tradeUnitPrice);
-    if (!Number.isFinite(q) || !Number.isFinite(p) || q <= 0 || p <= 0) return null;
-    return q * p;
+    const pNum = parseDecimalInput(tradeUnitPrice);
+    if (!Number.isFinite(q) || !Number.isFinite(pNum) || q <= 0 || pNum <= 0) return null;
+    return q * pNum;
   }, [tradeQty, tradeUnitPrice]);
 
   return (
     <div
-      className={`rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-[#062319] via-[#08291e] to-[#041711] p-3.5 sm:p-4 shadow-xl shadow-black/40 space-y-3.5 text-emerald-50 ${className}`}
+      className={`rounded-2xl border p-3.5 sm:p-4 shadow-xl shadow-black/40 space-y-3.5 text-white transition-colors duration-300 ${p.shell} ${className}`}
     >
       {/* Top Header */}
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500/25 to-amber-400/20 border border-amber-400/30 flex items-center justify-center shrink-0">
+            <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${p.iconBox}`}>
               <Activity className="w-4 h-4 text-amber-300" />
             </div>
             <h3 className="text-sm sm:text-base font-extrabold tracking-tight text-white">
@@ -668,7 +881,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                   SON VERİ
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${p.pillLive}`}>
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   CANLI
                 </span>
@@ -679,13 +892,13 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
               </span>
             )}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-emerald-200/75">
+          <div className={`mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] ${p.mutedText}`}>
             <span className="inline-flex items-center gap-1">
               <Clock className="w-3 h-3 text-amber-300/80" />
               {lastUpdated ? `Son güncelleme: ${lastUpdated}` : "Canlı kur bekleniyor"}
             </span>
             {currentUserId && (
-              <span className="text-emerald-300/80 font-medium">Bulut yedekleme aktif</span>
+              <span className="text-emerald-300/90 font-medium">Bulut yedekleme aktif</span>
             )}
           </div>
         </div>
@@ -694,7 +907,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
           type="button"
           onClick={handleManualRefresh}
           disabled={anyRefreshing}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-100 text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer shrink-0"
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer shrink-0 ${p.btnSecondary}`}
         >
           <RefreshCw className={`w-3.5 h-3.5 text-amber-300 ${anyRefreshing ? "animate-spin" : ""}`} />
           <span>{anyRefreshing ? "Yenileniyor" : "Yenile"}</span>
@@ -733,31 +946,31 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
 
       {/* Portfolio KPI Summary */}
       {portfolioSummary.hasTrades && (
-        <div className="rounded-xl border border-amber-400/25 bg-[#041912]/80 p-3 space-y-2">
+        <div className={`rounded-xl border p-3 space-y-2 ${p.panel}`}>
           <div className="flex items-center justify-between">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
+            <div className={`inline-flex items-center gap-1.5 text-xs font-bold ${p.headingAccent}`}>
               <Wallet className="w-3.5 h-3.5" />
               <span>Kişisel Yatırım Özeti</span>
             </div>
-            <span className="text-[10px] font-semibold text-emerald-200/70">
+            <span className={`text-[10px] font-semibold ${p.mutedText}`}>
               {portfolioSummary.openPositions} açık varlık
             </span>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-lg bg-emerald-950/60 border border-emerald-500/20 p-2">
-              <div className="text-[10px] text-emerald-200/65">Toplam Yatırım</div>
+            <div className={`rounded-lg border p-2 ${p.card} ${p.divider}`}>
+              <div className={`text-[10px] ${p.subtleText}`}>Toplam Yatırım</div>
               <div className="text-xs sm:text-sm font-bold text-white mt-0.5 truncate">
                 {formatTry(portfolioSummary.totalInvested)}
               </div>
             </div>
-            <div className="rounded-lg bg-emerald-950/60 border border-emerald-500/20 p-2">
-              <div className="text-[10px] text-emerald-200/65">Güncel Değer</div>
+            <div className={`rounded-lg border p-2 ${p.card} ${p.divider}`}>
+              <div className={`text-[10px] ${p.subtleText}`}>Güncel Değer</div>
               <div className="text-xs sm:text-sm font-bold text-amber-200 mt-0.5 truncate">
                 {formatTry(portfolioSummary.totalCurrentValue)}
               </div>
             </div>
-            <div className="rounded-lg bg-emerald-950/60 border border-emerald-500/20 p-2">
-              <div className="text-[10px] text-emerald-200/65">Net Kâr/Zarar</div>
+            <div className={`rounded-lg border p-2 ${p.card} ${p.divider}`}>
+              <div className={`text-[10px] ${p.subtleText}`}>Net Kâr/Zarar</div>
               <div
                 className={`text-xs sm:text-sm font-bold mt-0.5 truncate ${
                   portfolioSummary.netPnl > 0
@@ -788,7 +1001,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
             </div>
           </div>
           {Math.abs(portfolioSummary.totalRealizedPnl) > 0.01 && (
-            <div className="text-[10px] text-emerald-200/70">
+            <div className={`text-[10px] ${p.mutedText}`}>
               Gerçekleşen satış kâr/zararı:{" "}
               <span
                 className={`font-bold ${
@@ -804,7 +1017,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
       )}
 
       {/* 4-Market Tab Switcher */}
-      <div className="grid grid-cols-4 gap-1.5 rounded-xl bg-[#041811] border border-emerald-500/20 p-1">
+      <div className={`grid grid-cols-4 gap-1.5 rounded-xl border p-1 ${p.tabBar}`}>
         {TAB_ITEMS.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -816,10 +1029,8 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                 setShowAddAssetForm(false);
                 setAddAssetError(null);
               }}
-              className={`px-2 py-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer truncate ${
-                isActive
-                  ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-md shadow-emerald-950/60 border border-amber-400/40"
-                  : "text-emerald-200/75 hover:text-white hover:bg-emerald-500/10 border border-transparent"
+              className={`px-2 py-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer truncate border ${
+                isActive ? p.activeTab : p.inactiveTab
               }`}
             >
               <span className="hidden sm:inline">{tab.label}</span>
@@ -833,7 +1044,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
       {(activeTab === "bist" || activeTab === "crypto") && (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] text-emerald-200/70">
+            <p className={`text-[11px] ${p.mutedText}`}>
               {activeTab === "bist"
                 ? "BIST hisse kodlarını takip listenize ekleyebilirsiniz."
                 : "Binance USDT çifti olan kripto varlıkları ekleyebilirsiniz."}
@@ -851,10 +1062,23 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
             </button>
           </div>
 
+          {activeTab === "bist" && bistFailed && !isBistLoading && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
+              <span>BIST verilerine şu an ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.</span>
+              <button
+                type="button"
+                onClick={() => refreshBist()}
+                className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 font-bold shrink-0 cursor-pointer"
+              >
+                Tekrar Dene
+              </button>
+            </div>
+          )}
+
           {showAddAssetForm && (
             <form
               onSubmit={handleAddCustomAsset}
-              className="rounded-xl border border-amber-400/30 bg-[#041912] p-3 space-y-2.5"
+              className={`rounded-xl border p-3 space-y-2.5 ${p.panel}`}
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
@@ -863,7 +1087,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                   onChange={(e) => setNewAssetSymbol(e.target.value.toUpperCase())}
                   placeholder={activeTab === "bist" ? "Sembol (örn. TCELL)" : "Sembol (örn. LINK)"}
                   maxLength={12}
-                  className="w-full rounded-lg bg-emerald-950/70 border border-emerald-500/30 px-3 py-2 text-xs text-white placeholder-emerald-200/40 focus:outline-none focus:border-amber-400"
+                  className={`w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${p.input}`}
                 />
                 <input
                   type="text"
@@ -871,7 +1095,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                   onChange={(e) => setNewAssetName(e.target.value)}
                   placeholder="Görünen ad (isteğe bağlı)"
                   maxLength={32}
-                  className="w-full rounded-lg bg-emerald-950/70 border border-emerald-500/30 px-3 py-2 text-xs text-white placeholder-emerald-200/40 focus:outline-none focus:border-amber-400"
+                  className={`w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${p.input}`}
                 />
               </div>
               {addAssetError && (
@@ -884,14 +1108,14 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                     setShowAddAssetForm(false);
                     setAddAssetError(null);
                   }}
-                  className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:bg-emerald-500/10 cursor-pointer"
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer ${p.mutedText} hover:text-white`}
                 >
                   Vazgeç
                 </button>
                 <button
                   type="submit"
                   disabled={isAddingAsset}
-                  className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold transition-colors disabled:opacity-60 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   {isAddingAsset ? "Kontrol ediliyor..." : "Listeye Ekle"}
                 </button>
@@ -913,16 +1137,16 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
           return (
             <div
               key={asset.id}
-              className="rounded-xl border border-emerald-500/25 bg-gradient-to-br from-[#0a2f22]/90 to-[#061e16]/95 p-3 flex flex-col gap-2.5 hover:border-amber-400/40 transition-colors"
+              className={`rounded-xl border p-3 flex flex-col gap-2.5 transition-colors ${p.card} ${p.cardBorder}`}
             >
               {/* Card Header */}
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                  <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${p.iconBox}`}>
                     {asset.market === "gold" ? (
                       <Coins className="w-4 h-4 text-amber-300" />
                     ) : asset.market === "forex" ? (
-                      <DollarSign className="w-4 h-4 text-emerald-300" />
+                      <DollarSign className={`w-4 h-4 ${p.iconText}`} />
                     ) : isDown ? (
                       <TrendingDown className="w-4 h-4 text-rose-300" />
                     ) : (
@@ -937,19 +1161,18 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                           type="button"
                           onClick={() => handleRemoveCustomAsset(asset)}
                           title="Listeden çıkar"
-                          className="text-emerald-300/50 hover:text-rose-300 cursor-pointer shrink-0"
+                          className={`${p.subtleText} hover:text-rose-300 cursor-pointer shrink-0`}
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
                       )}
                     </div>
-                    <div className="text-[10px] text-emerald-200/65 font-medium">
+                    <div className={`text-[10px] font-medium ${p.subtleText}`}>
                       {asset.symbol} · {asset.unitLabel}
                     </div>
                   </div>
                 </div>
 
-                {/* Real Daily Change % Badge */}
                 {change !== null ? (
                   <span
                     className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 border ${
@@ -967,7 +1190,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                     })}
                   </span>
                 ) : (
-                  <span className="text-[10px] text-emerald-200/45 shrink-0">—</span>
+                  <span className={`text-[10px] shrink-0 ${p.subtleText}`}>—</span>
                 )}
               </div>
 
@@ -982,23 +1205,23 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                           : formatTry(quote.priceTry, asset.market === "forex" ? 4 : 2)}
                       </div>
                       {asset.id === "GOLD_ONS" && quote.priceTry > 0 && (
-                        <div className="text-[10px] text-emerald-200/70">≈ {formatTry(quote.priceTry, 2)}</div>
+                        <div className={`text-[10px] ${p.mutedText}`}>≈ {formatTry(quote.priceTry, 2)}</div>
                       )}
                       {asset.market === "crypto" && quote.priceUsd && (
-                        <div className="text-[10px] text-emerald-200/70">{formatUsd(quote.priceUsd)}</div>
+                        <div className={`text-[10px] ${p.mutedText}`}>{formatUsd(quote.priceUsd)}</div>
                       )}
                       {(asset.market === "forex" || asset.market === "gold") &&
                         asset.id !== "GOLD_ONS" &&
                         quote.buyingTry &&
                         quote.sellingTry && (
-                          <div className="text-[10px] text-emerald-200/60 mt-0.5">
+                          <div className={`text-[10px] mt-0.5 ${p.subtleText}`}>
                             Alış {formatTry(quote.buyingTry, asset.market === "forex" ? 4 : 2)} · Satış{" "}
                             {formatTry(quote.sellingTry, asset.market === "forex" ? 4 : 2)}
                           </div>
                         )}
                     </>
                   ) : (
-                    <div className="text-xs font-semibold text-emerald-200/55">
+                    <div className={`text-xs font-semibold ${p.subtleText}`}>
                       {(asset.market === "bist" && isBistLoading) ||
                       (asset.market === "crypto" && isCryptoLoading)
                         ? "Yükleniyor..."
@@ -1008,7 +1231,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                 </div>
 
                 <div className="text-right shrink-0">
-                  <div className="text-[10px] text-emerald-200/55 inline-flex items-center gap-1">
+                  <div className={`text-[10px] inline-flex items-center gap-1 ${p.subtleText}`}>
                     <Clock className="w-2.5 h-2.5" />
                     <span>{formatShortTime(quote.updatedAt)}</span>
                   </div>
@@ -1018,31 +1241,31 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                 </div>
               </div>
 
-              {/* Position P/L Strip (when user has trades for this asset) */}
+              {/* Position P/L Strip */}
               {pos.transactionCount > 0 && (
-                <div className="rounded-lg bg-[#041912]/90 border border-emerald-500/20 px-2.5 py-2 space-y-1 text-[10px]">
+                <div className={`rounded-lg border px-2.5 py-2 space-y-1 text-[10px] ${p.panel}`}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-emerald-200/70">Elde:</span>
+                    <span className={p.mutedText}>Elde:</span>
                     <span className="font-bold text-white">{formatQty(pos.quantityHeld)}</span>
                   </div>
                   {pos.quantityHeld > 0 && (
                     <>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-emerald-200/70">Ort. Maliyet:</span>
-                        <span className="font-semibold text-emerald-100">
+                        <span className={p.mutedText}>Ort. Maliyet:</span>
+                        <span className="font-semibold text-white">
                           {formatTry(pos.averageCost, pos.averageCost < 10 ? 4 : 2)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-emerald-200/70">Toplam / Güncel:</span>
+                        <span className={p.mutedText}>Toplam / Güncel:</span>
                         <span className="font-semibold text-amber-200">
                           {formatTry(pos.totalInvested)} / {pos.hasLivePrice ? formatTry(pos.currentValue) : "—"}
                         </span>
                       </div>
                     </>
                   )}
-                  <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-emerald-500/15">
-                    <span className="text-emerald-200/75 font-semibold">Net Kâr/Zarar:</span>
+                  <div className={`flex items-center justify-between gap-2 pt-0.5 border-t ${p.divider}`}>
+                    <span className={`font-semibold ${p.mutedText}`}>Net Kâr/Zarar:</span>
                     <span
                       className={`font-extrabold ${
                         pos.netPnl > 0 ? "text-emerald-300" : pos.netPnl < 0 ? "text-rose-300" : "text-slate-200"
@@ -1065,7 +1288,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                 <button
                   type="button"
                   onClick={() => openTradeModal(asset)}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-50 text-[11px] font-bold transition-colors cursor-pointer"
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${p.btnPrimary}`}
                 >
                   <Plus className="w-3.5 h-3.5 text-amber-300" />
                   <span>Alım / Satım Ekle</span>
@@ -1073,15 +1296,23 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                 {onAskAI && (
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const priceText =
+                        quote.priceTry > 0
+                          ? formatTry(quote.priceTry, asset.market === "forex" ? 4 : 2)
+                          : "henüz yüklenemedi";
+                      const changeText =
+                        quote.changePct !== null
+                          ? ` (günlük değişim: %${quote.changePct.toFixed(2)})`
+                          : "";
                       onAskAI(
-                        `${asset.name} (${asset.symbol}) güncel fiyatı ${
-                          quote.priceTry > 0 ? formatTry(quote.priceTry) : "bilinmiyor"
-                        }. Kişisel bütçe yönetimi açısından bu varlıkla ilgili risk ve takip önerisi verir misin?`
-                      )
-                    }
+                        `${asset.name} (${asset.symbol}) güncel fiyatı ${priceText}${changeText}. Kişisel bütçe yönetimi açısından bu varlıkla ilgili risk, takip ve dengeleme ipuçları verir misin?`
+                      );
+                    }}
                     title="Bütçem Asistan'a sor"
-                    className="p-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-300 transition-colors cursor-pointer shrink-0"
+                    aria-label={`${asset.name} hakkında Bütçem Asistan'a sor`}
+                    className="p-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/30 active:scale-95 border border-amber-400/40 text-amber-300 transition-all cursor-pointer shrink-0"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                   </button>
@@ -1092,10 +1323,111 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
         })}
       </div>
 
+      {/* Live Finance News & Practical Tips Section */}
+      <div className={`rounded-xl border p-3 space-y-2.5 ${p.panel}`}>
+        <div className="flex items-center justify-between gap-2">
+          <div className={`inline-flex items-center gap-1.5 text-xs font-bold ${p.headingAccent}`}>
+            {infoTab === "news" ? (
+              <Newspaper className="w-3.5 h-3.5" />
+            ) : (
+              <Lightbulb className="w-3.5 h-3.5" />
+            )}
+            <span>Güncel Finans Haberleri & İpuçları</span>
+          </div>
+
+          <div className={`inline-flex items-center gap-1 rounded-lg border p-0.5 ${p.tabBar}`}>
+            <button
+              type="button"
+              onClick={() => setInfoTab("news")}
+              className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                infoTab === "news" ? p.activeTab : p.inactiveTab
+              }`}
+            >
+              Haberler
+            </button>
+            <button
+              type="button"
+              onClick={() => setInfoTab("tips")}
+              className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                infoTab === "tips" ? p.activeTab : p.inactiveTab
+              }`}
+            >
+              İpuçları
+            </button>
+          </div>
+        </div>
+
+        {infoTab === "news" ? (
+          <div className="space-y-1.5">
+            {isNewsLoading && newsItems.length === 0 ? (
+              <p className={`text-[11px] py-2 ${p.subtleText}`}>Güncel ekonomi haberleri yükleniyor...</p>
+            ) : newsItems.length === 0 ? (
+              <div className="flex items-center justify-between gap-2 py-1.5">
+                <p className={`text-[11px] ${p.subtleText}`}>
+                  Haber akışına şu an ulaşılamadı.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => refreshNews()}
+                  className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${p.btnSecondary}`}
+                >
+                  Yenile
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
+                  {newsItems.slice(0, 6).map((item, idx) => (
+                    <a
+                      key={`${item.link}_${idx}`}
+                      href={item.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`group flex items-start justify-between gap-2 rounded-lg border px-2.5 py-2 transition-colors ${p.card} ${p.cardBorder}`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-white/95 leading-snug group-hover:text-amber-200 transition-colors">
+                          {item.title}
+                        </p>
+                        <div className={`mt-1 flex items-center gap-2 text-[9.5px] ${p.subtleText}`}>
+                          <span className="font-bold text-amber-300/85">{item.source}</span>
+                          {item.publishedAt && <span>{item.publishedAt}</span>}
+                        </div>
+                      </div>
+                      <ExternalLink className={`w-3 h-3 shrink-0 mt-0.5 ${p.subtleText} group-hover:text-amber-300`} />
+                    </a>
+                  ))}
+                </div>
+                {isNewsStale && (
+                  <p className="text-[10px] text-amber-300/80">Son yüklenen haberler gösteriliyor.</p>
+                )}
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {MARKET_TIPS.map((tip) => (
+              <div
+                key={tip.id}
+                className={`rounded-lg border p-2.5 space-y-1 ${p.card} ${p.divider}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold text-white">{tip.title}</span>
+                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 border border-amber-400/30 shrink-0">
+                    {tip.tag}
+                  </span>
+                </div>
+                <p className={`text-[10.5px] leading-relaxed ${p.mutedText}`}>{tip.body}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Compact Currency Converter */}
       {showConverter && (
-        <div className="rounded-xl border border-emerald-500/25 bg-[#041912]/80 p-3 space-y-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
+        <div className={`rounded-xl border p-3 space-y-2.5 ${p.panel}`}>
+          <div className={`flex items-center gap-1.5 text-xs font-bold ${p.headingAccent}`}>
             <ArrowRightLeft className="w-3.5 h-3.5" />
             <span>Hızlı Kur Çevirici</span>
           </div>
@@ -1106,15 +1438,15 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                 inputMode="decimal"
                 value={calcAmount}
                 onChange={(e) => setCalcAmount(e.target.value)}
-                className="w-full min-w-0 rounded-lg bg-emerald-950/70 border border-emerald-500/30 px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-400"
+                className={`w-full min-w-0 rounded-lg border px-2.5 py-2 text-xs font-bold focus:outline-none ${p.input}`}
               />
               <select
                 value={fromCurr}
                 onChange={(e) => setFromCurr(e.target.value)}
-                className="rounded-lg bg-emerald-950/90 border border-emerald-500/30 px-2 py-2 text-xs font-semibold text-emerald-100 focus:outline-none focus:border-amber-400"
+                className={`rounded-lg border px-2 py-2 text-xs font-semibold focus:outline-none ${p.input}`}
               >
                 {converterOptions.map((o) => (
-                  <option key={o.id} value={o.id}>
+                  <option key={o.id} value={o.id} className="bg-slate-900 text-white">
                     {o.label}
                   </option>
                 ))}
@@ -1127,14 +1459,14 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                 setFromCurr(toCurr);
                 setToCurr(fromCurr);
               }}
-              className="mx-auto p-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-amber-300 cursor-pointer"
+              className={`mx-auto p-1.5 rounded-lg border text-amber-300 cursor-pointer ${p.btnSecondary}`}
               title="Para birimlerini değiştir"
             >
               <ArrowRightLeft className="w-3.5 h-3.5" />
             </button>
 
             <div className="flex gap-1.5 items-center">
-              <div className="flex-1 min-w-0 rounded-lg bg-emerald-950/50 border border-amber-400/25 px-2.5 py-2 text-xs font-extrabold text-amber-200 truncate">
+              <div className={`flex-1 min-w-0 rounded-lg border border-amber-400/25 px-2.5 py-2 text-xs font-extrabold text-amber-200 truncate ${p.card}`}>
                 {convertedAmount !== null
                   ? convertedAmount.toLocaleString("tr-TR", {
                       minimumFractionDigits: 2,
@@ -1145,10 +1477,10 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
               <select
                 value={toCurr}
                 onChange={(e) => setToCurr(e.target.value)}
-                className="rounded-lg bg-emerald-950/90 border border-emerald-500/30 px-2 py-2 text-xs font-semibold text-emerald-100 focus:outline-none focus:border-amber-400"
+                className={`rounded-lg border px-2 py-2 text-xs font-semibold focus:outline-none ${p.input}`}
               >
                 {converterOptions.map((o) => (
-                  <option key={o.id} value={o.id}>
+                  <option key={o.id} value={o.id} className="bg-slate-900 text-white">
                     {o.label}
                   </option>
                 ))}
@@ -1158,7 +1490,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
         </div>
       )}
 
-      {/* Buy / Sell & P/L Modal (Portaled above app chrome) */}
+      {/* Buy / Sell & P/L Modal (Portaled above app chrome, theme-aware) */}
       {selectedAsset &&
         typeof document !== "undefined" &&
         createPortal(
@@ -1167,16 +1499,15 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
             onClick={closeTradeModal}
           >
             <div
-              className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-emerald-500/40 bg-gradient-to-br from-[#07261c] via-[#062018] to-[#041510] p-4 shadow-2xl space-y-3.5 text-emerald-50"
+              className={`w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border p-4 shadow-2xl space-y-3.5 text-white ${p.modalBg}`}
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Modal Header */}
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h4 className="text-sm sm:text-base font-extrabold text-white">
                     {selectedAsset.name} ({selectedAsset.symbol})
                   </h4>
-                  <p className="text-[11px] text-emerald-200/75 mt-0.5">
+                  <p className={`text-[11px] mt-0.5 ${p.mutedText}`}>
                     {selectedAsset.unitLabel} · Güncel:{" "}
                     <span className="font-bold text-amber-300">
                       {selectedAssetQuote && selectedAssetQuote.priceTry > 0
@@ -1188,7 +1519,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                 <button
                   type="button"
                   onClick={closeTradeModal}
-                  className="p-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 cursor-pointer"
+                  className={`p-1.5 rounded-lg border cursor-pointer ${p.btnSecondary}`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1202,31 +1533,30 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                 </p>
               </div>
 
-              {/* Asset Current Position Metrics */}
               {selectedAssetPosition && selectedAssetPosition.transactionCount > 0 && (
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div className="rounded-lg bg-[#041912] border border-emerald-500/20 p-2">
-                    <div className="text-[10px] text-emerald-200/65">Ortalama Maliyet</div>
+                  <div className={`rounded-lg border p-2 ${p.panel}`}>
+                    <div className={`text-[10px] ${p.subtleText}`}>Ortalama Maliyet</div>
                     <div className="font-bold text-white mt-0.5">
                       {selectedAssetPosition.quantityHeld > 0
                         ? formatTry(selectedAssetPosition.averageCost, selectedAssetPosition.averageCost < 10 ? 4 : 2)
                         : "—"}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#041912] border border-emerald-500/20 p-2">
-                    <div className="text-[10px] text-emerald-200/65">Toplam Yatırım</div>
+                  <div className={`rounded-lg border p-2 ${p.panel}`}>
+                    <div className={`text-[10px] ${p.subtleText}`}>Toplam Yatırım</div>
                     <div className="font-bold text-white mt-0.5">
                       {formatTry(selectedAssetPosition.totalInvested)}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#041912] border border-emerald-500/20 p-2">
-                    <div className="text-[10px] text-emerald-200/65">Güncel Piyasa Değeri</div>
+                  <div className={`rounded-lg border p-2 ${p.panel}`}>
+                    <div className={`text-[10px] ${p.subtleText}`}>Güncel Piyasa Değeri</div>
                     <div className="font-bold text-amber-200 mt-0.5">
                       {selectedAssetPosition.hasLivePrice ? formatTry(selectedAssetPosition.currentValue) : "—"}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#041912] border border-emerald-500/20 p-2">
-                    <div className="text-[10px] text-emerald-200/65">Net Kâr/Zarar & Marj</div>
+                  <div className={`rounded-lg border p-2 ${p.panel}`}>
+                    <div className={`text-[10px] ${p.subtleText}`}>Net Kâr/Zarar & Marj</div>
                     <div
                       className={`font-extrabold mt-0.5 ${
                         selectedAssetPosition.netPnl > 0
@@ -1248,9 +1578,8 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                 </div>
               )}
 
-              {/* Buy / Sell Form */}
               <form onSubmit={handleSaveTrade} className="space-y-3">
-                <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#041811] p-1 border border-emerald-500/25">
+                <div className={`grid grid-cols-2 gap-1.5 rounded-xl p-1 border ${p.tabBar}`}>
                   <button
                     type="button"
                     onClick={() => {
@@ -1258,9 +1587,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                       setTradeError(null);
                     }}
                     className={`py-2 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
-                      tradeSide === "buy"
-                        ? "bg-emerald-600 text-white shadow"
-                        : "text-emerald-200/70 hover:text-white"
+                      tradeSide === "buy" ? "bg-emerald-600 text-white shadow" : p.inactiveTab
                     }`}
                   >
                     Alış
@@ -1272,9 +1599,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                       setTradeError(null);
                     }}
                     className={`py-2 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
-                      tradeSide === "sell"
-                        ? "bg-rose-600 text-white shadow"
-                        : "text-emerald-200/70 hover:text-white"
+                      tradeSide === "sell" ? "bg-rose-600 text-white shadow" : p.inactiveTab
                     }`}
                   >
                     Satış
@@ -1283,7 +1608,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[10.5px] font-semibold text-emerald-200/80 mb-1">
+                    <label className={`block text-[10.5px] font-semibold mb-1 ${p.mutedText}`}>
                       Miktar ({selectedAsset.unitLabel})
                     </label>
                     <input
@@ -1292,11 +1617,11 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                       value={tradeQty}
                       onChange={(e) => setTradeQty(e.target.value)}
                       placeholder="Örn. 10"
-                      className="w-full rounded-lg bg-emerald-950/75 border border-emerald-500/35 px-3 py-2 text-xs font-bold text-white placeholder-emerald-200/35 focus:outline-none focus:border-amber-400"
+                      className={`w-full rounded-lg border px-3 py-2 text-xs font-bold focus:outline-none ${p.input}`}
                     />
                   </div>
                   <div>
-                    <label className="block text-[10.5px] font-semibold text-emerald-200/80 mb-1">
+                    <label className={`block text-[10.5px] font-semibold mb-1 ${p.mutedText}`}>
                       Birim Fiyat (₺)
                     </label>
                     <input
@@ -1305,25 +1630,25 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                       value={tradeUnitPrice}
                       onChange={(e) => setTradeUnitPrice(e.target.value)}
                       placeholder="Örn. 51,45"
-                      className="w-full rounded-lg bg-emerald-950/75 border border-emerald-500/35 px-3 py-2 text-xs font-bold text-white placeholder-emerald-200/35 focus:outline-none focus:border-amber-400"
+                      className={`w-full rounded-lg border px-3 py-2 text-xs font-bold focus:outline-none ${p.input}`}
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[10.5px] font-semibold text-emerald-200/80 mb-1">
+                    <label className={`block text-[10.5px] font-semibold mb-1 ${p.mutedText}`}>
                       İşlem Tarihi
                     </label>
                     <input
                       type="date"
                       value={tradeDate}
                       onChange={(e) => setTradeDate(e.target.value)}
-                      className="w-full rounded-lg bg-emerald-950/75 border border-emerald-500/35 px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-amber-400"
+                      className={`w-full rounded-lg border px-3 py-2 text-xs font-semibold focus:outline-none ${p.input}`}
                     />
                   </div>
                   <div>
-                    <label className="block text-[10.5px] font-semibold text-emerald-200/80 mb-1">
+                    <label className={`block text-[10.5px] font-semibold mb-1 ${p.mutedText}`}>
                       Not (isteğe bağlı)
                     </label>
                     <input
@@ -1332,14 +1657,14 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                       onChange={(e) => setTradeNote(e.target.value)}
                       placeholder="Örn. Kademeli alım"
                       maxLength={60}
-                      className="w-full rounded-lg bg-emerald-950/75 border border-emerald-500/35 px-3 py-2 text-xs text-white placeholder-emerald-200/35 focus:outline-none focus:border-amber-400"
+                      className={`w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${p.input}`}
                     />
                   </div>
                 </div>
 
                 {tradePreviewTotal !== null && (
-                  <div className="flex items-center justify-between rounded-lg bg-emerald-500/10 border border-emerald-400/25 px-3 py-2 text-xs">
-                    <span className="text-emerald-200/80">Toplam İşlem Tutarı:</span>
+                  <div className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs ${p.panel}`}>
+                    <span className={p.mutedText}>Toplam İşlem Tutarı:</span>
                     <span className="font-extrabold text-amber-300">{formatTry(tradePreviewTotal)}</span>
                   </div>
                 )}
@@ -1355,7 +1680,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                   disabled={isSavingTrade}
                   className={`w-full py-2.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer disabled:opacity-60 ${
                     tradeSide === "buy"
-                      ? "bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white"
+                      ? p.btnAccent
                       : "bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white"
                   }`}
                 >
@@ -1367,13 +1692,12 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                 </button>
               </form>
 
-              {/* Transaction History for Selected Asset */}
-              <div className="space-y-2 pt-2 border-t border-emerald-500/20">
-                <h5 className="text-xs font-bold text-emerald-200">
+              <div className={`space-y-2 pt-2 border-t ${p.divider}`}>
+                <h5 className={`text-xs font-bold ${p.mutedText}`}>
                   İşlem Geçmişi ({selectedAssetHistory.length})
                 </h5>
                 {selectedAssetHistory.length === 0 ? (
-                  <p className="text-[11px] text-emerald-200/55">
+                  <p className={`text-[11px] ${p.subtleText}`}>
                     Bu varlık için henüz kayıtlı alım/satım işlemi yok.
                   </p>
                 ) : (
@@ -1381,7 +1705,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                     {selectedAssetHistory.map((tx) => (
                       <div
                         key={tx.id}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-[#041912] border border-emerald-500/20 px-2.5 py-2 text-[11px]"
+                        className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-[11px] ${p.panel}`}
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
@@ -1398,7 +1722,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                               {formatQty(tx.quantity)} × {formatTry(tx.unitPrice, tx.unitPrice < 10 ? 4 : 2)}
                             </span>
                           </div>
-                          <div className="text-[10px] text-emerald-200/60 mt-0.5 truncate">
+                          <div className={`text-[10px] mt-0.5 truncate ${p.subtleText}`}>
                             {tx.date}
                             {tx.note ? ` · ${tx.note}` : ""}
                           </div>
@@ -1407,7 +1731,7 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                           type="button"
                           onClick={() => handleDeleteTrade(tx.id)}
                           title="Kaydı sil"
-                          className="p-1 rounded-md text-emerald-200/50 hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                          className={`p-1 rounded-md hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer shrink-0 ${p.subtleText}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
