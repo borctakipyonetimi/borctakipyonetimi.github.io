@@ -2041,7 +2041,47 @@ app.get("/api/rates", async (req, res) => {
     }
   }
 
-  // If primary Turkish source failed, keep last valid snapshot untouched with its original timestamp
+  // 2. If both Truncgil endpoints failed, try live open.er-api.com + live gold-api XAU/XAG (no invented defaults)
+  if (!hasCoreFxAndGold) {
+    const [erData, xauData, xagData] = await Promise.all([
+      fetchJsonWithTimeout("https://open.er-api.com/v6/latest/USD", 5000),
+      fetchJsonWithTimeout("https://api.gold-api.com/price/XAU", 5000),
+      fetchJsonWithTimeout("https://api.gold-api.com/price/XAG", 4500)
+    ]);
+    const erTry = parseMarketNumber(erData?.rates?.TRY);
+    const liveXau = parseMarketNumber(xauData?.price);
+    if (erTry && erTry > 0 && liveXau && liveXau > 0) {
+      const fxPairs: Array<[string, number]> = [
+        ["USD", erTry],
+        ["EUR", erData?.rates?.EUR ? erTry / Number(erData.rates.EUR) : 0],
+        ["GBP", erData?.rates?.GBP ? erTry / Number(erData.rates.GBP) : 0],
+        ["CHF", erData?.rates?.CHF ? erTry / Number(erData.rates.CHF) : 0],
+        ["CAD", erData?.rates?.CAD ? erTry / Number(erData.rates.CAD) : 0],
+        ["AUD", erData?.rates?.AUD ? erTry / Number(erData.rates.AUD) : 0]
+      ];
+      for (const [k, v] of fxPairs) {
+        if (v > 0 && Number.isFinite(v)) {
+          nextRates[k] = Number(v.toFixed(4));
+          nextDetails[k] = { buying: Number(v.toFixed(4)), selling: Number(v.toFixed(4)), change: prevDetails[k]?.change ?? 0 };
+        }
+      }
+      const derivedGram = (liveXau * erTry) / TROY_OZ_TO_GRAM;
+      nextRates.GOLD_ONS = Number(liveXau.toFixed(2));
+      nextDetails.GOLD_ONS = { buying: nextRates.GOLD_ONS, selling: nextRates.GOLD_ONS, change: prevDetails.GOLD_ONS?.change ?? 0 };
+      nextRates.GOLD_GRAM = Number(derivedGram.toFixed(2));
+      nextDetails.GOLD_GRAM = { buying: nextRates.GOLD_GRAM, selling: nextRates.GOLD_GRAM, change: prevDetails.GOLD_GRAM?.change ?? 0 };
+      const liveXag = parseMarketNumber(xagData?.price);
+      if (liveXag && liveXag > 0) {
+        const silverGram = Number(((liveXag * erTry) / TROY_OZ_TO_GRAM).toFixed(2));
+        nextRates.SILVER_GRAM = silverGram;
+        nextDetails.SILVER_GRAM = { buying: silverGram, selling: silverGram, change: prevDetails.SILVER_GRAM?.change ?? 0 };
+      }
+      loadedSource = "Open ER API + Gold-API (Canlı)";
+      hasCoreFxAndGold = true;
+    }
+  }
+
+  // If all live sources failed, keep last valid snapshot untouched with its original timestamp
   if (!hasCoreFxAndGold) {
     if (cachedRatesPayload) {
       return res.json({

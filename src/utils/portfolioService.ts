@@ -1,4 +1,4 @@
-import { getApiUrl } from "./api";
+import { getApiUrl, isCapacitorOrStaticLocalOrigin } from "./api";
 import { parseMarketNumber } from "./CurrencyContext";
 import {
   auth,
@@ -371,14 +371,27 @@ export function getCachedMarketNews(): MarketNewsItem[] {
   return [];
 }
 
+async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 6500): Promise<Response | null> {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(id);
+  }
+}
+
 export async function fetchMarketNews(): Promise<{ items: MarketNewsItem[]; stale: boolean }> {
   const existing = getCachedMarketNews();
-  try {
-    const res = await fetch(getApiUrl(`/api/market/news?t=${Date.now()}`), {
-      headers: { "Cache-Control": "no-cache" }
-    });
-    if (res.ok) {
-      const data = await res.json();
+  const url = getApiUrl(`/api/market/news?t=${Date.now()}`);
+  const shouldTryProxy = url.startsWith("http") || !isCapacitorOrStaticLocalOrigin();
+
+  if (shouldTryProxy) {
+    const res = await fetchWithTimeout(url, { cache: "no-store" }, 6500);
+    if (res && res.ok) {
+      const data = await res.json().catch(() => null);
       if (data?.success && Array.isArray(data.items) && data.items.length > 0) {
         try {
           localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify(data.items));
@@ -388,8 +401,6 @@ export async function fetchMarketNews(): Promise<{ items: MarketNewsItem[]; stal
         return { items: data.items, stale: Boolean(data.stale) };
       }
     }
-  } catch {
-    // preserve last cached news
   }
   return { items: existing, stale: existing.length > 0 };
 }
@@ -413,13 +424,13 @@ export async function fetchBistQuotes(
   let stale = false;
   let loadedCount = 0;
 
-  // 1. Primary: Backend proxy (/api/market/bist)
-  try {
-    const res = await fetch(
-      getApiUrl(`/api/market/bist?symbols=${encodeURIComponent(cleanSymbols.join(","))}&t=${Date.now()}`),
-      { headers: { "Cache-Control": "no-cache" } }
-    );
-    if (res.ok) {
+  // 1. Primary on web/server hosts: Backend proxy (/api/market/bist)
+  const apiUrl = getApiUrl(`/api/market/bist?symbols=${encodeURIComponent(cleanSymbols.join(","))}&t=${Date.now()}`);
+  const shouldTryProxy = apiUrl.startsWith("http") || !isCapacitorOrStaticLocalOrigin();
+
+  if (shouldTryProxy) {
+    const res = await fetchWithTimeout(apiUrl, { cache: "no-store" }, 7000);
+    if (res && res.ok) {
       const data = await res.json().catch(() => null);
       if (data?.success && data.quotes && typeof data.quotes === "object") {
         for (const [sym, q] of Object.entries<any>(data.quotes)) {
@@ -442,16 +453,16 @@ export async function fetchBistQuotes(
         }
       }
     }
-  } catch {
-    // Fall through to direct TradingView CORS scanner (works in Android APK & static hosting)
   }
 
-  // 2. Direct browser/APK fallback: TradingView Turkey Scanner (CORS-enabled)
-  try {
-    const tvRes = await fetch("https://scanner.tradingview.com/turkey/scan", {
+  // 2. Direct browser/APK fallback: TradingView Turkey Scanner
+  // CRITICAL: Use text/plain to stay a CORS simple request (TradingView OPTIONS only allows Referer,Accept!)
+  const tvRes = await fetchWithTimeout(
+    "https://scanner.tradingview.com/turkey/scan",
+    {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
+        "Content-Type": "text/plain;charset=UTF-8",
         Accept: "application/json"
       },
       body: JSON.stringify({
@@ -461,34 +472,34 @@ export async function fetchBistQuotes(
         },
         columns: ["close", "change"]
       })
-    });
-    if (tvRes.ok) {
-      const tvData: any = await tvRes.json().catch(() => null);
-      const rows = Array.isArray(tvData?.data) ? tvData.data : [];
-      const stamp = formatNowTr();
-      for (const row of rows) {
-        const sym = String(row?.s || "").replace(/^BIST:/i, "").toUpperCase();
-        const cols = Array.isArray(row?.d) ? row.d : [];
-        const priceTry = parseMarketNumber(cols[0]);
-        const changePct = parseMarketNumber(cols[1]);
-        if (sym && priceTry && priceTry > 0) {
-          next[sym] = {
-            symbol: sym,
-            priceTry: Number(priceTry.toFixed(2)),
-            changePct: changePct !== null ? Number(changePct.toFixed(2)) : null,
-            updatedAt: stamp,
-            stale: false
-          };
-          loadedCount++;
-        }
-      }
-      if (loadedCount > 0) {
-        saveQuoteCache(BIST_CACHE_KEY, next);
-        return { quotes: next, stale: false };
+    },
+    7000
+  );
+
+  if (tvRes && tvRes.ok) {
+    const tvData: any = await tvRes.json().catch(() => null);
+    const rows = Array.isArray(tvData?.data) ? tvData.data : [];
+    const stamp = formatNowTr();
+    for (const row of rows) {
+      const sym = String(row?.s || "").replace(/^BIST:/i, "").toUpperCase();
+      const cols = Array.isArray(row?.d) ? row.d : [];
+      const priceTry = parseMarketNumber(cols[0]);
+      const changePct = parseMarketNumber(cols[1]);
+      if (sym && priceTry && priceTry > 0) {
+        next[sym] = {
+          symbol: sym,
+          priceTry: Number(priceTry.toFixed(2)),
+          changePct: changePct !== null ? Number(changePct.toFixed(2)) : null,
+          updatedAt: stamp,
+          stale: false
+        };
+        loadedCount++;
       }
     }
-  } catch {
-    // fall through to stale cache preservation
+    if (loadedCount > 0) {
+      saveQuoteCache(BIST_CACHE_KEY, next);
+      return { quotes: next, stale: false };
+    }
   }
 
   stale = true;
@@ -520,14 +531,14 @@ export async function fetchCryptoQuotes(
   let stale = false;
   let loadedFromProxy = false;
 
-  // 1. Try server proxy first
-  try {
-    const res = await fetch(
-      getApiUrl(`/api/market/crypto?symbols=${encodeURIComponent(cleanSymbols.join(","))}&t=${Date.now()}`),
-      { headers: { "Cache-Control": "no-cache" } }
-    );
-    if (res.ok) {
-      const data = await res.json();
+  // 1. Try server proxy on web/server hosts
+  const apiUrl = getApiUrl(`/api/market/crypto?symbols=${encodeURIComponent(cleanSymbols.join(","))}&t=${Date.now()}`);
+  const shouldTryProxy = apiUrl.startsWith("http") || !isCapacitorOrStaticLocalOrigin();
+
+  if (shouldTryProxy) {
+    const res = await fetchWithTimeout(apiUrl, { cache: "no-store" }, 7000);
+    if (res && res.ok) {
+      const data = await res.json().catch(() => null);
       if (data?.success && data.quotes && typeof data.quotes === "object") {
         const effUsd = Number(data.usdTry) > 0 ? Number(data.usdTry) : usdTry;
         for (const [sym, q] of Object.entries<any>(data.quotes)) {
@@ -551,70 +562,68 @@ export async function fetchCryptoQuotes(
         return { quotes: next, stale };
       }
     }
-  } catch {
-    // Fallback to direct Binance call (standalone Android APK)
   }
 
-  // 2. Direct Binance fallback for standalone builds
+  // 2. Direct Binance CORS-simple fallback for standalone Android APK / static hosting
   if (!loadedFromProxy) {
-    try {
-      const nonStable = cleanSymbols.filter((s) => s !== "USDT");
-      if (cleanSymbols.includes("USDT") && usdTry > 0) {
-        next.USDT = {
-          symbol: "USDT",
-          priceUsd: 1,
-          priceTry: Number(usdTry.toFixed(2)),
-          changePct: 0,
-          updatedAt: formatNowTr(),
-          stale: false
-        };
+    const nonStable = cleanSymbols.filter((s) => s !== "USDT");
+    if (cleanSymbols.includes("USDT") && usdTry > 0) {
+      next.USDT = {
+        symbol: "USDT",
+        priceUsd: 1,
+        priceTry: Number(usdTry.toFixed(2)),
+        changePct: 0,
+        updatedAt: formatNowTr(),
+        stale: false
+      };
+    }
+    if (nonStable.length > 0) {
+      const param = JSON.stringify(nonStable.map((s) => `${s}USDT`));
+      const bRes = await fetchWithTimeout(
+        `https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(param)}`,
+        { cache: "no-store" },
+        6500
+      );
+      let list: any[] = [];
+      if (bRes && bRes.ok) {
+        const parsed = await bRes.json().catch(() => null);
+        if (Array.isArray(parsed)) list = parsed;
       }
-      if (nonStable.length > 0) {
-        const param = JSON.stringify(nonStable.map((s) => `${s}USDT`));
-        let bRes = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(param)}`, {
-          cache: "no-store"
-        }).catch(() => null);
-        let list: any[] = [];
-        if (bRes && bRes.ok) {
-          const parsed = await bRes.json().catch(() => null);
-          if (Array.isArray(parsed)) list = parsed;
-        }
-        if (list.length === 0) {
-          const singles = await Promise.all(
-            nonStable.map(async (s) => {
-              const r = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(`${s}USDT`)}`, {
-                cache: "no-store"
-              }).catch(() => null);
-              if (!r || !r.ok) return null;
-              return await r.json().catch(() => null);
-            })
-          );
-          list = singles.filter(Boolean);
-        }
-        if (list.length > 0) {
-          const stamp = formatNowTr();
-          for (const item of list) {
-            const sym = String(item?.symbol || "").replace("USDT", "");
-            const priceUsd = parseMarketNumber(item?.lastPrice);
-            const chg = parseMarketNumber(item?.priceChangePercent);
-            if (sym && priceUsd && priceUsd > 0) {
-              const dec = priceUsd < 2 ? 4 : 2;
-              next[sym] = {
-                symbol: sym,
-                priceUsd: Number(priceUsd.toFixed(dec)),
-                priceTry: usdTry > 0 ? Number((priceUsd * usdTry).toFixed(2)) : (existing[sym]?.priceTry || 0),
-                changePct: chg !== null ? Number(chg.toFixed(2)) : null,
-                updatedAt: stamp,
-                stale: false
-              };
-            }
+      if (list.length === 0) {
+        const singles = await Promise.all(
+          nonStable.map(async (s) => {
+            const r = await fetchWithTimeout(
+              `https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(`${s}USDT`)}`,
+              { cache: "no-store" },
+              5000
+            );
+            if (!r || !r.ok) return null;
+            return await r.json().catch(() => null);
+          })
+        );
+        list = singles.filter(Boolean);
+      }
+      if (list.length > 0) {
+        const stamp = formatNowTr();
+        for (const item of list) {
+          const sym = String(item?.symbol || "").replace("USDT", "");
+          const priceUsd = parseMarketNumber(item?.lastPrice);
+          const chg = parseMarketNumber(item?.priceChangePercent);
+          if (sym && priceUsd && priceUsd > 0) {
+            const dec = priceUsd < 2 ? 4 : 2;
+            next[sym] = {
+              symbol: sym,
+              priceUsd: Number(priceUsd.toFixed(dec)),
+              priceTry: usdTry > 0 ? Number((priceUsd * usdTry).toFixed(2)) : (existing[sym]?.priceTry || 0),
+              changePct: chg !== null ? Number(chg.toFixed(2)) : null,
+              updatedAt: stamp,
+              stale: false
+            };
           }
-          saveQuoteCache(CRYPTO_CACHE_KEY, next);
-          return { quotes: next, stale: false };
         }
+        saveQuoteCache(CRYPTO_CACHE_KEY, next);
+        return { quotes: next, stale: false };
       }
-    } catch {
-      stale = true;
     }
   }
 
