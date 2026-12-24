@@ -10,7 +10,6 @@ import {
   TrendingUp, 
   Copy, 
   CheckCheck, 
-  RotateCcw, 
   X, 
   Zap, 
   ArrowRight,
@@ -18,7 +17,11 @@ import {
   Crown,
   Key,
   Eye,
-  EyeOff
+  EyeOff,
+  History,
+  MessageSquare,
+  MessageSquarePlus,
+  Trash2
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import appLogo from "../assets/logo.png";
@@ -30,6 +33,16 @@ import { useCurrency } from "../utils/CurrencyContext";
 import { useAuth } from "../context/AuthContext";
 import { buildCompactFinancialContext } from "../utils/aiContextBuilder";
 import { callDirectGeminiAssistant, DirectChatError } from "../utils/directAssistantChat";
+import {
+  SavedChatSession,
+  createSessionId,
+  deriveSessionTitle,
+  formatSessionTimestamp,
+  loadActiveSessionId,
+  loadChatSessions,
+  saveActiveSessionId,
+  saveChatSessions,
+} from "../utils/aiChatHistory";
 import { 
   getTemporaryPassTimeRemaining,
   getTemporaryPassDaysRemaining
@@ -323,25 +336,95 @@ export const AIChat: React.FC<AIChatProps> = ({
     }
   }, [currentUser]);
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const messagesRef = useRef<ChatMessage[]>([]);
-  useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
-
   const activeAccountHint = {
     uid: auth.user?.uid,
     email: currentUser || auth.currentUser
   };
   const accountScopeKey = activeAccountHint.uid || activeAccountHint.email || "guest";
+  const accountScopeKeyRef = useRef<string>(accountScopeKey);
   const prevAccountScopeRef = useRef<string>(accountScopeKey);
 
-  // Clear in-memory conversation when switching accounts so sessions stay isolated
+  const [sessions, setSessions] = useState<SavedChatSession[]>(() =>
+    loadChatSessions(accountScopeKey)
+  );
+  const sessionsRef = useRef<SavedChatSession[]>(sessions);
+
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(() => {
+    const initialSessions = loadChatSessions(accountScopeKey);
+    const savedId = loadActiveSessionId(accountScopeKey);
+    if (savedId === "__NEW__") return null;
+    if (savedId && initialSessions.some((s) => s.id === savedId)) return savedId;
+    return initialSessions[0]?.id ?? null;
+  });
+  const activeSessionIdRef = useRef<string | null>(activeSessionId);
+
+  const [activePanel, setActivePanel] = useState<"chat" | "history">("chat");
+  const [confirmDeleteSessionId, setConfirmDeleteSessionId] = useState<string | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+
+  const messages: ChatMessage[] = activeSessionId
+    ? sessions.find((s) => s.id === activeSessionId)?.messages ?? []
+    : [];
+  const messagesRef = useRef<ChatMessage[]>(messages);
+
+  useEffect(() => {
+    accountScopeKeyRef.current = accountScopeKey;
+  }, [accountScopeKey]);
+
+  useEffect(() => {
+    sessionsRef.current = sessions;
+  }, [sessions]);
+
+  useEffect(() => {
+    activeSessionIdRef.current = activeSessionId;
+  }, [activeSessionId]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  const commitSessions = (
+    targetScope: string,
+    updater: (prev: SavedChatSession[]) => SavedChatSession[]
+  ) => {
+    setSessions((prev) => {
+      const next = updater(prev)
+        .filter((s) => s && s.id && s.messages.length > 0)
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      if (accountScopeKeyRef.current === targetScope) {
+        sessionsRef.current = next;
+      }
+      saveChatSessions(targetScope, next);
+      return next;
+    });
+  };
+
+  const selectActiveSession = (nextId: string | null, targetScope: string = accountScopeKeyRef.current) => {
+    setActiveSessionId(nextId);
+    activeSessionIdRef.current = nextId;
+    saveActiveSessionId(targetScope, nextId ?? "__NEW__");
+  };
+
+  // Switch saved conversation history cleanly when changing accounts (never wipes saved chats)
   useEffect(() => {
     if (prevAccountScopeRef.current !== accountScopeKey) {
       prevAccountScopeRef.current = accountScopeKey;
-      setMessages([]);
-      messagesRef.current = [];
+      accountScopeKeyRef.current = accountScopeKey;
+      const loaded = loadChatSessions(accountScopeKey);
+      const savedId = loadActiveSessionId(accountScopeKey);
+      const resolvedId =
+        savedId === "__NEW__"
+          ? null
+          : savedId && loaded.some((s) => s.id === savedId)
+            ? savedId
+            : loaded[0]?.id ?? null;
+      setSessions(loaded);
+      sessionsRef.current = loaded;
+      setActiveSessionId(resolvedId);
+      activeSessionIdRef.current = resolvedId;
+      setActivePanel("chat");
+      setConfirmDeleteSessionId(null);
+      setConfirmClearAll(false);
     }
   }, [accountScopeKey]);
 
@@ -480,7 +563,7 @@ export const AIChat: React.FC<AIChatProps> = ({
     setCanSend(false);
   };
 
-  const isComposerFloating = isInputFocused && isCompactViewport && !loading;
+  const isComposerFloating = activePanel === "chat" && isInputFocused && isCompactViewport && !loading;
 
   useEffect(() => {
     const updateViewportMetrics = () => {
@@ -581,10 +664,75 @@ export const AIChat: React.FC<AIChatProps> = ({
     }, 80);
   };
 
-  const handleClearChat = () => {
-    setMessages([]);
-    messagesRef.current = [];
+  const appendMessageToSession = (
+    targetScope: string,
+    targetSessionId: string,
+    msg: ChatMessage,
+    firstMessageTitle?: string
+  ) => {
+    const now = Date.now();
+    commitSessions(targetScope, (prev) => {
+      const idx = prev.findIndex((s) => s.id === targetSessionId);
+      if (idx === -1) {
+        return [
+          {
+            id: targetSessionId,
+            title: deriveSessionTitle(firstMessageTitle || msg.text),
+            createdAt: now,
+            updatedAt: now,
+            messages: [msg],
+          },
+          ...prev,
+        ];
+      }
+      const next = [...prev];
+      const existing = next[idx];
+      next[idx] = {
+        ...existing,
+        updatedAt: now,
+        messages: [...existing.messages, msg],
+      };
+      return next;
+    });
+  };
+
+  const handleStartNewConversation = () => {
+    setConfirmDeleteSessionId(null);
+    setConfirmClearAll(false);
+    setActivePanel("chat");
+    selectActiveSession(null);
     clearInputField();
+    if (chatContainerRef.current) {
+      chatContainerRef.current.scrollTo({ top: 0, behavior: "auto" });
+    }
+  };
+
+  const handleOpenSession = (sessionId: string) => {
+    setConfirmDeleteSessionId(null);
+    setConfirmClearAll(false);
+    selectActiveSession(sessionId);
+    setActivePanel("chat");
+    window.setTimeout(() => scrollToBottom("auto"), 60);
+  };
+
+  const handleDeleteSession = (sessionId: string) => {
+    const targetScope = accountScopeKeyRef.current;
+    const remaining = sessionsRef.current.filter((s) => s.id !== sessionId);
+    commitSessions(targetScope, (prev) => prev.filter((s) => s.id !== sessionId));
+    setConfirmDeleteSessionId(null);
+    if (activeSessionIdRef.current === sessionId) {
+      selectActiveSession(remaining[0]?.id ?? null, targetScope);
+    }
+    notify("Konuşma silindi.");
+  };
+
+  const handleDeleteAllSessions = () => {
+    const targetScope = accountScopeKeyRef.current;
+    commitSessions(targetScope, () => []);
+    selectActiveSession(null, targetScope);
+    setConfirmClearAll(false);
+    setConfirmDeleteSessionId(null);
+    notify("Tüm konuşmalar silindi.");
   };
 
   const handleSend = async (customText?: string, displayText?: string) => {
@@ -592,15 +740,30 @@ export const AIChat: React.FC<AIChatProps> = ({
     const question = (customText ?? rawFromInput).trim();
     if (!question || loading) return;
 
+    const targetScope = accountScopeKeyRef.current;
+    let targetSessionId = activeSessionIdRef.current;
+    const priorMessages = targetSessionId
+      ? sessionsRef.current.find((s) => s.id === targetSessionId)?.messages ?? []
+      : [];
+
     const timeStr = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
     const bubbleText = (displayText ?? question).trim();
-    const priorHistory = messagesRef.current
+    const priorHistory = priorMessages
       .filter((m) => !m.isError && m.text.trim().length > 0)
       .slice(-16)
       .map((m) => ({ sender: m.sender, text: m.text }));
 
+    if (!targetSessionId) {
+      targetSessionId = createSessionId();
+      selectActiveSession(targetSessionId, targetScope);
+    }
+
+    setActivePanel("chat");
+    setConfirmDeleteSessionId(null);
+    setConfirmClearAll(false);
+
     const newMsg: ChatMessage = { sender: "user", text: bubbleText, timestamp: timeStr };
-    setMessages((prev) => [...prev, newMsg].slice(-30));
+    appendMessageToSession(targetScope, targetSessionId, newMsg, bubbleText);
     clearInputField();
     setIsInputFocused(false);
     inputRef.current?.blur();
@@ -645,7 +808,7 @@ export const AIChat: React.FC<AIChatProps> = ({
         text: result.reply,
         timestamp: botTime,
       };
-      setMessages((prev) => [...prev, botReplyMsg].slice(-30));
+      appendMessageToSession(targetScope, targetSessionId!, botReplyMsg);
     };
 
     const pushDirectError = (err: unknown) => {
@@ -658,7 +821,7 @@ export const AIChat: React.FC<AIChatProps> = ({
           isError: true,
           errorCode: err.code,
         };
-        setMessages((prev) => [...prev, errorMsg].slice(-30));
+        appendMessageToSession(targetScope, targetSessionId!, errorMsg);
         return;
       }
       const isAbort = (err as any)?.name === "AbortError";
@@ -671,7 +834,7 @@ export const AIChat: React.FC<AIChatProps> = ({
         isError: true,
         errorCode: isAbort ? "TIMEOUT" : "NETWORK_ERROR",
       };
-      setMessages((prev) => [...prev, errorMsg].slice(-30));
+      appendMessageToSession(targetScope, targetSessionId!, errorMsg);
     };
 
     const chatEndpoint = getApiUrl("/api/chat");
@@ -730,7 +893,7 @@ export const AIChat: React.FC<AIChatProps> = ({
           isError: true,
           errorCode: "MISSING_API_KEY",
         };
-        setMessages((prev) => [...prev, errorMsg].slice(-30));
+        appendMessageToSession(targetScope, targetSessionId!, errorMsg);
         return;
       }
 
@@ -750,7 +913,7 @@ export const AIChat: React.FC<AIChatProps> = ({
           isError: true,
           errorCode: typeof data?.errorCode === "string" ? data.errorCode : undefined,
         };
-        setMessages((prev) => [...prev, errorMsg].slice(-30));
+        appendMessageToSession(targetScope, targetSessionId!, errorMsg);
         return;
       }
 
@@ -760,7 +923,7 @@ export const AIChat: React.FC<AIChatProps> = ({
         timestamp: botTime,
         sources: Array.isArray(data.sources) ? data.sources : undefined,
       };
-      setMessages((prev) => [...prev, botReplyMsg].slice(-30));
+      appendMessageToSession(targetScope, targetSessionId!, botReplyMsg);
     } catch (err: any) {
       if (err instanceof DirectChatError) {
         clearTimeout(timeoutId);
@@ -1028,17 +1191,18 @@ ${installmentDetailsStr}`;
             </div>
           </div>
 
-          {/* Right: Reset Icon + Monthly Report Action */}
+          {/* Right: New Conversation Icon + Monthly Report Action */}
           <div className="flex items-center gap-1.5 shrink-0">
             <motion.button
+              type="button"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.94 }}
-              onClick={handleClearChat}
-              title="Sohbeti Sıfırla"
-              aria-label="Sohbeti Sıfırla"
+              onClick={handleStartNewConversation}
+              title="Yeni Konuşma Başlat"
+              aria-label="Yeni Konuşma Başlat"
               className="w-9 h-9 bg-white/10 hover:bg-white/20 text-emerald-100 rounded-xl border border-emerald-400/25 flex items-center justify-center transition cursor-pointer active:scale-95 shrink-0"
             >
-              <RotateCcw className="w-4 h-4" />
+              <MessageSquarePlus className="w-4 h-4" />
             </motion.button>
 
             <motion.button
@@ -1165,10 +1329,219 @@ ${installmentDetailsStr}`;
           )}
         </AnimatePresence>
 
+        {/* Sohbet / Geçmiş / Yeni Konuşma Tab Bar */}
+        <div className="px-3 py-2.5 bg-emerald-50/70 dark:bg-[#071f17] border-b border-slate-200/80 dark:border-emerald-500/20 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1 bg-white/80 dark:bg-[#04130e] p-1 rounded-xl border border-slate-200/80 dark:border-emerald-500/20 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmDeleteSessionId(null);
+                setConfirmClearAll(false);
+                setActivePanel("chat");
+              }}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                activePanel === "chat"
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "text-slate-600 dark:text-emerald-200/75 hover:text-emerald-700 dark:hover:text-white"
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+              <span>Sohbet</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsInputFocused(false);
+                inputRef.current?.blur();
+                setActivePanel("history");
+              }}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                activePanel === "history"
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "text-slate-600 dark:text-emerald-200/75 hover:text-emerald-700 dark:hover:text-white"
+              }`}
+            >
+              <History className="w-3.5 h-3.5 shrink-0" />
+              <span>Geçmiş</span>
+              {sessions.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[9px] font-black leading-none ${
+                    activePanel === "history"
+                      ? "bg-white/25 text-white"
+                      : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  }`}
+                >
+                  {sessions.length}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleStartNewConversation}
+            disabled={loading}
+            className="px-2.5 sm:px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white text-[11px] font-black rounded-xl shadow-xs flex items-center gap-1.5 transition cursor-pointer active:scale-95 disabled:opacity-50 whitespace-nowrap shrink-0"
+          >
+            <MessageSquarePlus className="w-3.5 h-3.5 shrink-0" />
+            <span>Yeni Konuşma</span>
+          </button>
+        </div>
+
+        {/* History Panel */}
+        {activePanel === "history" && (
+          <div className="h-[448px] sm:h-[508px] md:h-[548px] overflow-y-auto p-3.5 sm:p-4 space-y-2.5 bg-slate-50/70 dark:bg-gradient-to-b dark:from-[#081d16] dark:via-[#061510] dark:to-[#040f0b]">
+            <div className="flex items-center justify-between gap-2 pb-1">
+              <div>
+                <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-emerald-50">
+                  Kayıtlı Konuşmalar
+                </h4>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-emerald-200/65">
+                  Siz silene kadar tüm görüşmeleriniz burada saklanır.
+                </p>
+              </div>
+              {sessions.length > 0 && (
+                confirmClearAll ? (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleDeleteAllSessions}
+                      className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-black rounded-lg cursor-pointer transition"
+                    >
+                      Evet, Sil
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearAll(false)}
+                      className="px-2 py-1 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold rounded-lg cursor-pointer transition"
+                    >
+                      İptal
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDeleteSessionId(null);
+                      setConfirmClearAll(true);
+                    }}
+                    className="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/25 text-[10px] font-bold rounded-xl flex items-center gap-1 cursor-pointer transition shrink-0"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Tümünü Sil</span>
+                  </button>
+                )
+              )}
+            </div>
+
+            {sessions.length === 0 ? (
+              <div className="min-h-[300px] flex flex-col items-center justify-center text-center px-5 py-8">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-300 flex items-center justify-center mb-3">
+                  <History className="w-6 h-6" />
+                </div>
+                <p className="text-sm font-black text-slate-800 dark:text-emerald-50">
+                  Henüz kayıtlı konuşma yok
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-emerald-200/70 max-w-xs">
+                  İlk mesajınızı gönderdiğinizde konuşmanız otomatik olarak buraya kaydedilir.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleStartNewConversation}
+                  className="mt-4 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black rounded-xl flex items-center gap-1.5 cursor-pointer transition"
+                >
+                  <MessageSquarePlus className="w-3.5 h-3.5" />
+                  <span>Yeni Konuşma Başlat</span>
+                </button>
+              </div>
+            ) : (
+              sessions.map((session) => {
+                const isActive = session.id === activeSessionId;
+                const lastMsg = session.messages[session.messages.length - 1];
+                const isConfirmingDelete = confirmDeleteSessionId === session.id;
+                return (
+                  <div
+                    key={session.id}
+                    className={`rounded-2xl border p-3 transition ${
+                      isActive
+                        ? "bg-emerald-50 dark:bg-[#0d2d22] border-emerald-400 dark:border-emerald-400/50 shadow-sm"
+                        : "bg-white dark:bg-[#0a231a] border-slate-200/90 dark:border-emerald-500/20 hover:border-emerald-400/60"
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSession(session.id)}
+                        className="flex-1 min-w-0 text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-emerald-50 truncate">
+                            {session.title}
+                          </span>
+                          {isActive && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[9px] font-black uppercase shrink-0">
+                              Açık
+                            </span>
+                          )}
+                        </div>
+                        {lastMsg && (
+                          <p className="mt-1 text-[11px] text-slate-600 dark:text-emerald-200/70 line-clamp-1">
+                            {lastMsg.sender === "user" ? "Siz: " : "Asistan: "}
+                            {lastMsg.text.replace(/\s+/g, " ").trim()}
+                          </p>
+                        )}
+                        <div className="mt-1.5 flex items-center gap-2 text-[10px] font-medium text-slate-500 dark:text-emerald-300/60 font-mono">
+                          <span>{formatSessionTimestamp(session.updatedAt)}</span>
+                          <span>•</span>
+                          <span>{session.messages.length} mesaj</span>
+                        </div>
+                      </button>
+
+                      {isConfirmingDelete ? (
+                        <div className="flex items-center gap-1 shrink-0 self-center">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSession(session.id)}
+                            className="px-2 py-1 bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-black rounded-lg cursor-pointer transition"
+                          >
+                            Sil
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteSessionId(null)}
+                            className="px-2 py-1 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold rounded-lg cursor-pointer transition"
+                          >
+                            Vazgeç
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmClearAll(false);
+                            setConfirmDeleteSessionId(session.id);
+                          }}
+                          title="Konuşmayı Sil"
+                          aria-label="Konuşmayı Sil"
+                          className="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer transition shrink-0 self-center"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
         {/* Messages Scroll Viewport */}
         <div
           ref={chatContainerRef}
-          className="h-[380px] sm:h-[440px] md:h-[480px] overflow-y-auto p-3.5 sm:p-5 space-y-4 scrollbar-thin scrollbar-thumb-emerald-500/30 scroll-smooth bg-slate-50/70 dark:bg-gradient-to-b dark:from-[#081d16] dark:via-[#061510] dark:to-[#040f0b]"
+          className={`${
+            activePanel === "history" ? "hidden" : ""
+          } h-[380px] sm:h-[440px] md:h-[480px] overflow-y-auto p-3.5 sm:p-5 space-y-4 scrollbar-thin scrollbar-thumb-emerald-500/30 scroll-smooth bg-slate-50/70 dark:bg-gradient-to-b dark:from-[#081d16] dark:via-[#061510] dark:to-[#040f0b]`}
         >
           {messages.length === 0 && !loading && (
             <div className="h-full min-h-[280px] flex flex-col items-center justify-center text-center px-5 py-8">
@@ -1183,8 +1556,18 @@ ${installmentDetailsStr}`;
                 Bütçem Pro Asistan hazır
               </h4>
               <p className="mt-1.5 max-w-sm text-xs sm:text-sm text-slate-600 dark:text-emerald-200/75 leading-relaxed">
-                Gelir, gider, borç, vade, yatırım portföyünüz veya genel konular hakkında doğrudan soru sorabilirsiniz. Sohbet yalnızca mesaj gönderdiğinizde başlar.
+                Gelir, gider, borç, vade, yatırım portföyünüz veya genel konular hakkında doğrudan soru sorabilirsiniz. Konuşmanız siz silene kadar kayıtlı kalır.
               </p>
+              {sessions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActivePanel("history")}
+                  className="mt-4 px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-200 border border-emerald-500/30 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition"
+                >
+                  <History className="w-3.5 h-3.5" />
+                  <span>Önceki Konuşmaları Gör ({sessions.length})</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -1355,7 +1738,7 @@ ${installmentDetailsStr}`;
 
         {/* Spacer kept permanently in tree so composer input never remounts when floating above keyboard */}
         <div
-          className={isComposerFloating ? "h-[68px] shrink-0" : "hidden"}
+          className={activePanel === "chat" && isComposerFloating ? "h-[68px] shrink-0" : "hidden"}
           aria-hidden="true"
         />
 
@@ -1363,14 +1746,16 @@ ${installmentDetailsStr}`;
         <div
           key="ai-chat-composer-bar"
           style={
-            isComposerFloating
+            activePanel === "chat" && isComposerFloating
               ? { bottom: `${keyboardBottomOffset}px`, paddingBottom: "max(0.625rem, env(safe-area-inset-bottom, 0px))" }
               : undefined
           }
           className={
-            isComposerFloating
-              ? "fixed inset-x-0 z-[90] px-3 pt-2.5 bg-white dark:bg-[#061812] border-t border-emerald-500/40 shadow-[0_-10px_30px_rgba(0,0,0,0.45)]"
-              : "sticky bottom-0 z-20 p-3 sm:p-3.5 bg-white/95 dark:bg-[#061812]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-emerald-500/25"
+            activePanel === "history"
+              ? "hidden"
+              : isComposerFloating
+                ? "fixed inset-x-0 z-[90] px-3 pt-2.5 bg-white dark:bg-[#061812] border-t border-emerald-500/40 shadow-[0_-10px_30px_rgba(0,0,0,0.45)]"
+                : "sticky bottom-0 z-20 p-3 sm:p-3.5 bg-white/95 dark:bg-[#061812]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-emerald-500/25"
           }
         >
           <div className="flex items-center gap-2 sm:gap-2.5 max-w-3xl mx-auto">
