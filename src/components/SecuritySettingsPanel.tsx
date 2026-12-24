@@ -51,6 +51,8 @@ import { isPassActive } from "../utils/rewardedAdService";
 import { useFeatureAccess } from "./FeatureAccessBadge";
 import { downloadFileWithCustomName } from "../utils/fileDownloadHelper";
 import { ASSISTANT_COMPANIONS, CompanionAvatar, type CompanionId } from "./AssistantCompanionSvg";
+import { DesignThemeSelectorPanel } from "./DesignThemePickerModal";
+import { getDesignThemeById } from "../utils/themeEngine";
 
 interface SecuritySettingsPanelProps {
   language?: string;
@@ -88,6 +90,10 @@ interface SecuritySettingsPanelProps {
   setShowQuickAddFab?: (show: boolean) => void;
   themeMode?: "auto" | "dark" | "light";
   onSelectThemeMode?: (mode: "auto" | "dark" | "light") => void;
+  designTheme?: "emerald-night" | "navy-pro" | "glass-neon" | "clean-day" | "gold-accent";
+  layoutDensity?: "classic" | "compact" | "spacious";
+  onSelectDesignTheme?: (id: "emerald-night" | "navy-pro" | "glass-neon" | "clean-day" | "gold-accent") => void;
+  onSelectLayoutDensity?: (id: "classic" | "compact" | "spacious") => void;
   onOpenWidgetsModal?: () => void;
   showAssistantRobot?: boolean;
   setShowAssistantRobot?: (show: boolean) => void;
@@ -130,6 +136,10 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
   setShowQuickAddFab,
   themeMode = "auto",
   onSelectThemeMode,
+  designTheme = "emerald-night",
+  layoutDensity = "classic",
+  onSelectDesignTheme,
+  onSelectLayoutDensity,
   onOpenWidgetsModal,
   showAssistantRobot = true,
   setShowAssistantRobot,
@@ -546,8 +556,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
   const activeCompanionMeta =
     ASSISTANT_COMPANIONS.find((c) => c.id === assistantCompanionId) || ASSISTANT_COMPANIONS[0];
 
-  const themeModeLabel =
-    themeMode === "light" ? "Gündüz" : themeMode === "dark" ? "Gece" : "Sistem";
+  const themeModeLabel = getDesignThemeById(designTheme).name;
 
   const handleTriggerRestoreClick = () => {
     if (!importAccess.hasAccess) {
@@ -1220,61 +1229,72 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
       {/* FOCUSED SUB-VIEW: TEMA MODU                                   */}
       {/* ============================================================ */}
       {currentView === "theme" && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 shadow-xs">
-          {[
-            {
-              mode: "light" as const,
-              title: "Gündüz Modu",
-              desc: "Yumuşak krem (#F4F6F9) aydınlık arayüz",
-              icon: <Sun className="w-5 h-5" />,
-              iconCls: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-              toast: "☀️ Gündüz Modu Etkinleştirildi!",
-            },
-            {
-              mode: "dark" as const,
-              title: "Gece Modu",
-              desc: "Derin antrasit (#0F172A) karanlık arayüz",
-              icon: <Moon className="w-5 h-5" />,
-              iconCls: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
-              toast: "🌙 Gece Modu Etkinleştirildi!",
-            },
-            {
-              mode: "auto" as const,
-              title: "Sistemle Senkron",
-              desc: "Telefonun tema ayarına göre otomatik değişir",
-              icon: <Smartphone className="w-5 h-5" />,
-              iconCls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-              toast: "📱 Telefona Uyumlu Otomatik Mod Etkinleştirildi!",
-            },
-          ].map((opt) => {
-            const selected = themeMode === opt.mode;
-            return (
-              <button
-                key={opt.mode}
-                type="button"
-                onClick={() => {
-                  if (onSelectThemeMode) onSelectThemeMode(opt.mode);
-                  onSuccessToast(opt.toast);
-                }}
-                className="w-full px-4 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${opt.iconCls}`}>
-                    {opt.icon}
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xs">
+            <DesignThemeSelectorPanel
+              activeTheme={designTheme}
+              activeDensity={layoutDensity}
+              onSelectTheme={(id) => onSelectDesignTheme && onSelectDesignTheme(id)}
+              onSelectDensity={(id) => onSelectLayoutDensity && onSelectLayoutDensity(id)}
+            />
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 shadow-xs">
+            {[
+              {
+                mode: "light" as const,
+                title: "Aydınlık Mod (Sade Gündüz)",
+                desc: "Ferah kırık beyaz arayüz",
+                icon: <Sun className="w-5 h-5" />,
+                iconCls: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+                toast: "Aydınlık Mod Etkinleştirildi!",
+              },
+              {
+                mode: "dark" as const,
+                title: "Karanlık Mod (Son Seçili Koyu Tema)",
+                desc: "Seçili koyu tasarım temasını kullanır",
+                icon: <Moon className="w-5 h-5" />,
+                iconCls: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
+                toast: "Karanlık Mod Etkinleştirildi!",
+              },
+              {
+                mode: "auto" as const,
+                title: "Sistemle Senkron",
+                desc: "Telefonun tema ayarına göre otomatik değişir",
+                icon: <Smartphone className="w-5 h-5" />,
+                iconCls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+                toast: "Telefona Uyumlu Otomatik Mod Etkinleştirildi!",
+              },
+            ].map((opt) => {
+              const selected = themeMode === opt.mode;
+              return (
+                <button
+                  key={opt.mode}
+                  type="button"
+                  onClick={() => {
+                    if (onSelectThemeMode) onSelectThemeMode(opt.mode);
+                    onSuccessToast(opt.toast);
+                  }}
+                  className="w-full px-4 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${opt.iconCls}`}>
+                      {opt.icon}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100">{opt.title}</div>
+                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{opt.desc}</div>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100">{opt.title}</div>
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{opt.desc}</div>
-                  </div>
-                </div>
-                {selected && (
-                  <span className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
-                    <Check className="w-3.5 h-3.5 stroke-[3]" />
-                  </span>
-                )}
-              </button>
-            );
-          })}
+                  {selected && (
+                    <span className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 

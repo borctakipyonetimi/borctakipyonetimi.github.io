@@ -1165,27 +1165,45 @@ ${installmentDetailsStr}`;
   return (
     <div ref={chatTopRef} className="space-y-3.5 sm:space-y-4 pb-6 animate-fade-in w-full max-w-3xl mx-auto px-0 flex flex-col items-stretch scroll-mt-20">
       
-      {/* Clean Single-Row Dark Emerald Header Card */}
-      <div className="p-3.5 sm:p-4 bg-gradient-to-br from-[#062319] via-[#0b3325] to-[#051a13] text-white rounded-3xl shadow-lg shadow-emerald-950/25 border border-emerald-500/30 relative overflow-hidden">
-        <div className="absolute -top-10 -right-10 w-36 h-36 bg-emerald-400/15 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-teal-400/10 rounded-full blur-xl pointer-events-none" />
+      {/* Theme-Aware Assistant Header Card */}
+      <div className="p-3.5 sm:p-4 theme-hero-header relative overflow-hidden">
+        <div
+          className="absolute -top-10 -right-10 w-36 h-36 rounded-full blur-2xl pointer-events-none opacity-25"
+          style={{ backgroundColor: "var(--accent-primary)" }}
+        />
+        <div
+          className="absolute -bottom-10 -left-10 w-32 h-32 rounded-full blur-xl pointer-events-none opacity-15"
+          style={{ backgroundColor: "var(--accent-hover)" }}
+        />
         
         <div className="relative flex items-center justify-between gap-2.5">
           {/* Left: Icon + Single-line Title */}
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-white/95 dark:bg-slate-900 border border-emerald-300/35 p-0.5 shadow-md shadow-emerald-950/40 shrink-0 overflow-hidden flex items-center justify-center">
+            <div
+              className="w-11 h-11 p-0.5 shadow-md shrink-0 overflow-hidden flex items-center justify-center"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                border: "1px solid var(--border-strong)",
+                borderRadius: "var(--radius-button)",
+              }}
+            >
               <img
                 src={appLogo}
                 alt="Bütçem Pro Asistan"
-                className="w-full h-full object-contain rounded-xl"
+                className="w-full h-full object-contain rounded-lg"
               />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black tracking-tight text-white truncate whitespace-nowrap leading-tight">
+              <h3
+                className="text-sm sm:text-base font-black tracking-tight truncate whitespace-nowrap leading-tight"
+                style={{ color: "var(--text-primary)" }}
+              >
                 Bütçem Pro Asistan
               </h3>
-              <p className="text-[11px] text-emerald-300/90 font-semibold mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+              <p
+                className="text-[11px] font-semibold mt-0.5 flex items-center gap-1.5 whitespace-nowrap"
+                style={{ color: "var(--accent-text)" }}
+              >
                 <span>Akıllı Finans Koçu</span>
               </p>
             </div>
@@ -1200,7 +1218,13 @@ ${installmentDetailsStr}`;
               onClick={handleStartNewConversation}
               title="Yeni Konuşma Başlat"
               aria-label="Yeni Konuşma Başlat"
-              className="w-9 h-9 bg-white/10 hover:bg-white/20 text-emerald-100 rounded-xl border border-emerald-400/25 flex items-center justify-center transition cursor-pointer active:scale-95 shrink-0"
+              className="w-9 h-9 flex items-center justify-center transition cursor-pointer active:scale-95 shrink-0"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                color: "var(--text-primary)",
+                border: "1px solid var(--border-strong)",
+                borderRadius: "var(--radius-button)",
+              }}
             >
               <MessageSquarePlus className="w-4 h-4" />
             </motion.button>
@@ -1210,7 +1234,7 @@ ${installmentDetailsStr}`;
               whileTap={{ scale: 0.96 }}
               onClick={handleGenerateMonthlyReport}
               disabled={loading}
-              className="px-3 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-emerald-950 text-[11px] sm:text-xs font-black rounded-xl shadow-md shadow-emerald-950/30 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 active:scale-95 whitespace-nowrap"
+              className="px-3 py-2 text-[11px] sm:text-xs font-black flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 active:scale-95 whitespace-nowrap theme-accent-btn"
             >
               <TrendingUp className="w-3.5 h-3.5 shrink-0" />
               <span>Aylık Rapor Üret</span>
@@ -1220,39 +1244,75 @@ ${installmentDetailsStr}`;
 
         {/* Streamlined Single Status Row */}
         {effectiveIsPremium ? (
-          <div className="mt-3 pt-2.5 border-t border-emerald-400/15 flex items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 font-black text-[10px] tracking-wider uppercase border border-emerald-400/35">
-              <Crown className="w-3 h-3 text-emerald-300" />
+          <div
+            className="mt-3 pt-2.5 flex items-center justify-between gap-2 text-xs"
+            style={{ borderTop: "1px solid var(--border-default)" }}
+          >
+            <span
+              className="inline-flex items-center gap-1.5 font-black text-[10px] tracking-wider uppercase"
+              style={{ color: "var(--accent-text)" }}
+            >
+              <Crown className="w-3.5 h-3.5 shrink-0" />
               PRO AKTİF
             </span>
-            <span className="text-[11px] text-emerald-100/75 font-medium truncate">
+            <span
+              className="text-[11px] font-medium truncate"
+              style={{ color: "var(--text-secondary)" }}
+            >
               Akıllı Finans Koçu sınırsız kullanımınızda
             </span>
           </div>
         ) : effectiveTrialActive ? (
-          <div className="mt-3 pt-2.5 border-t border-emerald-400/15 flex items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 font-black text-[10px] tracking-wider uppercase border border-emerald-400/35">
+          <div
+            className="mt-3 pt-2.5 flex items-center justify-between gap-2 text-xs"
+            style={{ borderTop: "1px solid var(--border-default)" }}
+          >
+            <span
+              className="inline-flex items-center gap-1.5 font-black text-[10px] tracking-wider uppercase"
+              style={{ color: "var(--accent-text)" }}
+            >
               7 Günlük Deneme
             </span>
-            <span className="font-mono font-bold text-emerald-200 text-[11px] shrink-0">
+            <span
+              className="font-mono font-bold text-[11px] shrink-0"
+              style={{ color: "var(--text-primary)" }}
+            >
               {effectiveTrialDays} Gün Kaldı
             </span>
           </div>
         ) : passRemaining ? (
-          <div className="mt-3 pt-2.5 border-t border-emerald-400/15 flex items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-bold text-emerald-200 text-[11px]">
+          <div
+            className="mt-3 pt-2.5 flex items-center justify-between gap-2 text-xs"
+            style={{ borderTop: "1px solid var(--border-default)" }}
+          >
+            <span
+              className="inline-flex items-center gap-1.5 font-bold text-[11px]"
+              style={{ color: "var(--accent-text)" }}
+            >
               Reklamla Açıldı
             </span>
-            <span className="font-mono font-bold text-emerald-200 text-[11px] shrink-0">
+            <span
+              className="font-mono font-bold text-[11px] shrink-0"
+              style={{ color: "var(--text-primary)" }}
+            >
               {Math.max(1, passDaysRemaining)} Gün Kaldı ({passRemaining})
             </span>
           </div>
         ) : (
-          <div className="mt-3 pt-2.5 border-t border-emerald-400/15 flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-emerald-100/80 text-[11px]">
+          <div
+            className="mt-3 pt-2.5 flex items-center justify-between gap-2 text-xs"
+            style={{ borderTop: "1px solid var(--border-default)" }}
+          >
+            <span
+              className="font-semibold text-[11px]"
+              style={{ color: "var(--text-secondary)" }}
+            >
               Ücretsiz / Misafir Modu
             </span>
-            <span className="font-mono font-bold text-emerald-300 text-[11px] shrink-0">
+            <span
+              className="font-mono font-bold text-[11px] shrink-0"
+              style={{ color: "var(--accent-text)" }}
+            >
               Reklamla Açılabilir
             </span>
           </div>
@@ -1312,7 +1372,10 @@ ${installmentDetailsStr}`;
       )}
 
       {/* Main Chat Conversation Container */}
-      <div className="relative border border-slate-200/80 dark:border-emerald-500/25 bg-white dark:bg-[#061510] rounded-3xl shadow-xl shadow-slate-200/50 dark:shadow-2xl dark:shadow-black/40 overflow-hidden flex flex-col w-full mx-auto">
+      <div
+        className="relative theme-surface-card border overflow-hidden flex flex-col w-full mx-auto"
+        style={{ borderColor: "var(--border-default)" }}
+      >
         
         {/* Floating in-chat notification */}
         <AnimatePresence>
@@ -1321,17 +1384,34 @@ ${installmentDetailsStr}`;
               initial={{ opacity: 0, y: -20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -15, scale: 0.95 }}
-              className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2 bg-[#062319]/95 text-emerald-100 text-xs font-semibold rounded-full shadow-lg border border-emerald-500/30 backdrop-blur-md flex items-center gap-2"
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2 text-xs font-semibold rounded-full shadow-lg backdrop-blur-md flex items-center gap-2"
+              style={{
+                backgroundColor: "var(--surface-elevated)",
+                color: "var(--text-primary)",
+                border: "1px solid var(--border-strong)",
+              }}
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>{chatToast}</span>
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* Sohbet / Geçmiş / Yeni Konuşma Tab Bar */}
-        <div className="px-3 py-2.5 bg-emerald-50/70 dark:bg-[#071f17] border-b border-slate-200/80 dark:border-emerald-500/20 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1 bg-white/80 dark:bg-[#04130e] p-1 rounded-xl border border-slate-200/80 dark:border-emerald-500/20 min-w-0">
+        <div
+          className="px-3 py-2.5 flex items-center justify-between gap-2"
+          style={{
+            backgroundColor: "var(--surface-muted)",
+            borderBottom: "1px solid var(--border-default)",
+          }}
+        >
+          <div
+            className="flex items-center gap-1 p-1 min-w-0"
+            style={{
+              backgroundColor: "var(--surface-card)",
+              border: "1px solid var(--border-default)",
+              borderRadius: "var(--radius-button)",
+            }}
+          >
             <button
               type="button"
               onClick={() => {
@@ -1745,21 +1825,30 @@ ${installmentDetailsStr}`;
         {/* Sticky Bottom Writing & Input Bar (floats above mobile keyboard while focused) */}
         <div
           key="ai-chat-composer-bar"
-          style={
-            activePanel === "chat" && isComposerFloating
+          style={{
+            backgroundColor: "var(--surface-header)",
+            borderTop: "1px solid var(--border-default)",
+            ...(activePanel === "chat" && isComposerFloating
               ? { bottom: `${keyboardBottomOffset}px`, paddingBottom: "max(0.625rem, env(safe-area-inset-bottom, 0px))" }
-              : undefined
-          }
+              : {}),
+          }}
           className={
             activePanel === "history"
               ? "hidden"
               : isComposerFloating
-                ? "fixed inset-x-0 z-[90] px-3 pt-2.5 bg-white dark:bg-[#061812] border-t border-emerald-500/40 shadow-[0_-10px_30px_rgba(0,0,0,0.45)]"
-                : "sticky bottom-0 z-20 p-3 sm:p-3.5 bg-white/95 dark:bg-[#061812]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-emerald-500/25"
+                ? "fixed inset-x-0 z-[90] px-3 pt-2.5 shadow-[0_-10px_30px_rgba(0,0,0,0.45)]"
+                : "sticky bottom-0 z-20 p-3 sm:p-3.5 backdrop-blur-md"
           }
         >
           <div className="flex items-center gap-2 sm:gap-2.5 max-w-3xl mx-auto">
-            <div className="flex items-center flex-1 min-w-0 bg-slate-50 dark:bg-[#0b271e] border border-slate-200 focus-within:border-emerald-500 dark:border-emerald-500/35 dark:focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-500/20 rounded-2xl shadow-inner transition-colors">
+            <div
+              className="flex items-center flex-1 min-w-0 shadow-inner transition-colors"
+              style={{
+                backgroundColor: "var(--surface-input)",
+                border: "1px solid var(--border-strong)",
+                borderRadius: "var(--radius-input)",
+              }}
+            >
               <input
                 key="ai-chat-composer-input"
                 ref={inputRef}

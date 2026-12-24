@@ -107,7 +107,8 @@ import {
   Save,
   FileJson,
   Key,
-  Vault
+  Vault,
+  Palette
 } from "lucide-react";
 import {
   GEMINI_KEY_UPDATED_EVENT,
@@ -140,6 +141,21 @@ import {
 import { useCurrency, CurrencyType } from "./utils/CurrencyContext";
 import { useAuth } from "./context/AuthContext";
 import { COLOR_THEMES, getThemeById, applyThemeToDom } from "./utils/themeContext";
+import {
+  DESIGN_THEME_UPDATED_EVENT,
+  DesignThemeId,
+  LayoutDensityId,
+  applyDesignThemeToDom,
+  getDesignThemeById,
+  getLastDarkDesignTheme,
+  loadUserThemePrefs,
+  saveUserThemePrefs,
+  syncThemePrefsWithFirestore,
+} from "./utils/themeEngine";
+import {
+  DesignThemePickerModal,
+  SidebarThemeCompactWidget,
+} from "./components/DesignThemePickerModal";
 import { DashboardOverview } from "./components/DashboardOverview";
 import { DebtList } from "./components/DebtList";
 import { IncomesList } from "./components/IncomesList";
@@ -1903,22 +1919,22 @@ export default function App() {
     }
   }, []);
 
-  // Design palettes state - defaults with automatic phone/system adaptation
+  const [designTheme, setDesignTheme] = useState<DesignThemeId>(() => {
+    return loadUserThemePrefs().designTheme;
+  });
+  const [layoutDensity, setLayoutDensity] = useState<LayoutDensityId>(() => {
+    return loadUserThemePrefs().layoutDensity;
+  });
+  const [isDesignThemeModalOpen, setIsDesignThemeModalOpen] = useState<boolean>(false);
   const [themeMode, setThemeMode] = useState<"auto" | "dark" | "light">(() => {
-    return (localStorage.getItem("themeMode") as "auto" | "dark" | "light") || "auto";
+    const prefs = loadUserThemePrefs();
+    return getDesignThemeById(prefs.designTheme).isDark ? "dark" : "light";
   });
   const [darkMode, setDarkMode] = useState<boolean>(() => {
-    const savedMode = localStorage.getItem("themeMode") || "auto";
-    if (savedMode === "dark") return true;
-    if (savedMode === "light") return false;
-    // Auto mode or initial visit -> adapt to phone / system setting
-    if (typeof window !== "undefined" && window.matchMedia) {
-      return window.matchMedia("(prefers-color-scheme: dark)").matches;
-    }
-    return false;
+    return getDesignThemeById(loadUserThemePrefs().designTheme).isDark;
   });
   const [colorTheme, setColorTheme] = useState<string>(() => {
-    return localStorage.getItem("colorTheme") || "default";
+    return getDesignThemeById(loadUserThemePrefs().designTheme).legacyColorTheme;
   });
 
   // Push Notification settings and Daily Frequency state (Uygulama içi sesler kaldırılmıştır)
@@ -4094,6 +4110,7 @@ export default function App() {
           window.dispatchEvent(new CustomEvent("trial_status_changed"));
           if (auth.currentUser) {
             syncGeminiApiKeyWithFirestore(user.uid, null, cleanUserEmail).catch(() => {});
+            syncThemePrefsWithFirestore(user.uid, null, cleanUserEmail).catch(() => {});
           }
         } else if (isUnregisteredGuestSession) {
           window.dispatchEvent(new Event(GEMINI_KEY_UPDATED_EVENT));
@@ -4105,6 +4122,7 @@ export default function App() {
                 if (docSnap.exists()) {
                   const uData = docSnap.data();
                   syncGeminiApiKeyWithFirestore(user.uid, uData, cleanUserEmail).catch(() => {});
+                  syncThemePrefsWithFirestore(user.uid, uData, cleanUserEmail).catch(() => {});
                   if (uData.isPremium === true && uData.isGuest !== true) {
                     setIsPremium(true);
                     setIsTrialActive(false);
@@ -4122,6 +4140,7 @@ export default function App() {
                   }
                 } else {
                   syncGeminiApiKeyWithFirestore(user.uid, null, cleanUserEmail).catch(() => {});
+                  syncThemePrefsWithFirestore(user.uid, null, cleanUserEmail).catch(() => {});
                   checkUserTrialExpiration(user, null);
                 }
               })
@@ -4336,50 +4355,78 @@ export default function App() {
     }
   }, [themeMode]);
 
-  // Sync theme configurations on body and mobile status bar (theme-color)
+  // Sync multi-theme design engine & mobile status bar (theme-color)
   useEffect(() => {
-    // Dynamic theme-color sync for mobile/PWA status bar
+    const themeMeta = getDesignThemeById(designTheme);
+    applyDesignThemeToDom(designTheme, layoutDensity);
+
+    const statusBarColor = themeMeta.canvasBg;
     let metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (!metaThemeColor) {
       metaThemeColor = document.createElement("meta");
       metaThemeColor.setAttribute("name", "theme-color");
       document.head.appendChild(metaThemeColor);
     }
-    // Gündüz (#F4F6F9) ve Gece (#0F172A) modern finans teması renkleri
-    const statusBarColor = darkMode ? "#0F172A" : "#F4F6F9";
     metaThemeColor.setAttribute("content", statusBarColor);
 
-    // Native Capacitor Status Bar Senkronizasyonu (Android / iOS)
     const applyNativeStatusBar = async () => {
       try {
         if (Capacitor.isPluginAvailable("StatusBar")) {
           await StatusBar.setBackgroundColor({ color: statusBarColor }).catch(() => {});
-          await StatusBar.setStyle({ style: darkMode ? Style.Dark : Style.Light }).catch(() => {});
+          await StatusBar.setStyle({ style: themeMeta.isDark ? Style.Dark : Style.Light }).catch(() => {});
         }
-      } catch (e) {
-        // Web ortamı için güvenle yutulur
+      } catch {
+        // ignore on web
       }
     };
     applyNativeStatusBar().catch(() => {});
 
-    if (darkMode) {
-      document.documentElement.classList.add("dark");
-      document.body.classList.add("dark");
-      document.body.classList.add("dark-mode");
-      document.documentElement.style.backgroundColor = "#0F172A";
-      document.body.style.backgroundColor = "#0F172A";
-      localStorage.setItem("darkMode", "1");
-    } else {
-      document.documentElement.classList.remove("dark");
-      document.body.classList.remove("dark");
-      document.body.classList.remove("dark-mode");
-      document.documentElement.style.backgroundColor = "#F4F6F9";
-      document.body.style.backgroundColor = "#F4F6F9";
-      localStorage.setItem("darkMode", "0");
-    }
-  }, [darkMode]);
+    localStorage.setItem("darkMode", themeMeta.isDark ? "1" : "0");
+  }, [designTheme, layoutDensity]);
 
-  // Sync color theme overrides on documents
+  // Listen for per-account theme sync updates from Firestore or account switches
+  useEffect(() => {
+    const handleDesignThemeSync = (e: Event) => {
+      const detail = (e as CustomEvent<{ designTheme?: DesignThemeId; layoutDensity?: LayoutDensityId }>)?.detail;
+      const nextTheme = detail?.designTheme || loadUserThemePrefs().designTheme;
+      const nextDensity = detail?.layoutDensity || loadUserThemePrefs().layoutDensity;
+      const nextMeta = getDesignThemeById(nextTheme);
+      setDesignTheme(nextTheme);
+      setLayoutDensity(nextDensity);
+      setDarkMode(nextMeta.isDark);
+      setColorTheme(nextMeta.legacyColorTheme);
+    };
+    window.addEventListener(DESIGN_THEME_UPDATED_EVENT, handleDesignThemeSync);
+    return () => window.removeEventListener(DESIGN_THEME_UPDATED_EVENT, handleDesignThemeSync);
+  }, []);
+
+  const handleSelectDesignTheme = useCallback(
+    (nextTheme: DesignThemeId) => {
+      const meta = getDesignThemeById(nextTheme);
+      setDesignTheme(nextTheme);
+      setDarkMode(meta.isDark);
+      setThemeMode(meta.isDark ? "dark" : "light");
+      setColorTheme(meta.legacyColorTheme);
+      localStorage.setItem("themeMode", meta.isDark ? "dark" : "light");
+      localStorage.setItem("colorTheme", meta.legacyColorTheme);
+      saveUserThemePrefs({ designTheme: nextTheme, layoutDensity });
+      triggerToast(`Tema Değiştirildi: ${meta.name}`);
+    },
+    [layoutDensity]
+  );
+
+  const handleSelectLayoutDensity = useCallback(
+    (nextDensity: LayoutDensityId) => {
+      setLayoutDensity(nextDensity);
+      saveUserThemePrefs({ designTheme, layoutDensity: nextDensity });
+      const label =
+        nextDensity === "compact" ? "Kompakt" : nextDensity === "spacious" ? "Ferah" : "Klasik";
+      triggerToast(`Kart Yerleşimi: ${label}`);
+    },
+    [designTheme]
+  );
+
+  // Sync legacy color theme helper class without clobbering active design theme
   useEffect(() => {
     applyThemeToDom(colorTheme);
   }, [colorTheme]);
@@ -4723,9 +4770,11 @@ export default function App() {
               const uData = userDocSnap.data();
               applyDataPayload(uData);
               syncGeminiApiKeyWithFirestore(fbUser.uid, uData, fbUser.email).catch(() => {});
+              syncThemePrefsWithFirestore(fbUser.uid, uData, fbUser.email).catch(() => {});
               loadedFromCloud = true;
             } else {
               syncGeminiApiKeyWithFirestore(fbUser.uid, null, fbUser.email).catch(() => {});
+              syncThemePrefsWithFirestore(fbUser.uid, null, fbUser.email).catch(() => {});
             }
           } catch (fLoadErr: any) {
             console.warn("Firestore load uyarısı:", fLoadErr?.message || fLoadErr);
@@ -9863,7 +9912,7 @@ export default function App() {
 
   if (showPublicView === "landing") {
     return (
-      <div className={`min-h-screen font-sans transition-all duration-300 bg-[#F4F6F9] dark:bg-[#0F172A] theme-${colorTheme}`}>
+      <div className={`app-shell-root min-h-screen font-sans transition-all duration-300 theme-${colorTheme}`}>
         {splashOverlay}
         <PublicLanding
           onStartApp={() => {
@@ -9899,7 +9948,7 @@ export default function App() {
 
   if (showPublicView === "blog") {
     return (
-      <div className={`min-h-screen font-sans transition-all duration-300 bg-[#F4F6F9] dark:bg-[#0F172A] theme-${colorTheme}`}>
+      <div className={`app-shell-root min-h-screen font-sans transition-all duration-300 theme-${colorTheme}`}>
         {splashOverlay}
         <PublicBlog
           selectedPostId={selectedPublicPostId}
@@ -9932,7 +9981,7 @@ export default function App() {
   }
 
   return (
-    <div className={`fixed inset-0 h-[100dvh] w-full flex flex-col overflow-hidden font-sans transition-colors duration-300 bg-[#F4F6F9] dark:bg-[#0F172A] theme-${colorTheme}`}>
+    <div className={`app-shell-root fixed inset-0 h-[100dvh] w-full flex flex-col overflow-hidden font-sans transition-colors duration-300 theme-${colorTheme}`}>
       {splashOverlay}
 
       {/* Custom Confirmation Modal to bypass browser modal blocking inside sandboxed iframe previews */}
@@ -10129,6 +10178,15 @@ export default function App() {
           setPaymentFormType("none");
           setIsGPlayBillingActive(true);
         }}
+      />
+
+      <DesignThemePickerModal
+        isOpen={isDesignThemeModalOpen}
+        onClose={() => setIsDesignThemeModalOpen(false)}
+        activeTheme={designTheme}
+        activeDensity={layoutDensity}
+        onSelectTheme={handleSelectDesignTheme}
+        onSelectDensity={handleSelectLayoutDensity}
       />
 
       {/* Header Container - Premium Responsive Adaptive Header */}
@@ -10355,21 +10413,24 @@ export default function App() {
               if (themeMode === "auto") {
                 const nextDark = !darkMode;
                 const nextMode = nextDark ? "dark" : "light";
+                const nextDesign = nextDark ? getLastDarkDesignTheme() : "clean-day";
                 setThemeMode(nextMode);
-                setDarkMode(nextDark);
                 localStorage.setItem("themeMode", nextMode);
-                triggerToast(nextDark ? "Karanlık Mod Sabitlendi 🌙 (Otomatik için tekrar dokunun)" : "Aydınlık Mod Sabitlendi ☀️ (Otomatik için tekrar dokunun)");
+                handleSelectDesignTheme(nextDesign);
               } else if (themeMode === "dark") {
                 setThemeMode("light");
-                setDarkMode(false);
                 localStorage.setItem("themeMode", "light");
-                triggerToast("Aydınlık Mod Sabitlendi ☀️ (Otomatik için tekrar dokunun)");
+                handleSelectDesignTheme("clean-day");
               } else {
                 setThemeMode("auto");
                 localStorage.setItem("themeMode", "auto");
                 const isSysDark = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+                const nextDesign = isSysDark ? getLastDarkDesignTheme() : "clean-day";
+                setDesignTheme(nextDesign);
                 setDarkMode(!!isSysDark);
-                triggerToast(`Telefona Uyarlandı (Otomatik Mod) 📱 (${isSysDark ? "Karanlık" : "Aydınlık"})`);
+                setColorTheme(getDesignThemeById(nextDesign).legacyColorTheme);
+                saveUserThemePrefs({ designTheme: nextDesign, layoutDensity });
+                triggerToast(`Telefona Uyarlandı (${isSysDark ? "Karanlık" : "Aydınlık"})`);
               }
             }}
             title={`Tema: ${themeMode === "auto" ? "Telefona Göre Otomatik 📱" : themeMode === "dark" ? "Karanlık Mod 🌙" : "Aydınlık Mod ☀️"}`}
@@ -10412,31 +10473,21 @@ export default function App() {
             )}
           </button>
 
-          {/* Canlı Renk Teması Selector Dropdown */}
-          <div className="relative shrink-0">
-            <select
-              value={colorTheme === "default" ? "indigo" : colorTheme}
-              onChange={(e) => {
-                setColorTheme(e.target.value);
-                localStorage.setItem("colorTheme", e.target.value);
-              }}
-              title="Canlı Renk Teması Seç"
-              className="appearance-none pl-1.5 pr-4 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 dark:bg-slate-900 dark:border-white/10 dark:text-white rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black uppercase focus:outline-none cursor-pointer transition active:scale-95 text-center w-[66px] sm:w-[76px]"
-            >
-              {COLOR_THEMES.map((theme) => (
-                <option
-                  key={theme.id}
-                  value={theme.id}
-                  className="text-slate-900 bg-white dark:bg-slate-900 dark:text-slate-100 font-bold"
-                >
-                  {theme.emoji} {theme.name}
-                </option>
-              ))}
-            </select>
-            <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center text-slate-400 dark:text-white/50 text-[7px]" style={{ right: "4px" }}>
-              ▼
-            </div>
-          </div>
+          {/* Tema ve Dizayn Seçici Modal Tetikleyici */}
+          <button
+            type="button"
+            onClick={() => setIsDesignThemeModalOpen(true)}
+            title={`Tasarım Teması: ${getDesignThemeById(designTheme).name}`}
+            className="px-2 py-1.5 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black transition active:scale-95 cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
+            style={{
+              backgroundColor: "var(--accent-soft)",
+              color: "var(--accent-text)",
+              border: "1px solid var(--border-strong)",
+            }}
+          >
+            <Palette className="w-3 h-3 shrink-0" />
+            <span>{getDesignThemeById(designTheme).shortName}</span>
+          </button>
 
           {/* Currency (Döviz) Selector Dropdown */}
           <div className="relative shrink-0">
@@ -10897,6 +10948,7 @@ export default function App() {
 
       {/* Side drawer panel - Açılır Akordiyon Menü */}
       <aside
+        data-app-sidebar="true"
         className={`fixed left-0 top-0 bottom-0 w-76 sm:w-80 max-w-[85vw] bg-white dark:bg-[#0F172A] border-r border-slate-200/90 dark:border-slate-800 z-50 transform transition-transform duration-300 flex flex-col overflow-x-hidden overflow-y-hidden shadow-2xl shadow-indigo-950/20 dark:shadow-black/70 will-change-transform ${
           isSidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
@@ -10956,8 +11008,12 @@ export default function App() {
                   setThemeMode("auto");
                   localStorage.setItem("themeMode", "auto");
                   const isSysDark = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+                  const nextDesign = isSysDark ? getLastDarkDesignTheme() : "clean-day";
+                  setDesignTheme(nextDesign);
                   setDarkMode(!!isSysDark);
-                  triggerToast(`Telefona Uyarlandı (Otomatik Mod) 📱 (${isSysDark ? "Karanlık" : "Aydınlık"})`);
+                  setColorTheme(getDesignThemeById(nextDesign).legacyColorTheme);
+                  saveUserThemePrefs({ designTheme: nextDesign, layoutDensity });
+                  triggerToast(`Telefona Uyarlandı (${isSysDark ? "Karanlık" : "Aydınlık"})`);
                 }}
                 className={`flex-1 py-1.5 px-2 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
                   themeMode === "auto"
@@ -10974,8 +11030,7 @@ export default function App() {
                 onClick={() => {
                   setThemeMode("light");
                   localStorage.setItem("themeMode", "light");
-                  setDarkMode(false);
-                  triggerToast("Aydınlık Mod Etkinleştirildi ☀️");
+                  handleSelectDesignTheme("clean-day");
                 }}
                 className={`flex-1 py-1.5 px-2 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
                   themeMode === "light"
@@ -10991,8 +11046,7 @@ export default function App() {
                 onClick={() => {
                   setThemeMode("dark");
                   localStorage.setItem("themeMode", "dark");
-                  setDarkMode(true);
-                  triggerToast("Karanlık Mod Etkinleştirildi 🌙");
+                  handleSelectDesignTheme(getLastDarkDesignTheme());
                 }}
                 className={`flex-1 py-1.5 px-2 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
                   themeMode === "dark"
@@ -11004,6 +11058,16 @@ export default function App() {
                 <span>Karanlık</span>
               </button>
             </div>
+            <SidebarThemeCompactWidget
+              activeTheme={designTheme}
+              activeDensity={layoutDensity}
+              onSelectTheme={handleSelectDesignTheme}
+              onSelectDensity={handleSelectLayoutDensity}
+              onOpenFullPicker={() => {
+                setIsSidebarOpen(false);
+                setIsDesignThemeModalOpen(true);
+              }}
+            />
           </div>
 
           {/* Local User Login profile area */}
@@ -13280,14 +13344,22 @@ export default function App() {
               setThemeMode(mode);
               localStorage.setItem("themeMode", mode);
               if (mode === "dark") {
-                setDarkMode(true);
+                handleSelectDesignTheme(getLastDarkDesignTheme());
               } else if (mode === "light") {
-                setDarkMode(false);
+                handleSelectDesignTheme("clean-day");
               } else {
                 const isSysDark = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+                const nextDesign = isSysDark ? getLastDarkDesignTheme() : "clean-day";
+                setDesignTheme(nextDesign);
                 setDarkMode(!!isSysDark);
+                setColorTheme(getDesignThemeById(nextDesign).legacyColorTheme);
+                saveUserThemePrefs({ designTheme: nextDesign, layoutDensity });
               }
             }}
+            designTheme={designTheme}
+            layoutDensity={layoutDensity}
+            onSelectDesignTheme={handleSelectDesignTheme}
+            onSelectLayoutDensity={handleSelectLayoutDensity}
             onOpenWidgetsModal={() => setIsWidgetsModalOpen(true)}
             showAssistantRobot={showAssistantRobot}
             setShowAssistantRobot={setShowAssistantRobot}
