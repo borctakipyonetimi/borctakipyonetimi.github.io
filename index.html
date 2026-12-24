@@ -10,38 +10,19 @@
     <link rel="canonical" href="https://borctakipyonetimi.github.io/" />
     <link rel="manifest" href="/manifest.json" />
 
-    <!-- Instant Theme & Design Detection to prevent theme flickering on load -->
+    <!-- Instant Theme Detection to prevent theme flickering on load -->
     <script>
       (function() {
         try {
-          var bgMap = {
-            "emerald-night": "#05120d",
-            "navy-pro": "#060e1d",
-            "glass-neon": "#07071a",
-            "clean-day": "#f3f6fb",
-            "gold-accent": "#0b0a08"
-          };
-          var savedTheme = localStorage.getItem("butcem_design_theme");
-          var savedDensity = localStorage.getItem("butcem_layout_density") || "classic";
-          if (!bgMap[savedTheme]) {
-            var mode = localStorage.getItem("themeMode") || "auto";
-            var sysDark = mode === "dark" || (mode === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-            savedTheme = sysDark ? "emerald-night" : "clean-day";
-          }
-          if (savedDensity !== "classic" && savedDensity !== "compact" && savedDensity !== "spacious") {
-            savedDensity = "classic";
-          }
-          var isDark = savedTheme !== "clean-day";
-          document.documentElement.setAttribute("data-theme", savedTheme);
-          document.documentElement.setAttribute("data-density", savedDensity);
+          var mode = localStorage.getItem("themeMode") || "auto";
+          var isDark = mode === "dark" || (mode === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
           if (isDark) {
             document.documentElement.classList.add("dark");
+            document.documentElement.style.backgroundColor = "#0F172A";
           } else {
             document.documentElement.classList.remove("dark");
+            document.documentElement.style.backgroundColor = "#F4F6F9";
           }
-          document.documentElement.style.backgroundColor = bgMap[savedTheme] || "#05120d";
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute("content", bgMap[savedTheme] || "#05120d");
         } catch (e) {}
       })();
     </script>

@@ -90,277 +90,16 @@ body > canvas {
   backface-visibility: hidden !important;
 }
 
-/* ==========================================================================
-   ÇOKLU TEMA & DİZAYN MOTORU (5 DISTINCT THEMES + 3 LAYOUT DENSITIES)
-   ========================================================================== */
-
-:root,
-html[data-theme="emerald-night"] {
-  --app-bg: #05120d;
-  --app-bg-gradient: radial-gradient(900px 460px at 88% -8%, rgba(16, 185, 129, 0.16), transparent 60%), radial-gradient(700px 420px at 6% 18%, rgba(52, 211, 153, 0.08), transparent 65%);
-  --surface-card: #0b2219;
-  --surface-elevated: #113024;
-  --surface-muted: #081a13;
-  --surface-header: rgba(6, 22, 16, 0.90);
-  --surface-nav: rgba(6, 22, 16, 0.94);
-  --surface-input: #071912;
-  --border-default: rgba(16, 185, 129, 0.22);
-  --border-strong: rgba(52, 211, 153, 0.42);
-  --text-primary: #ecfdf5;
-  --text-secondary: #a7f3d0;
-  --text-muted: #6ee7b7;
-  --accent-primary: #10b981;
-  --accent-hover: #059669;
-  --accent-soft: rgba(16, 185, 129, 0.16);
-  --accent-text: #34d399;
-  --accent-ink: #042117;
-  --accent-glow: rgba(16, 185, 129, 0.30);
-  --radius-card: 1.35rem;
-  --radius-panel: 1.65rem;
-  --radius-button: 0.95rem;
-  --radius-input: 0.95rem;
-  --shadow-card: 0 14px 30px -12px rgba(2, 14, 9, 0.65), inset 0 1px 0 rgba(167, 243, 208, 0.06);
-  --shadow-elevated: 0 22px 45px -16px rgba(2, 14, 9, 0.80);
-  --card-backdrop: none;
-  --letter-spacing-ui: -0.005em;
-
-  --theme-primary: #10b981;
-  --theme-accent: #6ee7b7;
-  --theme-glow: rgba(16, 185, 129, 0.30);
-
-  --color-indigo-50: #ecfdf5;
-  --color-indigo-100: #d1fae5;
-  --color-indigo-200: #a7f3d0;
-  --color-indigo-300: #6ee7b7;
-  --color-indigo-400: #34d399;
-  --color-indigo-500: #10b981;
-  --color-indigo-600: #059669;
-  --color-indigo-700: #047857;
-  --color-indigo-800: #065f46;
-  --color-indigo-900: #064e3b;
-  --color-indigo-950: #022c22;
-}
-
-html[data-theme="navy-pro"] {
-  --app-bg: #060e1d;
-  --app-bg-gradient: linear-gradient(180deg, rgba(37, 99, 235, 0.11) 0%, rgba(6, 14, 29, 0) 340px);
-  --surface-card: #0f1c35;
-  --surface-elevated: #162747;
-  --surface-muted: #0b162b;
-  --surface-header: rgba(8, 17, 34, 0.96);
-  --surface-nav: rgba(8, 17, 34, 0.98);
-  --surface-input: #0a1426;
-  --border-default: rgba(96, 165, 250, 0.22);
-  --border-strong: rgba(96, 165, 250, 0.45);
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #93c5fd;
-  --accent-primary: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-soft: rgba(59, 130, 246, 0.16);
-  --accent-text: #60a5fa;
-  --accent-ink: #ffffff;
-  --accent-glow: rgba(59, 130, 246, 0.26);
-  --radius-card: 0.65rem;
-  --radius-panel: 0.75rem;
-  --radius-button: 0.45rem;
-  --radius-input: 0.45rem;
-  --shadow-card: 0 1px 0 rgba(148, 163, 184, 0.08), 0 8px 20px -10px rgba(2, 6, 23, 0.70);
-  --shadow-elevated: 0 16px 34px -12px rgba(2, 6, 23, 0.85);
-  --card-backdrop: none;
-  --letter-spacing-ui: 0.004em;
-
-  --theme-primary: #3b82f6;
-  --theme-accent: #93c5fd;
-  --theme-glow: rgba(59, 130, 246, 0.28);
-
-  --color-indigo-50: #eff6ff;
-  --color-indigo-100: #dbeafe;
-  --color-indigo-200: #bfdbfe;
-  --color-indigo-300: #93c5fd;
-  --color-indigo-400: #60a5fa;
-  --color-indigo-500: #3b82f6;
-  --color-indigo-600: #2563eb;
-  --color-indigo-700: #1d4ed8;
-  --color-indigo-800: #1e40af;
-  --color-indigo-900: #1e3a8a;
-  --color-indigo-950: #172554;
-}
-
-html[data-theme="glass-neon"] {
-  --app-bg: #07071a;
-  --app-bg-gradient: radial-gradient(760px 440px at 86% 6%, rgba(167, 139, 250, 0.24), transparent 58%), radial-gradient(640px 420px at 10% 72%, rgba(34, 211, 238, 0.18), transparent 60%), radial-gradient(500px 320px at 52% 40%, rgba(236, 72, 153, 0.08), transparent 62%);
-  --surface-card: rgba(20, 18, 49, 0.72);
-  --surface-elevated: rgba(31, 28, 74, 0.78);
-  --surface-muted: rgba(13, 11, 34, 0.68);
-  --surface-header: rgba(10, 9, 28, 0.78);
-  --surface-nav: rgba(10, 9, 28, 0.86);
-  --surface-input: rgba(11, 10, 31, 0.82);
-  --border-default: rgba(34, 211, 238, 0.26);
-  --border-strong: rgba(167, 139, 250, 0.50);
-  --text-primary: #f5f7ff;
-  --text-secondary: #cbd5f5;
-  --text-muted: #93c5fd;
-  --accent-primary: #22d3ee;
-  --accent-hover: #06b6d4;
-  --accent-soft: rgba(34, 211, 238, 0.16);
-  --accent-text: #67e8f9;
-  --accent-ink: #041a24;
-  --accent-glow: rgba(34, 211, 238, 0.34);
-  --radius-card: 1.75rem;
-  --radius-panel: 2rem;
-  --radius-button: 1.15rem;
-  --radius-input: 1.1rem;
-  --shadow-card: 0 12px 32px -10px rgba(8, 12, 36, 0.78), 0 0 0 1px rgba(167, 139, 250, 0.08) inset, 0 0 24px -14px rgba(34, 211, 238, 0.45);
-  --shadow-elevated: 0 24px 48px -14px rgba(4, 6, 22, 0.90), 0 0 32px -16px rgba(167, 139, 250, 0.50);
-  --card-backdrop: blur(18px) saturate(140%);
-  --letter-spacing-ui: -0.008em;
-
-  --theme-primary: #22d3ee;
-  --theme-accent: #a78bfa;
-  --theme-glow: rgba(34, 211, 238, 0.35);
-
-  --color-indigo-50: #ecfeff;
-  --color-indigo-100: #cffafe;
-  --color-indigo-200: #a5f3fc;
-  --color-indigo-300: #67e8f9;
-  --color-indigo-400: #22d3ee;
-  --color-indigo-500: #06b6d4;
-  --color-indigo-600: #0891b2;
-  --color-indigo-700: #0e7490;
-  --color-indigo-800: #155e75;
-  --color-indigo-900: #164e63;
-  --color-indigo-950: #083344;
-}
-
-html[data-theme="clean-day"] {
-  --app-bg: #f3f6fb;
-  --app-bg-gradient: linear-gradient(180deg, rgba(79, 70, 229, 0.045) 0%, rgba(243, 246, 251, 0) 280px);
-  --surface-card: #ffffff;
-  --surface-elevated: #f8fafd;
-  --surface-muted: #edf2f8;
-  --surface-header: rgba(255, 255, 255, 0.94);
-  --surface-nav: rgba(255, 255, 255, 0.96);
-  --surface-input: #ffffff;
-  --border-default: #d5deec;
-  --border-strong: #94a3b8;
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
-  --accent-primary: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-soft: rgba(79, 70, 229, 0.10);
-  --accent-text: #4338ca;
-  --accent-ink: #ffffff;
-  --accent-glow: rgba(79, 70, 229, 0.18);
-  --radius-card: 1.15rem;
-  --radius-panel: 1.35rem;
-  --radius-button: 0.8rem;
-  --radius-input: 0.75rem;
-  --shadow-card: 0 2px 10px -2px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-elevated: 0 16px 36px -14px rgba(15, 23, 42, 0.14);
-  --card-backdrop: none;
-  --letter-spacing-ui: -0.005em;
-
-  --theme-primary: #4f46e5;
-  --theme-accent: #818cf8;
-  --theme-glow: rgba(79, 70, 229, 0.22);
-
-  --color-indigo-50: #eef2ff;
-  --color-indigo-100: #e0e7ff;
-  --color-indigo-200: #c7d2fe;
-  --color-indigo-300: #a5b4fc;
-  --color-indigo-400: #818cf8;
-  --color-indigo-500: #6366f1;
-  --color-indigo-600: #4f46e5;
-  --color-indigo-700: #4338ca;
-  --color-indigo-800: #3730a3;
-  --color-indigo-900: #312e81;
-  --color-indigo-950: #1e1b4b;
-}
-
-html[data-theme="gold-accent"] {
-  --app-bg: #0b0a08;
-  --app-bg-gradient: radial-gradient(760px 420px at 14% -6%, rgba(240, 185, 73, 0.16), transparent 60%), radial-gradient(620px 360px at 90% 90%, rgba(217, 119, 6, 0.09), transparent 65%);
-  --surface-card: #171410;
-  --surface-elevated: #211c15;
-  --surface-muted: #120f0c;
-  --surface-header: rgba(14, 12, 9, 0.94);
-  --surface-nav: rgba(14, 12, 9, 0.96);
-  --surface-input: #100e0b;
-  --border-default: rgba(240, 185, 73, 0.24);
-  --border-strong: rgba(240, 185, 73, 0.48);
-  --text-primary: #fdf8ee;
-  --text-secondary: #e7dcc8;
-  --text-muted: #cbb996;
-  --accent-primary: #f0b949;
-  --accent-hover: #eab308;
-  --accent-soft: rgba(240, 185, 73, 0.15);
-  --accent-text: #fbbf24;
-  --accent-ink: #171207;
-  --accent-glow: rgba(240, 185, 73, 0.28);
-  --radius-card: 0.95rem;
-  --radius-panel: 1.15rem;
-  --radius-button: 0.7rem;
-  --radius-input: 0.7rem;
-  --shadow-card: 0 12px 28px -12px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(252, 211, 77, 0.07);
-  --shadow-elevated: 0 22px 44px -16px rgba(0, 0, 0, 0.88);
-  --card-backdrop: none;
-  --letter-spacing-ui: 0.003em;
-
-  --theme-primary: #f0b949;
-  --theme-accent: #fcd34d;
-  --theme-glow: rgba(240, 185, 73, 0.30);
-
-  --color-indigo-50: #fffbeb;
-  --color-indigo-100: #fef3c7;
-  --color-indigo-200: #fde68a;
-  --color-indigo-300: #fcd34d;
-  --color-indigo-400: #fbbf24;
-  --color-indigo-500: #f0b949;
-  --color-indigo-600: #d97706;
-  --color-indigo-700: #b45309;
-  --color-indigo-800: #92400e;
-  --color-indigo-900: #78350f;
-  --color-indigo-950: #451a03;
-}
-
-/* ==========================================================================
-   YERLEŞİM YOĞUNLUĞU (LAYOUT DENSITY: CLASSIC / COMPACT / SPACIOUS)
-   ========================================================================== */
-
-:root,
-html[data-density="classic"] {
-  --space-page-x: 1rem;
-  --space-page-y: 1.25rem;
-  --space-card: 1.15rem;
-  --space-section-gap: 1rem;
-  --density-font-size: 16px;
-}
-
-html[data-density="compact"] {
-  --space-page-x: 0.65rem;
-  --space-page-y: 0.75rem;
-  --space-card: 0.78rem;
-  --space-section-gap: 0.65rem;
-  --density-font-size: 15px;
-}
-
-html[data-density="spacious"] {
-  --space-page-x: 1.25rem;
-  --space-page-y: 1.75rem;
-  --space-card: 1.5rem;
-  --space-section-gap: 1.4rem;
-  --density-font-size: 16.5px;
-}
-
 html {
   min-height: 100%;
   -webkit-text-size-adjust: 100%;
-  font-size: var(--density-font-size);
-  background-color: var(--app-bg);
-  color: var(--text-primary);
-  letter-spacing: var(--letter-spacing-ui);
+  background-color: #F4F6F9;
+  color: #0F172A;
+}
+
+html.dark {
+  background-color: #0F172A;
+  color: #F1F5F9;
 }
 
 body {
@@ -371,20 +110,21 @@ body {
   -webkit-overflow-scrolling: touch;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: contain;
-  background-color: var(--app-bg);
-  background-image: var(--app-bg-gradient);
-  background-attachment: fixed;
-  color: var(--text-primary);
-  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+  background-color: #F4F6F9;
+  color: #0F172A;
+  transition: background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), color 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-html.dark body,
 body.dark,
-.dark body,
+html.dark body,
+.dark body {
+  background-color: #0F172A !important;
+  color: #F1F5F9 !important;
+}
+
 html:not(.dark) body {
-  background-color: var(--app-bg);
-  background-image: var(--app-bg-gradient);
-  color: var(--text-primary);
+  background-color: #F4F6F9 !important;
+  color: #0F172A !important;
 }
 
 #root {
@@ -392,340 +132,186 @@ html:not(.dark) body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background-color: transparent;
+  background-color: inherit;
 }
 
 /* Specific theme transition */
 .theme-transition {
-  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, border-radius 0.25s ease, box-shadow 0.25s ease;
+  transition: background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), color 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* App Shell Surfaces — always follow active design theme */
-html[data-theme] .app-shell-root {
-  background-color: var(--app-bg) !important;
-  background-image: var(--app-bg-gradient) !important;
-  color: var(--text-primary) !important;
+/* Modern Financial Theme: Dark mode elevated card background (#1E293B) on deep midnight canvas (#0F172A) */
+.dark .dark\:bg-slate-900,
+.dark .dark\:bg-slate-950,
+.dark [class*="dark:bg-slate-900"],
+.dark [class*="dark:bg-slate-950"] {
+  background-color: #1E293B;
 }
 
-html[data-theme] header[data-app-header="true"] {
-  background-color: var(--surface-header) !important;
-  border-bottom-color: var(--border-default) !important;
-  color: var(--text-primary) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+.dark .dark\:border-slate-800 {
+  border-color: #334155;
 }
 
-html[data-theme] aside[data-app-sidebar="true"] {
-  background-color: var(--surface-card) !important;
-  border-right-color: var(--border-default) !important;
-  box-shadow: var(--shadow-elevated) !important;
-  backdrop-filter: var(--card-backdrop);
-  -webkit-backdrop-filter: var(--card-backdrop);
-}
-
-html[data-theme] [data-bottom-nav-dock="true"] {
-  background-color: var(--surface-nav) !important;
-  border-top-color: var(--border-default) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-html[data-theme] #app-main-scroll-container > main {
-  padding-left: var(--space-page-x) !important;
-  padding-right: var(--space-page-x) !important;
-  padding-top: var(--space-page-y) !important;
-}
-
-/* Compact / Spacious card rhythm adjustments */
-html[data-density="compact"] #app-main-scroll-container main .p-5,
-html[data-density="compact"] #app-main-scroll-container main .p-6 {
-  padding: var(--space-card) !important;
-}
-html[data-density="spacious"] #app-main-scroll-container main .p-4,
-html[data-density="spacious"] #app-main-scroll-container main .p-5 {
-  padding: var(--space-card) !important;
-}
-html[data-density="compact"] #app-main-scroll-container main .space-y-4 > :not([hidden]) ~ :not([hidden]),
-html[data-density="compact"] #app-main-scroll-container main .space-y-5 > :not([hidden]) ~ :not([hidden]),
-html[data-density="compact"] #app-main-scroll-container main .space-y-6 > :not([hidden]) ~ :not([hidden]) {
-  margin-top: var(--space-section-gap);
-}
-html[data-density="spacious"] #app-main-scroll-container main .space-y-3 > :not([hidden]) ~ :not([hidden]),
-html[data-density="spacious"] #app-main-scroll-container main .space-y-4 > :not([hidden]) ~ :not([hidden]) {
-  margin-top: var(--space-section-gap);
-}
-
-/* Unified Dark Theme Card & Border Geometry (so no card stays stuck on old slate colors or old corners) */
-html.dark[data-theme] .dark\:bg-slate-900,
-html.dark[data-theme] .dark\:bg-slate-950,
-html.dark[data-theme] .dark\:bg-\[\#0F172A\],
-html.dark[data-theme] .dark\:bg-\[\#0f172a\],
-html.dark[data-theme] .dark\:bg-\[\#061510\],
-html.dark[data-theme] .dark\:bg-\[\#0a231a\],
-html.dark[data-theme] .dark\:bg-slate-900\/95,
-html.dark[data-theme] .dark\:bg-slate-900\/90,
-html.dark[data-theme] .dark\:bg-slate-900\/85,
-html.dark[data-theme] .dark\:bg-slate-900\/80,
-html.dark[data-theme] .dark\:bg-slate-900\/70,
-html.dark[data-theme] .dark\:bg-slate-900\/60 {
-  background-color: var(--surface-card);
-  backdrop-filter: var(--card-backdrop);
-  -webkit-backdrop-filter: var(--card-backdrop);
-}
-
-html.dark[data-theme] .dark\:bg-slate-800,
-html.dark[data-theme] .dark\:bg-slate-800\/80,
-html.dark[data-theme] .dark\:bg-slate-800\/70,
-html.dark[data-theme] .dark\:bg-slate-800\/60,
-html.dark[data-theme] .dark\:bg-slate-800\/50 {
-  background-color: var(--surface-elevated);
-}
-
-html.dark[data-theme] .dark\:border-slate-800,
-html.dark[data-theme] .dark\:border-slate-700,
-html.dark[data-theme] .dark\:border-slate-700\/80,
-html.dark[data-theme] .dark\:border-slate-700\/70,
-html.dark[data-theme] .dark\:border-slate-700\/60,
-html.dark[data-theme] .dark\:border-slate-800\/80,
-html.dark[data-theme] .dark\:border-slate-800\/70,
-html.dark[data-theme] .dark\:border-slate-800\/60 {
-  border-color: var(--border-default);
-}
-
-/* Global Card & Control Radius Adaptation per Design Theme (skip pills/avatars/full-rounded) */
-html[data-theme] #app-main-scroll-container .rounded-3xl,
-html[data-theme] aside[data-app-sidebar="true"] .rounded-3xl {
-  border-radius: var(--radius-panel);
-}
-html[data-theme] #app-main-scroll-container .rounded-2xl,
-html[data-theme] aside[data-app-sidebar="true"] .rounded-2xl {
-  border-radius: var(--radius-card);
-}
-html[data-theme] #app-main-scroll-container .rounded-xl,
-html[data-theme] aside[data-app-sidebar="true"] .rounded-xl {
-  border-radius: var(--radius-button);
-}
-
-/* Apply signature card shadow/elevation inside main content area */
-html[data-theme] #app-main-scroll-container .rounded-3xl.border,
-html[data-theme] #app-main-scroll-container .rounded-2xl.border {
-  box-shadow: var(--shadow-card);
-}
-
-/* High-contrast glass border shimmer for Cam / Neon */
-html[data-theme="glass-neon"] #app-main-scroll-container .rounded-3xl.border,
-html[data-theme="glass-neon"] #app-main-scroll-container .rounded-2xl.border {
-  border-color: var(--border-default);
-}
-
-/* Crisp sharp feel for Lacivert Pro */
-html[data-theme="navy-pro"] .rounded-3xl {
-  border-radius: var(--radius-panel);
-}
-html[data-theme="navy-pro"] .rounded-2xl {
-  border-radius: var(--radius-card);
-}
-
-/* Subtle gold hairline highlight on Gold Accent */
-html[data-theme="gold-accent"] #app-main-scroll-container .rounded-3xl.border,
-html[data-theme="gold-accent"] #app-main-scroll-container .rounded-2xl.border {
-  border-color: var(--border-default);
-}
-
-/* Theme-native helper classes for AIChat & Theme Picker */
-.theme-surface-card {
-  background-color: var(--surface-card);
-  border-color: var(--border-default);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-card);
-  backdrop-filter: var(--card-backdrop);
-  -webkit-backdrop-filter: var(--card-backdrop);
-}
-.theme-surface-elevated {
-  background-color: var(--surface-elevated);
-  border-color: var(--border-default);
-  border-radius: var(--radius-card);
-}
-.theme-surface-muted {
-  background-color: var(--surface-muted);
-  border-color: var(--border-default);
-}
-.theme-accent-btn {
-  background-color: var(--accent-primary);
-  color: var(--accent-ink);
-  border-radius: var(--radius-button);
-  box-shadow: 0 6px 18px -6px var(--accent-glow);
-}
-.theme-accent-btn:hover {
-  background-color: var(--accent-hover);
-}
-.theme-accent-soft {
-  background-color: var(--accent-soft);
-  color: var(--accent-text);
-  border-color: var(--border-strong);
-}
-.theme-hero-header {
-  background: linear-gradient(135deg, var(--surface-elevated) 0%, var(--surface-card) 58%, var(--surface-muted) 100%);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-card);
-  color: var(--text-primary);
-  backdrop-filter: var(--card-backdrop);
-  -webkit-backdrop-filter: var(--card-backdrop);
-}
-
-/* Theme-safe input focus across all themes */
-html.dark[data-theme] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.bg-transparent):not([class*="bg-transparent"]):not(.no-forced-border):focus,
-html.dark[data-theme] select:not(.bg-transparent):not([class*="bg-transparent"]):not(.no-forced-border):focus,
-html.dark[data-theme] textarea:not(.bg-transparent):not([class*="bg-transparent"]):not(.no-forced-border):focus {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-/* Light mode crisp white cards (#FFFFFF) with subtle depth over broken-white canvas */
+/* Light mode crisp white cards (#FFFFFF) with subtle depth over broken-white canvas (#F4F6F9) */
 html:not(.dark) .bg-white {
-  background-color: var(--surface-card);
+  background-color: #FFFFFF;
 }
 
 /* ==========================================================================
-   LEGACY RENK TEMASI DESTEĞİ (Only active when data-theme is not set)
+   8 CANLI RENK TEMASI (8 VIBRANT COLOR THEMES)
+   Overrides Indigo scale & theme variables so all buttons, borders,
+   glows, active tabs, and highlights dynamically transform.
    ========================================================================== */
 
-html:not([data-theme]) .theme-purple {
-  --theme-primary: #8B5CF6;
-  --theme-accent: #C4B5FD;
-  --theme-glow: rgba(139, 92, 246, 0.3);
-  --color-indigo-50: #faf5ff;
-  --color-indigo-100: #f3e8ff;
-  --color-indigo-200: #e9d5ff;
-  --color-indigo-300: #c4b5fd;
-  --color-indigo-400: #a78bfa;
-  --color-indigo-500: #8b5cf6;
-  --color-indigo-600: #7c3aed;
-  --color-indigo-700: #6d28d9;
-  --color-indigo-800: #5b21b6;
-  --color-indigo-900: #4c1d95;
-  --color-indigo-950: #2e1065;
-}
-
-html:not([data-theme]) .theme-green {
-  --theme-primary: #10B981;
-  --theme-accent: #6EE7B7;
-  --theme-glow: rgba(16, 185, 129, 0.3);
-  --color-indigo-50: #ecfdf5;
-  --color-indigo-100: #d1fae5;
-  --color-indigo-200: #a7f3d0;
-  --color-indigo-300: #6ee7b7;
-  --color-indigo-400: #34d399;
-  --color-indigo-500: #10b981;
-  --color-indigo-600: #059669;
-  --color-indigo-700: #047857;
-  --color-indigo-800: #065f46;
-  --color-indigo-900: #064e3b;
-  --color-indigo-950: #022c22;
-}
-
-html:not([data-theme]) .theme-blue {
-  --theme-primary: #0EA5E9;
-  --theme-accent: #38BDF8;
-  --theme-glow: rgba(14, 165, 233, 0.3);
-  --color-indigo-50: #f0f9ff;
-  --color-indigo-100: #e0f2fe;
-  --color-indigo-200: #bae6fd;
-  --color-indigo-300: #7dd3fc;
-  --color-indigo-400: #38bdf8;
-  --color-indigo-500: #0ea5e9;
-  --color-indigo-600: #0284c7;
-  --color-indigo-700: #0369a1;
-  --color-indigo-800: #075985;
-  --color-indigo-900: #0c4a6e;
-  --color-indigo-950: #082f49;
-}
-
-html:not([data-theme]) .theme-pink {
-  --theme-primary: #EC4899;
-  --theme-accent: #F472B6;
-  --theme-glow: rgba(236, 72, 153, 0.3);
-  --color-indigo-50: #fdf2f8;
-  --color-indigo-100: #fce7f3;
-  --color-indigo-200: #fbcfe8;
-  --color-indigo-300: #f9a8d4;
-  --color-indigo-400: #f472b6;
-  --color-indigo-500: #ec4899;
-  --color-indigo-600: #db2777;
-  --color-indigo-700: #be185d;
-  --color-indigo-800: #9d174d;
-  --color-indigo-900: #831843;
-  --color-indigo-950: #500724;
-}
-
-html:not([data-theme]) .theme-orange {
-  --theme-primary: #F59E0B;
-  --theme-accent: #FCD34D;
-  --theme-glow: rgba(245, 158, 11, 0.3);
-  --color-indigo-50: #fffbeb;
-  --color-indigo-100: #fef3c7;
-  --color-indigo-200: #fde68a;
-  --color-indigo-300: #fcd34d;
-  --color-indigo-400: #fbbf24;
-  --color-indigo-500: #f59e0b;
-  --color-indigo-600: #d97706;
-  --color-indigo-700: #b45309;
-  --color-indigo-800: #92400e;
-  --color-indigo-900: #78350f;
-  --color-indigo-950: #451a03;
-}
-
-html:not([data-theme]) .theme-cyan {
-  --theme-primary: #06B6D4;
-  --theme-accent: #67E8F9;
-  --theme-glow: rgba(6, 182, 212, 0.3);
-  --color-indigo-50: #ecfeff;
-  --color-indigo-100: #cffafe;
-  --color-indigo-200: #a5f3fc;
-  --color-indigo-300: #67e8f9;
-  --color-indigo-400: #22d3ee;
-  --color-indigo-500: #06b6d4;
-  --color-indigo-600: #0891b2;
-  --color-indigo-700: #0e7490;
-  --color-indigo-800: #155e75;
-  --color-indigo-900: #164e63;
-  --color-indigo-950: #083344;
-}
-
-html:not([data-theme]) .theme-coral {
-  --theme-primary: #F43F5E;
-  --theme-accent: #FDA4AF;
-  --theme-glow: rgba(244, 63, 94, 0.3);
-  --color-indigo-50: #fff1f2;
-  --color-indigo-100: #ffe4e6;
-  --color-indigo-200: #fecdd3;
-  --color-indigo-300: #fda4af;
-  --color-indigo-400: #fb7185;
-  --color-indigo-500: #f43f5e;
-  --color-indigo-600: #e11d48;
-  --color-indigo-700: #be123c;
-  --color-indigo-800: #9f1239;
-  --color-indigo-900: #881337;
-  --color-indigo-950: #4c0519;
-}
-
-html:not([data-theme]) .theme-indigo,
-html:not([data-theme]) .theme-default {
+:root {
   --theme-primary: #6366F1;
   --theme-accent: #A5B4FC;
-  --theme-glow: rgba(99, 102, 241, 0.3);
-  --color-indigo-50: #eef2ff;
-  --color-indigo-100: #e0e7ff;
-  --color-indigo-200: #c7d2fe;
-  --color-indigo-300: #a5b4fc;
-  --color-indigo-400: #818cf8;
-  --color-indigo-500: #6366f1;
-  --color-indigo-600: #4f46e5;
-  --color-indigo-700: #4338ca;
-  --color-indigo-800: #3730a3;
-  --color-indigo-900: #312e81;
-  --color-indigo-950: #1e1b4b;
+  --theme-glow: rgba(99, 102, 241, 0.25);
+}
+
+/* 1. MOR (Purple): primary: #8B5CF6, accent: #C4B5FD */
+.theme-purple {
+  --theme-primary: #8B5CF6 !important;
+  --theme-accent: #C4B5FD !important;
+  --theme-glow: rgba(139, 92, 246, 0.3) !important;
+  --color-indigo-50: #faf5ff !important;
+  --color-indigo-100: #f3e8ff !important;
+  --color-indigo-200: #e9d5ff !important;
+  --color-indigo-300: #c4b5fd !important;
+  --color-indigo-400: #a78bfa !important;
+  --color-indigo-500: #8b5cf6 !important;
+  --color-indigo-600: #7c3aed !important;
+  --color-indigo-700: #6d28d9 !important;
+  --color-indigo-800: #5b21b6 !important;
+  --color-indigo-900: #4c1d95 !important;
+  --color-indigo-950: #2e1065 !important;
+}
+
+/* 2. YEŞİL (Emerald): primary: #10B981, accent: #6EE7B7 */
+.theme-green {
+  --theme-primary: #10B981 !important;
+  --theme-accent: #6EE7B7 !important;
+  --theme-glow: rgba(16, 185, 129, 0.3) !important;
+  --color-indigo-50: #ecfdf5 !important;
+  --color-indigo-100: #d1fae5 !important;
+  --color-indigo-200: #a7f3d0 !important;
+  --color-indigo-300: #6ee7b7 !important;
+  --color-indigo-400: #34d399 !important;
+  --color-indigo-500: #10b981 !important;
+  --color-indigo-600: #059669 !important;
+  --color-indigo-700: #047857 !important;
+  --color-indigo-800: #065f46 !important;
+  --color-indigo-900: #064e3b !important;
+  --color-indigo-950: #022c22 !important;
+}
+
+/* 3. MAVİ (Ocean): primary: #0EA5E9, accent: #38BDF8 */
+.theme-blue {
+  --theme-primary: #0EA5E9 !important;
+  --theme-accent: #38BDF8 !important;
+  --theme-glow: rgba(14, 165, 233, 0.3) !important;
+  --color-indigo-50: #f0f9ff !important;
+  --color-indigo-100: #e0f2fe !important;
+  --color-indigo-200: #bae6fd !important;
+  --color-indigo-300: #7dd3fc !important;
+  --color-indigo-400: #38bdf8 !important;
+  --color-indigo-500: #0ea5e9 !important;
+  --color-indigo-600: #0284c7 !important;
+  --color-indigo-700: #0369a1 !important;
+  --color-indigo-800: #075985 !important;
+  --color-indigo-900: #0c4a6e !important;
+  --color-indigo-950: #082f49 !important;
+}
+
+/* 4. PEMBE (Neon Pink): primary: #EC4899, accent: #F472B6 */
+.theme-pink {
+  --theme-primary: #EC4899 !important;
+  --theme-accent: #F472B6 !important;
+  --theme-glow: rgba(236, 72, 153, 0.3) !important;
+  --color-indigo-50: #fdf2f8 !important;
+  --color-indigo-100: #fce7f3 !important;
+  --color-indigo-200: #fbcfe8 !important;
+  --color-indigo-300: #f9a8d4 !important;
+  --color-indigo-400: #f472b6 !important;
+  --color-indigo-500: #ec4899 !important;
+  --color-indigo-600: #db2777 !important;
+  --color-indigo-700: #be185d !important;
+  --color-indigo-800: #9d174d !important;
+  --color-indigo-900: #831843 !important;
+  --color-indigo-950: #500724 !important;
+}
+
+/* 5. AMBER (Gold/Orange): primary: #F59E0B, accent: #FCD34D */
+.theme-orange {
+  --theme-primary: #F59E0B !important;
+  --theme-accent: #FCD34D !important;
+  --theme-glow: rgba(245, 158, 11, 0.3) !important;
+  --color-indigo-50: #fffbeb !important;
+  --color-indigo-100: #fef3c7 !important;
+  --color-indigo-200: #fde68a !important;
+  --color-indigo-300: #fcd34d !important;
+  --color-indigo-400: #fbbf24 !important;
+  --color-indigo-500: #f59e0b !important;
+  --color-indigo-600: #d97706 !important;
+  --color-indigo-700: #b45309 !important;
+  --color-indigo-800: #92400e !important;
+  --color-indigo-900: #78350f !important;
+  --color-indigo-950: #451a03 !important;
+}
+
+/* 6. TURKUAZ (Cyber Cyan): primary: #06B6D4, accent: #67E8F9 */
+.theme-cyan {
+  --theme-primary: #06B6D4 !important;
+  --theme-accent: #67E8F9 !important;
+  --theme-glow: rgba(6, 182, 212, 0.3) !important;
+  --color-indigo-50: #ecfeff !important;
+  --color-indigo-100: #cffafe !important;
+  --color-indigo-200: #a5f3fc !important;
+  --color-indigo-300: #67e8f9 !important;
+  --color-indigo-400: #22d3ee !important;
+  --color-indigo-500: #06b6d4 !important;
+  --color-indigo-600: #0891b2 !important;
+  --color-indigo-700: #0e7490 !important;
+  --color-indigo-800: #155e75 !important;
+  --color-indigo-900: #164e63 !important;
+  --color-indigo-950: #083344 !important;
+}
+
+/* 7. MERCAN (Coral Red): primary: #F43F5E, accent: #FDA4AF */
+.theme-coral {
+  --theme-primary: #F43F5E !important;
+  --theme-accent: #FDA4AF !important;
+  --theme-glow: rgba(244, 63, 94, 0.3) !important;
+  --color-indigo-50: #fff1f2 !important;
+  --color-indigo-100: #ffe4e6 !important;
+  --color-indigo-200: #fecdd3 !important;
+  --color-indigo-300: #fda4af !important;
+  --color-indigo-400: #fb7185 !important;
+  --color-indigo-500: #f43f5e !important;
+  --color-indigo-600: #e11d48 !important;
+  --color-indigo-700: #be123c !important;
+  --color-indigo-800: #9f1239 !important;
+  --color-indigo-900: #881337 !important;
+  --color-indigo-950: #4c0519 !important;
+}
+
+/* 8. İNDİGO (Deep Indigo): primary: #6366F1, accent: #A5B4FC */
+.theme-indigo,
+.theme-default {
+  --theme-primary: #6366F1 !important;
+  --theme-accent: #A5B4FC !important;
+  --theme-glow: rgba(99, 102, 241, 0.3) !important;
+  --color-indigo-50: #eef2ff !important;
+  --color-indigo-100: #e0e7ff !important;
+  --color-indigo-200: #c7d2fe !important;
+  --color-indigo-300: #a5b4fc !important;
+  --color-indigo-400: #818cf8 !important;
+  --color-indigo-500: #6366f1 !important;
+  --color-indigo-600: #4f46e5 !important;
+  --color-indigo-700: #4338ca !important;
+  --color-indigo-800: #3730a3 !important;
+  --color-indigo-900: #312e81 !important;
+  --color-indigo-950: #1e1b4b !important;
 }
 
 /* Custom animations helper */
@@ -799,27 +385,30 @@ html:not([data-theme]) .theme-default {
 }
 
 /* ==========================================================================
-   HIGH-CONTRAST LIGHT MODE STYLE RULES (Clean Day / Light Themes)
+   HIGH-CONTRAST LIGHT MODE EXTRA-VISIBILITY STYLE OVERRIDES
    ========================================================================== */
 
+/* Target the layout wrapper and background and make it pop out beautifully */
 html:not(.dark) body,
-html:not(.dark) .bg-\[\#f8fafc\],
-html:not(.dark) .bg-\[\#F4F6F9\] {
-  background-color: var(--app-bg);
+html:not(.dark) .bg-\[\#f8fafc\] {
+  background-color: #f1f5f9 !important; /* Richer gray-slate background for perfect contrast with cards */
 }
 
-/* Elevate and outline card containers cleanly in Light Mode without breaking pill/accent controls */
+/* Elevate and outline card containers beautifully in Light Mode */
 html:not(.dark) .bg-white {
-  border-color: var(--border-default);
+  border: 1px solid #cbd5e1 !important; /* Visible clean outline */
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 17, 32, 0.04) !important; /* Distinct shadow depth */
 }
 
+/* Ensure secondary slate dividers and backgrounds are highly visible */
 html:not(.dark) .bg-slate-50,
 html:not(.dark) .bg-slate-100\/40,
 html:not(.dark) .bg-slate-50\/50 {
-  background-color: var(--surface-muted);
-  border-color: var(--border-default);
+  background-color: rgba(226, 232, 240, 0.7) !important;
+  border-color: #cbd5e1 !important;
 }
 
+/* Precise list of light slate border custom overrides to guarantee visibility */
 html:not(.dark) .border-slate-100,
 html:not(.dark) .border-slate-200,
 html:not(.dark) .border-slate-200\/40,
@@ -832,16 +421,16 @@ html:not(.dark) .border-slate-200\/80,
 html:not(.dark) .border-slate-300,
 html:not(.dark) .border-slate-100\/60,
 html:not(.dark) .border-slate-100\/80 {
-  border-color: var(--border-default);
+  border-color: #cbd5e1 !important; /* Solid Slate-300 */
 }
 
-/* Distinct form inputs in Light Mode while preserving seamless search inputs */
+/* Make standard form input groups, select and textarea distinct in Light Mode while preserving seamless search inputs */
 html:not(.dark) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.bg-transparent):not([class*="bg-transparent"]):not(.no-forced-border):not([data-search]),
 html:not(.dark) select:not(.bg-transparent):not([class*="bg-transparent"]):not(.no-forced-border),
 html:not(.dark) textarea:not(.bg-transparent):not([class*="bg-transparent"]):not(.no-forced-border) {
-  border: 1.5px solid var(--border-default);
-  background-color: var(--surface-input);
-  color: var(--text-primary);
+  border: 1.5px solid #cbd5e1 !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
 }
 
 html:not(.dark) input.bg-transparent,
@@ -856,29 +445,29 @@ html:not(.dark) [data-search-input] {
 html:not(.dark) input:not(.bg-transparent):not([class*="bg-transparent"]):not(.no-forced-border):focus,
 html:not(.dark) select:not(.bg-transparent):not([class*="bg-transparent"]):not(.no-forced-border):focus,
 html:not(.dark) textarea:not(.bg-transparent):not([class*="bg-transparent"]):not(.no-forced-border):focus {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: #6366f1 !important; /* Indigo brand outline on focus */
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15) !important;
 }
 
 html:not(.dark) .border-b {
-  border-bottom-color: var(--border-default);
+  border-bottom-color: #cbd5e1 !important;
 }
 
 html:not(.dark) .border-t {
-  border-top-color: var(--border-default);
+  border-top-color: #cbd5e1 !important;
 }
 
 html:not(.dark) .divide-y > :not([hidden]) ~ :not([hidden]) {
-  border-color: var(--border-default);
+  border-color: #cbd5e1 !important;
 }
 
-/* Ensure crisp readable muted ink in Light Mode */
+/* Make icons and metadata inside Light Mode distinct */
 html:not(.dark) .text-slate-400 {
-  color: #64748b;
+  color: #64748b !important; /* Deepen to Slate-500 for better contrast */
 }
 
 html:not(.dark) .text-slate-500 {
-  color: #475569;
+  color: #475569 !important; /* Deepen to Slate-600 */
 }
 
 /* Category cards CSS-based hover scale, shadow, and soft color transitions */

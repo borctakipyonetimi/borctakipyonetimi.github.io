@@ -130,16 +130,15 @@ export const applyThemeToDom = (themeId: string) => {
   document.documentElement.classList.add(theme.className);
   document.body.classList.add(theme.className);
 
-  // Only set root CSS vars and theme-color meta when the multi-theme design engine isn't active
-  if (!document.documentElement.hasAttribute("data-theme")) {
-    document.documentElement.style.setProperty("--theme-primary", theme.primary);
-    document.documentElement.style.setProperty("--theme-accent", theme.accent);
-    document.documentElement.style.setProperty("--theme-glow", `${theme.primary}40`);
+  // Set CSS variables on root element
+  document.documentElement.style.setProperty("--theme-primary", theme.primary);
+  document.documentElement.style.setProperty("--theme-accent", theme.accent);
+  document.documentElement.style.setProperty("--theme-glow", `${theme.primary}40`);
 
-    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) {
-      metaThemeColor.setAttribute("content", theme.primary);
-    }
+  // Update theme-color meta tag for mobile browsers and PWA
+  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+  if (metaThemeColor) {
+    metaThemeColor.setAttribute("content", theme.primary);
   }
 };
 
