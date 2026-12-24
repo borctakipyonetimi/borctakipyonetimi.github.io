@@ -23,12 +23,13 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import appLogo from "../assets/logo.png";
 import { Debt, Income, Expense, InstallmentDebt, FinancialStats } from "../types";
-import { getApiUrl } from "../utils/api";
+import { getApiUrl, isCapacitorOrStaticLocalOrigin } from "../utils/api";
 import { t } from "../utils/translations";
 import { parseDateParts } from "../utils/dateUtils";
 import { useCurrency } from "../utils/CurrencyContext";
 import { useAuth } from "../context/AuthContext";
 import { buildCompactFinancialContext } from "../utils/aiContextBuilder";
+import { callDirectGeminiAssistant, DirectChatError } from "../utils/directAssistantChat";
 import { 
   getTemporaryPassTimeRemaining,
   getTemporaryPassDaysRemaining
@@ -36,6 +37,7 @@ import {
 import {
   GEMINI_KEY_UPDATED_EVENT,
   clearGeminiApiKey,
+  getBuildGeminiApiKey,
   getStoredGeminiApiKey,
   hasAnyGeminiApiKey,
   hydrateGeminiApiKeyFromDurableStorage,
@@ -608,6 +610,7 @@ export const AIChat: React.FC<AIChatProps> = ({
     if (isValidGeminiApiKeyValue(apiKeyInput) && apiKeyInput.trim() !== userApiKey) {
       userApiKey = saveGeminiApiKey(apiKeyInput, { accountHint: activeAccountHint });
     }
+    const directApiKey = userApiKey || getBuildGeminiApiKey() || "";
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000);
@@ -628,8 +631,62 @@ export const AIChat: React.FC<AIChatProps> = ({
       lastUpdated: ratesLastUpdated,
     });
 
+    const runDirectFallback = async () => {
+      const result = await callDirectGeminiAssistant({
+        apiKey: directApiKey,
+        message: question,
+        compactContext,
+        chatHistory: priorHistory,
+        signal: controller.signal,
+      });
+      const botTime = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      const botReplyMsg: ChatMessage = {
+        sender: "bot",
+        text: result.reply,
+        timestamp: botTime,
+      };
+      setMessages((prev) => [...prev, botReplyMsg].slice(-30));
+    };
+
+    const pushDirectError = (err: unknown) => {
+      const botTime = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      if (err instanceof DirectChatError) {
+        const errorMsg: ChatMessage = {
+          sender: "bot",
+          text: err.message,
+          timestamp: botTime,
+          isError: true,
+          errorCode: err.code,
+        };
+        setMessages((prev) => [...prev, errorMsg].slice(-30));
+        return;
+      }
+      const isAbort = (err as any)?.name === "AbortError";
+      const errorMsg: ChatMessage = {
+        sender: "bot",
+        text: isAbort
+          ? "Yanıt süresi zaman aşımına uğradı. Lütfen tekrar deneyin."
+          : "Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+        timestamp: botTime,
+        isError: true,
+        errorCode: isAbort ? "TIMEOUT" : "NETWORK_ERROR",
+      };
+      setMessages((prev) => [...prev, errorMsg].slice(-30));
+    };
+
+    const chatEndpoint = getApiUrl("/api/chat");
+    const isStaticOrApkWithoutBackend =
+      isCapacitorOrStaticLocalOrigin() && !/^https?:\/\//i.test(chatEndpoint);
+
     try {
-      const response = await fetch(getApiUrl("/api/chat"), {
+      // APK / static WebView bundles have no local Express /api/chat server; call Gemini directly with user's key
+      if (isStaticOrApkWithoutBackend) {
+        await runDirectFallback();
+        clearTimeout(timeoutId);
+        return;
+      }
+
+      const response = await fetch(chatEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
@@ -643,13 +700,42 @@ export const AIChat: React.FC<AIChatProps> = ({
             lastUpdated: ratesLastUpdated,
           },
           chatHistory: priorHistory,
-          userApiKey: userApiKey,
+          userApiKey: directApiKey,
         }),
       });
 
+      const rawText = await response.text();
+      let data: any = null;
+      let isValidJson = false;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+        isValidJson = Boolean(data && typeof data === "object");
+      } catch {
+        isValidJson = false;
+      }
+
+      // If /api/chat returned non-JSON (e.g. HTML 404/index.html on static host) and user has a key, fall back directly
+      if (!isValidJson) {
+        if (directApiKey) {
+          await runDirectFallback();
+          clearTimeout(timeoutId);
+          return;
+        }
+        clearTimeout(timeoutId);
+        const botTime = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+        const errorMsg: ChatMessage = {
+          sender: "bot",
+          text: "Bütçem Pro Asistan'ın yanıt verebilmesi için bir API anahtarı gerekiyor. Aşağıdaki Yapay Zekâ Motor Ayarları bölümünden kendi anahtarınızı kaydedebilirsiniz.",
+          timestamp: botTime,
+          isError: true,
+          errorCode: "MISSING_API_KEY",
+        };
+        setMessages((prev) => [...prev, errorMsg].slice(-30));
+        return;
+      }
+
       clearTimeout(timeoutId);
 
-      const data = await response.json().catch(() => ({}));
       const botTime = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
 
       if (!response.ok || !data?.reply) {
@@ -676,19 +762,28 @@ export const AIChat: React.FC<AIChatProps> = ({
       };
       setMessages((prev) => [...prev, botReplyMsg].slice(-30));
     } catch (err: any) {
-      clearTimeout(timeoutId);
+      if (err instanceof DirectChatError) {
+        clearTimeout(timeoutId);
+        pushDirectError(err);
+        return;
+      }
+
       const isAbort = err?.name === "AbortError";
-      const botTime = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-      const errorMsg: ChatMessage = {
-        sender: "bot",
-        text: isAbort
-          ? "Yanıt süresi zaman aşımına uğradı. Lütfen tekrar deneyin."
-          : "Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
-        timestamp: botTime,
-        isError: true,
-        errorCode: isAbort ? "TIMEOUT" : "NETWORK_ERROR",
-      };
-      setMessages((prev) => [...prev, errorMsg].slice(-30));
+      // On backend network failure (not manual timeout), fall back to direct Gemini if user has an API key
+      if (!isAbort && !isStaticOrApkWithoutBackend && directApiKey) {
+        try {
+          await runDirectFallback();
+          clearTimeout(timeoutId);
+          return;
+        } catch (directErr) {
+          clearTimeout(timeoutId);
+          pushDirectError(directErr);
+          return;
+        }
+      }
+
+      clearTimeout(timeoutId);
+      pushDirectError(err);
     } finally {
       setLoading(false);
     }

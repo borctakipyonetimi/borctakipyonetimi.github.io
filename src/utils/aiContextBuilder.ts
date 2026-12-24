@@ -607,3 +607,163 @@ export function buildCompactFinancialContext(input: CompactContextInput): Compac
     lastUpdated,
   };
 }
+
+export function formatCompactFinancialContextSummary(c: CompactFinancialContext): string {
+  const fmtTl = (v: unknown) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return "0 TL";
+    return `${Math.round(n).toLocaleString("tr-TR")} TL`;
+  };
+  const fmtRate = (v: unknown, dec = 2) => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    return n.toLocaleString("tr-TR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  };
+
+  const lines: string[] = [];
+  const periodLabel = c.period?.label || "Mevcut Dönem";
+  const today = c.period?.today || new Date().toISOString().slice(0, 10);
+  const s = c.summary;
+
+  lines.push(`Dönem: ${periodLabel} (Bugün: ${today})`);
+  lines.push(
+    `Özet: Aylık Gelir ${fmtTl(s.totalIncome)} | Aylık Gider ${fmtTl(s.totalExpense)} | ` +
+    `Net Bakiye ${fmtTl(s.netIncome)} | Tasarruf/Borç Ödeme Gücü (Gelir-Gider) ${fmtTl(s.monthlyNetSavingBudget)}`
+  );
+  lines.push(
+    `Bu Ayki Borç/Taksit: Toplam ${fmtTl(s.thisMonthTotalBorc)} | Kalan ${fmtTl(s.thisMonthKalanBorc)} | Ödenen ${fmtTl(s.thisMonthPaidBorc)}`
+  );
+  lines.push(
+    `Tüm Vadeler Toplam Kalan Borç: ${fmtTl(s.totalDebtRemaining)} | Toplam Ödenen: ${fmtTl(s.totalDebtPaid)}` +
+    (s.estimatedPayoffMonths ? ` | Tahmini Bitiş (mevcut tasarruf gücüyle): ~${s.estimatedPayoffMonths} ay` : "")
+  );
+  if (Number(s.kumbaraTotal) > 0) {
+    lines.push(`Kumbara / Birikim Toplamı: ${fmtTl(s.kumbaraTotal)}`);
+  }
+  if (Number(s.contactPayablesRemaining) > 0 || Number(s.contactReceivablesRemaining) > 0) {
+    lines.push(
+      `Kişi Borç/Alacak Özeti: Ödenecek ${fmtTl(s.contactPayablesRemaining)} | Alacak ${fmtTl(s.contactReceivablesRemaining)}`
+    );
+  }
+
+  if (c.incomes.length > 0) {
+    const incText = c.incomes
+      .slice(0, 10)
+      .map((i) => `${i.name}: ${fmtTl(i.amount)}${i.isRecurring ? " (düzenli)" : " (tek seferlik)"}`)
+      .join("; ");
+    lines.push(`Gelir Kalemleri: ${incText}`);
+  }
+
+  if (c.expenseCategories.length > 0) {
+    const catText = c.expenseCategories
+      .slice(0, 10)
+      .map((cat) => `${cat.name}: ${fmtTl(cat.total)} (%${cat.pct}, ${cat.count} işlem)`)
+      .join("; ");
+    lines.push(`Gider Kategorileri: ${catText}`);
+  } else {
+    lines.push("Gider Kategorileri: Bu dönem için kayıtlı harcama bulunmuyor.");
+  }
+
+  if (c.recentExpenses.length > 0) {
+    const expText = c.recentExpenses
+      .slice(0, 8)
+      .map((e) => `${e.description} (${e.category}, ${fmtTl(e.amount)}${e.date ? `, ${e.date}` : ""})`)
+      .join("; ");
+    lines.push(`Son Harcamalar: ${expText}`);
+  }
+
+  if (c.dueAlerts.overdue.length > 0) {
+    const oText = c.dueAlerts.overdue
+      .map((x) => `[${x.type}] ${x.name}: ${fmtTl(x.amount)} (${x.daysLate} gün gecikmiş, vade: ${x.dueDate})`)
+      .join("; ");
+    lines.push(`Vadesi Geçmiş Ödemeler: ${oText}`);
+  } else {
+    lines.push("Vadesi Geçmiş Ödemeler: Yok.");
+  }
+
+  if (c.dueAlerts.upcoming14Days.length > 0) {
+    const uText = c.dueAlerts.upcoming14Days
+      .map((x) => `[${x.type}] ${x.name}: ${fmtTl(x.amount)} (${x.daysLeft === 0 ? "bugün" : `${x.daysLeft} gün sonra`}, vade: ${x.dueDate})`)
+      .join("; ");
+    lines.push(`Yaklaşan Vadeler (14 Gün İçinde): ${uText}`);
+  }
+
+  if (c.activeDebts.length > 0) {
+    const dText = c.activeDebts
+      .slice(0, 15)
+      .map((d) => `${d.name} (${d.category}): kalan ${fmtTl(d.remaining)}${d.dueDate ? `, vade ${d.dueDate}` : ""}`)
+      .join("; ");
+    lines.push(`Aktif Standart Borçlar (${c.activeDebts.length}): ${dText}`);
+  } else {
+    lines.push("Aktif Standart Borçlar: Yok.");
+  }
+
+  if (c.closedDebtsCount > 0) {
+    lines.push(`Kapatılmış Borçlar: ${c.closedDebtsCount} adet (${fmtTl(c.closedDebtsTotal)})`);
+  }
+
+  if (c.activeInstallments.length > 0) {
+    const iText = c.activeInstallments
+      .slice(0, 15)
+      .map(
+        (inst) =>
+          `${inst.name}: aylık ${fmtTl(inst.monthlyInstallment)}, kalan ${inst.remainingMonths}/${inst.totalMonths} taksit, toplam kalan ${fmtTl(inst.remainingAmount)}${inst.nextDueDate ? `, sonraki vade ${inst.nextDueDate}` : ""}`
+      )
+      .join("; ");
+    lines.push(`Aktif Taksitli Borçlar (${c.activeInstallments.length}): ${iText}`);
+  } else {
+    lines.push("Aktif Taksitli Borçlar: Yok.");
+  }
+
+  if (c.contacts.unpaidCount > 0 && c.contacts.items.length > 0) {
+    const ctText = c.contacts.items
+      .slice(0, 10)
+      .map((tx) => `${tx.person} (${tx.type}): ${fmtTl(tx.amount)}${tx.dueDate ? `, vade ${tx.dueDate}` : ""}`)
+      .join("; ");
+    lines.push(`Açık Rehber/Kişi İşlemleri: ${ctText}`);
+  }
+
+  const p = c.portfolio;
+  if (p.hasData && p.holdings.length > 0) {
+    const marginPart = p.marginPct !== null && p.marginPct !== undefined ? ` (%${p.marginPct})` : "";
+    lines.push(
+      `Yatırım Portföyü: ${p.totalOpenPositions} açık pozisyon | Yatırılan ${fmtTl(p.totalInvestedTry)} | ` +
+      `Güncel Değer ${fmtTl(p.totalCurrentValueTry)} | Net Kâr/Zarar ${fmtTl(p.netPnlTry)}${marginPart}`
+    );
+    const hText = p.holdings
+      .slice(0, 12)
+      .map((h) => {
+        const valPart = h.currentValueTry !== null ? `, güncel ${fmtTl(h.currentValueTry)}` : ", güncel fiyat yok";
+        const pnlPart = h.netPnlTry !== null ? `, K/Z ${fmtTl(h.netPnlTry)}${h.marginPct !== null ? ` (%${h.marginPct})` : ""}` : "";
+        return `${h.symbol} (${h.market}): ${h.quantity} adet, ort. maliyet ${fmtTl(h.avgCostTry)}${valPart}${pnlPart}`;
+      })
+      .join("; ");
+    lines.push(`Portföy Varlıkları: ${hText}`);
+  } else {
+    lines.push("Yatırım Portföyü: Henüz kayıtlı yatırım işlemi yok.");
+  }
+
+  const ratePairs: string[] = [];
+  const pushRate = (label: string, key: string, unit: string, dec = 2) => {
+    const sell = fmtRate(c.rates[key], dec);
+    if (!sell) return;
+    const buy = fmtRate(c.rateDetails[key]?.buying, dec);
+    ratePairs.push(`${label}: ${sell} ${unit}${buy ? ` (alış ${buy})` : ""}`);
+  };
+  pushRate("USD", "USD", "TL");
+  pushRate("EUR", "EUR", "TL");
+  pushRate("GBP", "GBP", "TL");
+  pushRate("Gram Altın (24K)", "GOLD_GRAM", "TL");
+  pushRate("Çeyrek Altın", "GOLD_CEYREK", "TL", 0);
+  pushRate("Ons Altın", "GOLD_ONS", "USD", 0);
+  pushRate("Bitcoin", "BTC_USD", "USD", 0);
+
+  if (ratePairs.length > 0) {
+    lines.push(`Güncel Kurlar${c.lastUpdated ? ` (${c.lastUpdated})` : ""}: ${ratePairs.join(" | ")}`);
+  } else {
+    lines.push("Güncel Kurlar: Şu an canlı kur verisi mevcut değil.");
+  }
+
+  return lines.join("\n");
+}
+
