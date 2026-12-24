@@ -1006,4 +1006,9 @@ html.ad-transition-dark-lock header[data-app-header="true"] {
   }
 }
 
-
+/* Mobil klavye Bütçem Asistan içinde açıldığında yazma alanını tamamen görünür tut */
+html[data-ai-chat-keyboard="true"] [data-app-header="true"],
+html[data-ai-chat-keyboard="true"] [data-vade-ticker="true"],
+html[data-ai-chat-keyboard="true"] [data-bottom-nav-dock="true"] {
+  display: none !important;
+}

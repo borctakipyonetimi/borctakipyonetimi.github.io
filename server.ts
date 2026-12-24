@@ -1187,288 +1187,376 @@ function getSmartFallbackResponse(query: string, context: any, reason: string): 
   return advice;
 }
 
-// API Route for Yapay Zeka (AI Specialist)
-app.post("/api/chat", async (req, res) => {
-  const { message, context, chatHistory, userApiKey } = req.body;
-  if (!message) {
-    return res.status(400).json({ error: "Mesaj alanı boş bırakılamaz." });
+// Helper to format a compact, hallucination-resistant financial context block for Bütçem Asistan
+function buildAssistantContextSummary(context: any): string {
+  const fmtTl = (v: unknown) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return "0 TL";
+    return `${Math.round(n).toLocaleString("tr-TR")} TL`;
+  };
+  const fmtRate = (v: unknown, dec = 2) => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    return n.toLocaleString("tr-TR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  };
+
+  // Prefer the structured compact context sent by the upgraded client
+  const c = context?.compact && typeof context.compact === "object" ? context.compact : null;
+
+  const lines: string[] = [];
+
+  if (c) {
+    const periodLabel = c.period?.label || "Mevcut Dönem";
+    const today = c.period?.today || new Date().toISOString().slice(0, 10);
+    const s = c.summary || {};
+
+    lines.push(`Dönem: ${periodLabel} (Bugün: ${today})`);
+    lines.push(
+      `Özet: Aylık Gelir ${fmtTl(s.totalIncome)} | Aylık Gider ${fmtTl(s.totalExpense)} | ` +
+      `Net Bakiye ${fmtTl(s.netIncome)} | Tasarruf/Borç Ödeme Gücü (Gelir-Gider) ${fmtTl(s.monthlyNetSavingBudget)}`
+    );
+    lines.push(
+      `Bu Ayki Borç/Taksit: Toplam ${fmtTl(s.thisMonthTotalBorc)} | Kalan ${fmtTl(s.thisMonthKalanBorc)} | Ödenen ${fmtTl(s.thisMonthPaidBorc)}`
+    );
+    lines.push(
+      `Tüm Vadeler Toplam Kalan Borç: ${fmtTl(s.totalDebtRemaining)} | Toplam Ödenen: ${fmtTl(s.totalDebtPaid)}` +
+      (s.estimatedPayoffMonths ? ` | Tahmini Bitiş (mevcut tasarruf gücüyle): ~${s.estimatedPayoffMonths} ay` : "")
+    );
+    if (Number(s.kumbaraTotal) > 0) {
+      lines.push(`Kumbara / Birikim Toplamı: ${fmtTl(s.kumbaraTotal)}`);
+    }
+    if (Number(s.contactPayablesRemaining) > 0 || Number(s.contactReceivablesRemaining) > 0) {
+      lines.push(
+        `Kişi Borç/Alacak Özeti: Ödenecek ${fmtTl(s.contactPayablesRemaining)} | Alacak ${fmtTl(s.contactReceivablesRemaining)}`
+      );
+    }
+
+    if (Array.isArray(c.incomes) && c.incomes.length > 0) {
+      const incText = c.incomes
+        .slice(0, 10)
+        .map((i: any) => `${i.name}: ${fmtTl(i.amount)}${i.isRecurring ? " (düzenli)" : " (tek seferlik)"}`)
+        .join("; ");
+      lines.push(`Gelir Kalemleri: ${incText}`);
+    }
+
+    if (Array.isArray(c.expenseCategories) && c.expenseCategories.length > 0) {
+      const catText = c.expenseCategories
+        .slice(0, 10)
+        .map((cat: any) => `${cat.name}: ${fmtTl(cat.total)} (%${cat.pct}, ${cat.count} işlem)`)
+        .join("; ");
+      lines.push(`Gider Kategorileri: ${catText}`);
+    } else {
+      lines.push("Gider Kategorileri: Bu dönem için kayıtlı harcama bulunmuyor.");
+    }
+
+    if (Array.isArray(c.recentExpenses) && c.recentExpenses.length > 0) {
+      const expText = c.recentExpenses
+        .slice(0, 8)
+        .map((e: any) => `${e.description} (${e.category}, ${fmtTl(e.amount)}${e.date ? `, ${e.date}` : ""})`)
+        .join("; ");
+      lines.push(`Son Harcamalar: ${expText}`);
+    }
+
+    const overdue = Array.isArray(c.dueAlerts?.overdue) ? c.dueAlerts.overdue : [];
+    const upcoming = Array.isArray(c.dueAlerts?.upcoming14Days) ? c.dueAlerts.upcoming14Days : [];
+    if (overdue.length > 0) {
+      const oText = overdue
+        .map((x: any) => `[${x.type}] ${x.name}: ${fmtTl(x.amount)} (${x.daysLate} gün gecikmiş, vade: ${x.dueDate})`)
+        .join("; ");
+      lines.push(`Vadesi Geçmiş Ödemeler: ${oText}`);
+    } else {
+      lines.push("Vadesi Geçmiş Ödemeler: Yok.");
+    }
+    if (upcoming.length > 0) {
+      const uText = upcoming
+        .map((x: any) => `[${x.type}] ${x.name}: ${fmtTl(x.amount)} (${x.daysLeft === 0 ? "bugün" : `${x.daysLeft} gün sonra`}, vade: ${x.dueDate})`)
+        .join("; ");
+      lines.push(`Yaklaşan Vadeler (14 Gün İçinde): ${uText}`);
+    }
+
+    if (Array.isArray(c.activeDebts) && c.activeDebts.length > 0) {
+      const dText = c.activeDebts
+        .slice(0, 15)
+        .map((d: any) => `${d.name} (${d.category}): kalan ${fmtTl(d.remaining)}${d.dueDate ? `, vade ${d.dueDate}` : ""}`)
+        .join("; ");
+      lines.push(`Aktif Standart Borçlar (${c.activeDebts.length}): ${dText}`);
+    } else {
+      lines.push("Aktif Standart Borçlar: Yok.");
+    }
+    if (Number(c.closedDebtsCount) > 0) {
+      lines.push(`Kapatılmış Borçlar: ${c.closedDebtsCount} adet (${fmtTl(c.closedDebtsTotal)})`);
+    }
+
+    if (Array.isArray(c.activeInstallments) && c.activeInstallments.length > 0) {
+      const iText = c.activeInstallments
+        .slice(0, 15)
+        .map((inst: any) =>
+          `${inst.name}: aylık ${fmtTl(inst.monthlyInstallment)}, kalan ${inst.remainingMonths}/${inst.totalMonths} taksit, toplam kalan ${fmtTl(inst.remainingAmount)}${inst.nextDueDate ? `, sonraki vade ${inst.nextDueDate}` : ""}`
+        )
+        .join("; ");
+      lines.push(`Aktif Taksitli Borçlar (${c.activeInstallments.length}): ${iText}`);
+    } else {
+      lines.push("Aktif Taksitli Borçlar: Yok.");
+    }
+
+    if (c.contacts && Number(c.contacts.unpaidCount) > 0 && Array.isArray(c.contacts.items)) {
+      const ctText = c.contacts.items
+        .slice(0, 10)
+        .map((tx: any) => `${tx.person} (${tx.type}): ${fmtTl(tx.amount)}${tx.dueDate ? `, vade ${tx.dueDate}` : ""}`)
+        .join("; ");
+      lines.push(`Açık Rehber/Kişi İşlemleri: ${ctText}`);
+    }
+
+    const p = c.portfolio;
+    if (p && p.hasData && Array.isArray(p.holdings) && p.holdings.length > 0) {
+      const marginPart = p.marginPct !== null && p.marginPct !== undefined ? ` (%${p.marginPct})` : "";
+      lines.push(
+        `Yatırım Portföyü: ${p.totalOpenPositions} açık pozisyon | Yatırılan ${fmtTl(p.totalInvestedTry)} | ` +
+        `Güncel Değer ${fmtTl(p.totalCurrentValueTry)} | Net Kâr/Zarar ${fmtTl(p.netPnlTry)}${marginPart}`
+      );
+      const hText = p.holdings
+        .slice(0, 12)
+        .map((h: any) => {
+          const valPart = h.currentValueTry !== null ? `, güncel ${fmtTl(h.currentValueTry)}` : ", güncel fiyat yok";
+          const pnlPart = h.netPnlTry !== null ? `, K/Z ${fmtTl(h.netPnlTry)}${h.marginPct !== null ? ` (%${h.marginPct})` : ""}` : "";
+          return `${h.symbol} (${h.market}): ${h.quantity} adet, ort. maliyet ${fmtTl(h.avgCostTry)}${valPart}${pnlPart}`;
+        })
+        .join("; ");
+      lines.push(`Portföy Varlıkları: ${hText}`);
+    } else {
+      lines.push("Yatırım Portföyü: Henüz kayıtlı yatırım işlemi yok.");
+    }
+  } else {
+    // Legacy fallback shape for older clients without context.compact
+    const stats = context?.stats || {};
+    const totalIncome = Number(stats.totalIncome) || 0;
+    const totalExpense = Number(stats.totalExpense) || 0;
+    const remaining = Number(stats.remaining) || 0;
+    const monthlyNetSavingBudget = Math.max(0, totalIncome - totalExpense);
+    lines.push(
+      `Özet: Aylık Gelir ${fmtTl(totalIncome)} | Aylık Gider ${fmtTl(totalExpense)} | ` +
+      `Net Bakiye ${fmtTl(stats.netIncome)} | Tasarruf Gücü ${fmtTl(monthlyNetSavingBudget)} | ` +
+      `Bu Ay Kalan Borç ${fmtTl(stats.thisMonthKalanBorc)} | Toplam Kalan Borç ${fmtTl(remaining)}`
+    );
+    const activeDebts = (Array.isArray(context?.debts) ? context.debts : [])
+      .filter((d: any) => (Number(d.amount) || 0) - (Number(d.paid) || 0) > 0)
+      .slice(0, 15)
+      .map((d: any) => `${d.name}: kalan ${fmtTl((Number(d.amount) || 0) - (Number(d.paid) || 0))}${d.dueDate ? `, vade ${d.dueDate}` : ""}`);
+    if (activeDebts.length > 0) {
+      lines.push(`Aktif Borçlar: ${activeDebts.join("; ")}`);
+    }
+    const activeInsts = (Array.isArray(context?.installmentDebts) ? context.installmentDebts : [])
+      .filter((i: any) => (Number(i.installmentCount) || 1) > (Number(i.paidInstallmentCount) || 0))
+      .slice(0, 15)
+      .map((i: any) => {
+        const total = Number(i.totalAmount) || 0;
+        const cnt = Math.max(1, Number(i.installmentCount) || 1);
+        const remCnt = cnt - (Number(i.paidInstallmentCount) || 0);
+        return `${i.name}: aylık ${fmtTl(total / cnt)}, kalan ${remCnt}/${cnt} taksit`;
+      });
+    if (activeInsts.length > 0) {
+      lines.push(`Aktif Taksitler: ${activeInsts.join("; ")}`);
+    }
   }
 
-  const aiClient = getGeminiClient(userApiKey);
-  if (!aiClient) {
-    const advice = getSmartFallbackResponse(message, context, "Çevrimdışı Mod");
-    return res.json({ reply: advice });
+  // Live rates snapshot (only positive verified values — zero fabricated defaults)
+  const cRates = c?.rates && Object.keys(c.rates).length > 0
+    ? c.rates
+    : (context?.rates && Number(context.rates.USD) > 0 ? context.rates : (cachedRatesPayload?.rates || {}));
+  const cDetails = c?.rateDetails && Object.keys(c.rateDetails).length > 0
+    ? c.rateDetails
+    : (context?.rateDetails || cachedRatesPayload?.details || {});
+  const updatedAt = c?.lastUpdated || context?.lastUpdated || cachedRatesPayload?.lastUpdated || null;
+
+  const ratePairs: string[] = [];
+  const pushRate = (label: string, key: string, unit: string, dec = 2) => {
+    const sell = fmtRate(cRates[key], dec);
+    if (!sell) return;
+    const buy = fmtRate(cDetails[key]?.buying, dec);
+    ratePairs.push(`${label}: ${sell} ${unit}${buy ? ` (alış ${buy})` : ""}`);
+  };
+  pushRate("USD", "USD", "TL");
+  pushRate("EUR", "EUR", "TL");
+  pushRate("GBP", "GBP", "TL");
+  pushRate("Gram Altın (24K)", "GOLD_GRAM", "TL");
+  pushRate("Çeyrek Altın", "GOLD_CEYREK", "TL", 0);
+  pushRate("Ons Altın", "GOLD_ONS", "USD", 0);
+  pushRate("Bitcoin", "BTC_USD", "USD", 0);
+
+  if (ratePairs.length > 0) {
+    lines.push(`Güncel Kurlar${updatedAt ? ` (${updatedAt})` : ""}: ${ratePairs.join(" | ")}`);
+  } else {
+    lines.push("Güncel Kurlar: Şu an canlı kur verisi mevcut değil.");
   }
+
+  return lines.join("\n");
+}
+
+// API Route for Bütçem Asistan (Kişisel Finans Koçu)
+app.post("/api/chat", async (req, res) => {
+  const { message, context, chatHistory, userApiKey } = req.body || {};
+  const trimmedMessage = typeof message === "string" ? message.trim() : "";
+  if (!trimmedMessage) {
+    return res.status(400).json({
+      errorCode: "EMPTY_MESSAGE",
+      error: "Mesaj alanı boş bırakılamaz.",
+    });
+  }
+
+  const cleanUserKey = typeof userApiKey === "string" && userApiKey.trim().length > 5 ? userApiKey.trim() : undefined;
+  const aiClient = getGeminiClient(cleanUserKey) || (cleanUserKey ? null : getGeminiClient());
+
+  if (!aiClient) {
+    return res.status(503).json({
+      errorCode: "MISSING_API_KEY",
+      error: "Bütçem Pro Asistan'ın yanıt verebilmesi için bir API anahtarı gerekiyor. Aşağıdaki Yapay Zekâ Motor Ayarları bölümünden kendi anahtarınızı kaydedebilirsiniz.",
+    });
+  }
+
+  const compactSummary = buildAssistantContextSummary(context);
+
+  const systemInstruction = `Sen "Bütçem Pro" uygulamasının kişisel finans koçu "Bütçem Pro Asistan"sın.
+
+KİMLİK VE ÜSLUP:
+- Adın "Bütçem Pro Asistan" (Akıllı Finans Koçu). Kendini hiçbir model, sürüm veya altyapı adıyla tanıtma.
+- Kullanıcıyla birebir, doğal, sıcak, net ve anlaşılır Türkçe sohbet et.
+- Her mesajı gereksiz şablonlarla veya aynı özet kartıyla başlatma. Kullanıcı genel özet ya da aylık rapor isterse düzenli başlıklarla ve maddelerle sun; kısa/özel sorularda doğrudan sorunun cevabını ver.
+
+KULLANICININ GÜNCEL UYGULAMA VERİLERİ (Kompakt Özet):
+${compactSummary}
+
+ÇALIŞMA KURALLARI:
+1. Finansal sorularda yukarıdaki güncel kullanıcı verilerini esas al ve hesaplamaları adım adım, anlaşılır biçimde yap.
+2. ASLA uydurma rakam, tarih, faiz oranı, borç adı, yatırım varlığı veya kur değeri üretme. Bir veri yukarıdaki özette yoksa bunu dürüstçe belirt.
+3. Konuşma geçmişini takip et; önceki mesajlardaki bağlama ve takip sorularına tutarlı yanıt ver.
+4. Finans dışı veya genel sohbet sorularında da (gündelik konular, selamlaşma, planlama, eğitim, teknoloji, yemek vb.) takılmadan, bütçe özetini zorla araya sokmadan doğal, net ve yardımcı yanıt ver.
+5. Yatırım, hisse, döviz, altın veya kripto sorularında yalnızca kişisel takip, risk dengesi ve bilgi perspektifi sun; kesin al/sat yatırım tavsiyesi verme.
+6. Canlı kur veya portföy fiyatı özette yoksa bunu dürüstçe söyle; internete canlı baktığını iddia etme.`;
+
+  // Build stateless multi-turn Interactions API input preserving conversation history
+  const rawTurns: Array<{ role: "user_input" | "model_output"; text: string }> = [];
+  if (Array.isArray(chatHistory)) {
+    for (const turn of chatHistory.slice(-16)) {
+      if (!turn || turn.isError) continue;
+      const textStr = typeof turn.text === "string" ? turn.text.trim() : "";
+      if (!textStr) continue;
+      rawTurns.push({
+        role: turn.sender === "user" ? "user_input" : "model_output",
+        text: textStr.slice(0, 6000),
+      });
+    }
+  }
+  rawTurns.push({
+    role: "user_input",
+    text: trimmedMessage.slice(0, 6000),
+  });
+
+  // Ensure alternation starting with user_input and merge sequential same-role turns
+  const inputSteps: Array<{ type: "user_input" | "model_output"; content: Array<{ type: "text"; text: string }> }> = [];
+  for (const turn of rawTurns) {
+    if (inputSteps.length === 0) {
+      if (turn.role === "user_input") {
+        inputSteps.push({ type: "user_input", content: [{ type: "text", text: turn.text }] });
+      }
+      continue;
+    }
+    const prev = inputSteps[inputSteps.length - 1];
+    if (prev.type === turn.role) {
+      prev.content[0].text += "\n\n" + turn.text;
+    } else {
+      inputSteps.push({ type: turn.role, content: [{ type: "text", text: turn.text }] });
+    }
+  }
+
+  const runInteraction = async () => {
+    const reqBody: any = {
+      model: "gemini-helium",
+      input: inputSteps.length === 1 ? trimmedMessage.slice(0, 6000) : inputSteps,
+      system_instruction: systemInstruction,
+      generation_config: { thinking_level: "low" },
+      store: false,
+    };
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("TIMEOUT: Bütçem Pro Asistan yanıt süresi aşıldı.")), 22000);
+    });
+    return await Promise.race([aiClient.interactions.create(reqBody), timeoutPromise]);
+  };
 
   try {
-    const stats = context?.stats;
-    const totalDebt = stats?.totalDebt || 0;
-    const totalPaid = stats?.totalPaid || 0;
-    const remaining = stats?.remaining || 0;
-    const totalIncome = stats?.totalIncome || 0;
-    const totalExpense = stats?.totalExpense || 0;
-    const netIncome = stats?.netIncome || 0;
-    const thisMonthKalanBorc = stats?.thisMonthKalanBorc || 0;
-    const thisMonthPaidBorc = stats?.thisMonthPaidBorc || 0;
-    const thisMonthTotalBorc = stats?.thisMonthTotalBorc || (thisMonthKalanBorc + thisMonthPaidBorc);
+    const interaction: any = await runInteraction();
 
-    // Pre-calculated Duration Projections for Gemini Prompt
-    const monthlyNetSavingBudget = Math.max(0, totalIncome - totalExpense);
-    const estimatedPayoffMonths = monthlyNetSavingBudget > 0 ? Math.ceil(remaining / monthlyNetSavingBudget) : 0;
-    const estimatedPayoffYears = (estimatedPayoffMonths / 12).toFixed(1);
-    const estimatedPayoffYearsInt = Math.floor(estimatedPayoffMonths / 12);
-    const estimatedPayoffRemMonths = estimatedPayoffMonths % 12;
-    const durationProjectionText = estimatedPayoffYearsInt > 0
-      ? `${estimatedPayoffMonths} ay (${estimatedPayoffYearsInt} yıl ${estimatedPayoffRemMonths > 0 ? `${estimatedPayoffRemMonths} ay` : ""})`
-      : `${estimatedPayoffMonths} ay`;
-
-    const TURKISH_MONTHS = [
-      "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-      "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
-    ];
-    const periodLabel = context?.selectedMonth !== undefined && context?.selectedYear !== undefined
-      ? `${TURKISH_MONTHS[context.selectedMonth] || ""} ${context.selectedYear}`
-      : "Mevcut Ay";
-
-    const cRates = (context?.rates && Number(context.rates.USD) > 0) ? context.rates : (cachedRatesPayload?.rates || {});
-    const cDetails = (context?.rateDetails && context.rateDetails.USD) ? context.rateDetails : (cachedRatesPayload?.details || {});
-    const lastUpdatedLabel = context?.lastUpdated || cachedRatesPayload?.lastUpdated || "Veri bekleniyor";
-    const usd = Number(cRates.USD) || 0;
-    const usdBuying = Number(cDetails.USD?.buying) || usd;
-    const eur = Number(cRates.EUR) || 0;
-    const eurBuying = Number(cDetails.EUR?.buying) || eur;
-    const gbp = Number(cRates.GBP) || 0;
-    const gbpBuying = Number(cDetails.GBP?.buying) || gbp;
-    const goldGram = Number(cRates.GOLD_GRAM) || 0;
-    const goldGramBuying = Number(cDetails.GOLD_GRAM?.buying) || goldGram;
-    const goldCeyrek = Number(cRates.GOLD_CEYREK) || 0;
-    const goldCeyrekBuying = Number(cDetails.GOLD_CEYREK?.buying) || goldCeyrek;
-    const goldOns = Number(cRates.GOLD_ONS) || 0;
-    const btcUsd = Number(cRates.BTC_USD) || 0;
-
-    // Deduplicate active debts for Gemini prompt to eliminate repeated listings
-    const debtsArr = Array.isArray(context?.debts) ? context.debts : [];
-    const activeDebtsMap = new Map<string, any>();
-    let totalPaidDebtsCount = 0;
-    let totalPaidDebtsSum = 0;
-    debtsArr.forEach((d: any) => {
-      const rem = Math.max(0, (Number(d.amount) || 0) - (Number(d.paid) || 0));
-      if (rem <= 0) {
-        totalPaidDebtsCount++;
-        totalPaidDebtsSum += (Number(d.paid) || Number(d.amount) || 0);
-        return;
-      }
-      const key = (d.name || "").trim().toLowerCase();
-      if (!activeDebtsMap.has(key)) {
-        activeDebtsMap.set(key, {
-          name: (d.name || "").trim(),
-          category: d.category || "Genel",
-          remaining: Math.round(rem),
-          totalAmount: Math.round(Number(d.amount) || 0),
-          paid: Math.round(Number(d.paid) || 0)
-        });
-      } else {
-        const item = activeDebtsMap.get(key);
-        item.remaining += Math.round(rem);
-        item.totalAmount += Math.round(Number(d.amount) || 0);
-        item.paid += Math.round(Number(d.paid) || 0);
-      }
-    });
-    const sanitizedActiveDebts = Array.from(activeDebtsMap.values()).sort((a, b) => b.remaining - a.remaining);
-
-    // Deduplicate installment debts
-    const instsArr = Array.isArray(context?.installmentDebts) ? context.installmentDebts : [];
-    const activeInstMap = new Map<string, any>();
-    let totalPaidInstCount = 0;
-    instsArr.forEach((inst: any) => {
-      const total = Number(inst.totalAmount) || 0;
-      const count = Number(inst.installmentCount) || 1;
-      const paidCount = Number(inst.paidInstallmentCount) || 0;
-      const remCount = Math.max(0, count - paidCount);
-      const remAmount = Math.max(0, total - (paidCount * (total / count)));
-      if (remCount <= 0 || remAmount <= 0) {
-        totalPaidInstCount++;
-        return;
-      }
-      const key = (inst.name || "").trim().toLowerCase();
-      if (!activeInstMap.has(key)) {
-        activeInstMap.set(key, {
-          name: (inst.name || "").trim(),
-          remainingAmount: Math.round(remAmount),
-          remainingMonths: remCount,
-          monthlyInstallment: Math.round(total / count)
-        });
-      } else {
-        const item = activeInstMap.get(key);
-        item.remainingAmount += Math.round(remAmount);
-        item.remainingMonths = Math.max(item.remainingMonths, remCount);
-      }
-    });
-    const sanitizedActiveInsts = Array.from(activeInstMap.values()).sort((a, b) => b.remainingAmount - a.remainingAmount);
-
-    const systemPrompt = `Sen "Bütçem Pro" uygulamasının Baş Finansal Danışmanı ve Akıllı Akıl Hocasısın (Gemini 3.7 Flash).
-
-GÖREVİN VE TEMEL FELSEFEN:
-Kullanıcının bütçe, gelir, gider, borç, taksit ve piyasa verilerini analiz ederek, KULLANICININ SORDUĞU ÖZEL SORUYA BİREBİR VE DOĞRUDAN ODAKLANAN, matematiksel hesaplamaları net, somut ve eyleme geçirilebilir yanıtlar üretmektir.
-
-SANA SAĞLANAN GÜNCEL KULLANICI BÜTÇE VERİLERİ (${periodLabel} Dönemi):
-- GELİRLER: Aylık Toplam Gelir: ₺${totalIncome}
-- GİDERLER: Aylık Toplam Yaşamsal Gider: ₺${totalExpense} | Giderler Listesi: ${JSON.stringify(context?.expenses || [])}
-- BU AY VADESİ GELEN BORÇ/TAKSİT: ₺${thisMonthKalanBorc} (Bu Ay Ödenen: ₺${thisMonthPaidBorc}, Toplam Bu Ayki Yük: ₺${thisMonthTotalBorc})
-- AYLIK NET KULLANILABİLİR TASARRUF BÜTÇESİ: ₺${monthlyNetSavingBudget} (Formül: Gelir ₺${totalIncome} - Gider ₺${totalExpense})
-- AYLIK NET BAKİYE (Bu ayki borçlar sonrası): ₺${netIncome}
-- GENEL ÖZET & TOPLAM KALAN BORÇ PORTFÖYÜ: ₺${remaining} (Tüm Vadeler Toplam Kalan Borç)
-- HESAPLANMIŞ BORÇ BİTİŞ PROJEKSİYONU: Mevcut net tasarrufla (₺${monthlyNetSavingBudget}/ay) borcun bitiş süresi yaklaşık ${durationProjectionText} (${estimatedPayoffYears} yıl)
-- STANDART BORÇLAR: ${JSON.stringify(sanitizedActiveDebts)}
-- TAMAMEN KAPANMIŞ BORÇLAR: ${totalPaidDebtsCount} adet (Toplam Kapatılan: ₺${Math.round(totalPaidDebtsSum)})
-- TAKSİTLİ BORÇLAR (Aylık Taksit, Kalan Taksit, Kalan Tutar): ${JSON.stringify(sanitizedActiveInsts)}
-- REHBER KİŞİ İŞLEMLERİ (Borç/Alacak): ${JSON.stringify(context?.contactTransactions || [])}
-- GÜNCEL CANLI PİYASA KURLARI (Tek Standart Kaynak: Serbest Piyasa Satış Fiyatı Esas Alınmıştır, Son Güncelleme: ${lastUpdatedLabel}):
-  * Dolar: Satış ₺${usd.toFixed(2)} (Alış ₺${usdBuying.toFixed(2)})
-  * Euro: Satış ₺${eur.toFixed(2)} (Alış ₺${eurBuying.toFixed(2)})
-  * Sterlin: Satış ₺${gbp.toFixed(2)} (Alış ₺${gbpBuying.toFixed(2)})
-  * Gram Altın (24K): Satış ₺${Math.round(goldGram).toLocaleString("tr-TR")} (Alış ₺${Math.round(goldGramBuying).toLocaleString("tr-TR")})
-  * Çeyrek Altın: Satış ₺${Math.round(goldCeyrek).toLocaleString("tr-TR")} (Alış ₺${Math.round(goldCeyrekBuying).toLocaleString("tr-TR")})
-  * Ons Altın: $${Math.round(goldOns).toLocaleString("en-US")}
-  * Bitcoin: $${Math.round(btcUsd).toLocaleString("en-US")}
-
-🚨 ÇOK KRİTİK YANIT KURALLARI (DİNAMİK SORU-CEVAP DİSİPLİNİ):
-
-1. DOĞRUDAN SORUYA ODAKLANMA (ASLA SABİT ŞABLON BASMA):
-- Kullanıcı spesifik bir soru sorduğunda (Örn: "Borcum kaç senede biter?", "Hangi borcu önce ödemeliyim?", "Bu ay ne kadar tasarruf edebilirim?", "Giderlerimi nasıl kısarım?", "Altın fiyatı ne kadar?", "Dolar kaç TL?") **ASLA her yanıta sabit 4'lü özet şablonunu basıp geçme!**
-- **İLK CÜMLEDEN İTİBAREN doğrudan sorulan sorunun yanıtını, matematiksel hesabını ve çözümünü ver.**
-- Sabit özet kartını SADECE kullanıcı genel analiz istediğinde ("Bütçe durumum genel olarak nasıl?", "Aylık analiz raporu ver") kullan.
-
-2. PİYASA KURLARI VE PARİTE KURALLARI ("Döviz/Altın/Kur sorularında"):
-- Alış ve Satış fiyatlarını karıştırma; sistemde hesaplamalara esas alınan fiyat **Serbest Piyasa Satış Fiyatı**'dır. Yanıtında satış fiyatını ve referans olarak alış fiyatını belirt, son güncelleme saatini (${lastUpdatedLabel}) ekle.
-- Bütçem Pro'da döviz dönüşümlerinde her zaman satış fiyatının esas alındığını açıkça hatırlat.
-
-2. BORÇ BİTİŞ SÜRESİ VE PROJEKSİYON HESABI ("Borcum ne zaman/kaç senede/kaç ayda biter?"):
-- Bu soru geldiğinde şu formülü çalıştır:
-  * Net Bütçe = Aylık Gelir (₺${totalIncome}) - Aylık Yaşamsal Giderler (₺${totalExpense}) = ₺${monthlyNetSavingBudget}
-  * Tahmini Bitiş Süresi (Ay) = Genel Toplam Borç (₺${remaining}) / Aylık Borca Ayrılabilecek Net Bütçe (₺${monthlyNetSavingBudget})
-  * Yıl Hesabı = Ay / 12 (Örn: ${durationProjectionText})
-- **İLK CÜMLEN ŞU SOMUT PROJEKSİYONLA BAŞLAMALIDIR:**
-  "Aylık **₺${monthlyNetSavingBudget.toLocaleString("tr-TR")}** net bakiyenizin tamamını borç kapatmaya ayırırsanız, **₺${remaining.toLocaleString("tr-TR")}** toplam borcunuz yaklaşık **${durationProjectionText}** içerisinde tamamen biter. Taksitli borçlarınız bittikçe bu süre daha da kısalacaktır."
-- Ardından süreyi kısaltacak eylemleri açıkla: (1) Giderleri %15 kısarak aylık borç bütçesini artırıp süreyi kısaltma hesabı, (2) Taksitler bittikçe açılacak kartopu etkisi, (3) Erken kapatma stratejisi.
-
-3. BORÇ ÖNCELİĞİ VE STRATEJİ SORULARI ("Hangi borcu önce ödemeliyim?"):
-- Vadesi geçmiş borçları ilk sıraya koy.
-- Ardından Kartopu (Snowball - en küçük bakiyeli borcu ilk kapatıp motivasyon kazanma) ve Çığ (Avalanche - en büyük borcu kapatma) sıralamasını somut borç isimleri ve tutarlarıyla ver.
-
-4. TASARRUF VE GİDER SORULARI:
-- Kullanıcının en çok harcama yaptığı kategoriyi bizzat belirt ve %15-20 tasarruf ile ayda kaç TL kazanabileceğini somut rakamlarla hesapla.
-
-5. TON VE YAKLAŞIM:
-- Analitik, yapıcı, net, motive edici ve matematiksel gerçeklere dayalı bir baş finansal koç gibi konuş.
-- Asla spekülatif yatırım tavsiyesi (al/sat) verme.`;
-
-    const rawTurns = [];
-    if (chatHistory && Array.isArray(chatHistory)) {
-      for (const turn of chatHistory) {
-        const textStr = turn.text || "";
-        // Skip fallback/alert messages from history
-        if (
-          textStr.includes("Yapay Zeka Servisi Bilgilendirmesi") ||
-          textStr.includes("Yapay Zeka Servis Bildirimi") ||
-          textStr.includes("çevrimdışı") ||
-          textStr.includes("bağlantı kurulamadı") ||
-          textStr.includes("zaman aşımına") ||
-          textStr.includes("geçici bir") ||
-          textStr.includes("API anahtarının")
-        ) {
-          continue;
-        }
-
-        rawTurns.push({
-          role: turn.sender === "user" ? "user" : "model",
-          text: textStr,
-        });
-      }
+    const replyText = (interaction?.output_text ?? "").trim();
+    if (!replyText) {
+      return res.status(502).json({
+        errorCode: "EMPTY_RESPONSE",
+        error: "Asistandan boş yanıt döndü. Lütfen sorunuzu tekrar göndermeyi deneyin.",
+      });
     }
 
-    rawTurns.push({
-      role: "user",
-      text: message,
-    });
-
-    // Enforce alternation starting with user, merge sequential identical roles if any
-    const contents: any[] = [];
-    for (const turn of rawTurns) {
-      if (contents.length === 0) {
-        if (turn.role === "user") {
-          contents.push({
-            role: "user",
-            parts: [{ text: turn.text }],
-          });
-        }
-      } else {
-        const lastTurn = contents[contents.length - 1];
-        if (lastTurn.role === turn.role) {
-          lastTurn.parts[0].text += "\n" + turn.text;
-        } else {
-          contents.push({
-            role: turn.role,
-            parts: [{ text: turn.text }],
-          });
+    // Collect grounded web citation URLs if search tool was used
+    const sources: Array<{ url: string; title?: string }> = [];
+    for (const step of interaction?.steps ?? []) {
+      if (step?.type === "model_output") {
+        for (const block of step?.content ?? []) {
+          if (block?.type === "text") {
+            for (const ann of block?.annotations ?? []) {
+              if (ann?.type === "url_citation" && ann?.url) {
+                if (!sources.some((s) => s.url === ann.url)) {
+                  sources.push({ url: ann.url, title: ann.title });
+                }
+              }
+            }
+          }
         }
       }
     }
 
-    // Enforce an active 20-second timeout to allow rich reasoning and search grounding results
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error("Timeout after 20000ms: Gemini API calls took too long, switching temporarily to offline analysis.")), 20000);
-    });
-
-    const geminiPromise = aiClient.models.generateContent({
-      model: "gemini-3.7-flash",
-      contents: contents,
-      config: {
-        systemInstruction: systemPrompt,
-        temperature: 0.7,
-        tools: [{ googleSearch: {} }],
-      },
-    });
-
-    const response = await Promise.race([geminiPromise, timeoutPromise]);
-    res.json({ reply: response.text });
+    return res.json({ reply: replyText, ...(sources.length > 0 ? { sources: sources.slice(0, 5) } : {}) });
   } catch (error: any) {
-    const errMsg = error?.message || error?.toString() || "";
+    const errMsg = String(error?.message || error || "");
+    const status = Number(error?.status || error?.code || 0);
+    const lower = errMsg.toLowerCase();
 
-    const isKeyError = errMsg.toLowerCase().includes("expired") || 
-                       errMsg.toLowerCase().includes("key") || 
-                       errMsg.toLowerCase().includes("credential") || 
-                       errMsg.toLowerCase().includes("invalid_argument") ||
-                       errMsg.toLowerCase().includes("unauthorized") ||
-                       errMsg.toLowerCase().includes("api_key_invalid") ||
-                       errMsg.toLowerCase().includes("forbidden") ||
-                       errMsg.toLowerCase().includes("denied") ||
-                       errMsg.toLowerCase().includes("403");
+    const isKeyError =
+      status === 401 ||
+      status === 403 ||
+      lower.includes("api_key_invalid") ||
+      lower.includes("api key not valid") ||
+      lower.includes("permission_denied") ||
+      lower.includes("unauthorized") ||
+      lower.includes("expired") ||
+      lower.includes("invalid api key");
 
-    const isTimeout = errMsg.toLowerCase().includes("timeout") ||
-                      errMsg.toLowerCase().includes("deadline") ||
-                      errMsg.toLowerCase().includes("duration");
-
-    const reason = isKeyError 
-      ? "API Anahtarı / Yetkilendirme Hatası (403)" 
-      : isTimeout 
-        ? "Yapay Zeka Bağlantı Zaman Aşımı" 
-        : "Ağ Kısıtlaması";
+    const isQuotaError = status === 429 || lower.includes("resource_exhausted") || lower.includes("quota");
+    const isTimeout = lower.includes("timeout") || lower.includes("deadline");
 
     if (isKeyError) {
-      if (!userApiKey) {
+      if (!cleanUserKey) {
         defaultKeyHasFailed = true;
       }
-      console.log("[Gemini Client Service] Active key check: Key has expired or domain is restricted. Bypassing silently.");
-    } else if (isTimeout) {
-      console.log("[Gemini Client Service] Active connection timeout. Speed limit configured.");
-    } else {
-      console.log("[Gemini Client Service] General network bypass triggered.");
+      return res.status(401).json({
+        errorCode: "INVALID_API_KEY",
+        error: "API anahtarı geçersiz, süresi dolmuş veya yetkisiz görünüyor. Lütfen Yapay Zekâ Motor Ayarları bölümünden anahtarınızı kontrol edin.",
+      });
     }
-    
-    // Call the intelligent fallback responder instead of static warning block to yield customized assistance
-    const advice = getSmartFallbackResponse(message, context, reason);
-    return res.json({ reply: advice });
+    if (isQuotaError) {
+      return res.status(429).json({
+        errorCode: "QUOTA_EXCEEDED",
+        error: "API kullanım kotası şimdilik dolmuş görünüyor. Biraz bekleyip tekrar deneyebilir veya anahtar planınızı kontrol edebilirsiniz.",
+      });
+    }
+    if (isTimeout) {
+      return res.status(504).json({
+        errorCode: "TIMEOUT",
+        error: "Yanıt süresi zaman aşımına uğradı. Lütfen tekrar deneyin.",
+      });
+    }
+
+    console.warn("[/api/chat] Error:", status, errMsg);
+    return res.status(502).json({
+      errorCode: "UPSTREAM_ERROR",
+      error: "Bütçem Pro Asistan'a şu an ulaşılamıyor. Lütfen bağlantınızı kontrol edip tekrar deneyin.",
+    });
   }
 });
 

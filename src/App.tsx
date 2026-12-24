@@ -10710,7 +10710,7 @@ export default function App() {
           : [];
 
         return (
-          <div className={`shrink-0 relative w-full py-1.5 overflow-hidden flex items-center z-20 shadow-xs backdrop-blur-md ${themeStyles.barBg}`}>
+          <div data-vade-ticker="true" className={`shrink-0 relative w-full py-1.5 overflow-hidden flex items-center z-20 shadow-xs backdrop-blur-md ${themeStyles.barBg}`}>
             {/* Left Status Badge with Compact Responsive Label and Play/Pause Controller */}
             <div className={`absolute left-0 top-0 bottom-0 px-2 sm:px-3 text-white font-black text-[8.5px] sm:text-[9.5px] uppercase tracking-wider flex items-center gap-1 sm:gap-1.5 z-30 shadow-md rounded-r-xl border-r border-white/20 shrink-0 select-none ${themeStyles.badgeBg}`}>
               <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping shrink-0" />

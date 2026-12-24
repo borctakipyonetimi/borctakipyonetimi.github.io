@@ -1310,8 +1310,8 @@ export const LiveMarketCenterWidget: React.FC<LiveMarketCenterWidgetProps> = ({
                         `${asset.name} (${asset.symbol}) güncel fiyatı ${priceText}${changeText}. Kişisel bütçe yönetimi açısından bu varlıkla ilgili risk, takip ve dengeleme ipuçları verir misin?`
                       );
                     }}
-                    title="Bütçem Asistan'a sor"
-                    aria-label={`${asset.name} hakkında Bütçem Asistan'a sor`}
+                    title="Bütçem Pro Asistan'a sor"
+                    aria-label={`${asset.name} hakkında Bütçem Pro Asistan'a sor`}
                     className="p-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/30 active:scale-95 border border-amber-400/40 text-amber-300 transition-all cursor-pointer shrink-0"
                   >
                     <Sparkles className="w-3.5 h-3.5" />

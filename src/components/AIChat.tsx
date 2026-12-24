@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
 import { 
-  Bot, 
   Send, 
   User, 
   Sparkles, 
@@ -13,7 +12,6 @@ import {
   CheckCheck, 
   RotateCcw, 
   X, 
-  ShieldCheck, 
   Zap, 
   ArrowRight,
   TrendingDown,
@@ -23,12 +21,14 @@ import {
   EyeOff
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import appLogo from "../assets/logo.png";
 import { Debt, Income, Expense, InstallmentDebt, FinancialStats } from "../types";
 import { getApiUrl } from "../utils/api";
 import { t } from "../utils/translations";
 import { parseDateParts } from "../utils/dateUtils";
 import { useCurrency } from "../utils/CurrencyContext";
 import { useAuth } from "../context/AuthContext";
+import { buildCompactFinancialContext } from "../utils/aiContextBuilder";
 import { 
   getTemporaryPassTimeRemaining,
   getTemporaryPassDaysRemaining
@@ -43,10 +43,18 @@ import {
   saveGeminiApiKey
 } from "../utils/geminiKeyStorage";
 
+interface ChatSource {
+  url: string;
+  title?: string;
+}
+
 interface ChatMessage {
   sender: "user" | "bot";
   text: string;
   timestamp?: string;
+  isError?: boolean;
+  errorCode?: string;
+  sources?: ChatSource[];
 }
 
 interface AIChatProps {
@@ -272,7 +280,7 @@ export const AIChat: React.FC<AIChatProps> = ({
   const auth = useAuth();
   const translate = (txt: string) => t(txt, language as "tr" | "en");
   
-  const { rates, isFetching: isRatesFetching, lastUpdated: ratesLastUpdated, updateRatesFromAPI } = useCurrency();
+  const { rates, rateDetails, lastUpdated: ratesLastUpdated } = useCurrency();
 
   // Toast notification helper that avoids intrusive browser window.alert
   const [chatToast, setChatToast] = useState<string | null>(null);
@@ -313,23 +321,39 @@ export const AIChat: React.FC<AIChatProps> = ({
     }
   }, [currentUser]);
 
-  const initialBotWelcome = language === "tr"
-    ? "Merhaba! 🌟 Ben Bütçem Asistan, sizin Akıllı Finans Koçu'nuz.\n\n### 💡 Size Nasıl Yardımcı Olabilirim?\n• **Borç Kapatma Stratejisi**: Kartopu veya Çığ yöntemleriyle borçlarınızı en az faizle kapatma yol haritası.\n• **Aylık Gelir/Gider Analizi**: 50/30/20 kuralına göre bütçe disiplininizi değerlendirme.\n• **Tasarruf Tavsiyeleri**: Kategori bazlı harcama kısıntısı fırsatları.\n• **Güncel Piyasa & Döviz**: Dolar, Euro, Altın ve piyasa gelişmeleri hakkında anlık bilgi.\n\nYukarıdaki hızlı soruları kullanabilir veya sorunuzu aşağıya doğrudan yazabilirsiniz!"
-    : "Hello! 🌟 I am Bütçem Asistan, your Smart Finance Coach.\n\n### 💡 How can I assist you today?\n• **Debt Payoff Roadmap**: Snowball or Avalanche strategies tailored to your loans.\n• **Cash Flow Analysis**: 50/30/20 budget review and balance management.\n• **Savings Recommendations**: Actionable ways to reduce discretionary expenses.\n• **Market Rates**: Live updates for USD, EUR, Gold and inflation.\n\nFeel free to choose a quick prompt above or type your question below!";
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const messagesRef = useRef<ChatMessage[]>([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    {
-      sender: "bot",
-      text: initialBotWelcome,
-      timestamp: new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })
-    },
-  ]);
   const activeAccountHint = {
     uid: auth.user?.uid,
     email: currentUser || auth.currentUser
   };
+  const accountScopeKey = activeAccountHint.uid || activeAccountHint.email || "guest";
+  const prevAccountScopeRef = useRef<string>(accountScopeKey);
 
-  const [inputValue, setInputValue] = useState("");
+  // Clear in-memory conversation when switching accounts so sessions stay isolated
+  useEffect(() => {
+    if (prevAccountScopeRef.current !== accountScopeKey) {
+      prevAccountScopeRef.current = accountScopeKey;
+      setMessages([]);
+      messagesRef.current = [];
+    }
+  }, [accountScopeKey]);
+
+  const inputRef = useRef<HTMLInputElement>(null);
+  const isComposingRef = useRef(false);
+  const blurTimerRef = useRef<number | null>(null);
+  const [hasRawInput, setHasRawInput] = useState(false);
+  const [canSend, setCanSend] = useState(false);
+  const [isInputFocused, setIsInputFocused] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.innerWidth < 768 || window.innerHeight < 560;
+  });
+  const [keyboardBottomOffset, setKeyboardBottomOffset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState(() => getStoredGeminiApiKey(activeAccountHint));
   const [showApiKeyField, setShowApiKeyField] = useState(false);
@@ -437,8 +461,106 @@ export const AIChat: React.FC<AIChatProps> = ({
     }
   };
 
+  const syncInputFlags = () => {
+    const raw = inputRef.current?.value ?? "";
+    const nextHasRaw = raw.length > 0;
+    const nextCanSend = raw.trim().length > 0;
+    setHasRawInput((prev) => (prev === nextHasRaw ? prev : nextHasRaw));
+    setCanSend((prev) => (prev === nextCanSend ? prev : nextCanSend));
+  };
+
+  const clearInputField = () => {
+    if (inputRef.current) {
+      inputRef.current.value = "";
+    }
+    isComposingRef.current = false;
+    setHasRawInput(false);
+    setCanSend(false);
+  };
+
+  const isComposerFloating = isInputFocused && isCompactViewport && !loading;
+
   useEffect(() => {
-    if (messages.length > 1 || loading) {
+    const updateViewportMetrics = () => {
+      if (typeof window === "undefined") return;
+      const vv = window.visualViewport;
+      const compact = window.innerWidth < 768 || window.innerHeight < 560 || (vv ? vv.height < 560 : false);
+      setIsCompactViewport((prev) => (prev === compact ? prev : compact));
+      if (vv) {
+        const occludedBottom = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
+        const nextOffset = occludedBottom > 40 ? occludedBottom : 0;
+        setKeyboardBottomOffset((prev) => (prev === nextOffset ? prev : nextOffset));
+      } else {
+        setKeyboardBottomOffset(0);
+      }
+    };
+
+    updateViewportMetrics();
+    window.addEventListener("resize", updateViewportMetrics);
+    window.visualViewport?.addEventListener("resize", updateViewportMetrics);
+    window.visualViewport?.addEventListener("scroll", updateViewportMetrics);
+    return () => {
+      window.removeEventListener("resize", updateViewportMetrics);
+      window.visualViewport?.removeEventListener("resize", updateViewportMetrics);
+      window.visualViewport?.removeEventListener("scroll", updateViewportMetrics);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (isComposerFloating) {
+      document.documentElement.setAttribute("data-ai-chat-keyboard", "true");
+      const timer = window.setTimeout(() => {
+        scrollToBottom("auto");
+      }, 120);
+      return () => window.clearTimeout(timer);
+    } else {
+      document.documentElement.removeAttribute("data-ai-chat-keyboard");
+    }
+  }, [isComposerFloating]);
+
+  useEffect(() => {
+    return () => {
+      if (blurTimerRef.current !== null) {
+        window.clearTimeout(blurTimerRef.current);
+      }
+      if (typeof document !== "undefined") {
+        document.documentElement.removeAttribute("data-ai-chat-keyboard");
+      }
+    };
+  }, []);
+
+  const handleComposerFocus = () => {
+    if (blurTimerRef.current !== null) {
+      window.clearTimeout(blurTimerRef.current);
+      blurTimerRef.current = null;
+    }
+    setIsInputFocused(true);
+    if (typeof window !== "undefined") {
+      const compact = window.innerWidth < 768 || window.innerHeight < 560;
+      setIsCompactViewport(compact);
+      if (compact) {
+        window.setTimeout(() => {
+          scrollToBottom("auto");
+        }, 180);
+      }
+    }
+  };
+
+  const handleComposerBlur = () => {
+    if (blurTimerRef.current !== null) {
+      window.clearTimeout(blurTimerRef.current);
+    }
+    blurTimerRef.current = window.setTimeout(() => {
+      if (document.activeElement !== inputRef.current) {
+        setIsInputFocused(false);
+      }
+      blurTimerRef.current = null;
+    }, 120);
+  };
+
+  useEffect(() => {
+    if (messages.length > 0 || loading) {
       const t = setTimeout(() => scrollToBottom("smooth"), 80);
       return () => clearTimeout(t);
     }
@@ -450,622 +572,36 @@ export const AIChat: React.FC<AIChatProps> = ({
     setTimeout(() => setCopiedIdx(null), 2000);
   };
 
-  const handleClearChat = () => {
-    setMessages([
-      {
-        sender: "bot",
-        text: initialBotWelcome,
-        timestamp: new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })
-      },
-    ]);
+  const openApiKeySettings = () => {
+    setShowApiKeyField(true);
+    setTimeout(() => {
+      apiKeySettingsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 80);
   };
 
-  const generateClientFallbackReply = (query: string): string => {
-    const q = (query || "").toLowerCase();
-    
-    const dRatio = stats.totalIncome > 0 ? (stats.remaining / stats.totalIncome) : 0;
-    const expensePercentage = stats.totalIncome > 0 ? (stats.totalExpense / stats.totalIncome) * 100 : 0;
-    const savingsRate = stats.totalIncome > 0 ? ((stats.netIncome / stats.totalIncome) * 100) : 0;
-
-    const hasAnyData = (incomes && incomes.length > 0) || (expenses && expenses.length > 0) || (debts && debts.length > 0) || (installmentDebts && installmentDebts.length > 0);
-    if (!hasAnyData && stats.totalIncome === 0 && stats.totalExpense === 0 && stats.remaining === 0) {
-      return `✨ **Bütçem Pro Baş Finansal Analist Raporu**\n\nAnaliz yapabilmem için Bütçem Pro üzerindeki gelir, gider ve taksit verilerinizin senkronize olması gerekir. Lütfen ilgili bölümlerden verilerinizi güncelleyin.`;
-    }
-
-    const categoriesList = [
-      { id: 1, name: "Kira", color: "#F43F5E", icon: "🏠" },
-      { id: 2, name: "Market", color: "#10b981", icon: "🛒" },
-      { id: 3, name: "Ulaşım", color: "#34D399", icon: "🚗" },
-      { id: 4, name: "Yeme İçme", color: "#D946EF", icon: "🍔" },
-      { id: 5, name: "Faturalar", color: "#ef4444", icon: "⚡" }
-    ];
-
-    let reply = `✨ **Bütçem Pro Gelişmiş Finansal Analiz Raporu**\n\n`;
-
-    // 0. BORÇ BİTİŞ SÜRESİ VE PROJEKSİYON HESAPLAMA (Örn: "Borcum kaç senede biter?", "Ne zaman biter?", "Kaç ayda biter?")
-    if (
-      q.includes("kaç senede") || q.includes("kac senede") ||
-      q.includes("kaç yılda") || q.includes("kac yilda") ||
-      q.includes("kaç ayda") || q.includes("kac ayda") ||
-      q.includes("kaç günde") || q.includes("kac gunde") ||
-      q.includes("ne zaman biter") || q.includes("ne kadar sürede") || q.includes("ne kadar surede") ||
-      q.includes("ne zaman sıfırlanır") || q.includes("ne zaman sifirlanir") ||
-      q.includes("borcum ne zaman") || q.includes("borclarim ne zaman") || q.includes("borçlarım ne zaman") ||
-      q.includes("borç ne zaman") || q.includes("borc ne zaman") ||
-      q.includes("kaç yıl sürer") || q.includes("kac yil surer") ||
-      q.includes("kaç ay sürer") || q.includes("kac ay surer") ||
-      q.includes("bitiş süresi") || q.includes("bitis suresi") ||
-      q.includes("kapatma süresi") || q.includes("kapatma suresi") ||
-      q.includes("ne zaman biterim") || q.includes("ne zaman kurtulurum")
-    ) {
-      const tIncome = stats.totalIncome || 0;
-      const tExpense = stats.totalExpense || 0;
-      const overallDebt = stats.remaining || 0;
-      
-      // Net Bütçe = Gelir - Sabit Giderler
-      const netBudget = Math.max(0, tIncome - tExpense);
-
-      if (overallDebt <= 0) {
-        return `🎉 **Tebrikler!** Sisteminizde kayıtlı aktif hiçbir borç bulunmamaktadır. Borçlarınız zaten **tamamen sıfırlanmış** durumdadır! Mevcut net birikimlerinizi yatırıma veya acil durum fonuna yönlendirebilirsiniz.`;
-      }
-
-      if (netBudget <= 0) {
-        return `⚠️ **Borç Bitiş Süresi Analizi:**\n\nMevcut aylık geliriniz (₺${Math.round(tIncome).toLocaleString("tr-TR")}) ile aylık yaşamsal giderleriniz (₺${Math.round(tExpense).toLocaleString("tr-TR")}) karşılaştırıldığında, aylık borç ödemeye ayrılabilecek pozitif bir net bütçeniz bulunmamaktadır.\n\n` +
-               `• **Toplam Kalan Borç**: ₺${Math.round(overallDebt).toLocaleString("tr-TR")}\n` +
-               `• **Aylık Net Bütçe Açığı**: ₺${Math.round(Math.abs(tIncome - tExpense)).toLocaleString("tr-TR")}\n\n` +
-               `💡 **Çözüm ve Eylem Planı:**\n` +
-               `1. Borçlarınızı planlı bir sürede bitirebilmek için öncelikle yaşamsal giderlerinizi asgari %15-20 kısarak aylık pozitif tasarruf marjı oluşturmalısınız.\n` +
-               `2. Örneğin aylık **₺2.500** tasarruf yaratabilirseniz, borcunuz yaklaşık **${Math.ceil(overallDebt / 2500)} ay (${(overallDebt / 2500 / 12).toFixed(1)} yıl)** içinde kapanabilir.`;
-      }
-
-      // Projeksiyon Hesaplamaları
-      const monthsNeeded = Math.ceil(overallDebt / netBudget);
-      const yearsNeeded = (monthsNeeded / 12).toFixed(1);
-      const yearsFull = Math.floor(monthsNeeded / 12);
-      const remainingMonths = monthsNeeded % 12;
-      const durationText = yearsFull > 0 
-        ? `${monthsNeeded} ay (${yearsFull} yıl ${remainingMonths > 0 ? `${remainingMonths} ay` : ""})`
-        : `${monthsNeeded} ay`;
-
-      // %15 Tasarruflu Hızlandırılmış Senaryo
-      const optimizedBudget = netBudget * 1.20;
-      const optimizedMonths = Math.ceil(overallDebt / optimizedBudget);
-      const optimizedYears = (optimizedMonths / 12).toFixed(1);
-
-      // Hedef Bitiş Tarihi
-      const targetDate = new Date();
-      targetDate.setMonth(targetDate.getMonth() + monthsNeeded);
-      const targetMonthName = TURKISH_MONTHS[targetDate.getMonth()] || "";
-      const targetYearNum = targetDate.getFullYear();
-
-      let ans = `🎯 **Borç Bitiş Süresi ve Kapanma Projeksiyonu**\n\n`;
-      ans += `Aylık **₺${Math.round(netBudget).toLocaleString("tr-TR")}** net bakiyenizin (Gelir: ₺${Math.round(tIncome).toLocaleString("tr-TR")} - Gider: ₺${Math.round(tExpense).toLocaleString("tr-TR")}) tamamını borç kapatmaya ayırırsanız, **₺${Math.round(overallDebt).toLocaleString("tr-TR")}** toplam borcunuz yaklaşık **${durationText}** içerisinde (**${targetMonthName} ${targetYearNum}** civarında) tamamen biter. Taksitli borçlarınız bittikçe bu süre daha da kısalacaktır.\n\n`;
-
-      ans += `### 📊 Matematiksel Hesaplama Detayları:\n`;
-      ans += `• **Genel Toplam Kalan Borç**: ₺${Math.round(overallDebt).toLocaleString("tr-TR")}\n`;
-      ans += `• **Aylık Borca Ayrılabilecek Net Bütçe**: ₺${Math.round(netBudget).toLocaleString("tr-TR")}\n`;
-      ans += `• **Standart Kapanma Süresi**: **${monthsNeeded} Ay (${yearsNeeded} Yıl)**\n`;
-      ans += `• **Tahmini Borçsuzluk Tarihi**: **${targetMonthName} ${targetYearNum}**\n\n`;
-
-      ans += `### ⚡ Süreyi Kısaltma ve Erken Kapatma Senaryoları:\n`;
-      ans += `1. **Giderleri %15 Optimize Ederseniz**: Aylık borç bütçenizi ₺${Math.round(optimizedBudget).toLocaleString("tr-TR")} seviyesine çıkararak borç kapatma sürenizi **${monthsNeeded} aydan ${optimizedMonths} aya (${optimizedYears} yıla)** düşürebilir ve **${monthsNeeded - optimizedMonths} ay erken** borçsuzluğa ulaşabilirsiniz!\n`;
-      ans += `2. **Kartopu Etkisi (Taksitler Bittikçe Hızlanma)**: Kısa vadeli taksitleriniz ödendikçe her ay boşa çıkan taksit tutarını doğrudan büyük borçlara ekleyin. Bu sayede borçlarınız katlanarak daha erken sıfırlanacaktır.\n`;
-      ans += `3. **Ek Gelir & Prim Enjeksiyonu**: Beklenmedik ikramiye veya ek gelirlerin en az %70'ini doğrudan 1. öncelikli borca yatırın.\n\n`;
-
-      ans += `---\n`;
-      ans += `💡 *İpucu: Hangi borcu ilk sırada ödemeniz gerektiğini görmek için "Hangi borcu önce ödemeliyim?" sorusunu sorabilirsiniz.*`;
-      return ans;
-    }
-
-    // 1. AYLIK ANALİZ RAPORU
-    if (q.includes("aylık analiz raporu") || q.includes("aylik analiz raporu") || q.includes("analiz raporu")) {
-      const mNum = selectedMonth !== null && selectedMonth !== undefined ? selectedMonth : new Date().getMonth();
-      const yNum = selectedYear !== null && selectedYear !== undefined ? selectedYear : new Date().getFullYear();
-      const monthName = TURKISH_MONTHS[mNum] || "Mevcut Ay";
-
-      const mExpenses = expenses.filter((e) => {
-        if (selectedMonth === null || selectedYear === null) return true;
-        const parts = parseDateParts(e.date);
-        if (!parts) return true;
-        return parts.month === mNum && parts.year === yNum;
-      });
-
-      const mIncomes = incomes.filter((i) => {
-        if (selectedMonth === null || selectedYear === null) return true;
-        const parts = parseDateParts(i.date);
-        if (!parts) return true;
-        if (i.isRecurring !== false) {
-          const selectedTime = yNum * 12 + mNum;
-          const incomeTime = parts.year * 12 + parts.month;
-          return selectedTime >= incomeTime;
-        } else {
-          return parts.month === mNum && parts.year === yNum;
-        }
-      });
-
-      const calculatedIncome = mIncomes.reduce((sum, i) => sum + i.amount, 0);
-      const calculatedExpense = mExpenses.reduce((sum, e) => sum + e.amount, 0);
-
-      const tIncome = stats?.totalIncome !== undefined ? stats.totalIncome : calculatedIncome;
-      const tExpense = stats?.totalExpense !== undefined ? stats.totalExpense : calculatedExpense;
-
-      // Calculate active installment monthly burden
-      let activeInstMonthlyTotal = 0;
-      let totalInstsRem = 0;
-      const activeInstList: { name: string; perInst: number; remCount: number; totalCount: number; remAmount: number; dueDate?: string }[] = [];
-      let completedInstCount = 0;
-
-      (installmentDebts || []).forEach((inst) => {
-        const total = Number(inst.totalAmount) || 0;
-        const count = Math.max(1, Number(inst.installmentCount) || 1);
-        const paidCount = Math.max(0, Number(inst.paidInstallmentCount) || 0);
-        const perInst = total / count;
-        const remCount = Math.max(0, count - paidCount);
-        const remAmount = Math.max(0, total - (paidCount * perInst));
-        if (remCount <= 0 || remAmount <= 0) {
-          completedInstCount++;
-        } else {
-          activeInstMonthlyTotal += perInst;
-          totalInstsRem += remAmount;
-          activeInstList.push({
-            name: inst.name || "Taksitli Borç",
-            perInst,
-            remCount,
-            totalCount: count,
-            remAmount,
-            dueDate: inst.firstDueDate || "Aylık Düzenli"
-          });
-        }
-      });
-
-      const totalDebtsRem = debts.reduce((sum, d) => sum + Math.max(0, (Number(d.amount) || 0) - (Number(d.paid) || 0)), 0);
-
-      let contactPayablesRem = 0;
-      let contactReceivablesRem = 0;
-      contactTxs.forEach((tx) => {
-        if (!tx.isPaid) {
-          if (tx.type === "payable") {
-            contactPayablesRem += Number(tx.amount) || 0;
-          } else if (tx.type === "receivable") {
-            contactReceivablesRem += Number(tx.amount) || 0;
-          }
-        }
-      });
-
-      const thisMonthDebtDue = stats?.thisMonthKalanBorc ?? activeInstMonthlyTotal;
-      const thisMonthDebtPaid = stats?.thisMonthPaidBorc ?? 0;
-      const thisMonthDebtTotal = stats?.thisMonthTotalBorc ?? (thisMonthDebtDue + thisMonthDebtPaid);
-      const totalLiabilities = stats?.remaining !== undefined && stats.remaining > 0 ? stats.remaining : (totalDebtsRem + totalInstsRem + contactPayablesRem);
-
-      const netFreeCashflow = tIncome - tExpense - thisMonthDebtDue;
-
-      const catTotals: { [key: number]: number } = {};
-      mExpenses.forEach((e) => {
-        catTotals[e.categoryId] = (catTotals[e.categoryId] || 0) + e.amount;
-      });
-
-      reply += `### 📊 ${monthName.toUpperCase()} ${yNum} - DETAYLI AYLIK ANALİZ RAPORU\n`;
-      reply += `Sistemimizdeki bütçe ve borç kayıtlarınızı tarayarak **${monthName} ${yNum}** dönemi gelir/gider ve borç tablonuzu çıkardım:\n\n`;
-
-      reply += `### 💵 Aylık Nakit Akışı ve Bütçe Dengesi (${monthName} ${yNum})\n`;
-      reply += `• **Aylık Toplam Gelir**: ₺${Math.round(tIncome).toLocaleString("tr-TR")}\n`;
-      reply += `• **Aylık Yaşamsal Gider**: ₺${Math.round(tExpense).toLocaleString("tr-TR")}\n`;
-      reply += `• **Bu Ayki Borç ve Taksit Ödemeleri**: ₺${Math.round(thisMonthDebtDue).toLocaleString("tr-TR")}\n`;
-      reply += `• **Kullanılabilir Net Tasarruf Marjı**: ₺${Math.round(netFreeCashflow).toLocaleString("tr-TR")} (${netFreeCashflow >= 0 ? "🟢 Pozitif Bakiye" : "🔴 Bütçe Açık Veriyor"})\n`;
-      reply += `• **Genel Toplam Kalan Borç Portföyü (Tüm Vadeler)**: ₺${Math.round(totalLiabilities).toLocaleString("tr-TR")}\n\n`;
-
-      // Group and deduplicate active debts
-      const activeDebtsMap = new Map<string, { name: string; category: string; remaining: number; dueDate?: string }>();
-      let fullyPaidDebtsCount = 0;
-      let fullyPaidDebtsTotal = 0;
-      debts.forEach((d) => {
-        const rem = Math.max(0, (Number(d.amount) || 0) - (Number(d.paid) || 0));
-        if (rem <= 0) {
-          fullyPaidDebtsCount++;
-          fullyPaidDebtsTotal += Number(d.paid) || Number(d.amount) || 0;
-          return;
-        }
-        const key = (d.name || "").trim().toLowerCase();
-        if (!activeDebtsMap.has(key)) {
-          activeDebtsMap.set(key, { name: (d.name || "").trim(), category: d.category || "Genel", remaining: rem, dueDate: d.dueDate || d.date });
-        } else {
-          activeDebtsMap.get(key)!.remaining += rem;
-        }
-      });
-      const sortedActiveDebts = Array.from(activeDebtsMap.values()).sort((a, b) => b.remaining - a.remaining);
-
-      reply += `### 💳 Aktif Kalan Standart Borçlar (Tüm Liste)\n`;
-      if (sortedActiveDebts.length > 0) {
-        sortedActiveDebts.forEach((d, idx) => {
-          reply += `• **${idx + 1}. ${d.name}** (${d.category}): Kalan ₺${Math.round(d.remaining).toLocaleString("tr-TR")}${d.dueDate ? ` (Vade: ${d.dueDate})` : ""}\n`;
-        });
-      } else {
-        reply += `• Tebrikler! Kayıtlı açık standart borcunuz bulunmuyor.\n`;
-      }
-      if (fullyPaidDebtsCount > 0) {
-        reply += `• 🟢 **Kapatılan Borçlar**: ${fullyPaidDebtsCount} adet borcunuz tamamen ödenip sıfırlandı (Toplam: ₺${Math.round(fullyPaidDebtsTotal).toLocaleString("tr-TR")}).\n`;
-      }
-      reply += `\n`;
-
-      reply += `### 🗓️ Aktif Taksitli Borçlar ve Aylık Ödeme Planı\n`;
-      activeInstList.sort((a, b) => b.remAmount - a.remAmount);
-      if (activeInstList.length > 0) {
-        activeInstList.forEach((inst, idx) => {
-          reply += `• **${idx + 1}. ${inst.name}**: Aylık ₺${Math.round(inst.perInst).toLocaleString("tr-TR")} | Kalan: ${inst.remCount}/${inst.totalCount} Taksit | Kalan Toplam: ₺${Math.round(inst.remAmount).toLocaleString("tr-TR")}\n`;
-        });
-      } else {
-        reply += `• Kayıtlı aktif taksitli borcunuz bulunmuyor.\n`;
-      }
-      if (completedInstCount > 0) {
-        reply += `• 🟢 **Tamamlanan Taksitler**: ${completedInstCount} adet taksitli borç tamamen ödendi.\n`;
-      }
-      reply += `\n`;
-
-      if (mExpenses.length > 0) {
-        reply += `### 📉 Kategori Karşılaştırma Analizi\n`;
-        reply += `| Gider Kategorisi | Harcanan Tutar | Gider Oranı (%) | Öneri Seviyesi |\n`;
-        reply += `| :--- | :--- | :---: | :---: |\n`;
-
-        const availableCats = expenseCategories && expenseCategories.length > 0 ? expenseCategories : categoriesList;
-        const sortedCats = availableCats
-          .map((c) => {
-            const val = catTotals[c.id] || 0;
-            return {
-              name: c.name,
-              value: val,
-              pct: tExpense > 0 ? (val / tExpense) * 100 : 0
-            };
-          })
-          .filter((c) => c.value > 0)
-          .sort((a, b) => b.value - a.value);
-
-        sortedCats.forEach((c) => {
-          let recStatus = "🟢 Stabil";
-          if (c.pct > 30) recStatus = "🚨 Çok Yüksek";
-          else if (c.pct > 15) recStatus = "⚠️ Yüksek";
-
-          reply += `| **${c.name}** | ₺${c.value.toLocaleString("tr-TR")} | %${c.pct.toFixed(1)} | ${recStatus} |\n`;
-        });
-        reply += `\n`;
-      }
-
-      reply += `### 💡 Stratejik Borç Kapatma ve Tasarruf Reçetesi\n`;
-      reply += `1. **Kartopu Yöntemi (Snowball)**: Psikolojik ivme kazanmak için en küçük kalan borcu ilk sıraya alıp sıfırlayın.\n`;
-      reply += `2. **50/30/20 Bütçe Kuralı**: Gelirinizin en fazla %50'sini zorunlu ihtiyaçlara, %30'unu kişisel harcamalara, en az %20'sini borç kapatma ve tasarrufa ayırın.\n`;
-      reply += `3. **Sabit Gider Disiplini**: Düzenli olarak kullanmadığınız dijital abonelik ve kart aidatlarını gözden geçirin.\n`;
-      return reply;
-    }
-
-    // 2. BÜTÇE RİSK VE GENEL SAĞLIK DEĞERLENDİRMESİ
-    if (q.includes("risk") || q.includes("sağlık") || q.includes("saglik") || q.includes("karne") || q.includes("genel risk") || q.includes("risk durumu")) {
-      const tIncome = stats.totalIncome || 0;
-      const tExpense = stats.totalExpense || 0;
-      
-      // Calculate monthly installment obligations
-      let monthlyInstBurden = 0;
-      (installmentDebts || []).forEach((inst) => {
-        const total = Number(inst.totalAmount) || 0;
-        const count = Math.max(1, Number(inst.installmentCount) || 1);
-        const paidCount = Math.max(0, Number(inst.paidInstallmentCount) || 0);
-        if (paidCount < count) {
-          monthlyInstBurden += (total / count);
-        }
-      });
-
-      const thisMonthDebtDue = stats.thisMonthKalanBorc > 0 ? stats.thisMonthKalanBorc : monthlyInstBurden;
-      const netFreeCashflow = tIncome - tExpense - thisMonthDebtDue;
-      const overallDebt = stats.remaining || 0;
-      const dRatio = tIncome > 0 ? (overallDebt / tIncome) : 0;
-      const freeRate = tIncome > 0 ? ((netFreeCashflow / tIncome) * 100) : 0;
-
-      reply += `### 🔍 Bütçe Risk ve Genel Sağlık Değerlendirmesi\n\n`;
-      reply += `Aylık gelir, gider ve tüm borç portföyünüz taranarak hazırlanan finansal sağlık tablosu:\n\n`;
-      reply += `• **Aylık Toplam Gelir**: ₺${Math.round(tIncome).toLocaleString("tr-TR")}\n`;
-      reply += `• **Aylık Yaşamsal Gider**: ₺${Math.round(tExpense).toLocaleString("tr-TR")}\n`;
-      reply += `• **Bu Ayki Borç ve Taksit Ödemeleri**: ₺${Math.round(thisMonthDebtDue).toLocaleString("tr-TR")}\n`;
-      reply += `• **Net Kullanılabilir Bakiye**: ₺${Math.round(netFreeCashflow).toLocaleString("tr-TR")} (Gelirin %${freeRate.toFixed(0)} kadarı tasarruf marjı)\n`;
-      reply += `• **Genel Toplam Kalan Borç**: ₺${Math.round(overallDebt).toLocaleString("tr-TR")}\n\n`;
-
-      // 1. Dimension: Monthly Cashflow Health
-      reply += `### 📊 1. Aylık Nakit Akışı Değerlendirmesi\n`;
-      if (netFreeCashflow < 0) {
-        reply += `🔴 **Yüksek Nakit Akışı Riski**: Aylık giderleriniz ve bu ayki borç ödemeleriniz gelirinizi aşıyor. Her ay **₺${Math.abs(Math.round(netFreeCashflow)).toLocaleString("tr-TR")}** açık veriyorsunuz. Acilen isteğe bağlı harcamaları dondurmalı ve bütçeyi dengelemelisiniz.\n\n`;
-      } else if (netFreeCashflow < tIncome * 0.15) {
-        reply += `⚖️ **Orta Seviye Nakit Akışı (Dar Tasarruf Marjı)**: Bütçeniz pozitif bakiye veriyor fakat tasarruf marjınız (%${freeRate.toFixed(0)}) dar. Beklenmedik masraflara karşı acil durum fonu oluşturmalısınız.\n\n`;
-      } else {
-        reply += `🟢 **Güçlü Aylık Nakit Akışı**: Aylık giderler ve cari borç ödemeleri çıktıktan sonra gelirinizin **%${freeRate.toFixed(0)}** kadarı (₺${Math.round(netFreeCashflow).toLocaleString("tr-TR")}) elinizde kalıyor.\n\n`;
-      }
-
-      // 2. Dimension: Overall Total Debt Burden (DTI)
-      reply += `### 🚨 2. Genel Borç Yükü ve Kapatma Süresi\n`;
-      if (dRatio > 10) {
-        const monthsNeeded = netFreeCashflow > 0 ? (overallDebt / netFreeCashflow) : Infinity;
-        const yearsNeeded = (monthsNeeded / 12).toFixed(1);
-        reply += `⚠️ **Kritik Genel Borç Yükü (Kırmızı Bölge)**:\n`;
-        reply += `Genel toplam kalan borcunuz (₺${Math.round(overallDebt).toLocaleString("tr-TR")}), aylık gelirinizin **${dRatio.toFixed(1)} katı** seviyesindedir. Aylık nakit akışınız pozitif olsa dahi, genel borç portföyünüzün büyüklüğü nedeniyle borçların tamamen kapanması mevcut aylık tasarrufla yaklaşık **${yearsNeeded} yıl (${Math.round(monthsNeeded)} ay)** sürecektir. Yeni borçlanmadan kaçınmalı ve tasarruf fazlasını agresif borç kapatmaya yönlendirmelisiniz.\n\n`;
-      } else if (dRatio > 3) {
-        const monthsNeeded = netFreeCashflow > 0 ? (overallDebt / netFreeCashflow) : Infinity;
-        reply += `⚖️ **Orta Seviye Borç Yükü (Sarı Bölge)**:\n`;
-        reply += `Toplam borcunuz aylık gelirinizin **${dRatio.toFixed(1)} katı** düzeyinde. Mevcut net tasarrufunuzla borçlarınızı yaklaşık **${Math.round(monthsNeeded)} ayda** sıfırlayabilirsiniz.\n\n`;
-      } else if (overallDebt > 0) {
-        reply += `🟢 **Düşük ve Yönetilebilir Borç Yükü (Yeşil Bölge)**:\n`;
-        reply += `Toplam borcunuz aylık gelirinizin **${dRatio.toFixed(1)} katı** seviyesinde ve oldukça güvenli sınırda.\n\n`;
-      } else {
-        reply += `🎉 **Tebrikler! Sıfır Borç**: Kayıtlı hiçbir açık borcunuz bulunmuyor. Birikimlerinizi yatırıma yönlendirebilirsiniz.\n\n`;
-      }
-
-      reply += `💡 **Finans Koçu Eylem Tavsiyesi**:\n`;
-      reply += `• Aylık net ₺${Math.round(Math.max(0, netFreeCashflow)).toLocaleString("tr-TR")} tasarrufunuzu biriktirmek yerine, en küçük borcunuza ek ödeme olarak yatırarak borç kapatma sürenizi kısaltabilirsiniz.\n`;
-      return reply;
-    }
-
-    // 3. HANGİ BORCUMU ÖNCELİKLİ ÖDEMELİYİM? / BORÇ ÖNCELİĞİ / BORÇ KAPATMA SIRALAMASI
-    if (
-      q.includes("öncelik") || 
-      q.includes("oncelik") || 
-      q.includes("ödemeliyim") || 
-      q.includes("odemeliyim") || 
-      q.includes("hangi borc") || 
-      q.includes("hangi borcumu") || 
-      q.includes("önce hangi") || 
-      q.includes("borç kapatma") || 
-      q.includes("borc kapatma") || 
-      q.includes("kartopu") || 
-      q.includes("çığ") || 
-      q.includes("avalanche") || 
-      q.includes("snowball") || 
-      q.includes("borç planı") || 
-      q.includes("borc plani")
-    ) {
-      // Gather ALL debts across standard debts, installments, and contacts
-      const allDebtItems: Array<{
-        name: string;
-        remaining: number;
-        category: string;
-        type: "standard" | "installment" | "contact";
-        dueDateStr?: string;
-        monthlyPayment?: number;
-        remCount?: number;
-        totalCount?: number;
-        isOverdue?: boolean;
-        daysLate?: number;
-      }> = [];
-
-      const now = new Date();
-      const todayTime = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-
-      // 1. Standard single debts
-      (debts || []).forEach((d) => {
-        const rem = Math.max(0, (Number(d.amount) || 0) - (Number(d.paid) || 0));
-        if (rem <= 0) return;
-        const dName = d.name || "Standart Borç";
-        const dCategory = d.category || "Genel";
-        let isOverdue = false;
-        let daysLate = 0;
-        let dueDateStr = d.dueDate || d.date || "";
-
-        if (dueDateStr) {
-          const parsed = parseDateParts(dueDateStr);
-          if (parsed) {
-            const dTime = new Date(parsed.year, parsed.month, parsed.day).getTime();
-            const diff = Math.round((todayTime - dTime) / (1000 * 60 * 60 * 24));
-            if (diff > 0) {
-              isOverdue = true;
-              daysLate = diff;
-            }
-          }
-        }
-
-        allDebtItems.push({
-          name: dName,
-          remaining: rem,
-          category: dCategory,
-          type: "standard",
-          dueDateStr: dueDateStr || "Tarih Belirtilmedi",
-          isOverdue,
-          daysLate,
-        });
-      });
-
-      // 2. Installments
-      (installmentDebts || []).forEach((inst) => {
-        const total = Number(inst.totalAmount) || 0;
-        const count = Math.max(1, Number(inst.installmentCount) || 1);
-        const paidCount = Math.max(0, Number(inst.paidInstallmentCount) || 0);
-        const perInst = total / count;
-        const remCount = Math.max(0, count - paidCount);
-        const remAmount = Math.max(0, total - (paidCount * perInst));
-
-        if (remCount <= 0 || remAmount <= 0) return;
-
-        allDebtItems.push({
-          name: `${inst.name || "Taksitli Borç"} (Taksit)`,
-          remaining: remAmount,
-          category: "Taksit",
-          type: "installment",
-          monthlyPayment: perInst,
-          remCount,
-          totalCount: count,
-          dueDateStr: inst.firstDueDate || "Aylık Düzenli",
-        });
-      });
-
-      // 3. Contact payables
-      (contactTxs || []).forEach((tx) => {
-        if (!tx.isPaid && tx.type === "payable") {
-          const amt = Number(tx.amount) || 0;
-          if (amt > 0) {
-            allDebtItems.push({
-              name: `${tx.personName || "Kişi"} Borcu (Elden/Rehber)`,
-              remaining: amt,
-              category: "Kişi Borcu",
-              type: "contact",
-              dueDateStr: tx.dueDate || tx.date || "Vadesiz",
-            });
-          }
-        }
-      });
-
-      reply += `### ⚖️ Hangi Borcu Öncelikli Ödemelisiniz? (Akıllı Ödeme Planı)\n\n`;
-
-      if (allDebtItems.length === 0) {
-        reply += `🎉 **Tebrikler!** Sisteminizde kayıtlı aktif veya vadesi geçmiş hiçbir borç bulunmamaktadır. Tüm borçlarınız tamamen sıfırlanmış durumdadır.\n`;
-        return reply;
-      }
-
-      // Check overdue debts first
-      const overdueList = allDebtItems.filter((d) => d.isOverdue).sort((a, b) => (b.daysLate || 0) - (a.daysLate || 0));
-      const nonOverdueList = allDebtItems.filter((d) => !d.isOverdue);
-
-      // Sort by Snowball (smallest remaining amount first)
-      const snowballRanked = [...allDebtItems].sort((a, b) => a.remaining - b.remaining);
-      // Sort by Avalanche (largest remaining amount first)
-      const avalancheRanked = [...allDebtItems].sort((a, b) => b.remaining - a.remaining);
-
-      const netCash = stats.totalIncome - stats.totalExpense - (stats.thisMonthKalanBorc || 0);
-
-      reply += `Sistemimizdeki **${allDebtItems.length} adet aktif borç ve taksit kaydınız** tek tek incelenerek matematiksel ve psikolojik öncelik sıralaması oluşturulmuştur:\n\n`;
-
-      // Priority 1: Overdue Debts
-      if (overdueList.length > 0) {
-        reply += `### 🚨 1. MUTLAK VE ACİL ÖNCELİK: Vadesi Geçmiş Borçlar\n`;
-        reply += `Gecikme faizi, ceza ve kredi notu kaybını durdurmak için İLK ÖNCE aşağıdaki gecikmiş borçlar ödenmelidir:\n`;
-        overdueList.forEach((d, idx) => {
-          reply += `• **${idx + 1}. ${d.name}**: Kalan **₺${Math.round(d.remaining).toLocaleString("tr-TR")}** (${d.daysLate} gün gecikti 🚨)\n`;
-        });
-        reply += `\n`;
-      }
-
-      // Priority 2: Primary Strategy Recommendation (Kartopu vs Çığ)
-      reply += `### 🎯 2. Önerilen Öncelikli Borç Ödeme Sıralaması\n\n`;
-      
-      reply += `**A) 🚀 KARTOPU YÖNTEMİ (ÖNERİLEN - Hızlı Zaferler & Yüksek Motivasyon)**:\n`;
-      reply += `En küçük bakiyeli borcu ilk sıraya alıp tüm bütçe fazlanızla kapatın. Bir borcun tamamen silinmesi finansal özgüveninizi katlar:\n`;
-      snowballRanked.slice(0, 5).forEach((d, idx) => {
-        const extraInfo = d.type === "installment" ? ` (Aylık: ₺${Math.round(d.monthlyPayment || 0).toLocaleString("tr-TR")}, ${d.remCount} taksit kaldı)` : "";
-        reply += `• **${idx + 1}. Öncelik: ${d.name}** ➔ Kalan: **₺${Math.round(d.remaining).toLocaleString("tr-TR")}**${extraInfo}\n`;
-      });
-      reply += `\n`;
-
-      reply += `**B) 🏔️ ÇIĞ (AVALANCHE) YÖNTEMİ (En Az Faiz ve En Yüksek Maliyetli Borçlar)**:\n`;
-      reply += `Büyük tutarlı veya yüksek faizli borçları ilk sıraya koyarak toplam enflasyonist faiz yükünü minimize edin:\n`;
-      avalancheRanked.slice(0, 3).forEach((d, idx) => {
-        reply += `• **${idx + 1}. Hedef: ${d.name}** ➔ Kalan: **₺${Math.round(d.remaining).toLocaleString("tr-TR")}**\n`;
-      });
-      reply += `\n`;
-
-      // Step by Step Execution Plan
-      const targetDebt = overdueList.length > 0 ? overdueList[0] : snowballRanked[0];
-      reply += `### 📋 Adım Adım Uygulama Reçetesi:\n`;
-      reply += `1. **İlk Hedefe Odaklanın**: Bu ay tüm ekstra paranızı doğrudan **"${targetDebt.name}"** borcuna yatırın (Kalan Tutar: **₺${Math.round(targetDebt.remaining).toLocaleString("tr-TR")}**).\n`;
-      reply += `2. **Diğer Borçların Sadece Asgarisini / Taksitini Ödeyin**: Diğer taksitli borçların aylık rutin taksitlerini ödeyip ekstra ödemeyi 1. hedef borca yönlendirin.\n`;
-      reply += `3. **İlk Borç Kapanınca**: "${targetDebt.name}" borcu sıfırlandığında, boşa çıkan aylık ödeme tutarını 2. sıradaki borca ekleyerek kartopu etkisini büyütün.\n\n`;
-
-      if (netCash > 0) {
-        reply += `💡 **Nakit Akışı Gücünüz**: Bu ay harcamalar ve cari taksitler sonrası elinizde **₺${Math.round(netCash).toLocaleString("tr-TR")} net bakiye** kalmaktadır. Bu tutarın tamamını 1. hedef borcunuza yatırarak borcunuzu hızla eritebilirsiniz!\n`;
-      } else {
-        reply += `⚠️ **Bütçe Dengeleme Uyarısı**: Aylık kullanılabilir net tasarruf marjınız yetersiz görünüyor. Borçları planlanan sürede kapatabilmek için aylık giderlerinizde en az %15 tasarruf yapmanızı öneririm.\n`;
-      }
-
-      return reply;
-    }
-
-    // 4. CANLI DÖVİZ VE ALTIN KURLARI
-    if (
-      q.includes("altın") || q.includes("altin") ||
-      q.includes("dolar") || q.includes("usd") ||
-      q.includes("euro") || q.includes("eur") ||
-      q.includes("sterlin") || q.includes("gbp") ||
-      q.includes("kur") || q.includes("döviz") || q.includes("doviz") ||
-      q.includes("piyasa") || q.includes("ons") || q.includes("çeyrek") || q.includes("ceyrek") ||
-      q.includes("gram") || q.includes("btc") || q.includes("bitcoin")
-    ) {
-      const usd = rates?.USD || 45.85;
-      const eur = rates?.EUR || 49.85;
-      const gbp = rates?.GBP || 58.20;
-      const goldOns = rates?.GOLD_ONS || 4474.20;
-      const goldGram = rates?.GOLD_GRAM || ((goldOns * usd) / 31.10348);
-      const goldCeyrek = rates?.GOLD_CEYREK || (goldGram * 1.635);
-      const btcUsd = rates?.BTC_USD || 81588;
-
-      reply += `### 💱 CANLI DÖVİZ & GÜNCEL ALTIN KURLARI RAPORU\n\n`;
-      reply += `Entegre finans piyasaları ve borsalardan alınan anlık veriler:\n\n`;
-      reply += `| Varlık Türü | Sembol | Anlık Fiyat (TL / USD) | Değişim / Birim |\n`;
-      reply += `| :--- | :---: | :---: | :---: |\n`;
-      reply += `| **Amerikan Doları** | 🇺🇸 USD | **₺${usd.toFixed(2)}** | 1 Dolar |\n`;
-      reply += `| **Euro** | 🇪🇺 EUR | **₺${eur.toFixed(2)}** | 1 Euro |\n`;
-      reply += `| **İngiliz Sterlini** | 🇬🇧 GBP | **₺${gbp.toFixed(2)}** | 1 Sterlin |\n`;
-      reply += `| **Gram Altın (24K)** | 🥇 Gram | **₺${Math.round(goldGram).toLocaleString("tr-TR")} TL** | 1 Gram |\n`;
-      reply += `| **Çeyrek Altın** | 🪙 Çeyrek | **₺${Math.round(goldCeyrek).toLocaleString("tr-TR")} TL** | 1 Adet |\n`;
-      reply += `| **Ons Altın ($)** | 🪙 Ons | **$${Math.round(goldOns).toLocaleString("en-US")} USD** | 1 Ons (31.1g) |\n`;
-      reply += `| **Bitcoin (BTC)** | ₿ BTC | **$${Math.round(btcUsd).toLocaleString("en-US")} USD** | 1 BTC |\n\n`;
-
-      reply += `💡 **Bütçem Pro Finansal Tavsiyesi**:\n`;
-      reply += `• **Bütçe Koruması**: Enflasyona karşı net bakiyeniz (**₺${stats.netIncome.toLocaleString("tr-TR")}**) ile Gram Altın biriktirerek alım gücünüzü koruyabilirsiniz.\n`;
-      reply += `• **Dövizli Borç Riski**: Döviz borçlarınızı kur yükselmeden sabitlemeyi veya öncelikli ödemeyi değerlendirin.\n`;
-
-      return reply;
-    }
-
-    // 5. TASARRUF VE GİDER YÖNETİMİ
-    if (q.includes("tasarruf") || q.includes("tasaruf") || q.includes("harcama") || q.includes("gider") || q.includes("birikim")) {
-      const tIncome = stats.totalIncome || 0;
-      const tExpense = stats.totalExpense || 0;
-      const necessityLimit = tIncome * 0.50;
-      const wantLimit = tIncome * 0.30;
-      const savingTarget = tIncome * 0.20;
-
-      reply += `### 🎯 Profesyonel Tasarruf ve Harcama Yönetimi Rehberi\n\n`;
-      reply += `Aylık geliriniz olan **₺${Math.round(tIncome).toLocaleString("tr-TR")}** temel alınarak hazırlanan 50/30/20 bütçe disiplini matrisi:\n\n`;
-      reply += `• **Zorunlu Giderler (Ev, Fatura, Gıda - %50)**: Maksimum **₺${Math.round(necessityLimit).toLocaleString("tr-TR")}** (Sizin Mevcut Harcamanız: ₺${Math.round(tExpense).toLocaleString("tr-TR")})\n`;
-      reply += `• **Kişisel İstekler & Sosyal Yaşam (%30)**: Maksimum **₺${Math.round(wantLimit).toLocaleString("tr-TR")}**\n`;
-      reply += `• **Borç Kapatma ve Birikim Fonu (%20)**: Aylık asgari **₺${Math.round(savingTarget).toLocaleString("tr-TR")}**\n\n`;
-
-      reply += `💡 **Eyleme Geçilebilir Tasarruf Tavsiyeleri**:\n`;
-      reply += `1. **3 Aylık Acil Durum Fonu**: Olası krizler için asgari 3 aylık harcamanızı (₺${Math.round(tExpense * 3).toLocaleString("tr-TR")}) güvence fonu yapın.\n`;
-      reply += `2. **Abonelik & Küçük Harcama Denetimi**: Düzenli olarak kullanmadığınız dijital servisleri ve dışarıdan yemek siparişlerini optimize ederek ayda ₺1.000 - ₺2.500 ek tasarruf sağlayabilirsiniz.\n`;
-      return reply;
-    }
-
-    // DEFAULT FALLBACK
-    const overallLiab = stats.remaining || 0;
-    const thisMonthDebtDue = stats.thisMonthKalanBorc || 0;
-    const netFreeCash = stats.totalIncome - stats.totalExpense - thisMonthDebtDue;
-    
-    reply += `### 📊 Özet Durum\n`;
-    reply += `• **Aylık Gelir**: ₺${Math.round(stats.totalIncome).toLocaleString("tr-TR")}\n`;
-    reply += `• **Aylık Gider**: ₺${Math.round(stats.totalExpense).toLocaleString("tr-TR")}\n`;
-    reply += `• **Bu Ayki Borç ve Taksitler**: ₺${Math.round(thisMonthDebtDue).toLocaleString("tr-TR")}\n`;
-    reply += `• **Kullanılabilir Net Bakiye**: ₺${Math.round(netFreeCash).toLocaleString("tr-TR")}\n`;
-    reply += `• **Genel Toplam Kalan Borç**: ₺${Math.round(overallLiab).toLocaleString("tr-TR")}\n\n`;
-
-    reply += `### ⚠️ Kritik Uyarılar\n`;
-    if (netFreeCash < 0) {
-      reply += `• Aylık harcama ve borç ödemeleriniz gelirinizi aşıyor. Acil gider kısıntısı gereklidir.\n\n`;
-    } else {
-      reply += `• Cari aylık nakit akışınız dengelidir. Genel borç yükünüzü eritmek için tasarruf disiplini sürdürülmelidir.\n\n`;
-    }
-
-    reply += `### 💡 Tasarruf ve Bütçe Optimizasyon Fırsatları\n`;
-    reply += `• Düzenli ve sabit giderlerinizi %10-15 oranında optimize ederek serbest nakit akışınızı artırabilirsiniz.\n\n`;
-
-    reply += `### 🗺️ Aylık Yol Haritası\n`;
-    reply += `1. Aşağıdaki **"🔍 Bütçe Risk Durumum"** butonuyla genel karne analizi alın.\n`;
-    reply += `2. **"⚖️ Borç Önceliği"** butonuyla hangi borca öncelik vermeniz gerektiğini öğrenin.\n`;
-    reply += `3. Özel sorularınız için sohbet kutusuna doğrudan yazabilirsiniz.`;
-    return reply;
+  const handleClearChat = () => {
+    setMessages([]);
+    messagesRef.current = [];
+    clearInputField();
   };
 
   const handleSend = async (customText?: string, displayText?: string) => {
-    const question = customText || inputValue;
-    if (!question.trim() || loading) return;
+    const rawFromInput = inputRef.current?.value ?? "";
+    const question = (customText ?? rawFromInput).trim();
+    if (!question || loading) return;
 
     const timeStr = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-    const bubbleText = displayText || question;
+    const bubbleText = (displayText ?? question).trim();
+    const priorHistory = messagesRef.current
+      .filter((m) => !m.isError && m.text.trim().length > 0)
+      .slice(-16)
+      .map((m) => ({ sender: m.sender, text: m.text }));
+
     const newMsg: ChatMessage = { sender: "user", text: bubbleText, timestamp: timeStr };
-    // Bellek şişmesini engelle: Maksimum 25 mesaj tut
-    setMessages((prev) => [...prev, newMsg].slice(-25));
-    setInputValue("");
+    setMessages((prev) => [...prev, newMsg].slice(-30));
+    clearInputField();
+    setIsInputFocused(false);
+    inputRef.current?.blur();
     setLoading(true);
 
     let userApiKey = getStoredGeminiApiKey(activeAccountHint) || "";
@@ -1074,34 +610,23 @@ export const AIChat: React.FC<AIChatProps> = ({
     }
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
 
-    // Bellekte devasa JSON nesneleri oluşturmamak için context verilerini hafiflet
-    const lightweightExpenses = (expenses || []).slice(0, 50).map((e) => ({
-      id: e.id,
-      amount: Number(e.amount) || 0,
-      categoryId: e.categoryId,
-      date: e.date,
-      description: (e.description || "").slice(0, 60)
-    }));
-
-    const lightweightDebts = (debts || []).map((d) => ({
-      id: d.id,
-      name: (d.name || "").slice(0, 60),
-      amount: Number(d.amount) || 0,
-      paid: Number(d.paid) || 0,
-      category: d.category,
-      dueDate: d.dueDate
-    }));
-
-    const lightweightInsts = (installmentDebts || []).map((i) => ({
-      id: i.id,
-      name: (i.name || "").slice(0, 60),
-      totalAmount: Number(i.totalAmount) || 0,
-      installmentCount: Number(i.installmentCount) || 1,
-      paidInstallmentCount: Number(i.paidInstallmentCount) || 0,
-      firstDueDate: i.firstDueDate
-    }));
+    const compactContext = buildCompactFinancialContext({
+      debts,
+      incomes,
+      expenses,
+      installmentDebts,
+      stats,
+      expenseCategories,
+      contacts,
+      contactTransactions: contactTxs,
+      selectedMonth,
+      selectedYear,
+      rates,
+      rateDetails,
+      lastUpdated: ratesLastUpdated,
+    });
 
     try {
       const response = await fetch(getApiUrl("/api/chat"), {
@@ -1111,39 +636,59 @@ export const AIChat: React.FC<AIChatProps> = ({
         body: JSON.stringify({
           message: question,
           context: {
-            debts: lightweightDebts,
-            incomes,
-            expenses: lightweightExpenses,
-            installmentDebts: lightweightInsts,
-            stats,
-            contacts: (contacts || []).slice(0, 30),
-            contactTransactions: (contactTxs || []).slice(0, 40),
+            compact: compactContext,
             selectedMonth,
             selectedYear,
             rates,
+            lastUpdated: ratesLastUpdated,
           },
-          chatHistory: messages.slice(-10),
+          chatHistory: priorHistory,
           userApiKey: userApiKey,
         }),
       });
 
       clearTimeout(timeoutId);
 
-      if (!response.ok) {
-        throw new Error("Yapay zeka servisi yanıt vermedi.");
+      const data = await response.json().catch(() => ({}));
+      const botTime = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+      if (!response.ok || !data?.reply) {
+        const errorText =
+          typeof data?.error === "string" && data.error.trim()
+            ? data.error.trim()
+            : "Bütçem Pro Asistan şu an yanıt veremedi. Lütfen tekrar deneyin.";
+        const errorMsg: ChatMessage = {
+          sender: "bot",
+          text: errorText,
+          timestamp: botTime,
+          isError: true,
+          errorCode: typeof data?.errorCode === "string" ? data.errorCode : undefined,
+        };
+        setMessages((prev) => [...prev, errorMsg].slice(-30));
+        return;
       }
 
-      const data = await response.json();
-      const botTime = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-      const botReplyMsg: ChatMessage = { sender: "bot", text: data.reply, timestamp: botTime };
-      setMessages((prev) => [...prev, botReplyMsg].slice(-25));
+      const botReplyMsg: ChatMessage = {
+        sender: "bot",
+        text: data.reply,
+        timestamp: botTime,
+        sources: Array.isArray(data.sources) ? data.sources : undefined,
+      };
+      setMessages((prev) => [...prev, botReplyMsg].slice(-30));
     } catch (err: any) {
       clearTimeout(timeoutId);
-      console.warn("[AIChat Frontend Fallback] Backend chat response fallback:", err);
-      const fallbackReply = generateClientFallbackReply(question);
+      const isAbort = err?.name === "AbortError";
       const botTime = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-      const fallbackMsg: ChatMessage = { sender: "bot", text: fallbackReply, timestamp: botTime };
-      setMessages((prev) => [...prev, fallbackMsg].slice(-25));
+      const errorMsg: ChatMessage = {
+        sender: "bot",
+        text: isAbort
+          ? "Yanıt süresi zaman aşımına uğradı. Lütfen tekrar deneyin."
+          : "Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+        timestamp: botTime,
+        isError: true,
+        errorCode: isAbort ? "TIMEOUT" : "NETWORK_ERROR",
+      };
+      setMessages((prev) => [...prev, errorMsg].slice(-30));
     } finally {
       setLoading(false);
     }
@@ -1370,12 +915,16 @@ ${installmentDetailsStr}`;
         <div className="relative flex items-center justify-between gap-2.5">
           {/* Left: Icon + Single-line Title */}
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-2.5 bg-gradient-to-tr from-emerald-600 to-teal-500 rounded-2xl text-white shadow-md shadow-emerald-900/40 border border-emerald-300/25 shrink-0">
-              <Bot className="w-5 h-5 text-white" />
+            <div className="w-11 h-11 rounded-2xl bg-white/95 dark:bg-slate-900 border border-emerald-300/35 p-0.5 shadow-md shadow-emerald-950/40 shrink-0 overflow-hidden flex items-center justify-center">
+              <img
+                src={appLogo}
+                alt="Bütçem Pro Asistan"
+                className="w-full h-full object-contain rounded-xl"
+              />
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-black tracking-tight text-white truncate whitespace-nowrap leading-tight">
-                Bütçem Asistan
+                Bütçem Pro Asistan
               </h3>
               <p className="text-[11px] text-emerald-300/90 font-semibold mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
@@ -1495,12 +1044,7 @@ ${installmentDetailsStr}`;
           </div>
           <button
             type="button"
-            onClick={() => {
-              setShowApiKeyField(true);
-              setTimeout(() => {
-                apiKeySettingsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-              }, 80);
-            }}
+            onClick={openApiKeySettings}
             className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-[10px] rounded-xl shrink-0 cursor-pointer transition"
           >
             Anahtar Gir
@@ -1531,9 +1075,29 @@ ${installmentDetailsStr}`;
           ref={chatContainerRef}
           className="h-[380px] sm:h-[440px] md:h-[480px] overflow-y-auto p-3.5 sm:p-5 space-y-4 scrollbar-thin scrollbar-thumb-emerald-500/30 scroll-smooth bg-slate-50/70 dark:bg-gradient-to-b dark:from-[#081d16] dark:via-[#061510] dark:to-[#040f0b]"
         >
+          {messages.length === 0 && !loading && (
+            <div className="h-full min-h-[280px] flex flex-col items-center justify-center text-center px-5 py-8">
+              <div className="w-14 h-14 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-400/30 p-1 shadow-lg shadow-emerald-950/30 mb-3.5 overflow-hidden flex items-center justify-center">
+                <img
+                  src={appLogo}
+                  alt="Bütçem Pro Asistan"
+                  className="w-full h-full object-contain rounded-xl"
+                />
+              </div>
+              <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-emerald-50">
+                Bütçem Pro Asistan hazır
+              </h4>
+              <p className="mt-1.5 max-w-sm text-xs sm:text-sm text-slate-600 dark:text-emerald-200/75 leading-relaxed">
+                Gelir, gider, borç, vade, yatırım portföyünüz veya genel konular hakkında doğrudan soru sorabilirsiniz. Sohbet yalnızca mesaj gönderdiğinizde başlar.
+              </p>
+            </div>
+          )}
+
           <AnimatePresence initial={false}>
             {messages.map((msg, idx) => {
               const isUser = msg.sender === "user";
+              const isErr = Boolean(msg.isError);
+              const needsKeyAction = msg.errorCode === "MISSING_API_KEY" || msg.errorCode === "INVALID_API_KEY";
               return (
                 <motion.div
                   key={idx}
@@ -1550,11 +1114,15 @@ ${installmentDetailsStr}`;
                           <User className="w-2.5 h-2.5" />
                         </div>
                       ) : (
-                        <div className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
-                          <Bot className="w-2.5 h-2.5" />
+                        <div className={`w-5 h-5 rounded-full bg-white dark:bg-slate-900 border p-0.5 overflow-hidden flex items-center justify-center shrink-0 ${isErr ? "border-amber-500/45" : "border-emerald-400/35"}`}>
+                          <img
+                            src={appLogo}
+                            alt="Bütçem Pro Asistan"
+                            className="w-full h-full object-contain rounded-full"
+                          />
                         </div>
                       )}
-                      <span className="font-extrabold">{isUser ? "Siz" : "Bütçem Asistan"}</span>
+                      <span className="font-extrabold">{isUser ? "Siz" : "Bütçem Pro Asistan"}</span>
                     </span>
                     {msg.timestamp && (
                       <span className="text-[9px] opacity-75 font-mono">
@@ -1568,22 +1136,60 @@ ${installmentDetailsStr}`;
                     className={`rounded-2xl sm:rounded-3xl transition-all shadow-sm ${
                       isUser
                         ? "max-w-[90%] sm:max-w-[80%] p-3.5 sm:p-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-tr-xs border border-emerald-400/35 shadow-md shadow-emerald-950/20"
-                        : "w-full p-4 sm:p-5 bg-white dark:bg-[#0a231a] text-slate-900 dark:text-emerald-50/95 rounded-tl-xs border border-slate-200/90 dark:border-emerald-500/20 shadow-md dark:shadow-black/30"
+                        : isErr
+                          ? "w-full p-4 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-100 rounded-tl-xs border border-amber-300 dark:border-amber-500/30 shadow-sm"
+                          : "w-full p-4 sm:p-5 bg-white dark:bg-[#0a231a] text-slate-900 dark:text-emerald-50/95 rounded-tl-xs border border-slate-200/90 dark:border-emerald-500/20 shadow-md dark:shadow-black/30"
                     }`}
                   >
                     {isUser ? (
                       <p className="text-xs sm:text-sm font-semibold leading-relaxed break-words whitespace-pre-wrap">
                         {msg.text}
                       </p>
+                    ) : isErr ? (
+                      <div className="space-y-2.5">
+                        <p className="text-xs sm:text-sm font-medium leading-relaxed">{msg.text}</p>
+                        {needsKeyAction && (
+                          <button
+                            type="button"
+                            onClick={openApiKeySettings}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-[11px] rounded-xl cursor-pointer transition"
+                          >
+                            <Key className="w-3.5 h-3.5" />
+                            <span>API Anahtarı Ayarla</span>
+                          </button>
+                        )}
+                      </div>
                     ) : (
                       <div className="space-y-2.5">
                         <FormattedText text={msg.text} />
+
+                        {Array.isArray(msg.sources) && msg.sources.length > 0 && (
+                          <div className="pt-2 flex flex-wrap gap-1.5">
+                            {msg.sources.map((src, sIdx) => (
+                              <a
+                                key={sIdx}
+                                href={src.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 text-[10px] font-semibold text-emerald-800 dark:text-emerald-200 hover:underline max-w-[220px] truncate"
+                              >
+                                <span className="truncate">{src.title || src.url.replace(/^https?:\/\//, "")}</span>
+                              </a>
+                            ))}
+                          </div>
+                        )}
                         
                         {/* Bot Action Bar */}
                         <div className="pt-2.5 mt-2.5 border-t border-slate-200 dark:border-emerald-500/20 flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-emerald-200/70">
                           <span className="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
-                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                            <span>Doğrulanmış Finansal Analiz</span>
+                            <span className="w-4 h-4 rounded-md bg-white dark:bg-slate-900 border border-emerald-500/25 p-[1px] overflow-hidden flex items-center justify-center shrink-0">
+                              <img
+                                src={appLogo}
+                                alt="Bütçem Pro Asistan"
+                                className="w-full h-full object-contain rounded-xs"
+                              />
+                            </span>
+                            <span>Bütçem Pro Asistan</span>
                           </span>
 
                           <button
@@ -1616,12 +1222,16 @@ ${installmentDetailsStr}`;
               animate={{ opacity: 1, y: 0 }}
               className="flex items-start gap-3 w-full"
             >
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-md animate-pulse shrink-0">
-                <Sparkles className="w-4 h-4 text-emerald-100" />
+              <div className="w-8 h-8 rounded-xl bg-white dark:bg-slate-900 border border-emerald-400/35 p-0.5 shadow-md animate-pulse shrink-0 overflow-hidden flex items-center justify-center">
+                <img
+                  src={appLogo}
+                  alt="Bütçem Pro Asistan"
+                  className="w-full h-full object-contain rounded-lg"
+                />
               </div>
               <div className="p-4 rounded-2xl bg-white dark:bg-[#0a231a] border border-emerald-200 dark:border-emerald-500/25 shadow-md space-y-2 w-full">
                 <div className="flex items-center gap-2 text-xs font-black text-emerald-700 dark:text-emerald-300">
-                  <span>Bütçem Asistan bütçenizi analiz ediyor</span>
+                  <span>Bütçem Pro Asistan yanıt hazırlıyor</span>
                   <span className="flex items-center gap-0.5">
                     <motion.span
                       animate={{ y: [0, -3, 0] }}
@@ -1641,47 +1251,101 @@ ${installmentDetailsStr}`;
                   </span>
                 </div>
                 <p className="text-[10px] text-slate-600 dark:text-emerald-200/70 font-medium">
-                  Borç vadeleri, nakit akışı ve piyasa verileri inceleniyor...
+                  Güncel bütçe, vade ve portföy verilerinizle birlikte değerlendiriliyor...
                 </p>
               </div>
             </motion.div>
           )}
         </div>
 
-        {/* Sticky Bottom Writing & Input Bar (no overlapping FAB on this tab) */}
-        <div className="sticky bottom-0 z-20 p-3 sm:p-3.5 bg-white/95 dark:bg-[#061812]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-emerald-500/25">
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            <div className="relative flex-1 min-w-0">
+        {/* Spacer kept permanently in tree so composer input never remounts when floating above keyboard */}
+        <div
+          className={isComposerFloating ? "h-[68px] shrink-0" : "hidden"}
+          aria-hidden="true"
+        />
+
+        {/* Sticky Bottom Writing & Input Bar (floats above mobile keyboard while focused) */}
+        <div
+          key="ai-chat-composer-bar"
+          style={
+            isComposerFloating
+              ? { bottom: `${keyboardBottomOffset}px`, paddingBottom: "max(0.625rem, env(safe-area-inset-bottom, 0px))" }
+              : undefined
+          }
+          className={
+            isComposerFloating
+              ? "fixed inset-x-0 z-[90] px-3 pt-2.5 bg-white dark:bg-[#061812] border-t border-emerald-500/40 shadow-[0_-10px_30px_rgba(0,0,0,0.45)]"
+              : "sticky bottom-0 z-20 p-3 sm:p-3.5 bg-white/95 dark:bg-[#061812]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-emerald-500/25"
+          }
+        >
+          <div className="flex items-center gap-2 sm:gap-2.5 max-w-3xl mx-auto">
+            <div className="flex items-center flex-1 min-w-0 bg-slate-50 dark:bg-[#0b271e] border border-slate-200 focus-within:border-emerald-500 dark:border-emerald-500/35 dark:focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-500/20 rounded-2xl shadow-inner transition-colors">
               <input
+                key="ai-chat-composer-input"
+                ref={inputRef}
                 type="text"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
+                dir="ltr"
+                lang="tr"
+                inputMode="text"
+                enterKeyHint="send"
+                autoComplete="off"
+                autoCapitalize="sentences"
+                spellCheck={false}
+                defaultValue=""
+                onCompositionStart={() => {
+                  isComposingRef.current = true;
+                }}
+                onCompositionEnd={() => {
+                  isComposingRef.current = false;
+                  syncInputFlags();
+                }}
+                onInput={syncInputFlags}
+                onChange={syncInputFlags}
+                onFocus={handleComposerFocus}
+                onBlur={handleComposerBlur}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !loading && inputValue.trim()) handleSend();
+                  if (
+                    e.key === "Enter" &&
+                    !isComposingRef.current &&
+                    !e.nativeEvent.isComposing &&
+                    !loading
+                  ) {
+                    e.preventDefault();
+                    handleSend();
+                  }
                 }}
                 disabled={loading}
-                placeholder="Finansal sorunuzu yazın..."
-                className="w-full pl-4 pr-10 py-3 bg-slate-50 dark:bg-[#0b271e] text-slate-900 dark:text-white border border-slate-200 hover:border-emerald-400 focus:border-emerald-500 dark:border-emerald-500/35 dark:hover:border-emerald-400 dark:focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 rounded-2xl text-xs sm:text-sm focus:outline-none focus:bg-white dark:focus:bg-[#0d2f24] placeholder-slate-400 dark:placeholder-emerald-200/40 font-medium transition shadow-inner"
+                placeholder="Bir soru sorun veya sohbet başlatın..."
+                className="no-forced-border flex-1 min-w-0 pl-4 pr-1 py-3 bg-transparent border-0 text-left text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none placeholder-slate-400 dark:placeholder-emerald-200/40 font-medium"
               />
-              
-              {inputValue && (
-                <button
-                  type="button"
-                  onClick={() => setInputValue("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 cursor-pointer transition"
-                  title="Temizle"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
+
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  clearInputField();
+                  inputRef.current?.focus();
+                }}
+                tabIndex={hasRawInput ? 0 : -1}
+                aria-hidden={!hasRawInput}
+                className={`mr-2 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white shrink-0 transition-opacity ${
+                  hasRawInput ? "opacity-100 cursor-pointer" : "opacity-0 pointer-events-none"
+                }`}
+                title="Temizle"
+                aria-label="Temizle"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             {/* Send Message Button */}
             <motion.button
+              type="button"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.94 }}
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => handleSend()}
-              disabled={loading || !inputValue.trim()}
+              disabled={loading || !canSend}
               className="w-11 h-11 bg-gradient-to-tr from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white rounded-2xl flex items-center justify-center shadow-md shadow-emerald-900/30 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer transition active:scale-95 border border-emerald-400/30"
               title="Gönder"
               aria-label="Gönder"
@@ -1734,6 +1398,11 @@ ${installmentDetailsStr}`;
                 <div className="relative flex-1">
                   <input
                     type={showApiKeyValue ? "text" : "password"}
+                    dir="ltr"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={apiKeyInput}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -1756,7 +1425,7 @@ ${installmentDetailsStr}`;
                       }
                     }}
                     placeholder="AIzaSy... API anahtarınızı yapıştırın"
-                    className="w-full pl-3.5 pr-9 py-2 text-xs bg-white dark:bg-[#061510] text-slate-900 dark:text-white border border-slate-200 dark:border-emerald-500/30 focus:border-emerald-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full pl-3.5 pr-9 py-2 text-base sm:text-xs bg-white dark:bg-[#061510] text-slate-900 dark:text-white border border-slate-200 dark:border-emerald-500/30 focus:border-emerald-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   />
                   <button
                     type="button"
