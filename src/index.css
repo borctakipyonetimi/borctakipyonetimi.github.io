@@ -314,6 +314,160 @@ html:not(.dark) .bg-white {
   --color-indigo-950: #1e1b4b !important;
 }
 
+/* 9. SARI (Bright Yellow): primary: #EAB308, accent: #FEF08A */
+.theme-yellow {
+  --theme-primary: #EAB308 !important;
+  --theme-accent: #FEF08A !important;
+  --theme-glow: rgba(234, 179, 8, 0.32) !important;
+  --color-indigo-50: #fefce8 !important;
+  --color-indigo-100: #fef9c3 !important;
+  --color-indigo-200: #fef08a !important;
+  --color-indigo-300: #fde047 !important;
+  --color-indigo-400: #facc15 !important;
+  --color-indigo-500: #eab308 !important;
+  --color-indigo-600: #ca8a04 !important;
+  --color-indigo-700: #a16207 !important;
+  --color-indigo-800: #854d0e !important;
+  --color-indigo-900: #713f12 !important;
+  --color-indigo-950: #422006 !important;
+}
+
+/* 10. BAKIR (Metallic Copper): primary: #C2612B, accent: #F0AB7E */
+.theme-copper {
+  --theme-primary: #C2612B !important;
+  --theme-accent: #F0AB7E !important;
+  --theme-glow: rgba(194, 97, 43, 0.32) !important;
+  --color-indigo-50: #fdf4ee !important;
+  --color-indigo-100: #fae3d4 !important;
+  --color-indigo-200: #f4c5a8 !important;
+  --color-indigo-300: #eca174 !important;
+  --color-indigo-400: #df7d46 !important;
+  --color-indigo-500: #c2612b !important;
+  --color-indigo-600: #a64d1f !important;
+  --color-indigo-700: #873d1b !important;
+  --color-indigo-800: #6e3319 !important;
+  --color-indigo-900: #5a2b17 !important;
+  --color-indigo-950: #311408 !important;
+}
+
+/* 11. FÜME (Graphite Slate): primary: #475569, accent: #CBD5E1 */
+.theme-slate {
+  --theme-primary: #475569 !important;
+  --theme-accent: #CBD5E1 !important;
+  --theme-glow: rgba(71, 85, 105, 0.32) !important;
+  --color-indigo-50: #f8fafc !important;
+  --color-indigo-100: #f1f5f9 !important;
+  --color-indigo-200: #e2e8f0 !important;
+  --color-indigo-300: #cbd5e1 !important;
+  --color-indigo-400: #94a3b8 !important;
+  --color-indigo-500: #64748b !important;
+  --color-indigo-600: #475569 !important;
+  --color-indigo-700: #334155 !important;
+  --color-indigo-800: #1e293b !important;
+  --color-indigo-900: #0f172a !important;
+  --color-indigo-950: #020617 !important;
+}
+
+/* 12. GÜN BATIMI (İkili: Turuncu + Pembe) */
+.theme-sunset {
+  --theme-primary: #F97316 !important;
+  --theme-secondary: #EC4899 !important;
+  --theme-accent: #FDBA74 !important;
+  --theme-gradient: linear-gradient(135deg, #F97316, #EC4899) !important;
+  --theme-glow: rgba(249, 115, 22, 0.32) !important;
+  --color-indigo-50: #fff7ed !important;
+  --color-indigo-100: #ffedd5 !important;
+  --color-indigo-200: #fed7aa !important;
+  --color-indigo-300: #fdba74 !important;
+  --color-indigo-400: #fb7185 !important;
+  --color-indigo-500: #f97316 !important;
+  --color-indigo-600: #ea580c !important;
+  --color-indigo-700: #db2777 !important;
+  --color-indigo-800: #9d174d !important;
+  --color-indigo-900: #7c2d12 !important;
+  --color-indigo-950: #431407 !important;
+}
+
+/* 13. LACİ-ALTIN (İkili: Lacivert + Altın) */
+.theme-gold-navy {
+  --theme-primary: #1D4ED8 !important;
+  --theme-secondary: #F59E0B !important;
+  --theme-accent: #FCD34D !important;
+  --theme-gradient: linear-gradient(135deg, #1D4ED8, #F59E0B) !important;
+  --theme-glow: rgba(29, 78, 216, 0.32) !important;
+  --color-indigo-50: #eff6ff !important;
+  --color-indigo-100: #dbeafe !important;
+  --color-indigo-200: #bfdbfe !important;
+  --color-indigo-300: #fcd34d !important;
+  --color-indigo-400: #fbbf24 !important;
+  --color-indigo-500: #2563eb !important;
+  --color-indigo-600: #1d4ed8 !important;
+  --color-indigo-700: #1e40af !important;
+  --color-indigo-800: #1e3a8a !important;
+  --color-indigo-900: #172554 !important;
+  --color-indigo-950: #0b1636 !important;
+}
+
+/* 14. ZÜMRÜT-ALTIN (İkili: Zümrüt + Altın) */
+.theme-emerald-gold {
+  --theme-primary: #059669 !important;
+  --theme-secondary: #EAB308 !important;
+  --theme-accent: #FDE047 !important;
+  --theme-gradient: linear-gradient(135deg, #059669, #EAB308) !important;
+  --theme-glow: rgba(5, 150, 105, 0.32) !important;
+  --color-indigo-50: #ecfdf5 !important;
+  --color-indigo-100: #d1fae5 !important;
+  --color-indigo-200: #a7f3d0 !important;
+  --color-indigo-300: #fde047 !important;
+  --color-indigo-400: #34d399 !important;
+  --color-indigo-500: #10b981 !important;
+  --color-indigo-600: #059669 !important;
+  --color-indigo-700: #047857 !important;
+  --color-indigo-800: #065f46 !important;
+  --color-indigo-900: #064e3b !important;
+  --color-indigo-950: #022c22 !important;
+}
+
+/* 15. OKYANUS-NANE (İkili: Mavi + Nane) */
+.theme-ocean-mint {
+  --theme-primary: #2563EB !important;
+  --theme-secondary: #14B8A6 !important;
+  --theme-accent: #5EEAD4 !important;
+  --theme-gradient: linear-gradient(135deg, #2563EB, #14B8A6) !important;
+  --theme-glow: rgba(37, 99, 235, 0.32) !important;
+  --color-indigo-50: #eff6ff !important;
+  --color-indigo-100: #dbeafe !important;
+  --color-indigo-200: #99f6e4 !important;
+  --color-indigo-300: #5eead4 !important;
+  --color-indigo-400: #2dd4bf !important;
+  --color-indigo-500: #2563eb !important;
+  --color-indigo-600: #1d4ed8 !important;
+  --color-indigo-700: #0f766e !important;
+  --color-indigo-800: #115e59 !important;
+  --color-indigo-900: #134e4a !important;
+  --color-indigo-950: #042f2e !important;
+}
+
+/* 16. BAKIR-TURKUAZ (İkili: Bakır + Turkuaz) */
+.theme-copper-teal {
+  --theme-primary: #C2612B !important;
+  --theme-secondary: #0D9488 !important;
+  --theme-accent: #5EEAD4 !important;
+  --theme-gradient: linear-gradient(135deg, #C2612B, #0D9488) !important;
+  --theme-glow: rgba(194, 97, 43, 0.32) !important;
+  --color-indigo-50: #fdf4ee !important;
+  --color-indigo-100: #fae3d4 !important;
+  --color-indigo-200: #99f6e4 !important;
+  --color-indigo-300: #5eead4 !important;
+  --color-indigo-400: #df7d46 !important;
+  --color-indigo-500: #c2612b !important;
+  --color-indigo-600: #0d9488 !important;
+  --color-indigo-700: #0f766e !important;
+  --color-indigo-800: #6e3319 !important;
+  --color-indigo-900: #134e4a !important;
+  --color-indigo-950: #042f2e !important;
+}
+
 /* Custom animations helper */
 @keyframes clock-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
@@ -534,142 +688,6 @@ html.ad-transition-dark-lock header[data-app-header="true"] {
 
 .animate-fade-in {
   animation: adSmoothFadeIn 0.28s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-/* Para Çiçekleri: Hafif, GPU uyumlu (sadece transform ve opacity) çiçek & yaprak animasyonları */
-@keyframes flowerLeafSway {
-  0%, 100% {
-    transform: rotate(-4deg) translate3d(0, 0, 0);
-  }
-  50% {
-    transform: rotate(5deg) translate3d(0, -1px, 0);
-  }
-}
-
-@keyframes flowerHeadBob {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(0, -1.5px, 0) scale(1.03);
-  }
-}
-
-@keyframes flowerSoftGlow {
-  0%, 100% {
-    opacity: 0.45;
-    transform: scale(0.95);
-  }
-  50% {
-    opacity: 0.9;
-    transform: scale(1.08);
-  }
-}
-
-@keyframes waterDropSplash {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, -18px, 0) scale(0.75);
-  }
-  30% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1.05);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, 26px, 0) scale(0.85);
-  }
-}
-
-.flower-leaf-sway {
-  animation: flowerLeafSway 3.4s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  will-change: transform;
-}
-
-.flower-leaf-sway-alt {
-  animation: flowerLeafSway 3.9s ease-in-out infinite reverse;
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  will-change: transform;
-}
-
-.flower-head-bob {
-  animation: flowerHeadBob 4.2s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-  will-change: transform;
-}
-
-.flower-soft-glow {
-  animation: flowerSoftGlow 2.8s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-  will-change: transform, opacity;
-}
-
-.water-drop-splash {
-  animation: waterDropSplash 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  will-change: transform, opacity;
-}
-
-@keyframes beeOrbitLeft {
-  0%, 100% {
-    transform: translate3d(0px, 0px, 0) rotate(-6deg);
-  }
-  25% {
-    transform: translate3d(14px, -10px, 0) rotate(6deg);
-  }
-  50% {
-    transform: translate3d(26px, 2px, 0) rotate(10deg);
-  }
-  75% {
-    transform: translate3d(10px, 10px, 0) rotate(-4deg);
-  }
-}
-
-@keyframes beeOrbitRight {
-  0%, 100% {
-    transform: translate3d(0px, 0px, 0) rotate(6deg);
-  }
-  25% {
-    transform: translate3d(-16px, 8px, 0) rotate(-8deg);
-  }
-  50% {
-    transform: translate3d(-24px, -6px, 0) rotate(-10deg);
-  }
-  75% {
-    transform: translate3d(-8px, -12px, 0) rotate(4deg);
-  }
-}
-
-@keyframes beeWingFlutter {
-  0%, 100% {
-    transform: scaleY(1);
-    opacity: 0.9;
-  }
-  50% {
-    transform: scaleY(0.45);
-    opacity: 0.65;
-  }
-}
-
-.bee-orbit-left {
-  animation: beeOrbitLeft 4.4s ease-in-out infinite;
-  will-change: transform;
-}
-
-.bee-orbit-right {
-  animation: beeOrbitRight 5.1s ease-in-out infinite;
-  will-change: transform;
-}
-
-.bee-wing-flutter {
-  animation: beeWingFlutter 0.16s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  will-change: transform, opacity;
 }
 
 /* Yapay Zeka Asistan Robotu: Hafif GPU uyumlu (sadece transform ve opacity) animasyonlar */
@@ -978,14 +996,6 @@ html.ad-transition-dark-lock header[data-app-header="true"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flower-leaf-sway,
-  .flower-leaf-sway-alt,
-  .flower-head-bob,
-  .flower-soft-glow,
-  .water-drop-splash,
-  .bee-orbit-left,
-  .bee-orbit-right,
-  .bee-wing-flutter,
   .robot-idle-float,
   .robot-idle-shadow,
   .robot-anim-jump,

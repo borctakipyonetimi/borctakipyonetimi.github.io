@@ -12,7 +12,6 @@ import { useCurrency } from "../utils/CurrencyContext";
 import { AdMobBanner } from "./AdMobBanner";
 import { useAuth } from "../context/AuthContext";
 import { t } from "../utils/translations";
-import { FlowerDrawerLogo } from "./FlowerDrawerLogo";
 
 interface DashboardOverviewProps {
   stats: FinancialStats;
@@ -30,8 +29,6 @@ interface DashboardOverviewProps {
   setSelectedYear: (y: number | null) => void;
   colorTheme?: string;
   language?: "tr" | "en";
-  waterDrops?: number;
-  seedCount?: number;
 }
 
 interface CountUpNumberProps {
@@ -106,8 +103,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
   setSelectedYear,
   colorTheme = "indigo",
   language = "tr",
-  waterDrops = 0,
-  seedCount = 0,
 }) => {
   const translate = (txt: string) => t(txt, language as "tr" | "en");
   const { format, currencySymbol, rates, setRates, activeCurrency, isFetching, lastUpdated, updateRatesFromAPI, rateDetails } = useCurrency();
@@ -358,6 +353,78 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           themeBtnHover = "hover:bg-rose-200/80 text-rose-950 dark:hover:bg-rose-950/50 dark:hover:text-rose-300";
           themeLabelColor = "text-rose-800 dark:text-rose-300";
           themeSelectBorder = "border-rose-300/90 dark:border-slate-700/80";
+        } else if (colorTheme === "yellow") {
+          themeCardBg = "bg-gradient-to-r from-yellow-100 via-amber-100/90 to-yellow-50 dark:from-slate-900/95 dark:via-yellow-950/45 dark:to-slate-900";
+          themeBorder = "border-2 border-yellow-400/90 dark:border-yellow-600/60";
+          themeIconBg = "bg-gradient-to-tr from-yellow-500 to-amber-400 text-slate-950 shadow-md shadow-yellow-500/30";
+          themeIconText = "text-slate-950";
+          themeFocusRing = "focus:ring-yellow-500";
+          themeBtnHover = "hover:bg-yellow-200/80 text-yellow-950 dark:hover:bg-yellow-950/50 dark:hover:text-yellow-300";
+          themeLabelColor = "text-yellow-800 dark:text-yellow-300";
+          themeSelectBorder = "border-yellow-300/90 dark:border-slate-700/80";
+        } else if (colorTheme === "copper") {
+          themeCardBg = "bg-gradient-to-r from-orange-100 via-amber-100/80 to-orange-100 dark:from-slate-900/95 dark:via-[#3a1d0f]/70 dark:to-slate-900";
+          themeBorder = "border-2 border-orange-600/70 dark:border-orange-700/60";
+          themeIconBg = "bg-gradient-to-tr from-[#C2612B] to-[#E08E5B] text-white shadow-md shadow-orange-700/30";
+          themeIconText = "text-white";
+          themeFocusRing = "focus:ring-orange-600";
+          themeBtnHover = "hover:bg-orange-200/80 text-orange-950 dark:hover:bg-orange-950/50 dark:hover:text-orange-300";
+          themeLabelColor = "text-orange-800 dark:text-orange-300";
+          themeSelectBorder = "border-orange-300/90 dark:border-slate-700/80";
+        } else if (colorTheme === "slate") {
+          themeCardBg = "bg-gradient-to-r from-slate-200/90 via-slate-100 to-zinc-200/80 dark:from-slate-900/95 dark:via-slate-800/80 dark:to-slate-900";
+          themeBorder = "border-2 border-slate-400/90 dark:border-slate-600/70";
+          themeIconBg = "bg-gradient-to-tr from-slate-600 to-slate-500 text-white shadow-md shadow-slate-500/30";
+          themeIconText = "text-white";
+          themeFocusRing = "focus:ring-slate-500";
+          themeBtnHover = "hover:bg-slate-300/70 text-slate-900 dark:hover:bg-slate-700/60 dark:hover:text-slate-200";
+          themeLabelColor = "text-slate-700 dark:text-slate-300";
+          themeSelectBorder = "border-slate-300/90 dark:border-slate-700/80";
+        } else if (colorTheme === "sunset") {
+          themeCardBg = "bg-gradient-to-r from-orange-100 via-rose-100/90 to-pink-100 dark:from-orange-950/50 dark:via-slate-900 dark:to-pink-950/50";
+          themeBorder = "border-2 border-orange-400/90 dark:border-pink-600/60";
+          themeIconBg = "bg-gradient-to-tr from-orange-500 to-pink-500 text-white shadow-md shadow-pink-500/30";
+          themeIconText = "text-white";
+          themeFocusRing = "focus:ring-pink-500";
+          themeBtnHover = "hover:bg-pink-200/70 text-orange-950 dark:hover:bg-pink-950/50 dark:hover:text-orange-200";
+          themeLabelColor = "text-pink-800 dark:text-orange-300";
+          themeSelectBorder = "border-orange-300/90 dark:border-pink-800/60";
+        } else if (colorTheme === "gold-navy") {
+          themeCardBg = "bg-gradient-to-r from-blue-100 via-indigo-50 to-amber-100 dark:from-[#0f224d]/90 dark:via-slate-900 dark:to-amber-950/45";
+          themeBorder = "border-2 border-amber-400/85 dark:border-amber-500/55";
+          themeIconBg = "bg-gradient-to-tr from-blue-700 to-amber-500 text-white shadow-md shadow-blue-700/30";
+          themeIconText = "text-white";
+          themeFocusRing = "focus:ring-amber-500";
+          themeBtnHover = "hover:bg-amber-200/70 text-blue-950 dark:hover:bg-blue-950/50 dark:hover:text-amber-200";
+          themeLabelColor = "text-blue-900 dark:text-amber-300";
+          themeSelectBorder = "border-amber-300/90 dark:border-blue-800/60";
+        } else if (colorTheme === "emerald-gold") {
+          themeCardBg = "bg-gradient-to-r from-emerald-100 via-teal-50 to-yellow-100 dark:from-emerald-950/55 dark:via-slate-900 dark:to-yellow-950/40";
+          themeBorder = "border-2 border-emerald-400/90 dark:border-yellow-500/55";
+          themeIconBg = "bg-gradient-to-tr from-emerald-600 to-yellow-500 text-white shadow-md shadow-emerald-600/30";
+          themeIconText = "text-white";
+          themeFocusRing = "focus:ring-emerald-500";
+          themeBtnHover = "hover:bg-emerald-200/70 text-emerald-950 dark:hover:bg-emerald-950/50 dark:hover:text-yellow-200";
+          themeLabelColor = "text-emerald-900 dark:text-yellow-300";
+          themeSelectBorder = "border-emerald-300/90 dark:border-yellow-800/50";
+        } else if (colorTheme === "ocean-mint") {
+          themeCardBg = "bg-gradient-to-r from-blue-100 via-sky-50 to-teal-100 dark:from-blue-950/50 dark:via-slate-900 dark:to-teal-950/50";
+          themeBorder = "border-2 border-teal-400/90 dark:border-teal-500/55";
+          themeIconBg = "bg-gradient-to-tr from-blue-600 to-teal-500 text-white shadow-md shadow-teal-500/30";
+          themeIconText = "text-white";
+          themeFocusRing = "focus:ring-teal-500";
+          themeBtnHover = "hover:bg-teal-200/70 text-blue-950 dark:hover:bg-teal-950/50 dark:hover:text-teal-200";
+          themeLabelColor = "text-teal-900 dark:text-teal-300";
+          themeSelectBorder = "border-teal-300/90 dark:border-blue-800/50";
+        } else if (colorTheme === "copper-teal") {
+          themeCardBg = "bg-gradient-to-r from-orange-100 via-amber-50/70 to-teal-100 dark:from-[#331a0e]/75 dark:via-slate-900 dark:to-teal-950/55";
+          themeBorder = "border-2 border-teal-500/70 dark:border-teal-500/55";
+          themeIconBg = "bg-gradient-to-tr from-[#C2612B] to-teal-600 text-white shadow-md shadow-teal-600/30";
+          themeIconText = "text-white";
+          themeFocusRing = "focus:ring-teal-500";
+          themeBtnHover = "hover:bg-teal-200/70 text-orange-950 dark:hover:bg-teal-950/50 dark:hover:text-teal-200";
+          themeLabelColor = "text-teal-900 dark:text-orange-300";
+          themeSelectBorder = "border-teal-300/90 dark:border-orange-800/50";
         }
 
         return (
@@ -525,6 +592,62 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           } else if (colorTheme === "coral") {
             return {
               debt: "bg-gradient-to-br from-rose-500 via-rose-600 to-red-800 dark:from-rose-950 dark:via-rose-900 dark:to-slate-900 border-2 border-rose-400/50 dark:border-rose-500/40 text-white shadow-lg shadow-rose-500/25 hover:shadow-xl",
+              income: "bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-900 border-2 border-emerald-400/50 dark:border-emerald-500/40 text-white shadow-lg shadow-emerald-500/25 hover:shadow-xl",
+              expense: "bg-gradient-to-br from-rose-500 via-rose-600 to-red-800 dark:from-rose-950 dark:via-rose-900 dark:to-slate-900 border-2 border-rose-400/50 dark:border-rose-500/40 text-white shadow-lg shadow-rose-500/25 hover:shadow-xl",
+              badge: "bg-white/20 text-white border border-white/30"
+            };
+          } else if (colorTheme === "yellow") {
+            return {
+              debt: "bg-gradient-to-br from-yellow-500 via-amber-500 to-yellow-700 dark:from-yellow-950 dark:via-amber-950 dark:to-slate-900 border-2 border-yellow-400/60 dark:border-yellow-500/45 text-white shadow-lg shadow-yellow-500/25 hover:shadow-xl",
+              income: "bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-900 border-2 border-emerald-400/50 dark:border-emerald-500/40 text-white shadow-lg shadow-emerald-500/25 hover:shadow-xl",
+              expense: "bg-gradient-to-br from-rose-500 via-rose-600 to-red-800 dark:from-rose-950 dark:via-rose-900 dark:to-slate-900 border-2 border-rose-400/50 dark:border-rose-500/40 text-white shadow-lg shadow-rose-500/25 hover:shadow-xl",
+              badge: "bg-white/20 text-white border border-white/30"
+            };
+          } else if (colorTheme === "copper") {
+            return {
+              debt: "bg-gradient-to-br from-[#C2612B] via-[#A64D1F] to-[#6E3319] dark:from-[#431e0d] dark:via-[#2e150a] dark:to-slate-900 border-2 border-orange-400/50 dark:border-orange-600/45 text-white shadow-lg shadow-orange-700/25 hover:shadow-xl",
+              income: "bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-900 border-2 border-emerald-400/50 dark:border-emerald-500/40 text-white shadow-lg shadow-emerald-500/25 hover:shadow-xl",
+              expense: "bg-gradient-to-br from-rose-500 via-rose-600 to-red-800 dark:from-rose-950 dark:via-rose-900 dark:to-slate-900 border-2 border-rose-400/50 dark:border-rose-500/40 text-white shadow-lg shadow-rose-500/25 hover:shadow-xl",
+              badge: "bg-white/20 text-white border border-white/30"
+            };
+          } else if (colorTheme === "slate") {
+            return {
+              debt: "bg-gradient-to-br from-slate-500 via-slate-600 to-slate-800 dark:from-slate-800 dark:via-slate-900 dark:to-slate-950 border-2 border-slate-400/50 dark:border-slate-500/45 text-white shadow-lg shadow-slate-500/25 hover:shadow-xl",
+              income: "bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-900 border-2 border-emerald-400/50 dark:border-emerald-500/40 text-white shadow-lg shadow-emerald-500/25 hover:shadow-xl",
+              expense: "bg-gradient-to-br from-rose-500 via-rose-600 to-red-800 dark:from-rose-950 dark:via-rose-900 dark:to-slate-900 border-2 border-rose-400/50 dark:border-rose-500/40 text-white shadow-lg shadow-rose-500/25 hover:shadow-xl",
+              badge: "bg-white/20 text-white border border-white/30"
+            };
+          } else if (colorTheme === "sunset") {
+            return {
+              debt: "bg-gradient-to-br from-orange-500 via-rose-500 to-pink-700 dark:from-orange-950 dark:via-pink-950 dark:to-slate-900 border-2 border-orange-400/55 dark:border-pink-500/45 text-white shadow-lg shadow-pink-500/25 hover:shadow-xl",
+              income: "bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-900 border-2 border-emerald-400/50 dark:border-emerald-500/40 text-white shadow-lg shadow-emerald-500/25 hover:shadow-xl",
+              expense: "bg-gradient-to-br from-rose-500 via-rose-600 to-red-800 dark:from-rose-950 dark:via-rose-900 dark:to-slate-900 border-2 border-rose-400/50 dark:border-rose-500/40 text-white shadow-lg shadow-rose-500/25 hover:shadow-xl",
+              badge: "bg-white/20 text-white border border-white/30"
+            };
+          } else if (colorTheme === "gold-navy") {
+            return {
+              debt: "bg-gradient-to-br from-blue-700 via-blue-800 to-amber-600 dark:from-[#0e204b] dark:via-slate-900 dark:to-amber-950 border-2 border-amber-400/55 dark:border-amber-500/45 text-white shadow-lg shadow-blue-700/25 hover:shadow-xl",
+              income: "bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-900 border-2 border-emerald-400/50 dark:border-emerald-500/40 text-white shadow-lg shadow-emerald-500/25 hover:shadow-xl",
+              expense: "bg-gradient-to-br from-rose-500 via-rose-600 to-red-800 dark:from-rose-950 dark:via-rose-900 dark:to-slate-900 border-2 border-rose-400/50 dark:border-rose-500/40 text-white shadow-lg shadow-rose-500/25 hover:shadow-xl",
+              badge: "bg-white/20 text-white border border-white/30"
+            };
+          } else if (colorTheme === "emerald-gold") {
+            return {
+              debt: "bg-gradient-to-br from-emerald-600 via-teal-600 to-yellow-600 dark:from-emerald-950 dark:via-slate-900 dark:to-yellow-950 border-2 border-yellow-400/55 dark:border-yellow-500/45 text-white shadow-lg shadow-emerald-600/25 hover:shadow-xl",
+              income: "bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-900 border-2 border-emerald-400/50 dark:border-emerald-500/40 text-white shadow-lg shadow-emerald-500/25 hover:shadow-xl",
+              expense: "bg-gradient-to-br from-rose-500 via-rose-600 to-red-800 dark:from-rose-950 dark:via-rose-900 dark:to-slate-900 border-2 border-rose-400/50 dark:border-rose-500/40 text-white shadow-lg shadow-rose-500/25 hover:shadow-xl",
+              badge: "bg-white/20 text-white border border-white/30"
+            };
+          } else if (colorTheme === "ocean-mint") {
+            return {
+              debt: "bg-gradient-to-br from-blue-600 via-sky-600 to-teal-600 dark:from-blue-950 dark:via-slate-900 dark:to-teal-950 border-2 border-teal-400/55 dark:border-teal-500/45 text-white shadow-lg shadow-teal-500/25 hover:shadow-xl",
+              income: "bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-900 border-2 border-emerald-400/50 dark:border-emerald-500/40 text-white shadow-lg shadow-emerald-500/25 hover:shadow-xl",
+              expense: "bg-gradient-to-br from-rose-500 via-rose-600 to-red-800 dark:from-rose-950 dark:via-rose-900 dark:to-slate-900 border-2 border-rose-400/50 dark:border-rose-500/40 text-white shadow-lg shadow-rose-500/25 hover:shadow-xl",
+              badge: "bg-white/20 text-white border border-white/30"
+            };
+          } else if (colorTheme === "copper-teal") {
+            return {
+              debt: "bg-gradient-to-br from-[#C2612B] via-[#8F4A2B] to-teal-700 dark:from-[#3d1c0d] dark:via-slate-900 dark:to-teal-950 border-2 border-teal-400/50 dark:border-orange-500/45 text-white shadow-lg shadow-teal-600/25 hover:shadow-xl",
               income: "bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-900 border-2 border-emerald-400/50 dark:border-emerald-500/40 text-white shadow-lg shadow-emerald-500/25 hover:shadow-xl",
               expense: "bg-gradient-to-br from-rose-500 via-rose-600 to-red-800 dark:from-rose-950 dark:via-rose-900 dark:to-slate-900 border-2 border-rose-400/50 dark:border-rose-500/40 text-white shadow-lg shadow-rose-500/25 hover:shadow-xl",
               badge: "bg-white/20 text-white border border-white/30"
@@ -710,66 +833,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               </div>
             </motion.button>
           </div>
-        );
-      })()}
-
-      {/* Bahçem (Para Çiçekleri) Ana Finans Ekranı Erişim Butonu */}
-      {(() => {
-        const gardenThemeMap: Record<string, string> = {
-          green: "bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-600/15 dark:from-emerald-950/60 dark:via-teal-950/50 dark:to-slate-900 border-emerald-400/50 dark:border-emerald-700/60 text-emerald-950 dark:text-emerald-100",
-          purple: "bg-gradient-to-r from-purple-500/15 via-fuchsia-500/10 to-emerald-500/15 dark:from-purple-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-purple-400/50 dark:border-purple-700/60 text-purple-950 dark:text-purple-100",
-          blue: "bg-gradient-to-r from-sky-500/15 via-cyan-500/10 to-emerald-500/15 dark:from-sky-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-sky-400/50 dark:border-sky-700/60 text-sky-950 dark:text-sky-100",
-          pink: "bg-gradient-to-r from-pink-500/15 via-rose-500/10 to-emerald-500/15 dark:from-pink-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-pink-400/50 dark:border-pink-700/60 text-pink-950 dark:text-pink-100",
-          orange: "bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-emerald-500/15 dark:from-amber-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-amber-400/50 dark:border-amber-700/60 text-amber-950 dark:text-amber-100",
-          cyan: "bg-gradient-to-r from-cyan-500/15 via-teal-500/10 to-emerald-500/15 dark:from-cyan-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-cyan-400/50 dark:border-cyan-700/60 text-cyan-950 dark:text-cyan-100",
-          coral: "bg-gradient-to-r from-rose-500/15 via-pink-500/10 to-emerald-500/15 dark:from-rose-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-rose-400/50 dark:border-rose-700/60 text-rose-950 dark:text-rose-100",
-          default: "bg-gradient-to-r from-indigo-500/15 via-sky-500/10 to-emerald-500/15 dark:from-indigo-950/60 dark:via-slate-900 dark:to-emerald-950/40 border-indigo-400/50 dark:border-indigo-700/60 text-slate-900 dark:text-slate-100",
-        };
-        const gardenCardStyle = gardenThemeMap[colorTheme] || gardenThemeMap.default;
-
-        return (
-          <motion.button
-            id="dashboard-garden-btn"
-            type="button"
-            whileHover={{ scale: 1.01, y: -1 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => onNavigate("garden")}
-            className={`w-full px-3.5 py-2.5 rounded-2xl border shadow-sm hover:shadow-md flex items-center justify-between gap-2.5 transition-all cursor-pointer select-none ${gardenCardStyle}`}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-white/90 dark:bg-slate-800 border border-emerald-200/80 dark:border-emerald-700/50 flex items-center justify-center shrink-0 shadow-xs">
-                <FlowerDrawerLogo className="w-7 h-7" />
-              </div>
-              <div className="text-left min-w-0">
-                <span className="text-xs sm:text-[13px] font-black tracking-tight block truncate">
-                  {language === "tr" ? "Bahçem" : "My Garden"}
-                </span>
-                <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 block truncate">
-                  {language === "tr" ? "Para Çiçekleri · Büyüt & Sula" : "Money Flowers · Grow & Water"}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              {seedCount > 0 && (
-                <span
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-black shadow-xs tabular-nums"
-                  title={language === "tr" ? "Hediye Çiçek Tohumunuz" : "Gift Flower Seeds"}
-                >
-                  <span>🌱</span>
-                  <span>{seedCount}</span>
-                </span>
-              )}
-              <span
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-500 text-white text-[11px] font-black shadow-xs tabular-nums"
-                title={language === "tr" ? "Güncel Su Miktarınız" : "Your Water Drops"}
-              >
-                <span>💧</span>
-                <span>{waterDrops}</span>
-              </span>
-              <ChevronRight className="w-4 h-4 text-slate-500 dark:text-slate-300 shrink-0" />
-            </div>
-          </motion.button>
         );
       })()}
 

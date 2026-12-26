@@ -105,31 +105,6 @@ export interface ExpenseCategory {
   budgetLimit?: number;
 }
 
-export interface MoneyFlowerProgress {
-  stage: number; // 0: Tohum, 1: Filiz, 2: Yapraklanma, 3: Tomurcuk, 4: Tam Çiçek
-  wateringsInStage: number;
-  totalWaterUsed: number;
-  lastWateredDate: string | null; // YYYY-MM-DD
-  bloomCount: number;
-}
-
-export interface MoneyFlowersState {
-  waterDrops: number;
-  seedCount: number;
-  points: number;
-  selectedFlowerId: string;
-  lastBloomedFlowerId?: string | null;
-  currentMonthKey: string;
-  monthlyResetNoticeMonth?: string | null;
-  flowers: Record<string, MoneyFlowerProgress>;
-  totalWaterEarned: number;
-  totalSeedsEarned?: number;
-  totalWaterings: number;
-  streakDays: number;
-  lastStreakDate: string | null;
-  updatedAt: number;
-}
-
 export interface AppStateData {
   debts: Debt[];
   incomes: Income[];
@@ -140,7 +115,6 @@ export interface AppStateData {
   expenses: Expense[];
   expenseCategories: ExpenseCategory[];
   kumbaraEntries?: KumbaraEntry[];
-  moneyFlowersState?: MoneyFlowersState;
 }
 
 export interface FinancialStats {

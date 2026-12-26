@@ -7,10 +7,13 @@ export interface ColorTheme {
   emoji: string;
   primary: string;
   accent: string;
+  secondary?: string;
+  isDual?: boolean;
   className: string;
 }
 
 export const COLOR_THEMES: ColorTheme[] = [
+  // Single / Solid & Metallic Colors
   {
     id: "purple",
     name: "MOR",
@@ -69,7 +72,7 @@ export const COLOR_THEMES: ColorTheme[] = [
     id: "coral",
     name: "MERCAN",
     label: "MERCAN (Coral Red)",
-    emoji: "🪸",
+    emoji: "🔴",
     primary: "#F43F5E",
     accent: "#FDA4AF",
     className: "theme-coral",
@@ -78,20 +81,105 @@ export const COLOR_THEMES: ColorTheme[] = [
     id: "indigo",
     name: "İNDİGO",
     label: "İNDİGO (Deep Indigo)",
-    emoji: "🔮",
+    emoji: "🔷",
     primary: "#6366F1",
     accent: "#A5B4FC",
     className: "theme-indigo",
   },
+  {
+    id: "yellow",
+    name: "SARI",
+    label: "SARI (Bright Yellow)",
+    emoji: "🟡",
+    primary: "#EAB308",
+    accent: "#FEF08A",
+    className: "theme-yellow",
+  },
+  {
+    id: "copper",
+    name: "BAKIR",
+    label: "BAKIR (Metallic Copper)",
+    emoji: "🟤",
+    primary: "#C2612B",
+    accent: "#F0AB7E",
+    className: "theme-copper",
+  },
+  {
+    id: "slate",
+    name: "FÜME",
+    label: "FÜME (Graphite Slate)",
+    emoji: "⚪",
+    primary: "#475569",
+    accent: "#CBD5E1",
+    className: "theme-slate",
+  },
+
+  // Dual / Two-Tone Gradient Colors (İkili Renkler)
+  {
+    id: "sunset",
+    name: "GÜN BATIMI",
+    label: "GÜN BATIMI (Turuncu · Pembe)",
+    emoji: "🟠",
+    primary: "#F97316",
+    secondary: "#EC4899",
+    accent: "#FDBA74",
+    isDual: true,
+    className: "theme-sunset",
+  },
+  {
+    id: "gold-navy",
+    name: "LACİ-ALTIN",
+    label: "LACİ-ALTIN (Lacivert · Altın)",
+    emoji: "🟡",
+    primary: "#1D4ED8",
+    secondary: "#F59E0B",
+    accent: "#FCD34D",
+    isDual: true,
+    className: "theme-gold-navy",
+  },
+  {
+    id: "emerald-gold",
+    name: "ZÜMRÜT-ALTIN",
+    label: "ZÜMRÜT-ALTIN (Zümrüt · Altın)",
+    emoji: "🟢",
+    primary: "#059669",
+    secondary: "#EAB308",
+    accent: "#FDE047",
+    isDual: true,
+    className: "theme-emerald-gold",
+  },
+  {
+    id: "ocean-mint",
+    name: "OKYANUS-NANE",
+    label: "OKYANUS-NANE (Mavi · Nane)",
+    emoji: "🔵",
+    primary: "#2563EB",
+    secondary: "#14B8A6",
+    accent: "#5EEAD4",
+    isDual: true,
+    className: "theme-ocean-mint",
+  },
+  {
+    id: "copper-teal",
+    name: "BAKIR-TURKUAZ",
+    label: "BAKIR-TURKUAZ (Bakır · Turkuaz)",
+    emoji: "🟤",
+    primary: "#C2612B",
+    secondary: "#0D9488",
+    accent: "#5EEAD4",
+    isDual: true,
+    className: "theme-copper-teal",
+  },
 ];
 
 export const getThemeById = (id?: string): ColorTheme => {
-  if (!id || id === "default") return COLOR_THEMES[7]; // indigo
-  if (id === "amber") return COLOR_THEMES[4]; // orange
-  if (id === "emerald") return COLOR_THEMES[1]; // green
-  if (id === "ocean") return COLOR_THEMES[2]; // blue
+  const defaultTheme = COLOR_THEMES.find((t) => t.id === "indigo") || COLOR_THEMES[7];
+  if (!id || id === "default") return defaultTheme;
+  if (id === "amber") return COLOR_THEMES.find((t) => t.id === "orange") || defaultTheme;
+  if (id === "emerald") return COLOR_THEMES.find((t) => t.id === "green") || defaultTheme;
+  if (id === "ocean") return COLOR_THEMES.find((t) => t.id === "blue") || defaultTheme;
   const found = COLOR_THEMES.find((t) => t.id === id);
-  return found || COLOR_THEMES[7];
+  return found || defaultTheme;
 };
 
 interface ThemeContextType {
@@ -112,14 +200,7 @@ export const applyThemeToDom = (themeId: string) => {
   const theme = getThemeById(themeId);
   const allThemeClasses = [
     "theme-default",
-    "theme-purple",
-    "theme-green",
-    "theme-blue",
-    "theme-pink",
-    "theme-orange",
-    "theme-cyan",
-    "theme-coral",
-    "theme-indigo",
+    ...COLOR_THEMES.map((t) => t.className),
   ];
 
   allThemeClasses.forEach((cls) => {
@@ -130,9 +211,16 @@ export const applyThemeToDom = (themeId: string) => {
   document.documentElement.classList.add(theme.className);
   document.body.classList.add(theme.className);
 
+  const secondary = theme.secondary || theme.accent;
+  const gradient = theme.isDual && theme.secondary
+    ? `linear-gradient(135deg, ${theme.primary}, ${theme.secondary})`
+    : `linear-gradient(135deg, ${theme.primary}, ${theme.accent})`;
+
   // Set CSS variables on root element
   document.documentElement.style.setProperty("--theme-primary", theme.primary);
+  document.documentElement.style.setProperty("--theme-secondary", secondary);
   document.documentElement.style.setProperty("--theme-accent", theme.accent);
+  document.documentElement.style.setProperty("--theme-gradient", gradient);
   document.documentElement.style.setProperty("--theme-glow", `${theme.primary}40`);
 
   // Update theme-color meta tag for mobile browsers and PWA
