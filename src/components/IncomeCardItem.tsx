@@ -6,6 +6,7 @@
 import React, { useMemo } from "react";
 import { Wallet, Calendar, Edit, Trash2 } from "lucide-react";
 import { Income } from "../types";
+import { useLanguage } from "../context/LanguageContext";
 
 export interface IncomeCardItemProps {
   income: Income;
@@ -20,13 +21,15 @@ function IncomeCardItemComponent({
   onEdit,
   onDelete,
 }: IncomeCardItemProps) {
+  const { language, locale } = useLanguage();
+  const isEn = language === "en";
   const formattedDate = useMemo(() => {
     try {
-      return new Date(income.date).toLocaleDateString("tr-TR");
+      return new Date(income.date).toLocaleDateString(locale);
     } catch {
       return income.date;
     }
-  }, [income.date]);
+  }, [income.date, locale]);
 
   return (
     <div
@@ -57,7 +60,9 @@ function IncomeCardItemComponent({
                   : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-400/30 dark:text-amber-200 dark:border-amber-300/40"
               }`}
             >
-              {income.isRecurring !== false ? "🔄 Sabit Gelir" : "✨ Ek Gelir"}
+              {income.isRecurring !== false
+                ? (isEn ? "🔄 Recurring" : "🔄 Sabit Gelir")
+                : (isEn ? "✨ Extra Income" : "✨ Ek Gelir")}
             </span>
           </div>
         </div>
@@ -72,7 +77,7 @@ function IncomeCardItemComponent({
             type="button"
             onClick={() => onEdit(income)}
             className="p-2 text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200/80 dark:text-white/80 dark:hover:text-white dark:bg-white/10 dark:hover:bg-white/20 dark:border-white/15 rounded-xl transition cursor-pointer backdrop-blur-xs shadow-xs"
-            title="Düzenle"
+            title={isEn ? "Edit" : "Düzenle"}
           >
             <Edit className="w-3.5 h-3.5" />
           </button>
@@ -80,7 +85,7 @@ function IncomeCardItemComponent({
             type="button"
             onClick={() => onDelete(income.id)}
             className="p-2 text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 dark:text-rose-200 dark:hover:text-white dark:bg-rose-500/20 dark:hover:bg-rose-500/40 dark:border-rose-400/30 rounded-xl transition cursor-pointer backdrop-blur-xs shadow-xs"
-            title="Sil"
+            title={isEn ? "Delete" : "Sil"}
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>

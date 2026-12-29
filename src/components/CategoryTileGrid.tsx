@@ -4,6 +4,63 @@
  */
 
 import React from "react";
+import { useLanguageOptional } from "../context/LanguageContext";
+
+const INCOME_PRESET_EN: Record<string, { label: string; defaultName: string }> = {
+  inc_salary: { label: "Salary", defaultName: "Monthly Salary" },
+  inc_side: { label: "Side Income", defaultName: "Side Income" },
+  inc_bonus: { label: "Bonus", defaultName: "Bonus / Reward" },
+  inc_freelance: { label: "Freelance", defaultName: "Freelance Project" },
+  inc_rent: { label: "Rental", defaultName: "Rental Income" },
+  inc_invest: { label: "Investment", defaultName: "Investment Return" },
+  inc_collect: { label: "Collection", defaultName: "Debt Collection" },
+  inc_sales: { label: "Sales", defaultName: "Sales Revenue" },
+  inc_allowance: { label: "Allowance", defaultName: "Scholarship / Allowance" },
+  inc_gift: { label: "Gift", defaultName: "Gift / Grant" },
+  inc_cashback: { label: "Refund", defaultName: "Refund / Cashback" },
+  inc_other: { label: "Other", defaultName: "Other Income" },
+};
+
+export function localizeIncomePreset(preset: IncomePresetCategory, language?: string): IncomePresetCategory {
+  if (language !== "en") return preset;
+  const en = INCOME_PRESET_EN[preset.id];
+  return en ? { ...preset, label: en.label, defaultName: en.defaultName } : preset;
+}
+
+const EXPENSE_NAME_EN_MAP: Array<[string, string]> = [
+  ["market & mutfak", "Groceries"],
+  ["kira & aidat", "Rent & Dues"],
+  ["ulaşım & yakıt", "Transport & Fuel"],
+  ["yemek & kafe", "Dining & Cafe"],
+  ["eğlence & sosyal", "Entertainment"],
+  ["kişisel bakım", "Personal Care"],
+  ["borç ödemesi", "Debt Payment"],
+  ["yapay zeka", "AI Tools"],
+  ["faturalar", "Bills"],
+  ["abonelikler", "Subscriptions"],
+  ["market", "Groceries"],
+  ["kira", "Rent"],
+  ["ulaşım", "Transport"],
+  ["yeme içme", "Dining"],
+  ["sağlık", "Health"],
+  ["giyim", "Clothing"],
+  ["eğitim", "Education"],
+  ["eğlence", "Entertainment"],
+  ["bağış", "Charity"],
+  ["birikim", "Savings"],
+  ["teknoloji", "Technology"],
+  ["diğer", "Other"],
+  ["spor", "Sports"],
+];
+
+export function localizeExpenseCategoryName(name: string, language?: string): string {
+  if (language !== "en" || !name) return name;
+  const lower = name.trim().toLowerCase();
+  for (const [key, val] of EXPENSE_NAME_EN_MAP) {
+    if (lower === key) return val;
+  }
+  return name;
+}
 import {
   Banknote,
   TrendingUp,
@@ -500,8 +557,10 @@ export const CategoryTileGrid: React.FC<CategoryTileGridProps> = ({
   selectedId,
   onSelect,
   onAddCustom,
-  addLabel = "Ekle"
+  addLabel
 }) => {
+  const langCtx = useLanguageOptional();
+  const effectiveAddLabel = addLabel ?? (langCtx?.language === "en" ? "Add" : "Ekle");
   return (
     <div className="grid grid-cols-4 gap-2">
       {items.map((item) => {
@@ -550,7 +609,7 @@ export const CategoryTileGrid: React.FC<CategoryTileGridProps> = ({
             <Plus className="w-[18px] h-[18px]" />
           </span>
           <span className="text-[10px] font-bold leading-tight text-slate-500 dark:text-slate-400">
-            {addLabel}
+            {effectiveAddLabel}
           </span>
         </button>
       )}

@@ -2,6 +2,26 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Palette } from "lucide-react";
 import { COLOR_THEMES, ColorTheme, getThemeById } from "../utils/themeContext";
+import { useLanguage } from "../context/LanguageContext";
+
+const THEME_NAMES_EN: Record<string, string> = {
+  indigo: "Indigo",
+  blue: "Blue",
+  emerald: "Emerald",
+  teal: "Teal",
+  purple: "Purple",
+  amber: "Amber",
+  yellow: "Yellow",
+  copper: "Copper",
+  rose: "Rose",
+  coral: "Coral",
+  ocean_night: "Ocean Night",
+  sunset_gold: "Sunset Gold",
+  emerald_mint: "Emerald Mint",
+  purple_pink: "Purple Pink",
+  copper_slate: "Copper Slate",
+  ruby_gold: "Ruby Gold",
+};
 
 interface ColorThemeDropdownProps {
   colorTheme: string;
@@ -25,6 +45,9 @@ const SwatchDot: React.FC<{ theme: ColorTheme; size?: "sm" | "md" }> = ({ theme,
 };
 
 export const ColorThemeDropdown: React.FC<ColorThemeDropdownProps> = ({ colorTheme, onChange }) => {
+  const { language } = useLanguage();
+  const isEn = language === "en";
+  const getThemeLabel = (theme: ColorTheme) => (isEn ? THEME_NAMES_EN[theme.id] || theme.name : theme.name);
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<{ top: number; right: number }>({ top: 56, right: 12 });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -90,13 +113,13 @@ export const ColorThemeDropdown: React.FC<ColorThemeDropdownProps> = ({ colorThe
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        title={`Canlı Renk Teması: ${activeTheme.name}`}
+        title={isEn ? `Color Theme: ${getThemeLabel(activeTheme)}` : `Canlı Renk Teması: ${activeTheme.name}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         className="flex items-center gap-1.5 pl-2 pr-1.5 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 dark:border-white/15 dark:text-white rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black uppercase focus:outline-none cursor-pointer transition active:scale-95 max-w-[92px] sm:max-w-[116px]"
       >
         <SwatchDot theme={activeTheme} size="sm" />
-        <span className="truncate">{activeTheme.name}</span>
+        <span className="truncate">{getThemeLabel(activeTheme)}</span>
         <ChevronDown
           className={`w-3 h-3 shrink-0 text-slate-400 dark:text-white/55 transition-transform duration-200 ${
             open ? "rotate-180" : ""
@@ -109,7 +132,7 @@ export const ColorThemeDropdown: React.FC<ColorThemeDropdownProps> = ({ colorThe
           <div
             ref={panelRef}
             role="listbox"
-            aria-label="Canlı Renk Teması Seçimi"
+            aria-label={isEn ? "Color Theme Selection" : "Canlı Renk Teması Seçimi"}
             style={{ top: coords.top, right: coords.right }}
             className="fixed z-[9999] w-[280px] sm:w-[308px] max-h-[75vh] overflow-y-auto rounded-2xl bg-white/98 dark:bg-[#0F172A]/98 backdrop-blur-xl border border-slate-200 dark:border-white/15 shadow-2xl shadow-slate-900/25 dark:shadow-black/60 p-3 text-slate-900 dark:text-slate-100"
           >
@@ -127,17 +150,17 @@ export const ColorThemeDropdown: React.FC<ColorThemeDropdownProps> = ({ colorThe
               </span>
               <div className="min-w-0">
                 <p className="text-[11px] font-black tracking-wide uppercase leading-none">
-                  Renk Ayarları
+                  {isEn ? "Color Settings" : "Renk Ayarları"}
                 </p>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold mt-0.5 truncate">
-                  Tek renk veya ikili geçiş seçin
+                  {isEn ? "Choose a solid or dual gradient" : "Tek renk veya ikili geçiş seçin"}
                 </p>
               </div>
             </div>
 
             <div className="mb-3">
               <p className="text-[9.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-400 px-1 mb-1.5">
-                Tek Renkler
+                {isEn ? "Solid Colors" : "Tek Renkler"}
               </p>
               <div className="grid grid-cols-2 gap-1.5">
                 {singleThemes.map((theme) => {
@@ -157,7 +180,7 @@ export const ColorThemeDropdown: React.FC<ColorThemeDropdownProps> = ({ colorThe
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         <SwatchDot theme={theme} size="md" />
-                        <span className="text-[10px] font-black truncate">{theme.name}</span>
+                        <span className="text-[10px] font-black truncate">{getThemeLabel(theme)}</span>
                       </span>
                       {isActive && (
                         <Check
@@ -173,7 +196,7 @@ export const ColorThemeDropdown: React.FC<ColorThemeDropdownProps> = ({ colorThe
 
             <div>
               <p className="text-[9.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-400 px-1 mb-1.5">
-                İkili Renkler
+                {isEn ? "Dual Colors" : "İkili Renkler"}
               </p>
               <div className="grid grid-cols-1 gap-1.5">
                 {dualThemes.map((theme) => {
@@ -195,7 +218,7 @@ export const ColorThemeDropdown: React.FC<ColorThemeDropdownProps> = ({ colorThe
                       <span className="flex items-center gap-2 min-w-0 flex-1">
                         <SwatchDot theme={theme} size="md" />
                         <span className="min-w-0 flex-1">
-                          <span className="text-[10px] font-black block truncate">{theme.name}</span>
+                          <span className="text-[10px] font-black block truncate">{getThemeLabel(theme)}</span>
                           <span
                             className="block h-1.5 w-full rounded-full mt-1 opacity-90"
                             style={{ background: gradientBg }}

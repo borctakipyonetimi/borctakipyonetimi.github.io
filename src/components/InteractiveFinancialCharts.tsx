@@ -29,6 +29,8 @@ import {
 import { Debt, Income, Expense, InstallmentDebt, PaymentLog } from "../types";
 import { useCurrency } from "../utils/CurrencyContext";
 import { parseDateParts } from "../utils/dateUtils";
+import { useLanguage } from "../context/LanguageContext";
+import { localizeExpenseCategoryName } from "./CategoryTileGrid";
 
 export type ChartType = "donut" | "bar" | "line";
 export type DataCategory = "all" | "expenses" | "incomes" | "debts" | "installments";
@@ -83,6 +85,9 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
   defaultChartType = "donut",
   defaultCategory = "all",
 }) => {
+  const { language: ctxLanguage } = useLanguage();
+  const activeLang = ctxLanguage || language;
+  const isEn = activeLang === "en";
   const { format } = useCurrency();
   const [chartType, setChartType] = useState<ChartType>(defaultChartType);
   const [activeCategory, setActiveCategory] = useState<DataCategory>(defaultCategory);
@@ -207,7 +212,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
       if (totalIncome > 0) {
         items.push({
           id: "income",
-          label: language === "tr" ? "Toplam Gelir" : "Total Income",
+          label: !isEn ? "Toplam Gelir" : "Total Income",
           value: totalIncome,
           color: "#10b981", // Emerald
           category: "income",
@@ -216,7 +221,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
       if (totalExpense > 0) {
         items.push({
           id: "expense",
-          label: language === "tr" ? "Toplam Gider" : "Total Expense",
+          label: !isEn ? "Toplam Gider" : "Total Expense",
           value: totalExpense,
           color: "#f43f5e", // Rose
           category: "expense",
@@ -225,7 +230,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
       if (totalDebtRemaining > 0) {
         items.push({
           id: "debt",
-          label: language === "tr" ? "Kalan Borçlar" : "Remaining Debts",
+          label: !isEn ? "Kalan Borçlar" : "Remaining Debts",
           value: totalDebtRemaining,
           color: "#6366f1", // Indigo
           category: "debt",
@@ -234,7 +239,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
       if (totalInstallmentLoad > 0) {
         items.push({
           id: "installment",
-          label: language === "tr" ? "Taksit Yükü" : "Installment Load",
+          label: !isEn ? "Taksit Yükü" : "Installment Load",
           value: totalInstallmentLoad,
           color: "#0ea5e9", // Sky
           category: "installment",
@@ -254,7 +259,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
       // Expenses by category
       const catMap = new Map<string, number>();
       filteredExpenses.forEach((exp) => {
-        const cat = exp.category || (language === "tr" ? "Diğer" : "Other");
+        const cat = exp.category || (!isEn ? "Diğer" : "Other");
         catMap.set(cat, (catMap.get(cat) || 0) + (Number(exp.amount) || 0));
       });
 
@@ -264,7 +269,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
       const sum = sorted.reduce((s, [, val]) => s + val, 0);
       return sorted.map(([cat, val], idx) => ({
         id: `exp-${idx}`,
-        label: cat,
+        label: localizeExpenseCategoryName(cat, activeLang),
         value: val,
         color: PALETTE[idx % PALETTE.length],
         percentage: sum > 0 ? (val / sum) * 100 : 0,
@@ -275,7 +280,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
       // Incomes by name/category
       const catMap = new Map<string, number>();
       filteredIncomes.forEach((inc) => {
-        const cat = (inc as any).category || inc.name || (language === "tr" ? "Maaş / Düzenli" : "Salary / Regular");
+        const cat = (inc as any).category || inc.name || (!isEn ? "Maaş / Düzenli" : "Salary / Regular");
         catMap.set(cat, (catMap.get(cat) || 0) + (Number(inc.amount) || 0));
       });
 
@@ -299,7 +304,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
           const remaining = Math.max(0, total - paid);
           return {
             id: d.id !== undefined && d.id !== null ? `debt-${String(d.id)}-${idx}` : `debt-${idx}`,
-            label: d.name || (language === "tr" ? "İsimsiz Borç" : "Unnamed Debt"),
+            label: d.name || (!isEn ? "İsimsiz Borç" : "Unnamed Debt"),
             value: remaining,
             secondaryValue: paid,
           };
@@ -326,7 +331,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
           const remaining = Math.max(0, totalCount - paidCount) * monthly;
           return {
             id: inst.id !== undefined && inst.id !== null ? `inst-${String(inst.id)}-${idx}` : `inst-${idx}`,
-            label: inst.name || (language === "tr" ? "İsimsiz Taksit" : "Unnamed Installment"),
+            label: inst.name || (!isEn ? "İsimsiz Taksit" : "Unnamed Installment"),
             value: remaining,
             count: Math.max(0, totalCount - paidCount),
           };
@@ -353,7 +358,8 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
     filteredIncomes,
     filteredDebts,
     filteredInstallments,
-    language,
+    isEn,
+    activeLang,
   ]);
 
   const totalChartValue = useMemo(
@@ -448,12 +454,12 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
             </span>
             <div>
               <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 tracking-tight">
-                {language === "tr"
+                {!isEn
                   ? "İnteraktif Finansal Grafik Stüdyosu"
                   : "Interactive Financial Chart Studio"}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {language === "tr"
+                {!isEn
                   ? "Gelir, gider, borç ve taksit akışınızı dinamik grafik türleriyle derinlemesine analiz edin"
                   : "Analyze your income, expense, debt and installment flows dynamically"}
               </p>
@@ -471,7 +477,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            {language === "tr" ? "Bu Ay" : "This Month"}
+            {!isEn ? "Bu Ay" : "This Month"}
           </button>
           <button
             onClick={() => setTimeRange("last_6_months")}
@@ -481,7 +487,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            {language === "tr" ? "Son 6 Ay" : "Last 6 Mo"}
+            {!isEn ? "Son 6 Ay" : "Last 6 Mo"}
           </button>
           <button
             onClick={() => setTimeRange("all_time")}
@@ -491,7 +497,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            {language === "tr" ? "Tüm Zamanlar" : "All Time"}
+            {!isEn ? "Tüm Zamanlar" : "All Time"}
           </button>
         </div>
       </div>
@@ -500,7 +506,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3.5 bg-white dark:bg-[#1E293B] rounded-2xl border border-slate-200/70 dark:border-slate-700/60 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-            {language === "tr" ? "Toplam Gelir" : "Total Income"}
+            {!isEn ? "Toplam Gelir" : "Total Income"}
           </span>
           <span className="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 font-mono mt-0.5 block truncate">
             {format(totalIncome)}
@@ -508,7 +514,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
         </div>
         <div className="p-3.5 bg-white dark:bg-[#1E293B] rounded-2xl border border-slate-200/70 dark:border-slate-700/60 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-            {language === "tr" ? "Toplam Gider" : "Total Expense"}
+            {!isEn ? "Toplam Gider" : "Total Expense"}
           </span>
           <span className="text-sm sm:text-base font-black text-rose-600 dark:text-rose-400 font-mono mt-0.5 block truncate">
             {format(totalExpense)}
@@ -516,7 +522,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
         </div>
         <div className="p-3.5 bg-white dark:bg-[#1E293B] rounded-2xl border border-slate-200/70 dark:border-slate-700/60 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-            {language === "tr" ? "Kalan Borç & Taksit" : "Debt & Installment"}
+            {!isEn ? "Kalan Borç & Taksit" : "Debt & Installment"}
           </span>
           <span className="text-sm sm:text-base font-black text-indigo-600 dark:text-indigo-400 font-mono mt-0.5 block truncate">
             {format(totalDebtRemaining + totalInstallmentLoad)}
@@ -524,7 +530,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
         </div>
         <div className="p-3.5 bg-white dark:bg-[#1E293B] rounded-2xl border border-slate-200/70 dark:border-slate-700/60 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-            {language === "tr" ? "Net Nakit Dengesi" : "Net Cash Balance"}
+            {!isEn ? "Net Nakit Dengesi" : "Net Cash Balance"}
           </span>
           <span
             className={`text-sm sm:text-base font-black font-mono mt-0.5 block truncate ${
@@ -554,7 +560,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            {language === "tr" ? "Genel Akış" : "All Flows"}
+            {!isEn ? "Genel Akış" : "All Flows"}
           </button>
           <button
             onClick={() => {
@@ -568,7 +574,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
             }`}
           >
             <ShoppingBag className="w-3.5 h-3.5 text-rose-500" />
-            {language === "tr" ? "Giderler" : "Expenses"}
+            {!isEn ? "Giderler" : "Expenses"}
           </button>
           <button
             onClick={() => {
@@ -582,7 +588,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
             }`}
           >
             <Wallet className="w-3.5 h-3.5 text-emerald-500" />
-            {language === "tr" ? "Gelirler" : "Incomes"}
+            {!isEn ? "Gelirler" : "Incomes"}
           </button>
           <button
             onClick={() => {
@@ -596,7 +602,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
             }`}
           >
             <CreditCard className="w-3.5 h-3.5 text-indigo-500" />
-            {language === "tr" ? "Borçlar" : "Debts"}
+            {!isEn ? "Borçlar" : "Debts"}
           </button>
           <button
             onClick={() => {
@@ -610,7 +616,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
             }`}
           >
             <Calendar className="w-3.5 h-3.5 text-sky-500" />
-            {language === "tr" ? "Taksitler" : "Installments"}
+            {!isEn ? "Taksitler" : "Installments"}
           </button>
         </div>
 
@@ -619,7 +625,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
           <button
             onClick={() => setChartType("donut")}
             aria-label="Pasta Grafik / Donut Chart"
-            title={language === "tr" ? "Pasta / Donut Grafiği" : "Donut Chart"}
+            title={!isEn ? "Pasta / Donut Grafiği" : "Donut Chart"}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
               chartType === "donut"
                 ? "bg-indigo-600 text-white shadow-xs"
@@ -628,14 +634,14 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
           >
             <LucidePie className="w-4 h-4" />
             <span className="hidden sm:inline">
-              {language === "tr" ? "Pasta" : "Donut"}
+              {!isEn ? "Pasta" : "Donut"}
             </span>
           </button>
 
           <button
             onClick={() => setChartType("bar")}
             aria-label="Çubuk Grafik / Bar Chart"
-            title={language === "tr" ? "Çubuk / Bar Grafiği" : "Bar Chart"}
+            title={!isEn ? "Çubuk / Bar Grafiği" : "Bar Chart"}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
               chartType === "bar"
                 ? "bg-indigo-600 text-white shadow-xs"
@@ -644,14 +650,14 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
           >
             <BarChart3 className="w-4 h-4" />
             <span className="hidden sm:inline">
-              {language === "tr" ? "Çubuk" : "Bar"}
+              {!isEn ? "Çubuk" : "Bar"}
             </span>
           </button>
 
           <button
             onClick={() => setChartType("line")}
             aria-label="Çizgi Grafik / Line Chart"
-            title={language === "tr" ? "Çizgi / Line Grafiği" : "Line Chart"}
+            title={!isEn ? "Çizgi / Line Grafiği" : "Line Chart"}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
               chartType === "line"
                 ? "bg-indigo-600 text-white shadow-xs"
@@ -660,7 +666,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
           >
             <LucideLine className="w-4 h-4" />
             <span className="hidden sm:inline">
-              {language === "tr" ? "Çizgi" : "Line"}
+              {!isEn ? "Çizgi" : "Line"}
             </span>
           </button>
         </div>
@@ -675,10 +681,10 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
             </div>
             <div className="space-y-1">
               <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                {language === "tr" ? "Görüntülenecek Veri Yok" : "No Data Available"}
+                {!isEn ? "Görüntülenecek Veri Yok" : "No Data Available"}
               </h4>
               <p className="text-xs text-slate-500 max-w-sm">
-                {language === "tr"
+                {!isEn
                   ? "Seçilen filtre ve zaman aralığına ait henüz kayıtlı finansal hareket bulunmuyor."
                   : "No recorded financial transactions found for the selected filter."}
               </p>
@@ -775,7 +781,7 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
                       ) : (
                         <div className="space-y-0.5">
                           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                            {language === "tr" ? "Toplam Hacim" : "Total Volume"}
+                            {!isEn ? "Toplam Hacim" : "Total Volume"}
                           </span>
                           <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-mono block">
                             {format(totalChartValue)}
@@ -980,10 +986,10 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
                 <div className="flex items-center justify-between mb-3">
                   <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
                     <Filter className="w-3.5 h-3.5 text-indigo-500" />
-                    {language === "tr" ? "Kategori Dağılımı" : "Category Breakdown"}
+                    {!isEn ? "Kategori Dağılımı" : "Category Breakdown"}
                   </h4>
                   <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                    {chartData.length} {language === "tr" ? "Kalem" : "Items"}
+                    {chartData.length} {!isEn ? "Kalem" : "Items"}
                   </span>
                 </div>
 
@@ -1044,12 +1050,14 @@ export const InteractiveFinancialCharts: React.FC<InteractiveFinancialChartsProp
                       {activeHoverItem.label}
                     </span>
                     <span className="text-[10px] font-black font-mono px-2 py-0.5 rounded-full bg-indigo-500 text-white">
-                      %{activeHoverItem.percentage?.toFixed(1) || "0.0"} Pay
+                      {isEn
+                        ? `${activeHoverItem.percentage?.toFixed(1) || "0.0"}% Share`
+                        : `%${activeHoverItem.percentage?.toFixed(1) || "0.0"} Pay`}
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between">
                     <span className="text-[11px] text-slate-500">
-                      {language === "tr" ? "Toplam Tutar:" : "Total Amount:"}
+                      {!isEn ? "Toplam Tutar:" : "Total Amount:"}
                     </span>
                     <span className="text-sm font-black font-mono text-indigo-600 dark:text-indigo-400">
                       {format(activeHoverItem.value)}

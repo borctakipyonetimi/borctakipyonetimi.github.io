@@ -149,8 +149,13 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
   const [cloudActiveTab, setCloudActiveTab] = useState<"sync" | "drive" | "restore">("sync");
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
   const [syncStatusLog, setSyncStatusLog] = useState<string>("");
+  const locale = language === "en" ? "en-US" : "tr-TR";
   const [lastSyncTime, setLastSyncTime] = useState<string>(() => {
-    return localStorage.getItem("last_cloud_sync_timestamp") || "Bugün, " + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    return (
+      localStorage.getItem("last_cloud_sync_timestamp") ||
+      (language === "en" ? "Today, " : "Bugün, ") +
+        new Date().toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
+    );
   });
   const [isAutoSyncActive, setIsAutoSyncActive] = useState<boolean>(() => {
     return localStorage.getItem("auto_cloud_sync_enabled") !== "false";
@@ -212,7 +217,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
       }
       await new Promise((r) => setTimeout(r, 500));
       
-      const nowStr = `${new Date().toLocaleDateString("tr-TR")} ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+      const nowStr = `${new Date().toLocaleDateString(locale)} ${new Date().toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
       setLastSyncTime(nowStr);
       localStorage.setItem("last_cloud_sync_timestamp", nowStr);
       setSyncStatusLog("3/3 Bulut veritabanı senkronizasyonu başarıyla tamamlandı! %100 Güncel.");

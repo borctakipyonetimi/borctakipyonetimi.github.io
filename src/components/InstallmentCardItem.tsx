@@ -8,6 +8,7 @@ import { Edit, Trash2, RotateCcw, Wallet, AlertCircle, AlertTriangle, Clock, Che
 import { InstallmentDebt } from "../types";
 import { ProviderBadge } from "./ProviderBadge";
 import { getProviderById, detectProviderFromName } from "../data/providers";
+import { useLanguage } from "../context/LanguageContext";
 
 export const INSTALLMENT_CARD_THEMES = [
   {
@@ -71,6 +72,8 @@ function InstallmentCardItemComponent({
   onRevert,
   onPay,
 }: InstallmentCardItemProps) {
+  const { language, getMonthName } = useLanguage();
+  const isEn = language === "en";
   // Memoized math calculations
   const singlePayment = useMemo(() => {
     return inst.installmentCount > 0 ? inst.totalAmount / inst.installmentCount : 0;
@@ -99,9 +102,9 @@ function InstallmentCardItemComponent({
     if (isCompleted) {
       return {
         status: "completed" as const,
-        label: "Ödendi",
-        badgeText: "Ödendi",
-        subLabel: "Tüm taksitler tamamlandı",
+        label: isEn ? "Paid" : "Ödendi",
+        badgeText: isEn ? "Paid" : "Ödendi",
+        subLabel: isEn ? "All installments completed" : "Tüm taksitler tamamlandı",
         diffDays: 0,
         dueDateFormatted: null,
       };
@@ -110,8 +113,8 @@ function InstallmentCardItemComponent({
     if (!inst.firstDueDate) {
       return {
         status: "unknown" as const,
-        label: "Vade Belirtilmedi",
-        badgeText: "Vade Yok",
+        label: isEn ? "No Due Date" : "Vade Belirtilmedi",
+        badgeText: isEn ? "No Due" : "Vade Yok",
         subLabel: null,
         diffDays: null,
         dueDateFormatted: null,
@@ -123,8 +126,8 @@ function InstallmentCardItemComponent({
       if (parts.length !== 3) {
         return {
           status: "unknown" as const,
-          label: "Vade Belirtilmedi",
-          badgeText: "Vade Yok",
+          label: isEn ? "No Due Date" : "Vade Belirtilmedi",
+          badgeText: isEn ? "No Due" : "Vade Yok",
           subLabel: null,
           diffDays: null,
           dueDateFormatted: null,
@@ -140,8 +143,8 @@ function InstallmentCardItemComponent({
       if (isNaN(targetDate.getTime())) {
         return {
           status: "unknown" as const,
-          label: "Vade Belirtilmedi",
-          badgeText: "Vade Yok",
+          label: isEn ? "No Due Date" : "Vade Belirtilmedi",
+          badgeText: isEn ? "No Due" : "Vade Yok",
           subLabel: null,
           diffDays: null,
           dueDateFormatted: null,
@@ -158,11 +161,7 @@ function InstallmentCardItemComponent({
       const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
 
       const dayNum = String(targetDate.getDate()).padStart(2, "0");
-      const monthShortNames = [
-        "Oca", "Şub", "Mar", "Nis", "May", "Haz",
-        "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"
-      ];
-      const monthShort = monthShortNames[targetDate.getMonth()] || "";
+      const monthShort = getMonthName(targetDate.getMonth(), "short");
       const yearNum = targetDate.getFullYear();
       const dueDateFormatted = `${dayNum} ${monthShort} ${yearNum}`;
 
@@ -170,36 +169,44 @@ function InstallmentCardItemComponent({
         const daysLate = Math.abs(diffDays);
         return {
           status: "overdue" as const,
-          label: daysLate === 1 ? "Günü Geçti! (1 gün gecikti)" : `Günü Geçti! (${daysLate} gün gecikti)`,
-          badgeText: daysLate === 1 ? "Günü Geçti! (1 gün)" : `Günü Geçti! (${daysLate} gün)`,
-          subLabel: `Vade: ${dueDateFormatted}`,
+          label: isEn
+            ? (daysLate === 1 ? "Overdue! (1 day late)" : `Overdue! (${daysLate} days late)`)
+            : (daysLate === 1 ? "Günü Geçti! (1 gün gecikti)" : `Günü Geçti! (${daysLate} gün gecikti)`),
+          badgeText: isEn
+            ? (daysLate === 1 ? "Overdue! (1d)" : `Overdue! (${daysLate}d)`)
+            : (daysLate === 1 ? "Günü Geçti! (1 gün)" : `Günü Geçti! (${daysLate} gün)`),
+          subLabel: isEn ? `Due: ${dueDateFormatted}` : `Vade: ${dueDateFormatted}`,
           diffDays,
           dueDateFormatted,
         };
       } else if (diffDays === 0) {
         return {
           status: "due_today" as const,
-          label: "Vadesi Geldi! (Bugün)",
-          badgeText: "Vadesi Geldi! (Bugün)",
-          subLabel: "Bugün son ödeme günü",
+          label: isEn ? "Due Today!" : "Vadesi Geldi! (Bugün)",
+          badgeText: isEn ? "Due Today!" : "Vadesi Geldi! (Bugün)",
+          subLabel: isEn ? "Last day to pay" : "Bugün son ödeme günü",
           diffDays: 0,
           dueDateFormatted,
         };
       } else if (diffDays <= 3) {
         return {
           status: "approaching" as const,
-          label: diffDays === 1 ? "Ödeme Yaklaştı (Yarın)" : `Ödeme Yaklaştı (${diffDays} gün kaldı)`,
-          badgeText: diffDays === 1 ? "Ödeme Yaklaştı (Yarın)" : `Ödeme Yaklaştı (${diffDays} gün)`,
-          subLabel: `Vade: ${dueDateFormatted}`,
+          label: isEn
+            ? (diffDays === 1 ? "Due Soon (Tomorrow)" : `Due Soon (${diffDays}d left)`)
+            : (diffDays === 1 ? "Ödeme Yaklaştı (Yarın)" : `Ödeme Yaklaştı (${diffDays} gün kaldı)`),
+          badgeText: isEn
+            ? (diffDays === 1 ? "Due Tomorrow" : `Due in ${diffDays}d`)
+            : (diffDays === 1 ? "Ödeme Yaklaştı (Yarın)" : `Ödeme Yaklaştı (${diffDays} gün)`),
+          subLabel: isEn ? `Due: ${dueDateFormatted}` : `Vade: ${dueDateFormatted}`,
           diffDays,
           dueDateFormatted,
         };
       } else {
         return {
           status: "upcoming" as const,
-          label: `Sonraki Vade: ${dueDateFormatted}`,
+          label: isEn ? `Next Due: ${dueDateFormatted}` : `Sonraki Vade: ${dueDateFormatted}`,
           badgeText: dueDateFormatted,
-          subLabel: `${diffDays} gün sonra`,
+          subLabel: isEn ? `In ${diffDays} days` : `${diffDays} gün sonra`,
           diffDays,
           dueDateFormatted,
         };
@@ -207,14 +214,14 @@ function InstallmentCardItemComponent({
     } catch {
       return {
         status: "unknown" as const,
-        label: "Vade Belirtilmedi",
-        badgeText: "Vade Yok",
+        label: isEn ? "No Due Date" : "Vade Belirtilmedi",
+        badgeText: isEn ? "No Due" : "Vade Yok",
         subLabel: null,
         diffDays: null,
         dueDateFormatted: null,
       };
     }
-  }, [inst.firstDueDate, inst.paidInstallmentCount, isCompleted]);
+  }, [inst.firstDueDate, inst.paidInstallmentCount, isCompleted, isEn, getMonthName]);
 
   // Memoized expiry text
   const expiryText = useMemo(() => {
@@ -280,7 +287,7 @@ function InstallmentCardItemComponent({
 
         <div className="flex flex-col items-end gap-1.5 shrink-0">
           <span className={`px-2 py-0.5 border text-[9px] font-black rounded-md tracking-wider shadow-xs uppercase leading-none ${cardTheme.badge}`}>
-            {inst.paidInstallmentCount} / {inst.installmentCount} Taksit
+            {inst.paidInstallmentCount} / {inst.installmentCount} {isEn ? "Inst." : "Taksit"}
           </span>
           {/* Due date warning badge */}
           {dueDateInfo.status === "overdue" && (
@@ -304,7 +311,7 @@ function InstallmentCardItemComponent({
           {dueDateInfo.status === "completed" && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/30 text-emerald-200 text-[9px] font-bold border border-emerald-400/40">
               <CheckCircle2 className="w-3 h-3 text-emerald-300 shrink-0" />
-              Ödendi
+              {isEn ? "Paid" : "Ödendi"}
             </span>
           )}
         </div>
@@ -315,7 +322,7 @@ function InstallmentCardItemComponent({
         <div className="relative z-10 my-2 px-2.5 py-1.5 rounded-xl bg-rose-600/35 border border-rose-400/50 backdrop-blur-xs flex items-center justify-between text-xs font-semibold text-rose-100 shadow-xs">
           <div className="flex items-center gap-1.5 font-black text-white">
             <AlertTriangle className="w-3.5 h-3.5 text-rose-300 animate-bounce shrink-0" />
-            <span>GÜNÜ GEÇTİ!</span>
+            <span>{isEn ? "OVERDUE!" : "GÜNÜ GEÇTİ!"}</span>
           </div>
           <span className="text-[9.5px] text-rose-200 font-mono font-bold">
             {dueDateInfo.label}
@@ -326,10 +333,10 @@ function InstallmentCardItemComponent({
         <div className="relative z-10 my-2 px-2.5 py-1.5 rounded-xl bg-rose-500/35 border border-rose-300/50 backdrop-blur-xs flex items-center justify-between text-xs font-semibold text-rose-100 shadow-xs">
           <div className="flex items-center gap-1.5 font-black text-white">
             <AlertCircle className="w-3.5 h-3.5 text-rose-200 animate-pulse shrink-0" />
-            <span>VADESİ GELDİ!</span>
+            <span>{isEn ? "DUE TODAY!" : "VADESİ GELDİ!"}</span>
           </div>
           <span className="text-[9.5px] text-rose-200 font-mono font-bold">
-            Bugün Son Gün
+            {isEn ? "Last Day" : "Bugün Son Gün"}
           </span>
         </div>
       )}
@@ -337,7 +344,7 @@ function InstallmentCardItemComponent({
         <div className="relative z-10 my-2 px-2.5 py-1.5 rounded-xl bg-amber-500/30 border border-amber-300/45 backdrop-blur-xs flex items-center justify-between text-xs font-semibold text-amber-100 shadow-xs">
           <div className="flex items-center gap-1.5 font-black text-amber-200">
             <Clock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            <span>ÖDEME YAKLAŞTI!</span>
+            <span>{isEn ? "DUE SOON!" : "ÖDEME YAKLAŞTI!"}</span>
           </div>
           <span className="text-[9.5px] text-amber-200 font-mono font-bold">
             {dueDateInfo.label}
@@ -348,13 +355,13 @@ function InstallmentCardItemComponent({
       {/* Middle Deck: Large display of monthly payment amount */}
       <div className="relative z-10 my-2">
         <span className="text-[9px] text-white/70 font-black uppercase tracking-widest block leading-none mb-1">
-          AYLIK ÖDEME TUTARI
+          {isEn ? "MONTHLY PAYMENT" : "AYLIK ÖDEME TUTARI"}
         </span>
         <div className="flex items-baseline gap-1">
           <span className="text-xl sm:text-2xl font-black font-mono tracking-tight text-white drop-shadow-xs">
             {format(singlePayment)}
           </span>
-          <span className="text-[10px] text-white/80 font-bold">/ ay</span>
+          <span className="text-[10px] text-white/80 font-bold">{isEn ? "/ mo" : "/ ay"}</span>
         </div>
       </div>
 
@@ -363,8 +370,8 @@ function InstallmentCardItemComponent({
         {/* Real-time slider progress line */}
         <div className="space-y-1">
           <div className="flex justify-between text-[10px] text-white/80 font-bold font-mono">
-            <span>Ödenen {inst.paidInstallmentCount} Taksit</span>
-            <span>%{percentage.toFixed(0)} pay</span>
+            <span>{isEn ? `${inst.paidInstallmentCount} Paid` : `Ödenen ${inst.paidInstallmentCount} Taksit`}</span>
+            <span>{isEn ? `${percentage.toFixed(0)}% paid` : `%${percentage.toFixed(0)} pay`}</span>
           </div>
           <div className="w-full bg-white/20 h-1.5 rounded-full overflow-hidden shadow-inner flex">
             <div
@@ -380,16 +387,16 @@ function InstallmentCardItemComponent({
         <div className="flex items-center justify-between text-white/90 text-[10px] font-semibold gap-2 border-t border-white/15 pt-2.5">
           <div className="flex gap-3 sm:gap-4 font-mono">
             <div>
-              <span className="text-[8px] text-white/60 block font-normal leading-none mb-0.5">TOPLAM</span>
+              <span className="text-[8px] text-white/60 block font-normal leading-none mb-0.5">{isEn ? "TOTAL" : "TOPLAM"}</span>
               <span className="font-extrabold text-white">{format(inst.totalAmount)}</span>
             </div>
             <div>
-              <span className="text-[8px] text-white/60 block font-normal leading-none mb-0.5">KALAN</span>
+              <span className="text-[8px] text-white/60 block font-normal leading-none mb-0.5">{isEn ? "LEFT" : "KALAN"}</span>
               <span className="font-extrabold text-amber-300">{format(remaining)}</span>
             </div>
             <div>
               <span className="text-[8px] text-white/60 block font-normal leading-none mb-0.5">
-                {isCompleted ? "DURUM" : "SONRAKİ VADE"}
+                {isCompleted ? (isEn ? "STATUS" : "DURUM") : (isEn ? "NEXT DUE" : "SONRAKİ VADE")}
               </span>
               <span className={`font-extrabold ${
                 dueDateInfo.status === "overdue" || dueDateInfo.status === "due_today"
@@ -400,7 +407,7 @@ function InstallmentCardItemComponent({
                   ? "text-emerald-300"
                   : "text-white"
               }`}>
-                {isCompleted ? "Tamamlandı" : (dueDateInfo.dueDateFormatted || expiryText)}
+                {isCompleted ? (isEn ? "Completed" : "Tamamlandı") : (dueDateInfo.dueDateFormatted || expiryText)}
               </span>
             </div>
           </div>
@@ -410,7 +417,7 @@ function InstallmentCardItemComponent({
               type="button"
               onClick={() => onEdit(inst)}
               className="p-1 px-1.5 bg-white/20 hover:bg-white/30 border border-white/20 text-white rounded-md transition shadow-xs cursor-pointer"
-              title="Düzenle"
+              title={isEn ? "Edit" : "Düzenle"}
             >
               <Edit className="w-3.5 h-3.5" />
             </button>
@@ -418,7 +425,7 @@ function InstallmentCardItemComponent({
               type="button"
               onClick={() => onDelete(inst.id)}
               className="p-1 px-1.5 bg-rose-500/30 hover:bg-rose-500/50 border border-rose-300/30 text-white rounded-md transition shadow-xs cursor-pointer"
-              title="Sil"
+              title={isEn ? "Delete" : "Sil"}
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -427,7 +434,7 @@ function InstallmentCardItemComponent({
                 type="button"
                 disabled={inst.paidInstallmentCount === 0}
                 onClick={() => onRevert(inst.id)}
-                title="Taksiti Geri Al"
+                title={isEn ? "Revert Installment" : "Taksiti Geri Al"}
                 className={`p-1 px-1.5 rounded-md transition shadow-xs cursor-pointer ${
                   inst.paidInstallmentCount === 0
                     ? "opacity-30 cursor-not-allowed text-white/40 border border-transparent"
@@ -443,7 +450,7 @@ function InstallmentCardItemComponent({
                 onClick={() => onPay(inst)}
                 className="px-2.5 py-1 bg-white hover:bg-white/90 text-slate-900 font-extrabold text-[10px] rounded-md shadow-md transition active:scale-95 flex items-center gap-1 cursor-pointer"
               >
-                <Wallet className="w-3 h-3 text-slate-900" /> Taksit Öde
+                <Wallet className="w-3 h-3 text-slate-900" /> {isEn ? "Pay" : "Taksit Öde"}
               </button>
             )}
           </div>

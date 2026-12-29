@@ -36,6 +36,8 @@ import { t } from "../utils/translations";
 import { parseDateParts } from "../utils/dateUtils";
 import { generateAnnualPdfReport, calculateAnnualData } from "../utils/annualPdfReport";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
+import { localizeExpenseCategoryName } from "./CategoryTileGrid";
 
 interface FollowUpMonthlyYearlyProps {
   debts: Debt[];
@@ -61,20 +63,17 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
   onClearPayments,
 }) => {
   const auth = useAuth();
+  const { language: ctxLanguage, getMonthName } = useLanguage();
+  const activeLang = ctxLanguage || language;
+  const isEn = activeLang === "en";
   const showAds = auth.shouldShowAds && !auth.isPremium && !auth.isTrialActive;
-  const translate = (txt: string) => t(txt, language as "tr" | "en");
-  const { format } = useCurrency();
+  const translate = (txt: string) => t(txt, activeLang as "tr" | "en");
+  const { format, currencySymbol } = useCurrency();
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
 
-  const monthsList = language === "tr" ? [
-    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
-  ] : [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
-  ];
+  const monthsList = Array.from({ length: 12 }, (_, i) => getMonthName(i, "long"));
 
   if (viewMode === "monthly") {
     const selectedTime = selectedYear * 12 + selectedMonth;
@@ -113,19 +112,19 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
     const totalPaidThisMonth = monthlyPayments.reduce((sum, p) => sum + p.amount, 0);
 
     const monthlyCompareData = [
-      { label: "Gelir", value: monthlyIncome, color: "#10b981" },
-      { label: "Gider", value: monthlyExpense, color: "#ef4444" },
-      { label: "Borç Ödemesi", value: totalPaidThisMonth, color: "#6366f1" },
+      { label: isEn ? "Income" : "Gelir", value: monthlyIncome, color: "#10b981" },
+      { label: isEn ? "Expense" : "Gider", value: monthlyExpense, color: "#ef4444" },
+      { label: isEn ? "Debt Payment" : "Borç Ödemesi", value: totalPaidThisMonth, color: "#6366f1" },
     ];
 
     // Helper to get debt name for payment item
     const getPaymentTargetName = (p: PaymentLog) => {
       if (p.type === "installment") {
         const inst = installmentDebts.find((i) => i.id === p.debtId);
-        return inst ? `${inst.name} (Taksit)` : "Taksitli Borç";
+        return inst ? `${inst.name} (${isEn ? "Installment" : "Taksit"})` : (isEn ? "Installment Debt" : "Taksitli Borç");
       }
       const debt = debts.find((d) => d.id === p.debtId);
-      return debt ? debt.name : "Borç Ödemesi";
+      return debt ? debt.name : (isEn ? "Debt Payment" : "Borç Ödemesi");
     };
 
     return (
@@ -137,7 +136,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
             transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
             className="text-2xl sm:text-3xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
           >
-            <Calendar className="w-7 h-7 text-indigo-500 animate-pulse" /> AYLIK ÖDEME VE BÜTÇE TAKİBİ
+            <Calendar className="w-7 h-7 text-indigo-500 animate-pulse" /> {isEn ? "MONTHLY PAYMENT & BUDGET TRACKER" : "AYLIK ÖDEME VE BÜTÇE TAKİBİ"}
           </motion.h2>
           <div className="w-16 h-1 bg-indigo-500 rounded-full mt-2 opacity-80" />
         </div>
@@ -172,11 +171,11 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
         <div className="p-5 sm:p-6 bg-gradient-to-br from-indigo-900 via-slate-900 to-indigo-950 text-white rounded-3xl grid gap-4 sm:grid-cols-2 font-semibold text-xs shadow-xl border border-indigo-500/30 relative overflow-hidden">
           <div className="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-indigo-500/10 blur-xl pointer-events-none" />
           <div className="space-y-1.5 relative z-10">
-            <span className="text-emerald-300 block font-bold text-[10px] uppercase tracking-wider">GELİR KAPILARI</span>
+            <span className="text-emerald-300 block font-bold text-[10px] uppercase tracking-wider">{isEn ? "INCOME SOURCES" : "GELİR KAPILARI"}</span>
             <p className="text-base sm:text-lg font-black flex items-center gap-2 font-mono"><Wallet className="w-5 h-5 text-emerald-400 shrink-0" /> {format(monthlyIncome)}</p>
           </div>
           <div className="space-y-1.5 relative z-10">
-            <span className="text-rose-300 block font-bold text-[10px] uppercase tracking-wider">TOPLAM MASRAF / GİDER</span>
+            <span className="text-rose-300 block font-bold text-[10px] uppercase tracking-wider">{isEn ? "TOTAL EXPENSES" : "TOPLAM MASRAF / GİDER"}</span>
             <p className="text-base sm:text-lg font-black flex items-center gap-2 font-mono"><ShoppingBag className="w-5 h-5 text-rose-400 shrink-0" /> {format(monthlyExpense)}</p>
           </div>
         </div>
@@ -185,24 +184,24 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
         <div className="grid gap-6 md:grid-cols-2">
           <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/40 dark:border-slate-700/50 shadow-sm space-y-4">
             <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
-              <BarChart3 className="w-4 h-4 text-indigo-500" /> BÜTÇE KARŞILAŞTIRMA GRAFİĞİ
+              <BarChart3 className="w-4 h-4 text-indigo-500" /> {isEn ? "BUDGET COMPARISON CHART" : "BÜTÇE KARŞILAŞTIRMA GRAFİĞİ"}
             </h4>
             <BarChart data={monthlyCompareData} />
           </div>
 
           <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/40 dark:border-slate-700/50 shadow-sm space-y-3">
             <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
-              <ClipboardList className="w-4 h-4 text-indigo-500" /> AYLIK FINANS DETAY RAPORU
+              <ClipboardList className="w-4 h-4 text-indigo-500" /> {isEn ? "MONTHLY FINANCE DETAIL REPORT" : "AYLIK FINANS DETAY RAPORU"}
             </h4>
             <div className="text-xs space-y-2 text-slate-600 dark:text-slate-300 font-medium">
               <p>
-                📅 Seçilen Dönem: <span className="font-extrabold text-slate-800 dark:text-slate-100">{monthsList[selectedMonth]} {selectedYear}</span>
+                {isEn ? "📅 Selected Period:" : "📅 Seçilen Dönem:"} <span className="font-extrabold text-slate-800 dark:text-slate-100">{monthsList[selectedMonth]} {selectedYear}</span>
               </p>
               <div className="border-t dark:border-slate-700 pt-2 space-y-1">
-                <p>💸 Bu ay yapılan toplam borç ödemesi: <span className="font-bold text-emerald-500 font-mono">{format(totalPaidThisMonth)}</span></p>
-                <p>🛒 Bu ay harcanan gider bütçesi: <span className="font-bold text-rose-400 font-mono">{format(monthlyExpense)}</span></p>
-                <p>💰 Bu ay elde edilen toplam gelir: <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">{format(monthlyIncome)}</span></p>
-                <p>⚖️ Net bakiye dengesi: <span className={`font-bold font-mono ${monthlyIncome - (monthlyExpense + totalPaidThisMonth) >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                <p>{isEn ? "💸 Total debt payments this month:" : "💸 Bu ay yapılan toplam borç ödemesi:"} <span className="font-bold text-emerald-500 font-mono">{format(totalPaidThisMonth)}</span></p>
+                <p>{isEn ? "🛒 Expense budget spent this month:" : "🛒 Bu ay harcanan gider bütçesi:"} <span className="font-bold text-rose-400 font-mono">{format(monthlyExpense)}</span></p>
+                <p>{isEn ? "💰 Total income earned this month:" : "💰 Bu ay elde edilen toplam gelir:"} <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">{format(monthlyIncome)}</span></p>
+                <p>{isEn ? "⚖️ Net balance:" : "⚖️ Net bakiye dengesi:"} <span className={`font-bold font-mono ${monthlyIncome - (monthlyExpense + totalPaidThisMonth) >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
                   {format(monthlyIncome - (monthlyExpense + totalPaidThisMonth))}
                 </span></p>
               </div>
@@ -217,7 +216,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
           debts={debts}
           installmentDebts={installmentDebts}
           payments={payments}
-          language={language}
+          language={activeLang as "tr" | "en"}
           defaultChartType="donut"
           defaultCategory="all"
         />
@@ -226,21 +225,21 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
         <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/40 dark:border-slate-700/50 shadow-sm space-y-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" /> {monthsList[selectedMonth]} {selectedYear} ÖDEME KAYITLARI ({monthlyPayments.length} Adet)
+              <CheckCircle2 className="w-4 h-4 text-emerald-500" /> {monthsList[selectedMonth]} {selectedYear} {isEn ? `PAYMENT RECORDS (${monthlyPayments.length})` : `ÖDEME KAYITLARI (${monthlyPayments.length} Adet)`}
             </h4>
             {monthlyPayments.length > 0 && onClearPayments && (
               <button
                 onClick={() => onClearPayments("current_month")}
                 className="px-3 py-1 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition flex items-center gap-1 border border-rose-200 dark:border-rose-900"
               >
-                <RotateCcw className="w-3.5 h-3.5" /> Bu Ayın Ödemelerini Sıfırla
+                <RotateCcw className="w-3.5 h-3.5" /> {isEn ? "Reset This Month's Payments" : "Bu Ayın Ödemelerini Sıfırla"}
               </button>
             )}
           </div>
 
           {monthlyPayments.length === 0 ? (
             <div className="text-center py-6 text-xs text-slate-400 font-medium bg-slate-50/50 dark:bg-slate-900/30 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
-              Bu ay için henüz kaydedilmiş borç ödemesi bulunmamaktadır.
+              {isEn ? "No debt payments recorded for this month yet." : "Bu ay için henüz kaydedilmiş borç ödemesi bulunmamaktadır."}
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-700">
@@ -255,7 +254,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
                       </div>
                       <div>
                         <p className="font-bold text-slate-800 dark:text-slate-100">{getPaymentTargetName(p)}</p>
-                        <p className="text-[11px] text-slate-400">{dateLabel} {p.type === "installment" ? "• Taksit" : "• Tek Seferlik / Borç"}</p>
+                        <p className="text-[11px] text-slate-400">{dateLabel} {p.type === "installment" ? (isEn ? "• Installment" : "• Taksit") : (isEn ? "• Single / Debt" : "• Tek Seferlik / Borç")}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
@@ -265,7 +264,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
                       {onDeletePayment && (
                         <button
                           onClick={() => onDeletePayment(p.id)}
-                          title="Ödeme Kaydını Sil"
+                          title={isEn ? "Delete Payment Record" : "Ödeme Kaydını Sil"}
                           className="p-1.5 text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -305,19 +304,25 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
         payments,
         debts,
         installmentDebts,
-        currencySymbol: "₺",
-        language
+        currencySymbol: currencySymbol || "₺",
+        language: activeLang as "tr" | "en"
       });
       if (res.success) {
-        setPdfSuccessMessage(`📄 '${res.fileName}' başarıyla oluşturuldu ve cihazınıza kaydedildi!`);
+        setPdfSuccessMessage(isEn
+          ? `📄 '${res.fileName}' was created and saved to your device!`
+          : `📄 '${res.fileName}' başarıyla oluşturuldu ve cihazınıza kaydedildi!`);
         setTimeout(() => setPdfSuccessMessage(null), 12000);
       } else {
-        setPdfSuccessMessage("⚠️ PDF dosyası cihazınıza kaydedilemedi. Lütfen depolama izinlerini kontrol edin veya paylaşım menüsünü kullanın.");
+        setPdfSuccessMessage(isEn
+          ? "⚠️ The PDF could not be saved to your device. Please check storage permissions or use the share menu."
+          : "⚠️ PDF dosyası cihazınıza kaydedilemedi. Lütfen depolama izinlerini kontrol edin veya paylaşım menüsünü kullanın.");
         setTimeout(() => setPdfSuccessMessage(null), 12000);
       }
     } catch (err: any) {
       console.error("Annual PDF generation error:", err);
-      setPdfSuccessMessage(`⚠️ PDF oluşturulurken hata: ${err?.message || "Bilinmeyen hata"}`);
+      setPdfSuccessMessage(isEn
+        ? `⚠️ Error creating PDF: ${err?.message || "Unknown error"}`
+        : `⚠️ PDF oluşturulurken hata: ${err?.message || "Bilinmeyen hata"}`);
       setTimeout(() => setPdfSuccessMessage(null), 12000);
     } finally {
       setIsGeneratingPdf(false);
@@ -337,7 +342,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
           transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
           className="text-2xl sm:text-3xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
         >
-          <LucideLine className="w-7 h-7 text-indigo-500 animate-pulse" /> YILLIK GELİR, HARCAMA VE BORÇ ANALİZİ
+          <LucideLine className="w-7 h-7 text-indigo-500 animate-pulse" /> {isEn ? "ANNUAL INCOME, EXPENSE & DEBT ANALYSIS" : "YILLIK GELİR, HARCAMA VE BORÇ ANALİZİ"}
         </motion.h2>
         <div className="w-16 h-1 bg-indigo-500 rounded-full mt-2 opacity-80" />
       </div>
@@ -345,7 +350,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
       {/* Top Controls: Year Selector & One-Click PDF Action */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/50 dark:border-slate-700 shadow-sm">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Analiz Yılı:</span>
+          <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{isEn ? "Analysis Year:" : "Analiz Yılı:"}</span>
           <select
             value={selectedYear}
             onChange={(e) => setSelectedYear(parseInt(e.target.value))}
@@ -353,7 +358,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
           >
             {[currentYear - 2, currentYear - 1, currentYear, currentYear + 1, currentYear + 2].map((y) => (
               <option key={y} value={y}>
-                {y} Yılı
+                {isEn ? `Year ${y}` : `${y} Yılı`}
               </option>
             ))}
           </select>
@@ -368,13 +373,13 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
           {isGeneratingPdf ? (
             <>
               <RotateCcw className="w-4 h-4 animate-spin" />
-              <span>PDF Raporu Hazırlanıyor...</span>
+              <span>{isEn ? "Preparing PDF Report..." : "PDF Raporu Hazırlanıyor..."}</span>
             </>
           ) : (
             <>
               <FileText className="w-4 h-4 text-amber-300" />
               <Sparkles className="w-3.5 h-3.5 text-amber-200 animate-pulse" />
-              <span>Tek Tuşla {selectedYear} Yıllık PDF Özeti Oluştur</span>
+              <span>{isEn ? `Generate ${selectedYear} Annual PDF Summary` : `Tek Tuşla ${selectedYear} Yıllık PDF Özeti Oluştur`}</span>
               <Download className="w-4 h-4 text-indigo-100 ml-0.5" />
             </>
           )}
@@ -396,7 +401,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
             onClick={() => setPdfSuccessMessage(null)}
             className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black transition cursor-pointer shrink-0 shadow-sm"
           >
-            Kapat
+            {isEn ? "Close" : "Kapat"}
           </button>
         </motion.div>
       )}
@@ -411,7 +416,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
         >
           <div className="absolute -right-6 -top-6 w-20 h-20 rounded-full bg-white/10 blur-lg pointer-events-none" />
           <div className="flex items-center justify-between relative z-10">
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-emerald-200">Yıllık Toplam Gelir</span>
+            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-emerald-200">{isEn ? "Annual Total Income" : "Yıllık Toplam Gelir"}</span>
             <div className="w-7 h-7 rounded-xl bg-white/15 border border-white/20 text-emerald-200 flex items-center justify-center backdrop-blur-xs">
               <ArrowUpRight className="w-4 h-4" />
             </div>
@@ -420,7 +425,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
             {format(annualData.totalIncome)}
           </p>
           <p className="text-[10.5px] text-emerald-100 font-bold relative z-10">
-            Aylık Ort: {format(annualData.avgMonthlyIncome)}
+            {isEn ? "Monthly Avg:" : "Aylık Ort:"} {format(annualData.avgMonthlyIncome)}
           </p>
         </motion.div>
 
@@ -432,7 +437,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
         >
           <div className="absolute -right-6 -top-6 w-20 h-20 rounded-full bg-white/10 blur-lg pointer-events-none" />
           <div className="flex items-center justify-between relative z-10">
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-rose-200">Yıllık Harcama</span>
+            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-rose-200">{isEn ? "Annual Expense" : "Yıllık Harcama"}</span>
             <div className="w-7 h-7 rounded-xl bg-white/15 border border-white/20 text-rose-200 flex items-center justify-center backdrop-blur-xs">
               <ArrowDownRight className="w-4 h-4" />
             </div>
@@ -441,7 +446,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
             {format(annualData.totalExpense)}
           </p>
           <p className="text-[10.5px] text-rose-100 font-bold relative z-10">
-            Aylık Ort: {format(annualData.avgMonthlyExpense)}
+            {isEn ? "Monthly Avg:" : "Aylık Ort:"} {format(annualData.avgMonthlyExpense)}
           </p>
         </motion.div>
 
@@ -453,7 +458,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
         >
           <div className="absolute -right-6 -top-6 w-20 h-20 rounded-full bg-white/10 blur-lg pointer-events-none" />
           <div className="flex items-center justify-between relative z-10">
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-indigo-200">Borç Kapatma</span>
+            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-indigo-200">{isEn ? "Debt Repayment" : "Borç Kapatma"}</span>
             <div className="w-7 h-7 rounded-xl bg-white/15 border border-white/20 text-indigo-200 flex items-center justify-center backdrop-blur-xs">
               <ShieldCheck className="w-4 h-4" />
             </div>
@@ -462,7 +467,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
             {format(annualData.totalPayment)}
           </p>
           <p className="text-[10.5px] text-indigo-100 font-bold relative z-10">
-            Aylık Ort: {format(annualData.avgMonthlyPayment)}
+            {isEn ? "Monthly Avg:" : "Aylık Ort:"} {format(annualData.avgMonthlyPayment)}
           </p>
         </motion.div>
 
@@ -479,7 +484,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
           <div className="absolute -right-6 -top-6 w-20 h-20 rounded-full bg-white/10 blur-lg pointer-events-none" />
           <div className="flex items-center justify-between relative z-10">
             <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-white">
-              Yıllık Net Bakiye
+              {isEn ? "Annual Net Balance" : "Yıllık Net Bakiye"}
             </span>
             <div className="w-7 h-7 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center backdrop-blur-xs">
               <Percent className="w-4 h-4" />
@@ -489,7 +494,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
             {format(annualData.netBalance)}
           </p>
           <p className="text-[10.5px] font-bold text-white/90 relative z-10">
-            Tasarruf Oranı: %{annualData.savingsRate.toFixed(1)}
+            {isEn ? `Savings Rate: ${annualData.savingsRate.toFixed(1)}%` : `Tasarruf Oranı: %${annualData.savingsRate.toFixed(1)}`}
           </p>
         </motion.div>
       </div>
@@ -498,27 +503,27 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
       <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/40 dark:border-slate-700/50 shadow-sm space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h4 className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1.5">
-            <ClipboardList className="w-4 h-4 text-indigo-500" /> {selectedYear} YILI AYLIK BÜTÇE DÖNGÜSÜ & KARŞILAŞTIRMA
+            <ClipboardList className="w-4 h-4 text-indigo-500" /> {isEn ? `${selectedYear} MONTHLY BUDGET CYCLE & COMPARISON` : `${selectedYear} YILI AYLIK BÜTÇE DÖNGÜSÜ & KARŞILAŞTIRMA`}
           </h4>
-          <span className="text-[11px] text-slate-400 font-medium">12 Aylık Veri Özeti</span>
+          <span className="text-[11px] text-slate-400 font-medium">{isEn ? "12-Month Data Summary" : "12 Aylık Veri Özeti"}</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-700 text-slate-400 text-[11px] font-bold">
-                <th className="pb-2.5 font-bold">Ay</th>
-                <th className="pb-2.5 text-right font-bold text-emerald-600 dark:text-emerald-400">Gelir</th>
-                <th className="pb-2.5 text-right font-bold text-rose-500 dark:text-rose-400">Harcama</th>
-                <th className="pb-2.5 text-right font-bold text-indigo-500 dark:text-indigo-400">Borç Ödemesi</th>
-                <th className="pb-2.5 text-right font-bold text-slate-700 dark:text-slate-200">Net Bakiye</th>
-                <th className="pb-2.5 text-right font-bold">Tasarruf %</th>
+                <th className="pb-2.5 font-bold">{isEn ? "Month" : "Ay"}</th>
+                <th className="pb-2.5 text-right font-bold text-emerald-600 dark:text-emerald-400">{isEn ? "Income" : "Gelir"}</th>
+                <th className="pb-2.5 text-right font-bold text-rose-500 dark:text-rose-400">{isEn ? "Expense" : "Harcama"}</th>
+                <th className="pb-2.5 text-right font-bold text-indigo-500 dark:text-indigo-400">{isEn ? "Debt Payment" : "Borç Ödemesi"}</th>
+                <th className="pb-2.5 text-right font-bold text-slate-700 dark:text-slate-200">{isEn ? "Net Balance" : "Net Bakiye"}</th>
+                <th className="pb-2.5 text-right font-bold">{isEn ? "Savings %" : "Tasarruf %"}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60 font-medium">
               {annualData.monthlyBreakdown.map((row) => (
                 <tr key={row.monthIndex} className="hover:bg-slate-50/60 dark:hover:bg-slate-700/30 transition-colors">
-                  <td className="py-2 font-bold text-slate-800 dark:text-slate-200">{row.monthName}</td>
+                  <td className="py-2 font-bold text-slate-800 dark:text-slate-200">{monthsList[row.monthIndex] || row.monthName}</td>
                   <td className="py-2 text-right font-mono text-emerald-600 dark:text-emerald-400">{format(row.income)}</td>
                   <td className="py-2 text-right font-mono text-rose-500 dark:text-rose-400">{format(row.expense)}</td>
                   <td className="py-2 text-right font-mono text-indigo-500 dark:text-indigo-400">{format(row.payment)}</td>
@@ -526,12 +531,12 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
                     {format(row.net)}
                   </td>
                   <td className="py-2 text-right text-slate-500 dark:text-slate-400">
-                    {row.income > 0 ? `%${row.savingsRate.toFixed(1)}` : "-"}
+                    {row.income > 0 ? (isEn ? `${row.savingsRate.toFixed(1)}%` : `%${row.savingsRate.toFixed(1)}`) : "-"}
                   </td>
                 </tr>
               ))}
               <tr className="border-t-2 border-slate-300 dark:border-slate-600 font-extrabold bg-slate-50/80 dark:bg-slate-900/50">
-                <td className="py-2.5 text-slate-900 dark:text-white">YILLIK TOPLAM</td>
+                <td className="py-2.5 text-slate-900 dark:text-white">{isEn ? "ANNUAL TOTAL" : "YILLIK TOPLAM"}</td>
                 <td className="py-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400">{format(annualData.totalIncome)}</td>
                 <td className="py-2.5 text-right font-mono text-rose-500 dark:text-rose-400">{format(annualData.totalExpense)}</td>
                 <td className="py-2.5 text-right font-mono text-indigo-500 dark:text-indigo-400">{format(annualData.totalPayment)}</td>
@@ -539,7 +544,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
                   {format(annualData.netBalance)}
                 </td>
                 <td className="py-2.5 text-right text-indigo-600 dark:text-indigo-400">
-                  %{annualData.savingsRate.toFixed(1)}
+                  {isEn ? `${annualData.savingsRate.toFixed(1)}%` : `%${annualData.savingsRate.toFixed(1)}`}
                 </td>
               </tr>
             </tbody>
@@ -554,7 +559,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
         debts={debts}
         installmentDebts={installmentDebts}
         payments={payments}
-        language={language}
+        language={activeLang as "tr" | "en"}
         defaultChartType="bar"
         defaultCategory="all"
       />
@@ -564,22 +569,22 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
         {/* Category Breakdown */}
         <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/40 dark:border-slate-700/50 shadow-sm space-y-3">
           <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
-            <PieChart className="w-4 h-4 text-indigo-500" /> {selectedYear} KATEGORİ BAZLI HARCAMA PAYI
+            <PieChart className="w-4 h-4 text-indigo-500" /> {isEn ? `${selectedYear} EXPENSE SHARE BY CATEGORY` : `${selectedYear} KATEGORİ BAZLI HARCAMA PAYI`}
           </h4>
           {annualData.categoryBreakdown.length === 0 ? (
             <div className="text-center py-6 text-xs text-slate-400">
-              Bu yıl için henüz kayıtlı harcama bulunmamaktadır.
+              {isEn ? "No expenses recorded for this year yet." : "Bu yıl için henüz kayıtlı harcama bulunmamaktadır."}
             </div>
           ) : (
             <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
               {annualData.categoryBreakdown.map((cat, idx) => (
                 <div key={idx} className="space-y-1">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-slate-700 dark:text-slate-200">{cat.category}</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-200">{localizeExpenseCategoryName(cat.category, activeLang)}</span>
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-slate-500 dark:text-slate-400">{format(cat.amount)}</span>
                       <span className="font-bold text-indigo-600 dark:text-indigo-400 text-[11px] w-12 text-right">
-                        %{cat.percentage.toFixed(1)}
+                        {isEn ? `${cat.percentage.toFixed(1)}%` : `%${cat.percentage.toFixed(1)}`}
                       </span>
                     </div>
                   </div>
@@ -598,7 +603,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
         {/* Annual Borç Kapatma Trendi Chart */}
         <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/40 dark:border-slate-700/50 shadow-sm space-y-4">
           <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
-            <LucideLine className="w-4 h-4 text-indigo-500" /> {selectedYear} AYLIK BORÇ ÖDEME VE KAPATMA TRENDİ
+            <LucideLine className="w-4 h-4 text-indigo-500" /> {isEn ? `${selectedYear} MONTHLY DEBT PAYOFF TREND` : `${selectedYear} AYLIK BORÇ ÖDEME VE KAPATMA TRENDİ`}
           </h4>
           <LineChart labels={monthsList} values={monthlyDataYear} lineColor="#4f46e5" />
         </div>
@@ -611,10 +616,12 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
       <div className="p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl shadow-lg flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="space-y-1 text-center sm:text-left">
           <h3 className="text-sm sm:text-base font-extrabold flex items-center justify-center sm:justify-start gap-2">
-            <Sparkles className="w-4 h-4 text-amber-400" /> {selectedYear} Yıllık Finansal Özet PDF Raporu Hazır
+            <Sparkles className="w-4 h-4 text-amber-400" /> {isEn ? `${selectedYear} Annual Financial Summary PDF Ready` : `${selectedYear} Yıllık Finansal Özet PDF Raporu Hazır`}
           </h3>
           <p className="text-xs text-slate-300">
-            Tüm 12 aylık gelir, gider, borç ödemeleri ve kategori dağılımlarını tek tuşla profesyonel PDF dosyası olarak cihazınıza indirin.
+            {isEn
+              ? "Download all 12 months of income, expenses, debt payments, and category breakdowns as a professional PDF in one tap."
+              : "Tüm 12 aylık gelir, gider, borç ödemeleri ve kategori dağılımlarını tek tuşla profesyonel PDF dosyası olarak cihazınıza indirin."}
           </p>
         </div>
         <button
@@ -623,7 +630,7 @@ export const FollowUpMonthlyYearly: React.FC<FollowUpMonthlyYearlyProps> = ({
           className="w-full sm:w-auto px-5 py-3 text-xs font-black text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-2xl transition duration-200 flex items-center justify-center gap-2 shadow-md shrink-0 active:scale-95 cursor-pointer"
         >
           <FileText className="w-4 h-4" />
-          <span>{isGeneratingPdf ? "Oluşturuluyor..." : "PDF Raporunu İndir (Tek Tuş)"}</span>
+          <span>{isGeneratingPdf ? (isEn ? "Generating..." : "Oluşturuluyor...") : (isEn ? "Download PDF Report (1-Tap)" : "PDF Raporunu İndir (Tek Tuş)")}</span>
         </button>
       </div>
     </div>

@@ -23,6 +23,7 @@ import { isAndroidAlarmBridgeAvailable, shareAndroidNativeBackupFile, saveAndroi
 import { RewardedFeatureType } from "../utils/rewardedAdService";
 import { FeatureAccessBadge, useFeatureAccess } from "./FeatureAccessBadge";
 import { useMascotPerch } from "../utils/mascotPerch";
+import { useLanguage } from "../context/LanguageContext";
 
 interface InstallmentsListProps {
   installmentDebts: InstallmentDebt[];
@@ -63,7 +64,10 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
   onResetPayments,
   triggerToast,
 }) => {
-  const translate = (txt: string) => t(txt, language as "tr" | "en");
+  const { language: ctxLanguage, locale, getMonthName } = useLanguage();
+  const activeLang = ctxLanguage || language;
+  const isEn = activeLang === "en";
+  const translate = (txt: string) => t(txt, activeLang);
   const { format } = useCurrency();
   const auth = useAuth();
   const { hasAccess: hasInstallmentsProAccess } = useFeatureAccess("installments", isPremium);
@@ -71,7 +75,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const instModalCardRef = useRef<HTMLDivElement | null>(null);
   useMascotPerch(isModalOpen, instModalCardRef);
-  const [modalTitle, setModalTitle] = useState("Yeni Taksitli Borç Planı");
+  const [modalTitle, setModalTitle] = useState("");
   const [instId, setInstId] = useState<number | undefined>(undefined);
   const [name, setName] = useState("");
   const [totalAmount, setTotalAmount] = useState("");
@@ -138,21 +142,22 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
   // --- TAKSİT DIŞA VE İÇE AKTARMA (YEDEKLEME & GERİ YÜKLEME) ---
   const handleOpenExportModal = () => {
     if (installmentDebts.length === 0) {
-      notify("Dışa aktarılacak taksitli borç planı bulunmuyor. Lütfen önce bir taksit planı ekleyin.");
+      notify(isEn ? "There are no installment plans to export. Please add an installment plan first." : "Dışa aktarılacak taksitli borç planı bulunmuyor. Lütfen önce bir taksit planı ekleyin.");
       return;
     }
-    setExportFileName(`Taksitli_Borclar_${new Date().toISOString().slice(0, 10)}`);
+    setExportFileName(`${isEn ? "Installment_Debts" : "Taksitli_Borclar"}_${new Date().toISOString().slice(0, 10)}`);
     setIsExportModalOpen(true);
   };
 
   const executeExportInstallments = async (pickFolder: boolean = false) => {
     if (installmentDebts.length === 0) {
-      notify("İndirilecek taksit planı bulunmuyor.");
+      notify(isEn ? "No installment plan to download." : "İndirilecek taksit planı bulunmuyor.");
       return;
     }
     const jsonString = JSON.stringify(installmentDebts, null, 2);
-    let rawName = (exportFileName || `Taksitli_Borclar_${new Date().toISOString().slice(0, 10)}`).trim();
-    if (!rawName) rawName = `Taksitli_Borclar_${new Date().toISOString().slice(0, 10)}`;
+    const defaultPrefix = isEn ? "Installment_Debts" : "Taksitli_Borclar";
+    let rawName = (exportFileName || `${defaultPrefix}_${new Date().toISOString().slice(0, 10)}`).trim();
+    if (!rawName) rawName = `${defaultPrefix}_${new Date().toISOString().slice(0, 10)}`;
     const baseName = rawName.replace(/\.json$/i, "");
     const fileName = `${baseName}.json`;
 
@@ -162,15 +167,15 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
       // 1. Legacy Android WebView Bridge Check (only outside Capacitor)
       if (isAndroidAlarmBridgeAvailable()) {
         try {
-          const isShared = shareAndroidNativeBackupFile(fileName, jsonString, "Taksitli Borç Planları");
+          const isShared = shareAndroidNativeBackupFile(fileName, jsonString, isEn ? "Installment Debt Plans" : "Taksitli Borç Planları");
           if (isShared) {
-            notify(`✅ '${fileName}' taksit yedeği paylaşım ve kayıt menüsüne başarıyla aktarıldı!`);
+            notify(isEn ? `✅ '${fileName}' backup sent to share/save menu!` : `✅ '${fileName}' taksit yedeği paylaşım ve kayıt menüsüne başarıyla aktarıldı!`);
             setIsExportModalOpen(false);
             return;
           }
           const isSaved = saveAndroidNativeBackupFile(fileName, jsonString);
           if (isSaved) {
-            notify(`✅ '${fileName}' taksit yedeği İndirilenler klasörüne başarıyla kaydedildi!`);
+            notify(isEn ? `✅ '${fileName}' backup saved to Downloads!` : `✅ '${fileName}' taksit yedeği İndirilenler klasörüne başarıyla kaydedildi!`);
             setIsExportModalOpen(false);
             return;
           }
@@ -190,11 +195,11 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
           const testFile = new File([blob], fileName, { type: "application/json" });
           if (navigator.canShare({ files: [testFile] })) {
             await navigator.share({
-              title: "Taksitli Borç Planları",
-              text: `Bütçem Taksit Planları (${fileName})`,
+              title: isEn ? "Installment Debt Plans" : "Taksitli Borç Planları",
+              text: isEn ? `Budget Pro Installment Plans (${fileName})` : `Bütçem Taksit Planları (${fileName})`,
               files: [testFile],
             });
-            notify(`✅ '${fileName}' taksit yedeği seçilen konuma / uygulamaya başarıyla iletildi!`);
+            notify(isEn ? `✅ '${fileName}' backup shared successfully!` : `✅ '${fileName}' taksit yedeği seçilen konuma / uygulamaya başarıyla iletildi!`);
             setIsExportModalOpen(false);
             return;
           }
@@ -218,7 +223,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
           const writable = await handle.createWritable();
           await writable.write(jsonString);
           await writable.close();
-          notify(`✅ '${fileName}' taksit yedeği başarıyla seçtiğiniz konuma kaydedildi!`);
+          notify(isEn ? `✅ '${fileName}' backup saved to your chosen location!` : `✅ '${fileName}' taksit yedeği başarıyla seçtiğiniz konuma kaydedildi!`);
           setIsExportModalOpen(false);
           return;
         } catch (err: any) {
@@ -235,11 +240,11 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
       mimeType: "application/json",
       openShareSheet: pickFolder,
       onSuccess: () => {
-        notify(`✅ ${installmentDebts.length} adet taksit planı '${fileName}' adıyla dışa aktarıldı!`);
+        notify(isEn ? `✅ ${installmentDebts.length} installment plans exported as '${fileName}'!` : `✅ ${installmentDebts.length} adet taksit planı '${fileName}' adıyla dışa aktarıldı!`);
         setIsExportModalOpen(false);
       },
       onError: () => {
-        notify(`⚠️ '${fileName}' dosyası dışa aktarılamadı.`);
+        notify(isEn ? `⚠️ Failed to export '${fileName}'.` : `⚠️ '${fileName}' dosyası dışa aktarılamadı.`);
         setIsExportModalOpen(false);
       }
     });
@@ -247,28 +252,30 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
 
   const handleExportCsv = async () => {
     if (installmentDebts.length === 0) {
-      notify("Dışa aktarılacak taksitli borç planı bulunmuyor.");
+      notify(isEn ? "There are no installment plans to export." : "Dışa aktarılacak taksitli borç planı bulunmuyor.");
       return;
     }
-    const header = "Plan Adı,Toplam Borç,Taksit Sayısı,Ödenen Taksit,Kalan Taksit,Aylık Taksit Tutarı,İlk Vade Tarihi\n";
+    const header = isEn
+      ? "Plan Name,Total Debt,Installment Count,Paid Installments,Remaining Installments,Monthly Payment,First Due Date\n"
+      : "Plan Adı,Toplam Borç,Taksit Sayısı,Ödenen Taksit,Kalan Taksit,Aylık Taksit Tutarı,İlk Vade Tarihi\n";
     const rows = installmentDebts.map((i) => {
       const single = i.totalAmount / (i.installmentCount || 1);
       const remaining = (i.installmentCount || 1) - (i.paidInstallmentCount || 0);
       return `"${(i.name || "").replace(/"/g, '""')}",${i.totalAmount},${i.installmentCount},${i.paidInstallmentCount || 0},${remaining},${single.toFixed(2)},${i.firstDueDate || ""}`;
     }).join("\n");
     const csvContent = "\uFEFF" + header + rows;
-    const fileName = `Taksitli_Borclar_${new Date().toISOString().slice(0, 10)}.csv`;
+    const fileName = `${isEn ? "Installment_Debts" : "Taksitli_Borclar"}_${new Date().toISOString().slice(0, 10)}.csv`;
     await downloadFileWithCustomName({
       fileName,
       content: csvContent,
       mimeType: "text/csv;charset=utf-8",
       openShareSheet: true,
       onSuccess: () => {
-        notify(`✅ ${installmentDebts.length} adet taksit planı CSV/Excel olarak indirildi!`);
+        notify(isEn ? `✅ ${installmentDebts.length} installment plans exported as CSV/Excel!` : `✅ ${installmentDebts.length} adet taksit planı CSV/Excel olarak indirildi!`);
         setIsExportModalOpen(false);
       },
       onError: () => {
-        notify("⚠️ CSV dosyası dışa aktarılamadı.");
+        notify(isEn ? "⚠️ Failed to export CSV file." : "⚠️ CSV dosyası dışa aktarılamadı.");
       }
     });
   };
@@ -295,7 +302,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
         } else if (parsed && Array.isArray(parsed.installments)) {
           list = parsed.installments;
         } else {
-          throw new Error("Dosya içinde geçerli taksitli borç listesi bulunamadı.");
+          throw new Error(isEn ? "No valid installment debt list found in file." : "Dosya içinde geçerli taksitli borç listesi bulunamadı.");
         }
 
         const validList: InstallmentDebt[] = list.filter((i) => i && i.name && i.totalAmount).map((item, idx) => ({
@@ -308,13 +315,13 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
         }));
 
         if (validList.length === 0) {
-          throw new Error("Dosyada geçerli taksit planı bulunamadı.");
+          throw new Error(isEn ? "No valid installment plans found in file." : "Dosyada geçerli taksit planı bulunamadı.");
         }
 
         setImportedPreviewList(validList);
         setImportError("");
       } catch (err: any) {
-        setImportError(err.message || "JSON dosyası okunamadı veya hatalı formatta.");
+        setImportError(err.message || (isEn ? "JSON file could not be read or has invalid format." : "JSON dosyası okunamadı veya hatalı formatta."));
         setImportedPreviewList(null);
       }
     };
@@ -328,7 +335,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
       setIsImportModalOpen(false);
       setImportedPreviewList(null);
     } else {
-      alert("Geri yükleme işlemi gerçekleştirilemedi.");
+      alert(isEn ? "Restore operation could not be completed." : "Geri yükleme işlemi gerçekleştirilemedi.");
     }
   };
 
@@ -344,7 +351,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
   };
 
   const handleOpenAdd = () => {
-    setModalTitle("Yeni Taksitli Borç Planı");
+    setModalTitle(isEn ? "New Installment Plan" : "Yeni Taksitli Borç Planı");
     setInstId(undefined);
     setName("");
     setTotalAmount("");
@@ -356,7 +363,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
   };
 
   const handleOpenEdit = (inst: InstallmentDebt) => {
-    setModalTitle("Taksitli Borç Düzenle");
+    setModalTitle(isEn ? "Edit Installment Plan" : "Taksitli Borç Düzenle");
     setInstId(inst.id);
     setName(inst.name);
     setTotalAmount(formatNumberWithDots(inst.totalAmount.toString()));
@@ -395,19 +402,19 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
     const parsedPaid = parseInt(paidInstallmentCount) || 0;
 
     if (!name.trim()) {
-      alert("Lütfen borç planı adını belirtin.");
+      alert(isEn ? "Please enter a plan name." : "Lütfen borç planı adını belirtin.");
       return;
     }
     if (isNaN(parsedTotal) || parsedTotal <= 0) {
-      alert("Lütfen toplam borç tutarını geçerli girin.");
+      alert(isEn ? "Please enter a valid total amount." : "Lütfen toplam borç tutarını geçerli girin.");
       return;
     }
     if (isNaN(parsedCount) || parsedCount <= 0) {
-      alert("Lütfen geçerli taksit sayısını belirtin.");
+      alert(isEn ? "Please enter a valid number of installments." : "Lütfen geçerli taksit sayısını belirtin.");
       return;
     }
     if (parsedPaid < 0 || parsedPaid > parsedCount) {
-      alert("Ödenen taksit adedi geçerli aralıkta olmalıdır (0 ile taksit adedi arası).");
+      alert(isEn ? "Paid installments must be between 0 and total installments." : "Ödenen taksit adedi geçerli aralıkta olmalıdır (0 ile taksit adedi arası).");
       return;
     }
 
@@ -435,7 +442,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
 
   const handlePrint = async (isPdf = false): Promise<boolean> => {
     if (installmentDebts.length === 0) {
-      notify("Yazdırılacak veya indirilecek taksit kaydı bulunmuyor. Lütfen önce bir taksit planı ekleyin.");
+      notify(isEn ? "No installment records found to print or download. Please add a plan first." : "Yazdırılacak veya indirilecek taksit kaydı bulunmuyor. Lütfen önce bir taksit planı ekleyin.");
       return false;
     }
 
@@ -464,17 +471,23 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
         doc.setTextColor(255, 255, 255);
         doc.setFont("Helvetica", "bold");
         doc.setFontSize(18);
-        doc.text("Butcem Pro - Taksitli Borc Raporu", 15, 18);
+        doc.text(isEn ? "Butcem Pro - Installment Debt Report" : "Butcem Pro - Taksitli Borc Raporu", 15, 18);
         doc.setFont("Helvetica", "normal");
         doc.setFontSize(9);
         doc.setTextColor(226, 232, 240);
-        doc.text(`Tarih: ${new Date().toLocaleDateString("tr-TR")} | Plan Sayisi: ${installmentDebts.length}`, 15, 26);
+        doc.text(
+          isEn
+            ? `Date: ${new Date().toLocaleDateString(locale)} | Plans: ${installmentDebts.length}`
+            : `Tarih: ${new Date().toLocaleDateString(locale)} | Plan Sayisi: ${installmentDebts.length}`,
+          15,
+          26
+        );
 
         let yPos = 45;
         doc.setTextColor(15, 23, 42);
         doc.setFont("Helvetica", "bold");
         doc.setFontSize(11);
-        doc.text(safeText("Aktif Taksit Planları Listesi"), 15, yPos);
+        doc.text(safeText(isEn ? "Active Installment Plans" : "Aktif Taksit Planları Listesi"), 15, yPos);
         doc.setDrawColor(148, 163, 184);
         doc.line(15, yPos + 3, 195, yPos + 3);
         yPos += 12;
@@ -483,11 +496,11 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
         doc.rect(15, yPos - 5, 180, 8, "F");
         doc.setFontSize(9);
         doc.setTextColor(51, 65, 85);
-        doc.text(safeText("Plan Adı"), 18, yPos);
-        doc.text(safeText("Toplam Tutar"), 82, yPos);
-        doc.text(safeText("Taksit"), 122, yPos);
-        doc.text(safeText("Aylik Taksit"), 145, yPos);
-        doc.text(safeText("Kalan Borç"), 172, yPos);
+        doc.text(safeText(isEn ? "Plan Name" : "Plan Adı"), 18, yPos);
+        doc.text(safeText(isEn ? "Total Amount" : "Toplam Tutar"), 82, yPos);
+        doc.text(safeText(isEn ? "Paid" : "Taksit"), 122, yPos);
+        doc.text(safeText(isEn ? "Monthly" : "Aylik Taksit"), 145, yPos);
+        doc.text(safeText(isEn ? "Remaining" : "Kalan Borç"), 172, yPos);
         yPos += 10;
 
         installmentDebts.forEach((inst) => {
@@ -498,11 +511,11 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
             doc.rect(15, yPos - 5, 180, 8, "F");
             doc.setFont("Helvetica", "bold");
             doc.setTextColor(51, 65, 85);
-            doc.text(safeText("Plan Adı"), 18, yPos);
-            doc.text(safeText("Toplam Tutar"), 82, yPos);
-            doc.text(safeText("Taksit"), 122, yPos);
-            doc.text(safeText("Aylik Taksit"), 145, yPos);
-            doc.text(safeText("Kalan Borç"), 172, yPos);
+            doc.text(safeText(isEn ? "Plan Name" : "Plan Adı"), 18, yPos);
+            doc.text(safeText(isEn ? "Total Amount" : "Toplam Tutar"), 82, yPos);
+            doc.text(safeText(isEn ? "Paid" : "Taksit"), 122, yPos);
+            doc.text(safeText(isEn ? "Monthly" : "Aylik Taksit"), 145, yPos);
+            doc.text(safeText(isEn ? "Remaining" : "Kalan Borç"), 172, yPos);
             yPos += 10;
           }
           doc.setFont("Helvetica", "normal");
@@ -511,7 +524,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
           const paidCount = inst.paidInstallmentCount || 0;
           const single = inst.totalAmount / count;
           const remaining = Math.max(0, (count - paidCount) * single);
-          doc.text(clipText(inst.name || "Taksit", 28), 18, yPos);
+          doc.text(clipText(inst.name || (isEn ? "Installment" : "Taksit"), 28), 18, yPos);
           doc.text(formatPdfVal(inst.totalAmount), 82, yPos);
           doc.text(`${paidCount}/${count}`, 122, yPos);
           doc.text(formatPdfVal(single), 145, yPos);
@@ -533,21 +546,29 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
         doc.setFont("Helvetica", "bold");
         doc.setFontSize(9);
         doc.setTextColor(15, 23, 42);
-        doc.text(safeText(`TOPLAM KALAN TAKSIT YUKU (${installmentDebts.length} PLAN):`), 18, yPos + 9);
+        doc.text(
+          safeText(
+            isEn
+              ? `TOTAL REMAINING INSTALLMENT LOAD (${installmentDebts.length} PLANS):`
+              : `TOPLAM KALAN TAKSIT YUKU (${installmentDebts.length} PLAN):`
+          ),
+          18,
+          yPos + 9
+        );
         doc.setTextColor(220, 38, 38);
         doc.text(formatPdfVal(totalRemaining), 145, yPos + 9);
 
-        const pdfName = `Taksitli_Borclar_${new Date().toISOString().slice(0, 10)}.pdf`;
+        const pdfName = `${isEn ? "Installment_Debts" : "Taksitli_Borclar"}_${new Date().toISOString().slice(0, 10)}.pdf`;
         const savedOk = await savePdfDocument(doc, pdfName);
         if (savedOk) {
-          notify(`📄 Taksitli Borç Raporu (${pdfName}) başarıyla hazırlandı!`);
+          notify(isEn ? `📄 Installment Debt Report (${pdfName}) is ready!` : `📄 Taksitli Borç Raporu (${pdfName}) başarıyla hazırlandı!`);
         } else {
-          notify("⚠️ PDF dosyası kaydedilemedi. Lütfen tekrar deneyin.");
+          notify(isEn ? "⚠️ Failed to save PDF file. Please try again." : "⚠️ PDF dosyası kaydedilemedi. Lütfen tekrar deneyin.");
         }
         return savedOk;
       } catch (pdfErr: any) {
         console.error("PDF export error:", pdfErr);
-        notify(`PDF oluşturulurken hata oluştu: ${pdfErr?.message || "Bilinmeyen hata"}`);
+        notify(isEn ? `Error creating PDF: ${pdfErr?.message || "Unknown error"}` : `PDF oluşturulurken hata oluştu: ${pdfErr?.message || "Bilinmeyen hata"}`);
         return false;
       } finally {
         setIsGeneratingPdf(false);
@@ -558,19 +579,19 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 20px; color: #0f172a; background: #ffffff;">
         <div style="border-bottom: 2px solid #6366f1; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center;">
           <div>
-            <h1 style="font-size: 20px; margin: 0 0 4px 0; color: #1e1b4b;">Bütçem Pro - Taksitli Borç Planı Raporu</h1>
-            <div style="font-size: 11px; color: #64748b;">Rapor Tarihi: ${new Date().toLocaleDateString("tr-TR")} ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</div>
+            <h1 style="font-size: 20px; margin: 0 0 4px 0; color: #1e1b4b;">${isEn ? "Bütçem Pro - Installment Debt Plan Report" : "Bütçem Pro - Taksitli Borç Planı Raporu"}</h1>
+            <div style="font-size: 11px; color: #64748b;">${isEn ? "Report Date:" : "Rapor Tarihi:"} ${new Date().toLocaleDateString(locale)} ${new Date().toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</div>
           </div>
         </div>
         <table style="width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px;">
           <thead>
             <tr>
               <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; background-color: #f8fafc; font-weight: 700; color: #334155;">#</th>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; background-color: #f8fafc; font-weight: 700; color: #334155;">Taksit Plan Adı</th>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; background-color: #f8fafc; font-weight: 700; color: #334155;">Toplam Borç</th>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; background-color: #f8fafc; font-weight: 700; color: #334155;">Taksit Durumu</th>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; background-color: #f8fafc; font-weight: 700; color: #334155;">Aylık Taksit</th>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; background-color: #f8fafc; font-weight: 700; color: #334155;">Kalan Borç Tutarı</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; background-color: #f8fafc; font-weight: 700; color: #334155;">${isEn ? "Plan Name" : "Taksit Plan Adı"}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; background-color: #f8fafc; font-weight: 700; color: #334155;">${isEn ? "Total Debt" : "Toplam Borç"}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; background-color: #f8fafc; font-weight: 700; color: #334155;">${isEn ? "Progress" : "Taksit Durumu"}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; background-color: #f8fafc; font-weight: 700; color: #334155;">${isEn ? "Monthly Payment" : "Aylık Taksit"}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; background-color: #f8fafc; font-weight: 700; color: #334155;">${isEn ? "Remaining Balance" : "Kalan Borç Tutarı"}</th>
             </tr>
           </thead>
           <tbody>
@@ -582,8 +603,8 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                   <td style="border: 1px solid #cbd5e1; padding: 8px 10px;">${idx + 1}</td>
                   <td style="border: 1px solid #cbd5e1; padding: 8px 10px;"><strong>${inst.name}</strong></td>
                   <td style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right;">${format(inst.totalAmount)}</td>
-                  <td style="border: 1px solid #cbd5e1; padding: 8px 10px;">${inst.paidInstallmentCount || 0} / ${inst.installmentCount || 1} Ödendi</td>
-                  <td style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right;">${format(single)} / Ay</td>
+                  <td style="border: 1px solid #cbd5e1; padding: 8px 10px;">${inst.paidInstallmentCount || 0} / ${inst.installmentCount || 1} ${isEn ? "Paid" : "Ödendi"}</td>
+                  <td style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right;">${format(single)} / ${isEn ? "Mo" : "Ay"}</td>
                   <td style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right;"><strong>${format(rem)}</strong></td>
                 </tr>
               `;
@@ -591,7 +612,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
           </tbody>
         </table>
         <div style="margin-top: 20px; padding: 12px; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 8px; font-weight: bold; font-size: 12px; color: #1e1b4b;">
-          Toplam Kalan Taksit Yükü: ${format(totalRemaining)} | Toplam Plan: ${installmentDebts.length} Adet
+          ${isEn ? `Total Remaining Installment Load: ${format(totalRemaining)} | Total Plans: ${installmentDebts.length}` : `Toplam Kalan Taksit Yükü: ${format(totalRemaining)} | Toplam Plan: ${installmentDebts.length} Adet`}
         </div>
       </div>
     `;
@@ -613,7 +634,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
           transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
           className="text-2xl sm:text-3xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
         >
-          <CalendarDays className="w-7 h-7 text-indigo-500 animate-pulse" /> TAKSİTLİ BORÇLAR
+          <CalendarDays className="w-7 h-7 text-indigo-500 animate-pulse" /> {isEn ? "INSTALLMENT DEBTS" : "TAKSİTLİ BORÇLAR"}
         </motion.h2>
         <div className="w-16 h-1 bg-indigo-500 rounded-full mt-2 opacity-80" />
       </div>
@@ -632,10 +653,10 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
               }
               handleOpenExportModal();
             }}
-            title="Taksitli borç planlarını dosya olarak kaydet / indir"
+            title={isEn ? "Save / download installment debt plans as file" : "Taksitli borç planlarını dosya olarak kaydet / indir"}
             className="px-3 py-1.5 bg-emerald-600/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 rounded-xl text-xs font-bold flex items-center gap-1 hover:bg-emerald-600/20 transition cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Taksitleri İndir
+            <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> {isEn ? "Export" : "Taksitleri İndir"}
             <FeatureAccessBadge featureKey="installments" isPremiumProp={isPremium} compact hideWhenPaid />
           </button>
           <button
@@ -650,19 +671,19 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
               }
               handleOpenImportModal();
             }}
-            title="Yedek dosyasından taksitli borçları geri yükle"
+            title={isEn ? "Restore installment plans from backup file" : "Yedek dosyasından taksitli borçları geri yükle"}
             className="px-3 py-1.5 bg-indigo-600/10 border border-indigo-500/25 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-bold flex items-center gap-1 hover:bg-indigo-600/20 transition cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Geri Yükle
+            <Upload className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> {isEn ? "Restore" : "Geri Yükle"}
             <FeatureAccessBadge featureKey="installments" isPremiumProp={isPremium} compact hideWhenPaid />
           </button>
           {onResetPayments && (
             <button
               onClick={() => setIsResetModalOpen(true)}
-              title="Taksit ödemelerini sıfırla"
+              title={isEn ? "Reset installment payments" : "Taksit ödemelerini sıfırla"}
               className="px-3 py-1.5 bg-rose-600/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-bold flex items-center gap-1 hover:bg-rose-600/20 transition cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" /> Ödemeleri Sıfırla
+              <RotateCcw className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" /> {isEn ? "Reset Payments" : "Ödemeleri Sıfırla"}
             </button>
           )}
           <button
@@ -680,7 +701,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
             }}
             className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
           >
-            <Printer className="w-3.5 h-3.5" /> Yazdır
+            <Printer className="w-3.5 h-3.5" /> {isEn ? "Print" : "Yazdır"}
             <FeatureAccessBadge featureKey="installments" isPremiumProp={isPremium} compact hideWhenPaid />
           </button>
           <button
@@ -699,14 +720,14 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
             }}
             className="px-3 py-1.5 bg-amber-500 text-white rounded-xl text-xs font-bold flex items-center gap-1 hover:bg-amber-600 disabled:opacity-60 transition cursor-pointer"
           >
-            <FileText className="w-3.5 h-3.5" /> {isGeneratingPdf ? "Hazırlanıyor..." : "PDF Al"}
+            <FileText className="w-3.5 h-3.5" /> {isGeneratingPdf ? (isEn ? "Preparing..." : "Hazırlanıyor...") : (isEn ? "Get PDF" : "PDF Al")}
             <FeatureAccessBadge featureKey="installments" isPremiumProp={isPremium} compact hideWhenPaid />
           </button>
           <button
             onClick={handleOpenAdd}
             className="px-3 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-bold flex items-center gap-1 hover:bg-indigo-700 transition shadow-sm cursor-pointer"
           >
-            <PlusCircle className="w-4 h-4" /> Taksit Planı Ekle
+            <PlusCircle className="w-4 h-4" /> {isEn ? "Add Plan" : "Taksit Planı Ekle"}
           </button>
         </div>
       </div>
@@ -794,16 +815,16 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
             >
               <div className="flex items-center justify-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-indigo-100 uppercase tracking-wide">
                 <Wallet className="w-3 h-3 text-indigo-200" />
-                <span>KALAN TAKSİT YÜKÜ</span>
+                <span>{isEn ? "REMAINING LOAD" : "KALAN TAKSİT YÜKÜ"}</span>
               </div>
               <div className="my-0.5">
                 <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white leading-tight">{format(totalRemaining)}</p>
                 <span className="text-[8px] sm:text-[8.5px] font-medium text-indigo-100/90 block">
-                  Tüm Planların Kalanı
+                  {isEn ? "Remaining Across All Plans" : "Tüm Planların Kalanı"}
                 </span>
               </div>
               <div className="w-full pt-1 border-t border-white/20 text-[8px] sm:text-[8.5px] font-bold text-indigo-200">
-                Genel Anapara Borcu
+                {isEn ? "Total Principal Balance" : "Genel Anapara Borcu"}
               </div>
             </motion.div>
 
@@ -815,23 +836,23 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
             >
               <div className="flex items-center justify-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-violet-100 uppercase tracking-wide">
                 <CalendarDays className="w-3 h-3 text-violet-200" />
-                <span>BU AY TAKSİT</span>
+                <span>{isEn ? "DUE THIS MONTH" : "BU AY TAKSİT"}</span>
               </div>
               <div className="my-0.5">
                 <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white leading-tight">
                   {format(thisMonthTotal)}
                 </p>
                 <span className="text-[8px] sm:text-[8.5px] font-medium text-violet-100/90 block">
-                  Bu Ay Toplam Taksit
+                  {isEn ? "Total Due This Month" : "Bu Ay Toplam Taksit"}
                 </span>
               </div>
               <div className="w-full pt-1 border-t border-white/20 space-y-1">
-                <div className="flex items-center justify-between text-[8px] sm:text-[8.5px] font-bold bg-amber-400/25 px-1.5 py-0.5 rounded text-amber-100 shadow-xs" title="Bu ayki ödenen taksitlerden kalan borç">
-                  <span className="text-amber-200 font-extrabold">Bu Ay Kalan:</span>
+                <div className="flex items-center justify-between text-[8px] sm:text-[8.5px] font-bold bg-amber-400/25 px-1.5 py-0.5 rounded text-amber-100 shadow-xs" title={isEn ? "Remaining balance from this month's installments" : "Bu ayki ödenen taksitlerden kalan borç"}>
+                  <span className="text-amber-200 font-extrabold">{isEn ? "Left This Mo:" : "Bu Ay Kalan:"}</span>
                   <span className="font-mono font-black">{format(thisMonthRemaining)}</span>
                 </div>
                 <div className="flex items-center justify-between text-[7.5px] sm:text-[8px] font-semibold text-violet-200/90 px-1">
-                  <span>Ödenen:</span>
+                  <span>{isEn ? "Paid:" : "Ödenen:"}</span>
                   <span className="font-mono font-bold text-emerald-300">{format(thisMonthPaid)}</span>
                 </div>
               </div>
@@ -845,16 +866,16 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
             >
               <div className="flex items-center justify-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-teal-100 uppercase tracking-wide">
                 <CheckCircle2 className="w-3 h-3 text-teal-200" />
-                <span>ÖDENEN KISIM</span>
+                <span>{isEn ? "PAID AMOUNT" : "ÖDENEN KISIM"}</span>
               </div>
               <div className="my-0.5">
                 <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white leading-tight">{format(totalPaid)}</p>
                 <span className="text-[8px] sm:text-[8.5px] font-medium text-teal-100/90 block">
-                  Şimdiye Kadar Kapatılan
+                  {isEn ? "Paid So Far" : "Şimdiye Kadar Kapatılan"}
                 </span>
               </div>
               <div className="w-full pt-1 border-t border-white/20 text-[8px] sm:text-[8.5px] font-bold text-teal-200">
-                Toplam Kapatılan Tutar
+                {isEn ? "Total Paid Off" : "Toplam Kapatılan Tutar"}
               </div>
             </motion.div>
 
@@ -866,16 +887,16 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
             >
               <div className="flex items-center justify-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-amber-100 uppercase tracking-wide">
                 <Calendar className="w-3 h-3 text-amber-200" />
-                <span>AKTİF PLANLAR</span>
+                <span>{isEn ? "ACTIVE PLANS" : "AKTİF PLANLAR"}</span>
               </div>
               <div className="my-0.5">
-                <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white leading-tight">{activeCount} / {installmentDebts.length} Plan</p>
+                <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white leading-tight">{activeCount} / {installmentDebts.length} {isEn ? "Plans" : "Plan"}</p>
                 <span className="text-[8px] sm:text-[8.5px] font-medium text-amber-100/90 block">
-                  Devam Eden Taksitler
+                  {isEn ? "Ongoing Installments" : "Devam Eden Taksitler"}
                 </span>
               </div>
               <div className="w-full pt-1 border-t border-white/20 text-[8px] sm:text-[8.5px] font-bold text-amber-200">
-                Kalan Aktif Sayısı
+                {isEn ? "Active Count" : "Kalan Aktif Sayısı"}
               </div>
             </motion.div>
           </div>
@@ -884,7 +905,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
 
       {installmentDebts.length === 0 ? (
         <div className="text-center py-8 text-xs text-slate-400 font-medium">
-          Kayıtlı aktif taksitli borç planı bulunmuyor.
+          {isEn ? "No active installment debt plans found." : "Kayıtlı aktif taksitli borç planı bulunmuyor."}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-2">
@@ -926,32 +947,32 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                 onSelect={(id) => setProviderId(id)}
                 onClear={() => setProviderId(undefined)}
                 debtNameHint={name}
-                language={language}
+                language={activeLang}
               />
 
               <div>
-                <label className="text-[10px] font-bold text-slate-400 block mb-1">BORÇ PLANI ADI</label>
+                <label className="text-[10px] font-bold text-slate-400 block mb-1">{isEn ? "PLAN NAME" : "BORÇ PLANI ADI"}</label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Beyaz eşya kredisi vb."
+                  placeholder={isEn ? "Appliance loan, phone plan, etc." : "Beyaz eşya kredisi vb."}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 block mb-1">TOPLAM TUTAR</label>
+                  <label className="text-[10px] font-bold text-slate-400 block mb-1">{isEn ? "TOTAL AMOUNT" : "TOPLAM TUTAR"}</label>
                   <input
                     type="text"
                     value={totalAmount}
                     onChange={(e) => setTotalAmount(formatNumberWithDots(e.target.value))}
-                    placeholder="₺12.000"
+                    placeholder={isEn ? "12,000" : "₺12.000"}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 block mb-1">TAKSİT SAYISI</label>
+                  <label className="text-[10px] font-bold text-slate-400 block mb-1">{isEn ? "INSTALLMENT COUNT" : "TAKSİT SAYISI"}</label>
                   <input
                     type="number"
                     value={installmentCount}
@@ -963,7 +984,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 block mb-1">ÖDENMİŞ TAKSİT</label>
+                  <label className="text-[10px] font-bold text-slate-400 block mb-1">{isEn ? "PAID INSTALLMENTS" : "ÖDENMİŞ TAKSİT"}</label>
                   <input
                     type="number"
                     value={paidInstallmentCount}
@@ -973,7 +994,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 block mb-1">İLK ÖDEME TARİHİ</label>
+                  <label className="text-[10px] font-bold text-slate-400 block mb-1">{isEn ? "FIRST DUE DATE" : "İLK ÖDEME TARİHİ"}</label>
                   <input
                     type="date"
                     value={firstDueDate}
@@ -989,13 +1010,13 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                 onClick={() => setIsModalOpen(false)}
                 className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 rounded-xl font-bold text-xs"
               >
-                İptal
+                {isEn ? "Cancel" : "İptal"}
               </button>
               <button
                 onClick={handleSave}
                 className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs"
               >
-                Kaydet
+                {isEn ? "Save" : "Kaydet"}
               </button>
             </div>
           </div>
@@ -1008,7 +1029,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
         <div className="fixed inset-0 z-[9999] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain animate-fade-in">
           <div className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-3xl p-5 sm:p-6 w-full max-w-sm space-y-4 shadow-2xl border border-indigo-100 dark:border-slate-700 max-h-[90vh] overflow-y-auto my-auto relative">
             <h4 className="text-base font-bold flex items-center gap-2 border-b pb-2 dark:border-slate-700 text-indigo-600 dark:text-indigo-400">
-              <Wallet className="w-5 h-5 text-indigo-500" /> Taksit Ödemesi Kaydet
+              <Wallet className="w-5 h-5 text-indigo-500" /> {isEn ? "Record Installment Payment" : "Taksit Ödemesi Kaydet"}
             </h4>
 
             <div className="bg-indigo-50/70 dark:bg-slate-900/60 p-3 rounded-2xl space-y-1">
@@ -1016,13 +1037,13 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                 {payModalInst.name}
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 flex justify-between">
-                <span>Taksit Adedi:</span>
+                <span>{isEn ? "Installment #:" : "Taksit Adedi:"}</span>
                 <span className="font-bold text-indigo-600 dark:text-indigo-400">
-                  {payModalInst.paidInstallmentCount + 1}. Taksit / {payModalInst.installmentCount}
+                  {payModalInst.paidInstallmentCount + 1} / {payModalInst.installmentCount}
                 </span>
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 flex justify-between">
-                <span>Ödenecek Tutar:</span>
+                <span>{isEn ? "Amount Due:" : "Ödenecek Tutar:"}</span>
                 <span className="font-extrabold text-slate-800 dark:text-slate-100">
                   {format(payModalInst.totalAmount / payModalInst.installmentCount)}
                 </span>
@@ -1031,7 +1052,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
 
             <div>
               <label className="text-[10px] font-bold text-slate-400 block mb-1">
-                ÖDEME TARİHİ / AİT OLDUĞU AY
+                {isEn ? "PAYMENT DATE / MONTH" : "ÖDEME TARİHİ / AİT OLDUĞU AY"}
               </label>
               <input
                 type="date"
@@ -1040,7 +1061,9 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white font-medium"
               />
               <p className="text-[10px] text-slate-400 mt-1 italic">
-                * Bu taksit ödemesi seçtiğiniz tarihin ait olduğu ayın bütçe ve ödeme raporlarına yansıtılacaktır.
+                {isEn
+                  ? "* This payment will be reflected in the budget and reports for the selected month."
+                  : "* Bu taksit ödemesi seçtiğiniz tarihin ait olduğu ayın bütçe ve ödeme raporlarına yansıtılacaktır."}
               </p>
             </div>
 
@@ -1049,13 +1072,13 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                 onClick={() => setPayModalInst(null)}
                 className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 rounded-xl font-bold text-xs cursor-pointer"
               >
-                İptal
+                {isEn ? "Cancel" : "İptal"}
               </button>
               <button
                 onClick={handleConfirmPayment}
                 className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-xs transition active:scale-95 shadow-md shadow-emerald-600/20 cursor-pointer"
               >
-                Ödemeyi Onayla
+                {isEn ? "Confirm Payment" : "Ödemeyi Onayla"}
               </button>
             </div>
           </div>
@@ -1079,8 +1102,8 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                     <Download className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Taksitli Borçları İndir</h3>
-                    <p className="text-xs text-slate-500 font-medium">Taksit planlarınızı JSON olarak yedekleyin</p>
+                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">{isEn ? "Export Installment Debts" : "Taksitli Borçları İndir"}</h3>
+                    <p className="text-xs text-slate-500 font-medium">{isEn ? "Back up your installment plans as JSON" : "Taksit planlarınızı JSON olarak yedekleyin"}</p>
                   </div>
                 </div>
                 <button
@@ -1093,14 +1116,14 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
 
               <div className="space-y-1.5">
                 <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                  DOSYA ADI
+                  {isEn ? "FILE NAME" : "DOSYA ADI"}
                 </label>
                 <div className="relative flex items-center">
                   <input
                     type="text"
                     value={exportFileName}
                     onChange={(e) => setExportFileName(e.target.value)}
-                    placeholder="Taksitli_Borclar_Yedek"
+                    placeholder={isEn ? "Installment_Debts_Backup" : "Taksitli_Borclar_Yedek"}
                     className="w-full pl-3.5 pr-16 py-2.5 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
                     autoFocus
                   />
@@ -1112,11 +1135,11 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
 
               <div className="p-3.5 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-500/20 rounded-2xl space-y-1 text-xs text-emerald-900 dark:text-emerald-300">
                 <div className="flex justify-between font-bold">
-                  <span>Toplam Plan Sayısı:</span>
-                  <span>{installmentDebts.length} Adet</span>
+                  <span>{isEn ? "Total Plans:" : "Toplam Plan Sayısı:"}</span>
+                  <span>{installmentDebts.length} {isEn ? "Plans" : "Adet"}</span>
                 </div>
                 <div className="flex justify-between font-bold">
-                  <span>Kalan Toplam Borç:</span>
+                  <span>{isEn ? "Total Remaining Debt:" : "Kalan Toplam Borç:"}</span>
                   <span>{format(totalRemaining)}</span>
                 </div>
               </div>
@@ -1130,8 +1153,8 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                   <div className="flex items-center gap-2.5 text-left">
                     <Folder className="w-4 h-4 text-emerald-200" />
                     <div>
-                      <div className="font-extrabold">📁 Konum Seç / Paylaş (Drive & Dosyalarım)</div>
-                      <div className="text-[10px] text-emerald-200 font-normal">Android Dosyalarım, Google Drive veya klasör seçimi</div>
+                      <div className="font-extrabold">{isEn ? "📁 Choose Location / Share (Drive & Files)" : "📁 Konum Seç / Paylaş (Drive & Dosyalarım)"}</div>
+                      <div className="text-[10px] text-emerald-200 font-normal">{isEn ? "Save to Files, Google Drive, or pick a folder" : "Android Dosyalarım, Google Drive veya klasör seçimi"}</div>
                     </div>
                   </div>
                   <Download className="w-4 h-4 text-emerald-200" />
@@ -1143,7 +1166,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                     onClick={() => executeExportInstallments(false)}
                     className="p-2.5 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 rounded-xl font-bold text-xs flex items-center justify-center gap-1 transition active:scale-[0.98] cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5" /> .JSON İndir
+                    <Download className="w-3.5 h-3.5" /> {isEn ? "Get .JSON" : ".JSON İndir"}
                   </button>
                   <button
                     type="button"
@@ -1157,15 +1180,15 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                     onClick={async () => {
                       try {
                         await navigator.clipboard.writeText(JSON.stringify(installmentDebts, null, 2));
-                        notify("✅ Taksit planları verisi panoya kopyalandı!");
+                        notify(isEn ? "✅ Installment plans copied to clipboard!" : "✅ Taksit planları verisi panoya kopyalandı!");
                         setIsExportModalOpen(false);
                       } catch {
-                        notify("⚠️ Panoya kopyalama başarısız oldu.");
+                        notify(isEn ? "⚠️ Failed to copy to clipboard." : "⚠️ Panoya kopyalama başarısız oldu.");
                       }
                     }}
                     className="p-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl font-bold text-xs flex items-center justify-center gap-1 transition active:scale-[0.98] cursor-pointer"
                   >
-                    <Copy className="w-3.5 h-3.5 text-indigo-500" /> Kopyala
+                    <Copy className="w-3.5 h-3.5 text-indigo-500" /> {isEn ? "Copy" : "Kopyala"}
                   </button>
                 </div>
               </div>
@@ -1176,7 +1199,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                   onClick={() => setIsExportModalOpen(false)}
                   className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 rounded-xl text-xs font-bold transition cursor-pointer"
                 >
-                  Kapat
+                  {isEn ? "Close" : "Kapat"}
                 </button>
               </div>
             </motion.div>
@@ -1201,8 +1224,8 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                     <Upload className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Taksitli Borçları Geri Yükle</h3>
-                    <p className="text-xs text-slate-500 font-medium">JSON dosyasından taksit planlarını aktarın</p>
+                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">{isEn ? "Restore Installment Debts" : "Taksitli Borçları Geri Yükle"}</h3>
+                    <p className="text-xs text-slate-500 font-medium">{isEn ? "Import installment plans from a JSON file" : "JSON dosyasından taksit planlarını aktarın"}</p>
                   </div>
                 </div>
                 <button
@@ -1228,10 +1251,10 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                 >
                   <FileJson className="w-8 h-8 text-indigo-500 mx-auto mb-2 group-hover:scale-110 transition" />
                   <div className="font-extrabold text-xs text-slate-800 dark:text-slate-100">
-                    Taksit Yedek Dosyasını (.json) Seçin
+                    {isEn ? "Select Installment Backup File (.json)" : "Taksit Yedek Dosyasını (.json) Seçin"}
                   </div>
                   <div className="text-[10px] text-slate-500 mt-1">
-                    Cihazınızdaki yedek dosyasını yüklemek için tıklayın
+                    {isEn ? "Click to choose a backup file from your device" : "Cihazınızdaki yedek dosyasını yüklemek için tıklayın"}
                   </div>
                 </div>
 
@@ -1246,14 +1269,14 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                   <div className="space-y-3">
                     <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-500/20 rounded-2xl space-y-2">
                       <div className="flex items-center justify-between text-xs font-extrabold text-emerald-800 dark:text-emerald-300">
-                        <span>✅ Okunan Taksit Planı:</span>
-                        <span>{importedPreviewList.length} Adet</span>
+                        <span>{isEn ? "✅ Plans Found:" : "✅ Okunan Taksit Planı:"}</span>
+                        <span>{importedPreviewList.length} {isEn ? "Plans" : "Adet"}</span>
                       </div>
                       <div className="max-h-36 overflow-y-auto space-y-1 pr-1 text-[11px]">
                         {importedPreviewList.map((inst, idx) => (
                           <div key={idx} className="flex justify-between py-1 border-b border-emerald-500/10 text-slate-700 dark:text-slate-300">
                             <span className="font-bold truncate max-w-[200px]">{inst.name}</span>
-                            <span>{format(inst.totalAmount)} ({inst.installmentCount} Taksit)</span>
+                            <span>{format(inst.totalAmount)} ({inst.installmentCount} {isEn ? "Inst." : "Taksit"})</span>
                           </div>
                         ))}
                       </div>
@@ -1261,7 +1284,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
 
                     <div className="space-y-1.5">
                       <label className="text-[10px] font-black uppercase text-slate-400 block tracking-wider">
-                        YÜKLEME MODU
+                        {isEn ? "IMPORT MODE" : "YÜKLEME MODU"}
                       </label>
                       <div className="grid grid-cols-2 gap-2 text-xs font-bold">
                         <button
@@ -1273,8 +1296,8 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                               : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                           }`}
                         >
-                          <div className="font-extrabold">➕ Üzerine Ekle</div>
-                          <div className="text-[10px] font-normal opacity-80">Mevcut taksitleri korur, yeni olanları ekler</div>
+                          <div className="font-extrabold">{isEn ? "➕ Merge" : "➕ Üzerine Ekle"}</div>
+                          <div className="text-[10px] font-normal opacity-80">{isEn ? "Keep existing plans and add new ones" : "Mevcut taksitleri korur, yeni olanları ekler"}</div>
                         </button>
                         <button
                           type="button"
@@ -1285,8 +1308,8 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                               : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                           }`}
                         >
-                          <div className="font-extrabold">🔄 Listeyi Değiştir</div>
-                          <div className="text-[10px] font-normal opacity-80">Mevcut listeyi temizler ve yedektekileri yükler</div>
+                          <div className="font-extrabold">{isEn ? "🔄 Replace List" : "🔄 Listeyi Değiştir"}</div>
+                          <div className="text-[10px] font-normal opacity-80">{isEn ? "Clear current list and load backup" : "Mevcut listeyi temizler ve yedektekileri yükler"}</div>
                         </button>
                       </div>
                     </div>
@@ -1300,7 +1323,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                   onClick={() => setIsImportModalOpen(false)}
                   className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 rounded-xl text-xs font-bold transition cursor-pointer"
                 >
-                  İptal
+                  {isEn ? "Cancel" : "İptal"}
                 </button>
                 {importedPreviewList && (
                   <button
@@ -1308,7 +1331,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                     onClick={handleConfirmRestoreInstallments}
                     className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition active:scale-95 shadow-md shadow-indigo-600/20 cursor-pointer"
                   >
-                    Geri Yüklemeyi Onayla ({importedPreviewList.length})
+                    {isEn ? `Confirm Restore (${importedPreviewList.length})` : `Geri Yüklemeyi Onayla (${importedPreviewList.length})`}
                   </button>
                 )}
               </div>
@@ -1334,8 +1357,8 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                     <RotateCcw className="w-5 h-5 animate-spin-reverse" />
                   </div>
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Taksit Ödemelerini Sıfırla</h3>
-                    <p className="text-xs text-slate-500 font-medium">Ödeme kayıtlarını güvenle temizleyin</p>
+                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">{isEn ? "Reset Installment Payments" : "Taksit Ödemelerini Sıfırla"}</h3>
+                    <p className="text-xs text-slate-500 font-medium">{isEn ? "Safely clear payment records" : "Ödeme kayıtlarını güvenle temizleyin"}</p>
                   </div>
                 </div>
                 <button
@@ -1349,7 +1372,9 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
               <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <p className="text-xs text-amber-900 dark:text-amber-200 font-medium leading-relaxed">
-                  Bu işlem taksit planlarının ödenmişlik sayaçlarını sıfırlayacaktır. Lütfen sıfırlamak istediğiniz dönemi belirleyin ve onaylayın:
+                  {isEn
+                    ? "This will reset paid counters on your installment plans. Choose the period to reset and confirm:"
+                    : "Bu işlem taksit planlarının ödenmişlik sayaçlarını sıfırlayacaktır. Lütfen sıfırlamak istediğiniz dönemi belirleyin ve onaylayın:"}
                 </p>
               </div>
 
@@ -1365,18 +1390,20 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-extrabold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                        🗓️ {["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"][selectedMonth]} {selectedYear} (Seçili Ay)
+                        🗓️ {getMonthName(selectedMonth, "long")} {selectedYear} ({isEn ? "Selected Month" : "Seçili Ay"})
                       </span>
                       <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${
                         resetScope === "current_month"
                           ? "bg-amber-500 text-white"
                           : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
                       }`}>
-                        {resetScope === "current_month" ? "SEÇİLDİ" : "Seç"}
+                        {resetScope === "current_month" ? (isEn ? "SELECTED" : "SEÇİLDİ") : (isEn ? "Select" : "Seç")}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-medium">
-                      Yalnızca bu aya ait taksit ödemelerini geri çeker ve bu ayın ödeme kayıtlarını temizler.
+                      {isEn
+                        ? "Reverts only this month's installment payments and clears this month's logs."
+                        : "Yalnızca bu aya ait taksit ödemelerini geri çeker ve bu ayın ödeme kayıtlarını temizler."}
                     </p>
                   </div>
                 )}
@@ -1391,18 +1418,20 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-extrabold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                      ⚡ Tüm Dönemler (Genel Sıfırlama)
+                      {isEn ? "⚡ All Periods (Full Reset)" : "⚡ Tüm Dönemler (Genel Sıfırlama)"}
                     </span>
                     <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${
                       resetScope === "all"
                         ? "bg-rose-600 text-white"
                         : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
                     }`}>
-                      {resetScope === "all" ? "SEÇİLDİ" : "Seç"}
+                      {resetScope === "all" ? (isEn ? "SELECTED" : "SEÇİLDİ") : (isEn ? "Select" : "Seç")}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-medium">
-                    Tüm taksit planlarının ödenmiş sayaçlarını ve kayıtlı tüm taksit ödemelerini sıfırlar.
+                    {isEn
+                      ? "Resets paid counters on all installment plans and clears all payment records."
+                      : "Tüm taksit planlarının ödenmiş sayaçlarını ve kayıtlı tüm taksit ödemelerini sıfırlar."}
                   </p>
                 </div>
               </div>
@@ -1413,7 +1442,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                   onClick={() => setIsResetModalOpen(false)}
                   className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
                 >
-                  Vazgeç
+                  {isEn ? "Cancel" : "Vazgeç"}
                 </button>
                 <button
                   type="button"
@@ -1424,7 +1453,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
                   className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white rounded-xl text-xs font-black shadow-md shadow-rose-600/30 transition cursor-pointer flex items-center gap-1.5"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Evet, Ödemeleri Sıfırla</span>
+                  <span>{isEn ? "Yes, Reset Payments" : "Evet, Ödemeleri Sıfırla"}</span>
                 </button>
               </div>
             </motion.div>

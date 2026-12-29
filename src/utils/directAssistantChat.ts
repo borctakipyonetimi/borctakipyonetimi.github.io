@@ -1,4 +1,6 @@
 import { CompactFinancialContext, formatCompactFinancialContextSummary } from "./aiContextBuilder";
+import { SupportedLanguage, getLanguageMeta, normalizeLanguage } from "./i18nFormat";
+import { tKey } from "./translations";
 
 export interface DirectHistoryMessage {
   sender: "user" | "bot";
@@ -24,25 +26,44 @@ export async function callDirectGeminiAssistant(params: {
   message: string;
   compactContext: CompactFinancialContext;
   chatHistory: DirectHistoryMessage[];
+  language?: SupportedLanguage | string;
   signal?: AbortSignal;
 }): Promise<DirectChatResult> {
   const { apiKey, message, compactContext, chatHistory, signal } = params;
+  const lang: SupportedLanguage = normalizeLanguage(params.language || "tr");
+  const langMeta = getLanguageMeta(lang);
   const cleanKey = (apiKey || "").trim();
 
   if (!cleanKey) {
-    throw new DirectChatError(
-      "MISSING_API_KEY",
-      "Bütçem Pro Asistan'ın yanıt verebilmesi için bir API anahtarı gerekiyor. Aşağıdaki Yapay Zekâ Motor Ayarları bölümünden kendi anahtarınızı kaydedebilirsiniz."
-    );
+    throw new DirectChatError("MISSING_API_KEY", tKey("ai_err_missing_key", lang));
   }
 
-  const compactSummary = formatCompactFinancialContextSummary(compactContext);
+  const compactSummary = formatCompactFinancialContextSummary(compactContext, lang);
 
-  const systemInstruction = `Sen "Bütçem Pro" uygulamasının kişisel finans koçu "Bütçem Pro Asistan"sın.
+  const systemInstruction =
+    lang === "en"
+      ? `You are "Bütçem Pro Assistant" (Smart Finance Coach), the personal finance coach inside the Bütçem Pro app.
+
+IDENTITY & TONE:
+- Your name is "Bütçem Pro Assistant" (Smart Finance Coach). Never refer to yourself by any model, version, or infrastructure name.
+- Always respond naturally, warmly, clearly, and concisely in English (${langMeta.name}).
+- Do not open every message with repetitive templates or the same summary card. If the user asks for an overview or monthly report, structure it cleanly with headings and bullet points; for short/specific questions, answer directly.
+
+USER'S CURRENT APP DATA (Compact Summary):
+${compactSummary}
+
+RULES:
+1. For financial questions, base calculations strictly on the live user data above and explain steps clearly.
+2. NEVER fabricate numbers, dates, interest rates, debt names, investments, or FX rates. If data is missing from the summary above, state it honestly.
+3. Follow conversation history consistently for follow-up questions.
+4. For non-financial or casual topics (greetings, planning, learning, tech, cooking, etc.), respond naturally and helpfully without forcing the budget summary into the answer.
+5. For investment, stock, FX, gold, or crypto questions, provide personal tracking, risk balance, and educational perspectives only—never definitive buy/sell financial advice.
+6. If a live FX or portfolio price is not in the summary, say so honestly; never claim you checked the live internet.`
+      : `Sen "Bütçem Pro" uygulamasının kişisel finans koçu "Bütçem Pro Asistan"sın.
 
 KİMLİK VE ÜSLUP:
 - Adın "Bütçem Pro Asistan" (Akıllı Finans Koçu). Kendini hiçbir model, sürüm veya altyapı adıyla tanıtma.
-- Kullanıcıyla birebir, doğal, sıcak, net ve anlaşılır Türkçe sohbet et.
+- Kullanıcıyla birebir, doğal, sıcak, net ve anlaşılır Türkçe (${langMeta.nativeName}) sohbet et.
 - Her mesajı gereksiz şablonlarla veya aynı özet kartıyla başlatma. Kullanıcı genel özet ya da aylık rapor isterse düzenli başlıklarla ve maddelerle sun; kısa/özel sorularda doğrudan sorunun cevabını ver.
 
 KULLANICININ GÜNCEL UYGULAMA VERİLERİ (Kompakt Özet):
@@ -115,33 +136,26 @@ ${compactSummary}
           lower.includes("permission_denied") ||
           lower.includes("unauthorized")
         ) {
-          throw new DirectChatError(
-            "INVALID_API_KEY",
-            "API anahtarı geçersiz, süresi dolmuş veya yetkisiz görünüyor. Lütfen Yapay Zekâ Motor Ayarları bölümünden anahtarınızı kontrol edin."
-          );
+          throw new DirectChatError("INVALID_API_KEY", tKey("ai_err_invalid_key", lang));
         }
 
         if (res.status === 429 || lower.includes("resource_exhausted") || lower.includes("quota")) {
-          lastError = new DirectChatError(
-            "QUOTA_EXCEEDED",
-            "API kullanım kotası şimdilik dolmuş görünüyor. Biraz bekleyip tekrar deneyebilir veya anahtar planınızı kontrol edebilirsiniz."
-          );
+          lastError = new DirectChatError("QUOTA_EXCEEDED", tKey("ai_err_quota", lang));
           continue;
         }
 
         if (res.status === 404 || res.status === 503 || res.status === 500) {
-          lastError = new DirectChatError(
-            "UPSTREAM_ERROR",
-            "Bütçem Pro Asistan'a şu an ulaşılamıyor. Lütfen birkaç saniye sonra tekrar deneyin."
-          );
+          lastError = new DirectChatError("UPSTREAM_ERROR", tKey("ai_err_generic", lang));
           continue;
         }
 
         lastError = new DirectChatError(
           "UPSTREAM_ERROR",
           apiErrMsg
-            ? `Bütçem Pro Asistan isteği işleyemedi: ${apiErrMsg}`
-            : "Bütçem Pro Asistan şu an yanıt veremedi. Lütfen tekrar deneyin."
+            ? lang === "en"
+              ? `Bütçem Pro Assistant could not process the request: ${apiErrMsg}`
+              : `Bütçem Pro Asistan isteği işleyemedi: ${apiErrMsg}`
+            : tKey("ai_err_generic", lang)
         );
         continue;
       }
@@ -155,10 +169,7 @@ ${compactSummary}
         : "";
 
       if (!replyText) {
-        lastError = new DirectChatError(
-          "EMPTY_RESPONSE",
-          "Asistandan boş yanıt döndü. Lütfen sorunuzu tekrar göndermeyi deneyin."
-        );
+        lastError = new DirectChatError("EMPTY_RESPONSE", tKey("ai_err_empty", lang));
         continue;
       }
 
@@ -172,30 +183,18 @@ ${compactSummary}
         continue;
       }
       if (err?.name === "AbortError") {
-        lastError = new DirectChatError(
-          "TIMEOUT",
-          "Yanıt süresi zaman aşımına uğradı. Lütfen tekrar deneyin."
-        );
+        lastError = new DirectChatError("TIMEOUT", tKey("ai_err_timeout", lang));
         if (signal?.aborted) {
           throw lastError;
         }
         continue;
       }
-      lastError = new DirectChatError(
-        "NETWORK_ERROR",
-        "Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin."
-      );
+      lastError = new DirectChatError("NETWORK_ERROR", tKey("ai_err_network", lang));
     } finally {
       window.clearTimeout(timeoutId);
       signal?.removeEventListener("abort", onParentAbort);
     }
   }
 
-  throw (
-    lastError ||
-    new DirectChatError(
-      "UPSTREAM_ERROR",
-      "Bütçem Pro Asistan şu an yanıt veremedi. Lütfen tekrar deneyin."
-    )
-  );
+  throw lastError || new DirectChatError("UPSTREAM_ERROR", tKey("ai_err_generic", lang));
 }

@@ -28,12 +28,16 @@ import {
   CategoryTileGrid,
   QuickAmountChips,
   INCOME_CATEGORY_PRESETS,
+  localizeIncomePreset,
+  localizeExpenseCategoryName,
   loadCustomIncomeCategories,
   saveCustomIncomeCategory,
   buildCustomIncomeTile,
-  getExpenseTileVisual,
-  type StoredCustomIncomeCat
+  type StoredCustomIncomeCat,
+  getExpenseTileVisual
 } from "./CategoryTileGrid";
+import { useLanguage } from "../context/LanguageContext";
+import { useCurrency } from "../utils/CurrencyContext";
 
 interface FloatingQuickAddProps {
   onSaveIncome?: (income: Partial<Income>) => void;
@@ -56,6 +60,9 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
   onNavigateTab,
   triggerToast,
 }) => {
+  const { language } = useLanguage();
+  const { currencySymbol } = useCurrency();
+  const isEn = language === "en";
   const [isOpen, setIsOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<"income" | "expense" | "debt" | "kumbara" | null>(null);
   const quickModalCardRef = useRef<HTMLDivElement | null>(null);
@@ -149,11 +156,11 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
     e.preventDefault();
     const parsedAmount = parseFloat(incomeAmount.replace(",", "."));
     if (!incomeName.trim()) {
-      alert("Lütfen gelir adını giriniz.");
+      alert(isEn ? "Please enter an income title." : "Lütfen gelir adını giriniz.");
       return;
     }
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      alert("Lütfen geçerli bir tutar giriniz.");
+      alert(isEn ? "Please enter a valid amount." : "Lütfen geçerli bir tutar giriniz.");
       return;
     }
 
@@ -164,7 +171,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
         date: incomeDate || new Date().toISOString().slice(0, 10),
         isRecurring: incomeRecurring,
       });
-      triggerToast?.(`💰 "${incomeName.trim()}" geliri başarıyla kaydedildi!`);
+      triggerToast?.(isEn ? `💰 "${incomeName.trim()}" income saved!` : `💰 "${incomeName.trim()}" geliri başarıyla kaydedildi!`);
     }
     handleCloseModal();
   };
@@ -174,11 +181,11 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
     e.preventDefault();
     const parsedAmount = parseFloat(expenseAmount.replace(",", "."));
     if (!expenseDesc.trim()) {
-      alert("Lütfen harcama açıklamasını giriniz.");
+      alert(isEn ? "Please enter an expense description." : "Lütfen harcama açıklamasını giriniz.");
       return;
     }
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      alert("Lütfen geçerli bir tutar giriniz.");
+      alert(isEn ? "Please enter a valid amount." : "Lütfen geçerli bir tutar giriniz.");
       return;
     }
 
@@ -190,7 +197,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
         date: expenseDate || new Date().toISOString().slice(0, 10),
         paymentMethod: expenseMethod,
       });
-      triggerToast?.(`🛒 "${expenseDesc.trim()}" gideri başarıyla eklendi!`);
+      triggerToast?.(isEn ? `🛒 "${expenseDesc.trim()}" expense added!` : `🛒 "${expenseDesc.trim()}" gideri başarıyla eklendi!`);
     }
     handleCloseModal();
   };
@@ -200,11 +207,11 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
     e.preventDefault();
     const parsedAmount = parseFloat(debtAmount.replace(",", "."));
     if (!debtName.trim()) {
-      alert("Lütfen borç adını giriniz.");
+      alert(isEn ? "Please enter a debt name." : "Lütfen borç adını giriniz.");
       return;
     }
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      alert("Lütfen geçerli bir borç tutarı giriniz.");
+      alert(isEn ? "Please enter a valid debt amount." : "Lütfen geçerli bir borç tutarı giriniz.");
       return;
     }
 
@@ -221,7 +228,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
         },
         debtAlarm
       );
-      triggerToast?.(`💳 "${debtName.trim()}" borcu başarıyla eklendi!`);
+      triggerToast?.(isEn ? `💳 "${debtName.trim()}" debt added!` : `💳 "${debtName.trim()}" borcu başarıyla eklendi!`);
     }
     handleCloseModal();
   };
@@ -232,11 +239,11 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
     setKumbaraError(null);
     const parsedAmount = parseFloat(kumbaraAmount.replace(",", "."));
     if (!kumbaraName.trim()) {
-      setKumbaraError("Lütfen kumbara ismini giriniz.");
+      setKumbaraError(isEn ? "Please enter a piggy bank name." : "Lütfen kumbara ismini giriniz.");
       return;
     }
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      setKumbaraError("Lütfen sıfırdan büyük geçerli bir tutar giriniz.");
+      setKumbaraError(isEn ? "Please enter a valid amount greater than zero." : "Lütfen sıfırdan büyük geçerli bir tutar giriniz.");
       return;
     }
 
@@ -273,10 +280,10 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
 
   const incomeTileItems = useMemo(
     () => [
-      ...INCOME_CATEGORY_PRESETS,
+      ...INCOME_CATEGORY_PRESETS.map((p) => localizeIncomePreset(p, language)),
       ...customIncomeCats.map(buildCustomIncomeTile),
     ],
-    [customIncomeCats]
+    [customIncomeCats, language]
   );
 
   const expenseTileItems = useMemo(
@@ -285,7 +292,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
         const visual = getExpenseTileVisual(cat.value);
         return {
           id: cat.value,
-          label: cat.label,
+          label: isEn ? localizeExpenseCategoryName(cat.value, language) : cat.label,
           icon: visual.icon,
           tintBg: visual.tintBg,
           tintText: visual.tintText,
@@ -293,12 +300,13 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
           activeRing: visual.activeRing,
         };
       }),
-    []
+    [isEn, language]
   );
 
   const handleSelectIncomeTile = (tileId: string) => {
     setSelectedIncomePresetId(tileId);
-    const preset = INCOME_CATEGORY_PRESETS.find((p) => p.id === tileId);
+    const rawPreset = INCOME_CATEGORY_PRESETS.find((p) => p.id === tileId);
+    const preset = rawPreset ? localizeIncomePreset(rawPreset, language) : undefined;
     const custom = customIncomeCats.find((c) => c.id === tileId);
     const chosenLabel = preset?.defaultName || custom?.label || "";
     if (!chosenLabel) return;
@@ -306,15 +314,21 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
     const currentTrim = incomeName.trim();
     const isPresetName =
       !currentTrim ||
-      INCOME_CATEGORY_PRESETS.some(
-        (p) => p.label === currentTrim || p.defaultName === currentTrim
-      ) ||
+      INCOME_CATEGORY_PRESETS.some((p) => {
+        const loc = localizeIncomePreset(p, language);
+        return (
+          p.label === currentTrim ||
+          p.defaultName === currentTrim ||
+          loc.label === currentTrim ||
+          loc.defaultName === currentTrim
+        );
+      }) ||
       customIncomeCats.some((c) => c.label === currentTrim);
     if (isPresetName) {
       setIncomeName(chosenLabel);
     }
-    if (preset?.suggestedRecurring !== undefined) {
-      setIncomeRecurring(Boolean(preset.suggestedRecurring));
+    if (rawPreset?.suggestedRecurring !== undefined) {
+      setIncomeRecurring(Boolean(rawPreset.suggestedRecurring));
     }
   };
 
@@ -333,12 +347,12 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
   };
 
   const debtCategories = [
-    "Kredi Kartı",
-    "Konut",
-    "Araç",
-    "Sağlık",
-    "Eğitim",
-    "Diğer",
+    { value: "Kredi Kartı", label: isEn ? "Credit Card" : "Kredi Kartı" },
+    { value: "Konut", label: isEn ? "Housing" : "Konut" },
+    { value: "Araç", label: isEn ? "Vehicle" : "Araç" },
+    { value: "Sağlık", label: isEn ? "Health" : "Sağlık" },
+    { value: "Eğitim", label: isEn ? "Education" : "Eğitim" },
+    { value: "Diğer", label: isEn ? "Other" : "Diğer" },
   ];
 
   return (
@@ -380,12 +394,12 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                 className="flex items-center gap-2.5"
               >
                 <span className="px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-extrabold text-xs shadow-lg backdrop-blur-md">
-                  Gelir Ekle
+                  {isEn ? "Add Income" : "Gelir Ekle"}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleOpenAction("income")}
-                  title="Yeni Gelir Ekle"
+                  title={isEn ? "Add New Income" : "Yeni Gelir Ekle"}
                   className="w-12 h-12 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-xl shadow-emerald-600/30 flex items-center justify-center transition-all duration-200 active:scale-95 border-2 border-white/30 cursor-pointer"
                 >
                   <TrendingUp className="w-5 h-5" />
@@ -401,12 +415,12 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                 className="flex items-center gap-2.5"
               >
                 <span className="px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-rose-500/30 text-rose-700 dark:text-rose-400 font-extrabold text-xs shadow-lg backdrop-blur-md">
-                  Gider Ekle
+                  {isEn ? "Add Expense" : "Gider Ekle"}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleOpenAction("expense")}
-                  title="Yeni Harcama/Gider Ekle"
+                  title={isEn ? "Add New Expense" : "Yeni Harcama/Gider Ekle"}
                   className="w-12 h-12 rounded-full bg-gradient-to-tr from-rose-600 to-red-500 hover:from-rose-500 hover:to-red-400 text-white shadow-xl shadow-rose-600/30 flex items-center justify-center transition-all duration-200 active:scale-95 border-2 border-white/30 cursor-pointer"
                 >
                   <TrendingDown className="w-5 h-5" />
@@ -422,12 +436,12 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                 className="flex items-center gap-2.5"
               >
                 <span className="px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-amber-500/30 text-amber-700 dark:text-amber-400 font-extrabold text-xs shadow-lg backdrop-blur-md">
-                  Borç Ekle
+                  {isEn ? "Add Debt" : "Borç Ekle"}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleOpenAction("debt")}
-                  title="Yeni Borç Ekle"
+                  title={isEn ? "Add New Debt" : "Yeni Borç Ekle"}
                   className="w-12 h-12 rounded-full bg-gradient-to-tr from-amber-600 to-orange-500 hover:from-amber-500 hover:to-orange-400 text-white shadow-xl shadow-amber-600/30 flex items-center justify-center transition-all duration-200 active:scale-95 border-2 border-white/30 cursor-pointer"
                 >
                   <CreditCard className="w-5 h-5" />
@@ -443,12 +457,12 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                 className="flex items-center gap-2.5"
               >
                 <span className="px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-teal-500/35 text-teal-700 dark:text-teal-300 font-extrabold text-xs shadow-lg backdrop-blur-md">
-                  Kumbara Ekle
+                  {isEn ? "Add Savings" : "Kumbara Ekle"}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleOpenAction("kumbara")}
-                  title="Kumbara / Birikim Ekle"
+                  title={isEn ? "Add Piggy Bank / Savings" : "Kumbara / Birikim Ekle"}
                   className="w-12 h-12 rounded-full bg-gradient-to-tr from-emerald-600 via-teal-500 to-amber-500 hover:from-emerald-500 hover:to-amber-400 text-white shadow-xl shadow-teal-600/30 flex items-center justify-center transition-all duration-200 active:scale-95 border-2 border-white/30 cursor-pointer"
                 >
                   <KumbaraLogo className="w-7 h-7" />
@@ -464,9 +478,9 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
           onClick={() => setIsOpen(!isOpen)}
           whileTap={{ scale: 0.92 }}
           whileHover={{ scale: 1.05 }}
-          title={isOpen ? "Menüyü Kapat" : "Hızlı Ekle (Gelir, Gider, Borç, Kumbara)"}
+          title={isOpen ? (isEn ? "Close Menu" : "Menüyü Kapat") : (isEn ? "Quick Add (Income, Expense, Debt, Savings)" : "Hızlı Ekle (Gelir, Gider, Borç, Kumbara)")}
           className="pointer-events-auto w-14 h-14 rounded-full bg-gradient-to-tr from-indigo-600 via-indigo-500 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-2xl shadow-indigo-600/40 flex items-center justify-center transition-all duration-300 border-2 border-white/30 cursor-pointer group focus:outline-none focus:ring-4 focus:ring-indigo-500/30"
-          aria-label="Hızlı Finansal Ekleme Menüsü"
+          aria-label={isEn ? "Quick Financial Add Menu" : "Hızlı Finansal Ekleme Menüsü"}
         >
           <motion.div
             animate={{ rotate: isOpen ? 135 : 0 }}
@@ -511,16 +525,16 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                     </div>
                     <div>
                       <h3 data-mascot-anchor="true" className="text-base font-black text-slate-900 dark:text-white w-fit">
-                        {activeModal === "income" && "Hızlı Gelir Ekle"}
-                        {activeModal === "expense" && "Hızlı Gider Ekle"}
-                        {activeModal === "debt" && "Hızlı Borç Ekle"}
-                        {activeModal === "kumbara" && "Hızlı Kumbara Birikimi Ekle"}
+                        {activeModal === "income" && (isEn ? "Quick Add Income" : "Hızlı Gelir Ekle")}
+                        {activeModal === "expense" && (isEn ? "Quick Add Expense" : "Hızlı Gider Ekle")}
+                        {activeModal === "debt" && (isEn ? "Quick Add Debt" : "Hızlı Borç Ekle")}
+                        {activeModal === "kumbara" && (isEn ? "Quick Add Savings" : "Hızlı Kumbara Birikimi Ekle")}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                        {activeModal === "income" && "Maaş, prim veya diğer kazanç kaydı"}
-                        {activeModal === "expense" && "Günlük harcama veya fatura ödemesi"}
-                        {activeModal === "debt" && "Banka, kredi kartı veya kişi borcu"}
-                        {activeModal === "kumbara" && "Birikim & yatırım aktarımı (ana paradan düşülür)"}
+                        {activeModal === "income" && (isEn ? "Salary, bonus or other income entry" : "Maaş, prim veya diğer kazanç kaydı")}
+                        {activeModal === "expense" && (isEn ? "Daily spending or bill payment" : "Günlük harcama veya fatura ödemesi")}
+                        {activeModal === "debt" && (isEn ? "Bank, credit card or personal debt" : "Banka, kredi kartı veya kişi borcu")}
+                        {activeModal === "kumbara" && (isEn ? "Savings transfer (deducted from balance)" : "Birikim & yatırım aktarımı (ana paradan düşülür)")}
                       </p>
                     </div>
                   </div>
@@ -538,7 +552,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                   <form onSubmit={handleSubmitIncome} className="space-y-3.5 pt-4">
                     <div className="rounded-2xl border border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 space-y-2">
                       <label className="block text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-                        Tutar (₺)
+                        {isEn ? `Amount (${currencySymbol})` : `Tutar (${currencySymbol})`}
                       </label>
                       <input
                         type="number"
@@ -560,7 +574,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                          Gelir Kategorisi
+                          {isEn ? "Income Category" : "Gelir Kategorisi"}
                         </label>
                         {isAddingCustomIncomeCat && (
                           <button
@@ -571,7 +585,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                             }}
                             className="text-[11px] font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                           >
-                            İptal
+                            {isEn ? "Cancel" : "İptal"}
                           </button>
                         )}
                       </div>
@@ -580,7 +594,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                         selectedId={selectedIncomePresetId}
                         onSelect={handleSelectIncomeTile}
                         onAddCustom={() => setIsAddingCustomIncomeCat((v) => !v)}
-                        addLabel="Ekle"
+                        addLabel={isEn ? "Add" : "Ekle"}
                       />
                       {isAddingCustomIncomeCat && (
                         <div className="flex items-center gap-2 pt-1">
@@ -594,7 +608,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                                 handleAddCustomIncomeCat();
                               }
                             }}
-                            placeholder="Özel kategori adı (örn: Temettü)"
+                            placeholder={isEn ? "Custom category name (e.g. Dividend)" : "Özel kategori adı (örn: Temettü)"}
                             className="flex-1 px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
                           />
                           <button
@@ -602,7 +616,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                             onClick={handleAddCustomIncomeCat}
                             className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
                           >
-                            Ekle
+                            {isEn ? "Add" : "Ekle"}
                           </button>
                         </div>
                       )}
@@ -611,20 +625,20 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Gelir Başlığı
+                          {isEn ? "Income Title" : "Gelir Başlığı"}
                         </label>
                         <input
                           type="text"
                           required
                           value={incomeName}
                           onChange={(e) => setIncomeName(e.target.value)}
-                          placeholder="Örn: Aylık Maaş, Ek Prim"
+                          placeholder={isEn ? "e.g. Monthly Salary, Bonus" : "Örn: Aylık Maaş, Ek Prim"}
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         />
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Tarih
+                          {isEn ? "Date" : "Tarih"}
                         </label>
                         <input
                           type="date"
@@ -643,7 +657,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                         className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500 cursor-pointer"
                       />
                       <span className="text-xs font-bold text-emerald-950 dark:text-emerald-300">
-                        Düzenli / Tekrarlayan Gelir (Her Ay Yenilenir)
+                        {isEn ? "Recurring Income (Renews Monthly)" : "Düzenli / Tekrarlayan Gelir (Her Ay Yenilenir)"}
                       </span>
                     </label>
 
@@ -657,7 +671,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                           }}
                           className="text-xs text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
                         >
-                          Gelirler Sayfasına Git →
+                          {isEn ? "Go to Income Page →" : "Gelirler Sayfasına Git →"}
                         </button>
                       )}
                       <div className="flex items-center gap-2 ml-auto">
@@ -666,13 +680,13 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                           onClick={handleCloseModal}
                           className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-200 transition"
                         >
-                          Vazgeç
+                          {isEn ? "Cancel" : "Vazgeç"}
                         </button>
                         <button
                           type="submit"
                           className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl text-xs font-black shadow-md shadow-emerald-600/30 hover:opacity-95 transition"
                         >
-                          Geliri Kaydet
+                          {isEn ? "Save Income" : "Geliri Kaydet"}
                         </button>
                       </div>
                     </div>
@@ -684,7 +698,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                   <form onSubmit={handleSubmitExpense} className="space-y-3.5 pt-4">
                     <div className="rounded-2xl border border-rose-200/70 dark:border-rose-900/50 bg-rose-50/40 dark:bg-rose-950/20 p-3 space-y-2">
                       <label className="block text-[11px] font-bold text-rose-700 dark:text-rose-400">
-                        Tutar (₺)
+                        {isEn ? `Amount (${currencySymbol})` : `Tutar (${currencySymbol})`}
                       </label>
                       <input
                         type="number"
@@ -705,7 +719,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
 
                     <div className="space-y-2">
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                        Kategori
+                        {isEn ? "Category" : "Kategori"}
                       </label>
                       <CategoryTileGrid
                         items={expenseTileItems}
@@ -716,14 +730,14 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Harcama Açıklaması
+                        {isEn ? "Expense Description" : "Harcama Açıklaması"}
                       </label>
                       <input
                         type="text"
                         required
                         value={expenseDesc}
                         onChange={(e) => setExpenseDesc(e.target.value)}
-                        placeholder="Örn: Haftalık Market Alışverişi, Benzin"
+                        placeholder={isEn ? "e.g. Weekly Groceries, Fuel" : "Örn: Haftalık Market Alışverişi, Benzin"}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
                       />
                     </div>
@@ -731,21 +745,21 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Ödeme Yöntemi
+                          {isEn ? "Payment Method" : "Ödeme Yöntemi"}
                         </label>
                         <select
                           value={expenseMethod}
                           onChange={(e) => setExpenseMethod(e.target.value)}
                           className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-rose-500"
                         >
-                          <option value="Kredi Kartı">💳 Kredi Kartı</option>
-                          <option value="Nakit">💵 Nakit</option>
-                          <option value="Banka Kartı">🏦 Banka Kartı / Havale</option>
+                          <option value="Kredi Kartı">{isEn ? "💳 Credit Card" : "💳 Kredi Kartı"}</option>
+                          <option value="Nakit">{isEn ? "💵 Cash" : "💵 Nakit"}</option>
+                          <option value="Banka Kartı">{isEn ? "🏦 Debit Card / Transfer" : "🏦 Banka Kartı / Havale"}</option>
                         </select>
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Tarih
+                          {isEn ? "Date" : "Tarih"}
                         </label>
                         <input
                           type="date"
@@ -766,7 +780,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                           }}
                           className="text-xs text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
                         >
-                          Giderler Sayfasına Git →
+                          {isEn ? "Go to Expenses Page →" : "Giderler Sayfasına Git →"}
                         </button>
                       )}
                       <div className="flex items-center gap-2 ml-auto">
@@ -775,13 +789,13 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                           onClick={handleCloseModal}
                           className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-200 transition"
                         >
-                          Vazgeç
+                          {isEn ? "Cancel" : "Vazgeç"}
                         </button>
                         <button
                           type="submit"
                           className="px-5 py-2 bg-gradient-to-r from-rose-600 to-red-600 text-white rounded-xl text-xs font-black shadow-md shadow-rose-600/30 hover:opacity-95 transition"
                         >
-                          Gideri Kaydet
+                          {isEn ? "Save Expense" : "Gideri Kaydet"}
                         </button>
                       </div>
                     </div>
@@ -793,14 +807,14 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                   <form onSubmit={handleSubmitDebt} className="space-y-4 pt-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Borç / Kurum Adı
+                        {isEn ? "Debt / Creditor Name" : "Borç / Kurum Adı"}
                       </label>
                       <input
                         type="text"
                         required
                         value={debtName}
                         onChange={(e) => setDebtName(e.target.value)}
-                        placeholder="Örn: Akbank Kredi Kartı, Ev Kirası, Ahmet Borcu"
+                        placeholder={isEn ? "e.g. Credit Card, Home Rent, Personal Loan" : "Örn: Akbank Kredi Kartı, Ev Kirası, Ahmet Borcu"}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
                         autoFocus
                       />
@@ -809,7 +823,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Toplam Tutar (₺)
+                          {isEn ? `Total Amount (${currencySymbol})` : `Toplam Tutar (${currencySymbol})`}
                         </label>
                         <input
                           type="number"
@@ -824,7 +838,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Kategori
+                          {isEn ? "Category" : "Kategori"}
                         </label>
                         <select
                           value={debtCategory}
@@ -832,8 +846,8 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                           className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-amber-500"
                         >
                           {debtCategories.map((cat) => (
-                            <option key={cat} value={cat}>
-                              {cat}
+                            <option key={cat.value} value={cat.value}>
+                              {cat.label}
                             </option>
                           ))}
                         </select>
@@ -842,7 +856,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Son Ödeme / Vade Tarihi
+                        {isEn ? "Due Date" : "Son Ödeme / Vade Tarihi"}
                       </label>
                       <input
                         type="date"
@@ -861,7 +875,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                       />
                       <span className="text-xs font-bold text-amber-950 dark:text-amber-300 flex items-center gap-1.5">
                         <Bell className="w-3.5 h-3.5 text-amber-500" />
-                        Son Ödeme Günü İçin Hatırlatıcı / Alarm Kur
+                        {isEn ? "Set Reminder / Alarm for Due Date" : "Son Ödeme Günü İçin Hatırlatıcı / Alarm Kur"}
                       </span>
                     </label>
 
@@ -875,7 +889,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                           }}
                           className="text-xs text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
                         >
-                          Borçlar Sayfasına Git →
+                          {isEn ? "Go to Debts Page →" : "Borçlar Sayfasına Git →"}
                         </button>
                       )}
                       <div className="flex items-center gap-2 ml-auto">
@@ -884,13 +898,13 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                           onClick={handleCloseModal}
                           className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-200 transition"
                         >
-                          Vazgeç
+                          {isEn ? "Cancel" : "Vazgeç"}
                         </button>
                         <button
                           type="submit"
                           className="px-5 py-2 bg-gradient-to-r from-amber-600 to-orange-600 text-white rounded-xl text-xs font-black shadow-md shadow-amber-600/30 hover:opacity-95 transition"
                         >
-                          Borcu Kaydet
+                          {isEn ? "Save Debt" : "Borcu Kaydet"}
                         </button>
                       </div>
                     </div>
@@ -902,10 +916,10 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                   <form onSubmit={handleSubmitKumbara} className="space-y-3.5 pt-4">
                     <div className="flex flex-wrap gap-1.5">
                       {[
-                        { label: "Altın Kumbaram", t: "yatirim" as KumbaraType },
-                        { label: "Yatırım Fonu", t: "yatirim" as KumbaraType },
-                        { label: "Acil Durum", t: "acil_durum" as KumbaraType },
-                        { label: "Tatil Kumbarası", t: "hedef" as KumbaraType },
+                        { label: isEn ? "Gold Savings" : "Altın Kumbaram", t: "yatirim" as KumbaraType },
+                        { label: isEn ? "Investment Fund" : "Yatırım Fonu", t: "yatirim" as KumbaraType },
+                        { label: isEn ? "Emergency Fund" : "Acil Durum", t: "acil_durum" as KumbaraType },
+                        { label: isEn ? "Vacation Goal" : "Tatil Kumbarası", t: "hedef" as KumbaraType },
                       ].map((chip) => (
                         <button
                           key={chip.label}
@@ -928,14 +942,14 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Kumbara İsmi
+                        {isEn ? "Piggy Bank Name" : "Kumbara İsmi"}
                       </label>
                       <input
                         type="text"
                         required
                         value={kumbaraName}
                         onChange={(e) => setKumbaraName(e.target.value)}
-                        placeholder="Örn: Altın Birikimim, Yatırım Hesabı"
+                        placeholder={isEn ? "e.g. Gold Savings, Investment Account" : "Örn: Altın Birikimim, Yatırım Hesabı"}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         autoFocus
                       />
@@ -944,7 +958,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Tutar (₺)
+                          {isEn ? `Amount (${currencySymbol})` : `Tutar (${currencySymbol})`}
                         </label>
                         <input
                           type="number"
@@ -959,17 +973,17 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Tür
+                          {isEn ? "Type" : "Tür"}
                         </label>
                         <select
                           value={kumbaraType}
                           onChange={(e) => setKumbaraType(e.target.value as KumbaraType)}
                           className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         >
-                          <option value="birikim">Birikim</option>
-                          <option value="yatirim">Yatırım</option>
-                          <option value="acil_durum">Acil Durum</option>
-                          <option value="hedef">Hedef</option>
+                          <option value="birikim">{isEn ? "Savings" : "Birikim"}</option>
+                          <option value="yatirim">{isEn ? "Investment" : "Yatırım"}</option>
+                          <option value="acil_durum">{isEn ? "Emergency" : "Acil Durum"}</option>
+                          <option value="hedef">{isEn ? "Goal" : "Hedef"}</option>
                         </select>
                       </div>
                     </div>
@@ -977,7 +991,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Tarih
+                          {isEn ? "Date" : "Tarih"}
                         </label>
                         <input
                           type="date"
@@ -988,13 +1002,13 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Not (Opsiyonel)
+                          {isEn ? "Note (Optional)" : "Not (Opsiyonel)"}
                         </label>
                         <input
                           type="text"
                           value={kumbaraNote}
                           onChange={(e) => setKumbaraNote(e.target.value)}
-                          placeholder="Kısa açıklama"
+                          placeholder={isEn ? "Short description" : "Kısa açıklama"}
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         />
                       </div>
@@ -1003,7 +1017,9 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                     <div className="p-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 flex items-start gap-2 text-[11px] font-semibold text-amber-900 dark:text-amber-200">
                       <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                       <span>
-                        Giderler bölümüne &quot;Kumbara Birikimi&quot; olarak eklenir ve toplam ana paranızdan düşülür.
+                        {isEn
+                          ? 'Added to Expenses as "Piggy Bank Savings" and deducted from your main balance.'
+                          : 'Giderler bölümüne "Kumbara Birikimi" olarak eklenir ve toplam ana paranızdan düşülür.'}
                       </span>
                     </div>
 
@@ -1021,7 +1037,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                           }}
                           className="text-xs text-teal-600 dark:text-teal-400 font-bold hover:underline cursor-pointer"
                         >
-                          Kumbara Sayfasına Git →
+                          {isEn ? "Go to Savings Page →" : "Kumbara Sayfasına Git →"}
                         </button>
                       )}
                       <div className="flex items-center gap-2 ml-auto">
@@ -1030,13 +1046,13 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                           onClick={handleCloseModal}
                           className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-200 transition cursor-pointer"
                         >
-                          Vazgeç
+                          {isEn ? "Cancel" : "Vazgeç"}
                         </button>
                         <button
                           type="submit"
                           className="px-5 py-2 bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-600 text-white rounded-xl text-xs font-black shadow-md shadow-teal-600/30 hover:opacity-95 transition cursor-pointer"
                         >
-                          Kumbaraya Ekle
+                          {isEn ? "Add to Savings" : "Kumbaraya Ekle"}
                         </button>
                       </div>
                     </div>

@@ -45,12 +45,14 @@ import {
   FileJson,
   LayoutGrid,
   Gauge,
-  Compass
+  Compass,
+  Globe
 } from "lucide-react";
 import { isPassActive } from "../utils/rewardedAdService";
 import { useFeatureAccess } from "./FeatureAccessBadge";
 import { downloadFileWithCustomName } from "../utils/fileDownloadHelper";
 import { ASSISTANT_COMPANIONS, CompanionAvatar, type CompanionId } from "./AssistantCompanionSvg";
+import { useLanguage } from "../context/LanguageContext";
 
 interface SecuritySettingsPanelProps {
   language?: string;
@@ -138,7 +140,9 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
 }) => {
   const exportAccess = useFeatureAccess("export", isPremium);
   const importAccess = useFeatureAccess("import", isPremium);
-  type SettingsView = "home" | "pin" | "theme" | "companion" | "marquee" | "cloud_sync" | "backup_name";
+  const { language: activeLanguage, setLanguage: setAppLanguage, availableLanguages, meta: activeLangMeta, tKey } = useLanguage();
+  const isEn = activeLanguage === "en";
+  type SettingsView = "home" | "language" | "pin" | "theme" | "companion" | "marquee" | "cloud_sync" | "backup_name";
   const [currentView, setCurrentView] = useState<SettingsView>("home");
 
   // Delete Account State
@@ -547,7 +551,11 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     ASSISTANT_COMPANIONS.find((c) => c.id === assistantCompanionId) || ASSISTANT_COMPANIONS[0];
 
   const themeModeLabel =
-    themeMode === "light" ? "Gündüz" : themeMode === "dark" ? "Gece" : "Sistem";
+    themeMode === "light"
+      ? (isEn ? "Light" : "Gündüz")
+      : themeMode === "dark"
+      ? (isEn ? "Dark" : "Gece")
+      : (isEn ? "System" : "Sistem");
 
   const handleTriggerRestoreClick = () => {
     if (!importAccess.hasAccess) {
@@ -586,39 +594,45 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
   );
 
   const subViewMeta: Record<Exclude<SettingsView, "home">, { title: string; subtitle: string; icon: React.ReactNode; iconBg: string }> = {
+    language: {
+      title: tKey("lang_section_title"),
+      subtitle: tKey("lang_section_desc"),
+      icon: <Globe className="w-5 h-5" />,
+      iconBg: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+    },
     companion: {
-      title: "Karakter Seçimi",
-      subtitle: "Ekrandaki hareketli asistan arkadaşını seç",
+      title: isEn ? "Companion Character" : "Karakter Seçimi",
+      subtitle: isEn ? "Pick your animated on-screen assistant" : "Ekrandaki hareketli asistan arkadaşını seç",
       icon: <CompanionAvatar id={assistantCompanionId} className="w-7 h-8" />,
       iconBg: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400",
     },
     theme: {
-      title: "Tema Modu",
-      subtitle: "Gündüz, gece veya telefon ayarlarıyla senkron",
+      title: tKey("setting_theme_mode"),
+      subtitle: isEn ? "Light, dark, or match your device setting" : "Gündüz, gece veya telefon ayarlarıyla senkron",
       icon: <Palette className="w-5 h-5" />,
       iconBg: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
     },
     marquee: {
-      title: "Bant Hızı & Akış",
-      subtitle: "Vade uyarı bandının akış hızını ve durumunu ayarla",
+      title: isEn ? "Ticker Speed & Flow" : "Bant Hızı & Akış",
+      subtitle: isEn ? "Adjust the speed and playback of the due-date ticker" : "Vade uyarı bandının akış hızını ve durumunu ayarla",
       icon: <Gauge className="w-5 h-5" />,
       iconBg: "bg-orange-500/15 text-orange-600 dark:text-orange-400",
     },
     pin: {
-      title: "Uygulama Kilidi (PIN)",
-      subtitle: "4 haneli şifre ve kurtarma sorusu yönetimi",
+      title: isEn ? "App Lock (PIN)" : "Uygulama Kilidi (PIN)",
+      subtitle: isEn ? "4-digit passcode and recovery question" : "4 haneli şifre ve kurtarma sorusu yönetimi",
       icon: <Lock className="w-5 h-5" />,
       iconBg: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
     },
     cloud_sync: {
-      title: "Bulut Eşitleme",
-      subtitle: "Firebase Firestore anlık senkronizasyon",
+      title: isEn ? "Cloud Sync" : "Bulut Eşitleme",
+      subtitle: isEn ? "Real-time Firebase Firestore synchronization" : "Firebase Firestore anlık senkronizasyon",
       icon: <Cloud className="w-5 h-5" />,
       iconBg: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
     },
     backup_name: {
-      title: "Yedek Dosya Adı",
-      subtitle: "Dışa aktarılacak JSON dosyasının adını belirle",
+      title: isEn ? "Backup File Name" : "Yedek Dosya Adı",
+      subtitle: isEn ? "Choose the name for exported JSON files" : "Dışa aktarılacak JSON dosyasının adını belirle",
       icon: <FileJson className="w-5 h-5" />,
       iconBg: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
     },
@@ -649,7 +663,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                 }
               }}
               className="w-10 h-10 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center transition cursor-pointer shrink-0 active:scale-95 shadow-xs"
-              title="Geri Dön"
+              title={tKey("back")}
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -658,7 +672,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
                 {currentView === "home"
-                  ? language === "tr" ? "Ayarlar" : "Settings"
+                  ? tKey("settings_title")
                   : subViewMeta[currentView].title}
               </h1>
               {currentView === "home" && isPremium && (
@@ -669,7 +683,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
             </div>
             <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
               {currentView === "home"
-                ? language === "tr" ? "Tüm uygulama, güvenlik ve yedekleme ayarları" : "App, security and backup preferences"
+                ? tKey("settings_subtitle")
                 : subViewMeta[currentView].subtitle}
             </p>
           </div>
@@ -678,7 +692,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
         {currentView === "home" && (
           <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 shrink-0 shadow-xs">
             <span className={`w-2 h-2 rounded-full ${currentUser ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
-            <span className="max-w-[160px] truncate">{currentUser ? currentUser : "Misafir Modu"}</span>
+            <span className="max-w-[160px] truncate">{currentUser ? currentUser : tKey("guest_mode")}</span>
           </div>
         )}
       </div>
@@ -701,10 +715,10 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-black text-slate-900 dark:text-white truncate">
-                    Bütçem PRO&apos;ya Yükselt
+                    {tKey("upgrade_title")}
                   </div>
                   <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
-                    Bulut eşitleme, reklamsız deneyim ve tüm kilitli ayarlar
+                    {tKey("upgrade_subtitle")}
                   </div>
                 </div>
               </div>
@@ -716,10 +730,35 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           <section className="space-y-2.5">
             <div className="flex items-center gap-2 px-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
               <Palette className="w-3.5 h-3.5" />
-              <span>GÖRÜNÜM &amp; DENEYİM</span>
+              <span>{tKey("group_appearance")}</span>
             </div>
 
             <div className="bg-white dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800/90 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80 shadow-xs">
+              {/* Uygulama Dili (i18n) */}
+              <button
+                type="button"
+                onClick={() => setCurrentView("language")}
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/20 flex items-center justify-center shrink-0">
+                    <Globe className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      {tKey("lang_section_title")}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-sm font-bold text-slate-500 dark:text-slate-300 flex items-center gap-1.5">
+                    <span>{activeLangMeta.flag}</span>
+                    <span>{activeLangMeta.nativeName}</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </div>
+              </button>
+
               {/* Maskot Toggle */}
               {setShowAssistantRobot && (
                 <div className="px-4 py-3.5 flex items-center justify-between gap-3">
@@ -728,7 +767,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                       <Smile className="w-5 h-5" />
                     </div>
                     <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      Maskot
+                      {tKey("setting_mascot")}
                     </div>
                   </div>
                   {renderToggle(
@@ -757,7 +796,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                       <CompanionAvatar id={assistantCompanionId} className="w-7 h-8" />
                     </div>
                     <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      Maskot Karakteri
+                      {tKey("setting_mascot_char")}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -780,7 +819,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                     {themeMode === "light" ? <Sun className="w-5 h-5" /> : themeMode === "dark" ? <Moon className="w-5 h-5" /> : <Smartphone className="w-5 h-5" />}
                   </div>
                   <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                    Tema Modu
+                    {tKey("setting_theme_mode")}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -803,7 +842,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                       <LayoutGrid className="w-5 h-5" />
                     </div>
                     <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      Ana Ekran Widget&apos;ları
+                      {tKey("setting_widgets")}
                     </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -818,7 +857,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                   </div>
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      Hızlı Ekleme Butonu
+                      {tKey("setting_quick_add")}
                     </span>
                     {!isPremium && (
                       <span className="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 shrink-0">
@@ -831,16 +870,16 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                   Boolean(showQuickAddFab && isPremium),
                   () => {
                     if (!isPremium) {
-                      onSuccessToast("⭐ Hızlı Ekleme Butonu (FAB) Ayarı Bütçem PRO özelliğidir.");
-                      if (onOpenUpgradeModal) onOpenUpgradeModal("Hızlı Ekleme Butonu (FAB) Ayarı");
+                      onSuccessToast(isEn ? "⭐ Quick Add Button (FAB) is a Bütçem PRO feature." : "⭐ Hızlı Ekleme Butonu (FAB) Ayarı Bütçem PRO özelliğidir.");
+                      if (onOpenUpgradeModal) onOpenUpgradeModal(isEn ? "Quick Add Button (FAB)" : "Hızlı Ekleme Butonu (FAB) Ayarı");
                       return;
                     }
                     const next = !showQuickAddFab;
                     if (setShowQuickAddFab) setShowQuickAddFab(next);
                     localStorage.setItem("show_quick_add_fab", next ? "1" : "0");
-                    onSuccessToast(next ? "⚡ Hızlı Ekleme Butonu Gösteriliyor" : "⚡ Hızlı Ekleme Butonu Gizlendi");
+                    onSuccessToast(next ? (isEn ? "⚡ Quick Add Button Shown" : "⚡ Hızlı Ekleme Butonu Gösteriliyor") : (isEn ? "⚡ Quick Add Button Hidden" : "⚡ Hızlı Ekleme Butonu Gizlendi"));
                   },
-                  !isPremium ? "Pro Üyelere Özel Özellik (Kilitli)" : "Hızlı Ekleme Butonunu Göster/Gizle",
+                  !isPremium ? (isEn ? "PRO Exclusive Feature (Locked)" : "Pro Üyelere Özel Özellik (Kilitli)") : (isEn ? "Show/Hide Quick Add Button" : "Hızlı Ekleme Butonunu Göster/Gizle"),
                   "bg-indigo-500",
                   !isPremium
                 )}
@@ -853,13 +892,13 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                     <Sliders className="w-5 h-5" />
                   </div>
                   <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                    Vade Uyarı Bandı
+                    {tKey("setting_ticker")}
                   </div>
                 </div>
                 {renderToggle(
                   currentMarqueeEnabled,
                   handleToggleMarqueeEnabled,
-                  currentMarqueeEnabled ? "Vade Uyarı Bandını Kapat" : "Vade Uyarı Bandını Aç",
+                  currentMarqueeEnabled ? (isEn ? "Hide Due-Date Ticker" : "Vade Uyarı Bandını Kapat") : (isEn ? "Show Due-Date Ticker" : "Vade Uyarı Bandını Aç"),
                   "bg-amber-500"
                 )}
               </div>
@@ -876,12 +915,12 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                       <Gauge className="w-5 h-5" />
                     </div>
                     <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      Bant Hızı &amp; Akış
+                      {isEn ? "Ticker Speed & Flow" : "Bant Hızı & Akış"}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="text-sm font-bold text-slate-500 dark:text-slate-300">
-                      {currentMarqueePaused ? "Duraklatıldı" : `${currentMarqueeSpeed}s`}
+                      {currentMarqueePaused ? (isEn ? "Paused" : "Duraklatıldı") : `${currentMarqueeSpeed}s`}
                     </span>
                     <ChevronRight className="w-4 h-4 text-slate-400" />
                   </div>
@@ -900,7 +939,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                       <Compass className="w-5 h-5" />
                     </div>
                     <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      Uygulama Tanıtım Turu
+                      {isEn ? "App Walkthrough Tour" : "Uygulama Tanıtım Turu"}
                     </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -913,7 +952,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           <section className="space-y-2.5">
             <div className="flex items-center gap-2 px-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
               <Shield className="w-3.5 h-3.5" />
-              <span>GÜVENLİK &amp; GİZLİLİK</span>
+              <span>{tKey("group_security")}</span>
             </div>
 
             <div className="bg-white dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800/90 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80 shadow-xs">
@@ -928,12 +967,12 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                     <Lock className="w-5 h-5" />
                   </div>
                   <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                    Uygulama Kilidi
+                    {isEn ? "App Lock" : "Uygulama Kilidi"}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className={`text-sm font-bold ${settings.isEnabled ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"}`}>
-                    {settings.isEnabled ? "Açık" : "Kapalı"}
+                    {settings.isEnabled ? (isEn ? "On" : "Açık") : (isEn ? "Off" : "Kapalı")}
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>
@@ -947,14 +986,14 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                   </div>
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      Biyometrik Kilit
+                      {isEn ? "Biometric Lock" : "Biyometrik Kilit"}
                     </span>
                     <span className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 shrink-0">
-                      Yakında
+                      {isEn ? "Soon" : "Yakında"}
                     </span>
                   </div>
                 </div>
-                {renderToggle(biometricLock, handleToggleBiometricLock, "Biyometrik Kilit (Çok Yakında)", "bg-purple-500", true)}
+                {renderToggle(biometricLock, handleToggleBiometricLock, isEn ? "Biometric Lock (Coming Soon)" : "Biyometrik Kilit (Çok Yakında)", "bg-purple-500", true)}
               </div>
             </div>
           </section>
@@ -963,7 +1002,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           <section className="space-y-2.5">
             <div className="flex items-center gap-2 px-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
               <Database className="w-3.5 h-3.5" />
-              <span>VERİ &amp; DEPOLAMA</span>
+              <span>{tKey("group_data")}</span>
             </div>
 
             <div className="bg-white dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800/90 rounded-3xl overflow-hidden shadow-xs">
@@ -976,7 +1015,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                     className="h-12 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/90 dark:hover:bg-slate-700/80 border border-slate-200/80 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 text-sm font-bold flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
                   >
                     <Download className="w-4 h-4 text-sky-500 shrink-0" />
-                    <span className="truncate">Yedekle</span>
+                    <span className="truncate">{isEn ? "Backup" : "Yedekle"}</span>
                   </button>
 
                   <button
@@ -989,7 +1028,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                     ) : (
                       <Upload className="w-4 h-4 text-indigo-500 shrink-0" />
                     )}
-                    <span className="truncate">{isRestoring ? "Yükleniyor..." : "Geri Yükle"}</span>
+                    <span className="truncate">{isRestoring ? tKey("loading") : (isEn ? "Restore" : "Geri Yükle")}</span>
                   </button>
 
                   <button
@@ -1011,14 +1050,14 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                     className="h-12 px-3 rounded-2xl bg-slate-600 hover:bg-slate-700 dark:bg-slate-600/90 dark:hover:bg-slate-500 text-white text-sm font-bold flex items-center justify-center gap-2 transition active:scale-[0.98] shadow-sm cursor-pointer"
                   >
                     <Share2 className="w-4 h-4 text-white shrink-0" />
-                    <span className="truncate">Paylaş</span>
+                    <span className="truncate">{isEn ? "Share" : "Paylaş"}</span>
                   </button>
                 </div>
 
                 {isRestoring && (
                   <div className="px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs font-bold text-sky-700 dark:text-sky-300 flex items-center gap-2">
                     <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    <span>Yedek dosyası okunuyor ve sisteme işleniyor...</span>
+                    <span>{isEn ? "Reading backup file and restoring..." : "Yedek dosyası okunuyor ve sisteme işleniyor..."}</span>
                   </div>
                 )}
               </div>
@@ -1035,16 +1074,16 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                       <Cloud className="w-5 h-5" />
                     </div>
                     <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      Bulut Eşitleme
+                      {isEn ? "Cloud Sync" : "Bulut Eşitleme"}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="text-xs font-bold text-slate-500 dark:text-slate-400 max-w-[110px] truncate">
                       {isCloudSyncing
-                        ? "Eşitleniyor..."
+                        ? (isEn ? "Syncing..." : "Eşitleniyor...")
                         : lastSyncTime === "Henüz eşitlenmedi"
-                        ? "Eşitlenmedi"
-                        : "Eşitlendi"}
+                        ? (isEn ? "Not synced" : "Eşitlenmedi")
+                        : (isEn ? "Synced" : "Eşitlendi")}
                     </span>
                     <ChevronRight className="w-4 h-4 text-slate-400" />
                   </div>
@@ -1058,7 +1097,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                     </div>
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                        Otomatik Eşitleme
+                        {isEn ? "Auto Sync" : "Otomatik Eşitleme"}
                       </span>
                       {!isPremium && (
                         <span className="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 shrink-0">
@@ -1070,7 +1109,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                   {renderToggle(
                     isAutoSyncActive && isPremium,
                     handleToggleAutoSync,
-                    !isPremium ? "Pro Üyelere Özel Özellik" : "Otomatik Bulut Eşitlemeyi Aç/Kapat",
+                    !isPremium ? (isEn ? "PRO Feature" : "Pro Üyelere Özel Özellik") : (isEn ? "Toggle Auto Cloud Sync" : "Otomatik Bulut Eşitlemeyi Aç/Kapat"),
                     "bg-emerald-500",
                     !isPremium
                   )}
@@ -1087,7 +1126,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                       <FileJson className="w-5 h-5" />
                     </div>
                     <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      Yedek Dosya Adı
+                      {isEn ? "Backup File Name" : "Yedek Dosya Adı"}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0 max-w-[44%]">
@@ -1105,7 +1144,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           <section className="space-y-2.5">
             <div className="flex items-center gap-2 px-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
               <User className="w-3.5 h-3.5" />
-              <span>HESAP &amp; GÜVENLİK</span>
+              <span>{tKey("group_account")}</span>
             </div>
 
             <div className="bg-white dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800/90 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80 shadow-xs">
@@ -1121,10 +1160,10 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      {currentUser ? "Aktif Hesap" : "Giriş Yap"}
+                      {currentUser ? (isEn ? "Active Account" : "Aktif Hesap") : (isEn ? "Sign In" : "Giriş Yap")}
                     </div>
                     <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                      {currentUser || "Misafir oturumu • Bulut için giriş yap"}
+                      {currentUser || (isEn ? "Guest session • Sign in for cloud sync" : "Misafir oturumu • Bulut için giriş yap")}
                     </div>
                   </div>
                 </div>
@@ -1143,7 +1182,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                       <LogOut className="w-5 h-5" />
                     </div>
                     <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      Çıkış Yap
+                      {isEn ? "Sign Out" : "Çıkış Yap"}
                     </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -1161,13 +1200,74 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                     <Trash2 className="w-5 h-5" />
                   </div>
                   <div className="text-[15px] font-bold text-rose-600 dark:text-rose-400 truncate">
-                    Hesabı ve Verileri Sil
+                    {isEn ? "Delete Account & Data" : "Hesabı ve Verileri Sil"}
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-rose-400 shrink-0" />
               </button>
             </div>
           </section>
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* FOCUSED SUB-VIEW: UYGULAMA DİLİ (MULTI-LANGUAGE)              */}
+      {/* ============================================================ */}
+      {currentView === "language" && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80 shadow-xs">
+            {availableLanguages.map((langItem) => {
+              const isSelected = activeLanguage === langItem.code;
+              return (
+                <button
+                  key={langItem.code}
+                  type="button"
+                  onClick={() => {
+                    setAppLanguage(langItem.code);
+                    onSuccessToast(
+                      langItem.code === "en"
+                        ? `Language updated to ${langItem.nativeName}`
+                        : `Uygulama dili ${langItem.nativeName} olarak güncellendi`
+                    );
+                  }}
+                  className={`w-full px-4 py-4 flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+                    isSelected
+                      ? "bg-sky-500/10 dark:bg-sky-500/15"
+                      : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  }`}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-2xl shrink-0">
+                      {langItem.flag}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-black text-slate-900 dark:text-white truncate">
+                        {langItem.nativeName}
+                      </div>
+                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                        {langItem.name} • {langItem.locale}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isSelected && (
+                      <span className="px-2.5 py-1 rounded-xl bg-sky-600 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                        <Check className="w-3.5 h-3.5" />
+                        {isEn ? "Active" : "Aktif"}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="p-4 bg-sky-50 dark:bg-sky-950/25 border border-sky-200/70 dark:border-sky-900/40 rounded-2xl flex items-start gap-3">
+            <Globe className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
+            <p className="text-xs font-medium text-sky-900 dark:text-sky-200 leading-relaxed">
+              {tKey("lang_section_desc")}
+            </p>
+          </div>
         </div>
       )}
 

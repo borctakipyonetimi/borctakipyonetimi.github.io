@@ -41,10 +41,12 @@ import { RewardedFeatureType } from "../utils/rewardedAdService";
 import { FeatureAccessBadge, useFeatureAccess } from "./FeatureAccessBadge";
 import { KumbaraLogo } from "./KumbaraLogo";
 import { useMascotPerch } from "../utils/mascotPerch";
+import { useLanguage } from "../context/LanguageContext";
 import {
   CategoryTileGrid,
   QuickAmountChips,
-  getExpenseTileVisual
+  getExpenseTileVisual,
+  localizeExpenseCategoryName
 } from "./CategoryTileGrid";
 
 interface ExpensesListProps {
@@ -273,11 +275,87 @@ const getExpenseColorTheme = (cat?: ExpenseCategory, index: number = 0, expId: s
   return EXPENSE_COLOR_PALETTES[index % EXPENSE_COLOR_PALETTES.length];
 };
 
-const getSavingTipForCategory = (name: string, icon: string): string => {
+const getSavingTipForCategory = (name: string, icon: string, isEn: boolean = false): string => {
   const norm = name.toLowerCase().trim();
 
   // Günlük rotasyon: Haftanın gününe (0: Pazar, 1: Pazartesi ... 6: Cumartesi) göre her gün farklı ve taze ipucu
   const dayIndex = new Date().getDay();
+
+  if (isEn) {
+    const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const day = dayNames[dayIndex];
+    if (norm.includes("sigara") || norm.includes("tütün") || norm.includes("tutun") || norm.includes("alkol") || norm.includes("tobacco") || icon === "🚬") {
+      return `📅 ${day} Tip: Cutting down by just 3–4 items a day keeps significant cash in your pocket every month. Transfer what you skip directly into savings.`;
+    }
+    if (norm.includes("araba") || norm.includes("araç") || norm.includes("arac") || norm.includes("yakıt") || norm.includes("benzin") || norm.includes("fuel") || norm.includes("car") || icon === "🚗" || icon === "🚘" || icon === "⛽") {
+      return `📅 ${day} Tip: Keeping tire pressure optimal, avoiding hard acceleration, and comparing insurance quotes each year can lower vehicle costs by 15–30%.`;
+    }
+    if (norm.includes("yemek") || norm.includes("yeme") || norm.includes("restoran") || norm.includes("kafe") || norm.includes("kahve") || norm.includes("food") || norm.includes("dining") || icon === "🍔" || icon === "☕" || icon === "🍕") {
+      return `📅 ${day} Tip: Meal-prepping 3 days a week and brewing coffee at home can dramatically reduce dining-out spending. Remove saved cards from delivery apps to curb impulse orders.`;
+    }
+    if (norm.includes("kira") || norm.includes("ev") || norm.includes("konut") || norm.includes("aidat") || norm.includes("rent") || norm.includes("home") || icon === "🏠" || icon === "🏢") {
+      return `📅 ${day} Tip: Switch to LED bulbs, unplug standby devices, and seal door/window drafts to trim monthly utility and housing overhead.`;
+    }
+    if (norm.includes("ulaşım") || norm.includes("ulasim") || norm.includes("otobüs") || norm.includes("metro") || norm.includes("taksi") || norm.includes("transport") || icon === "🚌" || icon === "🚇" || icon === "🚕") {
+      return `📅 ${day} Tip: Use monthly transit passes instead of single fares, walk short distances, and double-check toll statements for duplicate charges.`;
+    }
+    if (norm.includes("sağlık") || norm.includes("saglik") || norm.includes("ilaç") || norm.includes("hastane") || norm.includes("eczane") || norm.includes("health") || icon === "💊" || icon === "🩺" || icon === "🏥") {
+      return `📅 ${day} Tip: Ask your pharmacist about approved generic equivalents, use included annual insurance check-ups, and review medicine expiry dates twice a year.`;
+    }
+    if (norm.includes("market") || norm.includes("gıda") || norm.includes("mutfak") || norm.includes("grocery") || icon === "🛒" || icon === "🧺" || icon === "🍎") {
+      return `📅 ${day} Tip: Always shop with a written list after eating. Compare unit prices (per kg/L) and favor store brands and local produce markets.`;
+    }
+    if (norm.includes("fatura") || norm.includes("elektrik") || norm.includes("su") || norm.includes("doğalgaz") || norm.includes("internet") || norm.includes("telefon") || norm.includes("bill") || icon === "⚡" || icon === "💧" || icon === "🔥" || icon === "📱") {
+      return `📅 ${day} Tip: Cancel unused streaming or app subscriptions, run washers on full Eco cycles, and review telecom plans before contract renewal.`;
+    }
+    if (norm.includes("giyim") || norm.includes("kıyafet") || norm.includes("ayakkabı") || norm.includes("alışveriş") || norm.includes("cloth") || icon === "🛍️" || icon === "👗" || icon === "👕") {
+      return `📅 ${day} Tip: Apply the 48-hour wait rule before buying non-essential clothing. Shop end-of-season sales and build versatile capsule pieces.`;
+    }
+    if (norm.includes("eğlence") || norm.includes("eglence") || norm.includes("sosyal") || norm.includes("hobi") || norm.includes("sinema") || norm.includes("oyun") || norm.includes("fun") || icon === "🍿" || icon === "🎮") {
+      return `📅 ${day} Tip: Pause gaming or media memberships you aren't actively using, check weekday matinee deals, and explore free local events or libraries.`;
+    }
+    if (norm.includes("tatil") || norm.includes("seyahat") || norm.includes("otel") || norm.includes("travel") || icon === "🏖️" || icon === "✈️") {
+      return `📅 ${day} Tip: Book flights and lodging months ahead, travel in shoulder seasons, and stick to cabin baggage to avoid extra airline fees.`;
+    }
+    if (norm.includes("eğitim") || norm.includes("egitim") || norm.includes("kurs") || norm.includes("kitap") || norm.includes("edu") || icon === "🎓" || icon === "📚") {
+      return `📅 ${day} Tip: Take advantage of free learning platforms, student discounts, and second-hand textbooks before purchasing new materials.`;
+    }
+    if (norm.includes("kişisel") || norm.includes("kisisel") || norm.includes("kozmetik") || norm.includes("kuaför") || icon === "💇" || icon === "💄") {
+      return `📅 ${day} Tip: Keep skincare simple (cleanser, moisturizer, sunscreen), try travel sizes first, and keep grooming tools dry so they last longer.`;
+    }
+    if (norm.includes("evcil") || norm.includes("kedi") || norm.includes("köpek") || norm.includes("pet") || icon === "🐾" || icon === "🐶" || icon === "🐱") {
+      return `📅 ${day} Tip: Buy dry food in airtight bulk bags, stay on top of preventive vaccines, and handle simple brushing/grooming at home.`;
+    }
+    if (norm.includes("teknoloji") || norm.includes("elektronik") || norm.includes("bilgisayar") || norm.includes("tech") || icon === "💻" || icon === "🎧") {
+      return `📅 ${day} Tip: Replacing a battery is much cheaper than upgrading a phone. Use quality cases, clean up cloud storage, and consider certified refurbished gear.`;
+    }
+    if (norm.includes("borç") || norm.includes("borc") || norm.includes("kredi") || norm.includes("taksit") || norm.includes("debt") || icon === "💳") {
+      return `📅 ${day} Tip: Pay credit card statements in full to avoid compounding interest, and prioritize the highest-interest balance first (avalanche method).`;
+    }
+    if (norm.includes("hediye") || norm.includes("bağış") || norm.includes("gift") || icon === "🎁") {
+      return `📅 ${day} Tip: Set aside a small monthly fund for birthdays and celebrations, split group gifts, and avoid last-minute impulse purchases.`;
+    }
+    if (norm.includes("spor") || norm.includes("fitness") || norm.includes("sport") || icon === "🏋️" || icon === "⚽") {
+      return `📅 ${day} Tip: Start with monthly memberships or free outdoor workouts to confirm consistency before locking into an annual gym contract.`;
+    }
+    if (norm.includes("çocuk") || norm.includes("cocuk") || norm.includes("bebek") || norm.includes("baby") || icon === "👶" || icon === "🧸") {
+      return `📅 ${day} Tip: Buy essentials in bulk during sales, rotate toys to keep them fresh, and consider quality second-hand gear for fast-outgrown items.`;
+    }
+    if (norm.includes("temizlik") || norm.includes("deterjan") || norm.includes("clean") || icon === "🧼" || icon === "🧹") {
+      return `📅 ${day} Tip: Choose concentrated refills, measure detergent accurately, and use washable microfiber cloths to cut chemical spray spending.`;
+    }
+    const displayName = localizeExpenseCategoryName(name, "en");
+    const enFallbacks = [
+      `📅 ${day} Budget Review: Review this week's "${displayName}" spending and set a clear spending cap for the next 7 days.`,
+      `📅 ${day} Cash Envelope: Split your "${displayName}" budget into weekly chunks to stay mindful of every purchase.`,
+      `📅 ${day} 48-Hour Rule: Before spending on "${displayName}", ask if it's a need or an impulse—wait 48 hours for non-urgent items.`,
+      `📅 ${day} Compare Prices: Check unit costs and alternative vendors for your top 3 "${displayName}" expenses.`,
+      `📅 ${day} Cashback Check: Look for bank rewards or loyalty discounts on your regular "${displayName}" payments.`,
+      `📅 ${day} Match Your Spending: Try transferring the equivalent of discretionary "${displayName}" purchases into savings.`,
+      `📅 ${day} 50/30/20 Balance: Keep flexible spending like "${displayName}" within 30% of your monthly income.`,
+    ];
+    return enFallbacks[dayIndex];
+  }
 
   // 1. Sigara & Tütün & Alkol
   if (
@@ -1021,7 +1099,17 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   setSelectedMonth,
   setSelectedYear,
 }) => {
-  const translate = (txt: string) => t(txt, language as "tr" | "en");
+  const { language: ctxLanguage, locale, getMonthName } = useLanguage();
+  const activeLang = ctxLanguage || language;
+  const isEn = activeLang === "en";
+  const translate = (txt: string) => t(txt, activeLang as "tr" | "en");
+  const localizeCat = (name: string) => localizeExpenseCategoryName(name, activeLang);
+  const localizePaymentMethod = (id: string, fallback: string) => {
+    if (!isEn) return fallback;
+    if (id === "cash") return "Cash";
+    if (id === "credit_card") return "Credit Card";
+    return fallback;
+  };
   const { format, currencySymbol } = useCurrency();
   const auth = useAuth();
   const { hasAccess: hasExpensesProAccess } = useFeatureAccess("expenses", isPremium);
@@ -1122,7 +1210,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
 
   // Expense Dialog states
   const [isExpModalOpen, setIsExpModalOpen] = useState(false);
-  const [expModalTitle, setExpModalTitle] = useState("Gider Ekle");
+  const [expModalTitle, setExpModalTitle] = useState("");
   const expenseModalCardRef = useRef<HTMLDivElement | null>(null);
   useMascotPerch(isExpModalOpen, expenseModalCardRef);
 
@@ -1157,7 +1245,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const handleScanCompleted = (result: any) => {
     const numericAmount = Number(result?.amount);
-    setExpModalTitle("Gider Ekle");
+    setExpModalTitle(isEn ? "Add Expense" : "Gider Ekle");
     setExpenseId(undefined);
     setAmount(Number.isFinite(numericAmount) && numericAmount > 0 ? String(numericAmount) : "");
     setDescription(typeof result?.title === "string" ? result.title.trim() : "");
@@ -1170,7 +1258,8 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
       const match = expenseCategories.find(
         (c) =>
           c.name.toLowerCase().includes(suggested) ||
-          suggested.includes(c.name.toLowerCase())
+          suggested.includes(c.name.toLowerCase()) ||
+          localizeCat(c.name).toLowerCase().includes(suggested)
       );
       if (match) {
         setCategoryId(match.id);
@@ -1183,7 +1272,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
 
   // Category Dialog states
   const [isCatModalOpen, setIsCatModalOpen] = useState(false);
-  const [catModalTitle, setCatModalTitle] = useState("Kategori Ekle");
+  const [catModalTitle, setCatModalTitle] = useState("");
   const [expenseCategoryId, setExpenseCategoryId] = useState<
     number | undefined
   >(undefined);
@@ -1217,7 +1306,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   }, [expenses]);
 
   const handleOpenAddExpense = () => {
-    setExpModalTitle("Gider Ekle");
+    setExpModalTitle(isEn ? "Add Expense" : "Gider Ekle");
     setExpenseId(undefined);
     if (expenseCategories.length > 0) setCategoryId(expenseCategories[0].id);
     setAmount("");
@@ -1240,7 +1329,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   };
 
   const handleOpenEditExpense = (e: Expense) => {
-    setExpModalTitle("Gider Düzenle");
+    setExpModalTitle(isEn ? "Edit Expense" : "Gider Düzenle");
     setExpenseId(e.id);
     setCategoryId(e.categoryId);
     setAmount(e.amount.toString());
@@ -1258,11 +1347,11 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   const handleSaveExpense = () => {
     const parsedAmount = parseFloat(amount);
     if (!categoryId) {
-      alert("Lütfen önce bir kategori seçin.");
+      alert(isEn ? "Please select a category first." : "Lütfen önce bir kategori seçin.");
       return;
     }
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      alert("Lütfen sıfırdan büyük geçerli bir harcama tutarı girin.");
+      alert(isEn ? "Please enter a valid expense amount greater than zero." : "Lütfen sıfırdan büyük geçerli bir harcama tutarı girin.");
       return;
     }
 
@@ -1279,7 +1368,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   };
 
   const handleOpenAddCategory = () => {
-    setCatModalTitle("Fatura/Harcama Kategorisi Ekle");
+    setCatModalTitle(isEn ? "Add Bill/Expense Category" : "Fatura/Harcama Kategorisi Ekle");
     setExpenseCategoryId(undefined);
     setCategoryName("");
     setCategoryColor("#6366f1");
@@ -1289,7 +1378,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   };
 
   const handleOpenEditCategory = (c: ExpenseCategory) => {
-    setCatModalTitle("Kategori Düzenle");
+    setCatModalTitle(isEn ? "Edit Category" : "Kategori Düzenle");
     setExpenseCategoryId(c.id);
     setCategoryName(c.name);
     setCategoryColor(c.color || "#6366f1");
@@ -1300,7 +1389,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
 
   const handleSaveCategory = () => {
     if (!categoryName.trim()) {
-      alert("Kategori ismi boş bırakılamaz.");
+      alert(isEn ? "Category name cannot be empty." : "Kategori ismi boş bırakılamaz.");
       return;
     }
     onSaveCategory({
@@ -1455,7 +1544,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   ];
   const doughnutData = expenseCategories
     .map((c, idx) => ({
-      label: c.name,
+      label: localizeCat(c.name),
       value: categoryTotals[c.id] || 0,
       color: c.color || colors[idx % colors.length],
     }))
@@ -1464,20 +1553,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   // Giderlerin aylara göre nasıl değiştiğini gösteren son 6 aylık çubuk grafik verisi
   const last6MonthsData: { label: string; value: number; color: string }[] = [];
   const currentDate = new Date();
-  const monthsList = [
-    "Ocak",
-    "Şubat",
-    "Mart",
-    "Nisan",
-    "Mayıs",
-    "Haziran",
-    "Temmuz",
-    "Ağustos",
-    "Eylül",
-    "Ekim",
-    "Kasım",
-    "Aralık",
-  ];
+  const monthsList = Array.from({ length: 12 }, (_, i) => getMonthName(i, "long"));
 
   for (let i = 5; i >= 0; i--) {
     const d = new Date(
@@ -1545,12 +1621,19 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   }, [expenseCategories]);
 
   const kumbaraExpensesSummary = useMemo(() => {
-    const typeLabelMap: Record<KumbaraType, string> = {
-      birikim: "Birikim",
-      yatirim: "Yatırım",
-      acil_durum: "Acil Durum",
-      hedef: "Hedef",
-    };
+    const typeLabelMap: Record<KumbaraType, string> = isEn
+      ? {
+          birikim: "Savings",
+          yatirim: "Investment",
+          acil_durum: "Emergency",
+          hedef: "Goal",
+        }
+      : {
+          birikim: "Birikim",
+          yatirim: "Yatırım",
+          acil_durum: "Acil Durum",
+          hedef: "Hedef",
+        };
 
     const items = filteredMonthExpenses.filter((e) => {
       if (e.isKumbara) return true;
@@ -1566,9 +1649,9 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
     >();
 
     items.forEach((e) => {
-      const kName = (e.kumbaraName || e.description || "Kumbara Birikimi").trim();
-      const key = kName.toLocaleLowerCase("tr-TR");
-      const tLabel = e.kumbaraType ? typeLabelMap[e.kumbaraType] || "Birikim" : "Birikim";
+      const kName = (e.kumbaraName || e.description || (isEn ? "Piggy Bank Savings" : "Kumbara Birikimi")).trim();
+      const key = kName.toLocaleLowerCase(locale);
+      const tLabel = e.kumbaraType ? typeLabelMap[e.kumbaraType] || (isEn ? "Savings" : "Birikim") : (isEn ? "Savings" : "Birikim");
       const existing = groupedMap.get(key);
       if (existing) {
         existing.total += Number(e.amount) || 0;
@@ -1591,7 +1674,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
       grouped: Array.from(groupedMap.values()).sort((a, b) => b.total - a.total),
       total,
     };
-  }, [filteredMonthExpenses, expenseCategories]);
+  }, [filteredMonthExpenses, expenseCategories, isEn, locale]);
 
   const suggestedCategory = getSuggestedCategory(description, expenseCategories);
 
@@ -1604,7 +1687,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
           transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
           className="text-2xl sm:text-3xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
         >
-          <ShoppingCart className="w-7 h-7 text-rose-500 animate-pulse" /> HARCAMA GİDERLERİ
+          <ShoppingCart className="w-7 h-7 text-rose-500 animate-pulse" /> {isEn ? "EXPENSES" : "HARCAMA GİDERLERİ"}
         </motion.h2>
         <div className="w-16 h-1 bg-rose-500 rounded-full mt-2 opacity-80" />
       </div>
@@ -1616,7 +1699,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
             onClick={handleOpenAddCategory}
             className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
           >
-            <Folder className="w-4 h-4 text-slate-400" /> Kategori Ekle
+            <Folder className="w-4 h-4 text-slate-400" /> {isEn ? "Add Category" : "Kategori Ekle"}
           </button>
           <button
             onClick={() => {
@@ -1632,14 +1715,14 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
             }}
             className="px-3.5 py-1.5 bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-bold rounded-xl flex items-center gap-1.5 transition active:scale-95 shadow-sm cursor-pointer"
           >
-            <Camera className="w-4 h-4" /> AI ile Fiş Tara
+            <Camera className="w-4 h-4" /> {isEn ? "Scan Receipt with AI" : "AI ile Fiş Tara"}
             <FeatureAccessBadge featureKey="expenses" isPremiumProp={isPremium} compact hideWhenPaid />
           </button>
           <button
             onClick={handleOpenAddExpense}
             className="px-3.5 py-1.5 bg-rose-600 text-white hover:bg-rose-700 text-xs font-bold rounded-xl flex items-center gap-1.5 transition active:scale-95 shadow-sm"
           >
-            <PlusCircle className="w-4 h-4" /> Gider Ekle
+            <PlusCircle className="w-4 h-4" /> {isEn ? "Add Expense" : "Gider Ekle"}
           </button>
         </div>
       </div>
@@ -1656,11 +1739,11 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
           </div>
           <div className="min-w-0 shrink-0 flex flex-col justify-center">
             <span className="text-[7.5px] sm:text-[8.5px] font-black uppercase text-rose-800 dark:text-rose-300 block leading-tight tracking-wider whitespace-nowrap">
-              FİLTRELENEN DÖNEM
+              {isEn ? "FILTERED PERIOD" : "FİLTRELENEN DÖNEM"}
             </span>
             <span className="font-black text-slate-900 dark:text-slate-100 uppercase tracking-tight text-[11px] sm:text-[13px] flex items-center gap-1 sm:gap-1.5 whitespace-nowrap leading-tight mt-0.5">
               {selectedMonthStr === "all"
-                ? "🔒 TÜM ZAMANLAR"
+                ? (isEn ? "🔒 ALL TIME" : "🔒 TÜM ZAMANLAR")
                 : (() => {
                     const [y, m] = selectedMonthStr.split("-");
                     const mIdx = parseInt(m, 10) - 1;
@@ -1678,10 +1761,10 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
             type="button"
             onClick={handlePrevMonth}
             className="p-1.5 sm:px-2.5 sm:py-1 border border-rose-300/90 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900 text-slate-800 dark:text-slate-200 rounded-lg cursor-pointer text-[10px] font-black transition-all duration-200 shadow-xs flex items-center gap-0.5 shrink-0 hover:bg-rose-200/80 active:scale-95"
-            title="Önceki Ay"
+            title={isEn ? "Previous Month" : "Önceki Ay"}
           >
             <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden md:inline">Önceki</span>
+            <span className="hidden md:inline">{isEn ? "Prev" : "Önceki"}</span>
           </button>
 
           {/* Month Selector Dropdown */}
@@ -1701,7 +1784,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
             }}
             className="px-1.5 py-1 bg-white/95 dark:bg-slate-900 border border-rose-300/90 dark:border-slate-700/80 text-[10.5px] text-slate-800 dark:text-white rounded-lg focus:outline-none font-black cursor-pointer transition shrink-0 max-w-[125px] sm:max-w-[155px] truncate shadow-xs"
           >
-            <option value="all">📅 Tüm Zamanlar</option>
+            <option value="all">{isEn ? "📅 All Time" : "📅 Tüm Zamanlar"}</option>
             {(() => {
               const options: { value: string; label: string }[] = [];
               const now = new Date();
@@ -1751,9 +1834,9 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
             type="button"
             onClick={handleNextMonth}
             className="p-1.5 sm:px-2.5 sm:py-1 border border-rose-300/90 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900 text-slate-800 dark:text-slate-200 rounded-lg cursor-pointer text-[10px] font-black transition-all duration-200 shadow-xs flex items-center gap-0.5 shrink-0 hover:bg-rose-200/80 active:scale-95"
-            title="Sonraki Ay"
+            title={isEn ? "Next Month" : "Sonraki Ay"}
           >
-            <span className="hidden md:inline">Sonraki</span>
+            <span className="hidden md:inline">{isEn ? "Next" : "Sonraki"}</span>
             <ChevronRight className="w-3.5 h-3.5 shrink-0" />
           </button>
 
@@ -1762,9 +1845,9 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
             type="button"
             onClick={handleGoToCurrentMonth}
             className="px-2 py-1 bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-400/40 rounded-lg text-[9.5px] font-black uppercase tracking-wider transition active:scale-95 cursor-pointer shrink-0 ml-0.5 shadow-xs"
-            title="Bu Aya Git"
+            title={isEn ? "Go to This Month" : "Bu Aya Git"}
           >
-            BU AY
+            {isEn ? "THIS MO" : "BU AY"}
           </button>
         </div>
       </div>
@@ -1779,11 +1862,11 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
         >
           <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-rose-100 uppercase tracking-wide">
             <ShoppingCart className="w-3 h-3 text-rose-200" />
-            <span>TOPLAM GİDER</span>
+            <span>{isEn ? "TOTAL EXPENSES" : "TOPLAM GİDER"}</span>
           </div>
           <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">{format(totalExpenses)}</p>
           <span className="text-[8.5px] font-medium text-rose-100/90 block">
-            {selectedMonthStr === "all" ? "Tüm Harcamalar" : "Seçili Dönem Toplamı"}
+            {selectedMonthStr === "all" ? (isEn ? "All Expenses" : "Tüm Harcamalar") : (isEn ? "Selected Period Total" : "Seçili Dönem Toplamı")}
           </span>
         </motion.div>
 
@@ -1795,13 +1878,13 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
         >
           <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-indigo-100 uppercase tracking-wide">
             <BarChart3 className="w-3 h-3 text-indigo-200" />
-            <span>{budgetGoal > 0 ? "BÜTÇE HEDEFİ" : "HARCAMA SAYISI"}</span>
+            <span>{budgetGoal > 0 ? (isEn ? "BUDGET TARGET" : "BÜTÇE HEDEFİ") : (isEn ? "EXPENSE COUNT" : "HARCAMA SAYISI")}</span>
           </div>
           <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">
-            {budgetGoal > 0 ? format(budgetGoal) : `${filteredExpenses.length} Adet`}
+            {budgetGoal > 0 ? format(budgetGoal) : (isEn ? `${filteredExpenses.length} Items` : `${filteredExpenses.length} Adet`)}
           </p>
           <span className="text-[8.5px] font-medium text-indigo-100/90 block">
-            {budgetGoal > 0 ? `Kullanım: %${Math.min(100, Math.round((currentMonthExpensesTotal / budgetGoal) * 100))}` : "Kayıtlı Harcama"}
+            {budgetGoal > 0 ? (isEn ? `Used: ${Math.min(100, Math.round((currentMonthExpensesTotal / budgetGoal) * 100))}%` : `Kullanım: %${Math.min(100, Math.round((currentMonthExpensesTotal / budgetGoal) * 100))}`) : (isEn ? "Recorded Expenses" : "Kayıtlı Harcama")}
           </span>
         </motion.div>
 
@@ -1821,13 +1904,13 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
             ) : (
               <TrendingUp className="w-3 h-3 text-blue-200" />
             )}
-            <span>NET BAKİYE</span>
+            <span>{isEn ? "NET BALANCE" : "NET BAKİYE"}</span>
           </div>
           <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">
             {netBalance !== undefined ? format(netBalance) : format(0)}
           </p>
           <span className="text-[8.5px] font-medium text-blue-100/90 block">
-            {netBalance !== undefined && netBalance < 0 ? "Bütçe Aşımı Riski" : "Gelir - Gider Dengesi"}
+            {netBalance !== undefined && netBalance < 0 ? (isEn ? "Budget Overrun Risk" : "Bütçe Aşımı Riski") : (isEn ? "Income - Expense Balance" : "Gelir - Gider Dengesi")}
           </span>
         </motion.div>
 
@@ -1839,11 +1922,11 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
         >
           <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-amber-100 uppercase tracking-wide">
             <Sparkles className="w-3 h-3 text-amber-200" />
-            <span>KATEGORİLER</span>
+            <span>{isEn ? "CATEGORIES" : "KATEGORİLER"}</span>
           </div>
-          <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">{expenseCategories.length} Kategori</p>
+          <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">{isEn ? `${expenseCategories.length} Categories` : `${expenseCategories.length} Kategori`}</p>
           <span className="text-[8.5px] font-medium text-amber-100/90 block">
-            Kişiselleştirilebilir
+            {isEn ? "Customizable" : "Kişiselleştirilebilir"}
           </span>
         </motion.div>
       </div>
@@ -1862,20 +1945,22 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
-                        Kumbara Birikimi
+                        {isEn ? "Piggy Bank Savings" : "Kumbara Birikimi"}
                       </h4>
                       <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/50">
-                        Gelirden Düşüldü
+                        {isEn ? "Deducted from Income" : "Gelirden Düşüldü"}
                       </span>
                     </div>
                     <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mt-0.5">
-                      {kumbaraExpensesSummary.grouped.length} kumbara · {kumbaraExpensesSummary.items.length} aktarım toplam ana paradan düşüldü
+                      {isEn
+                        ? `${kumbaraExpensesSummary.grouped.length} jars · ${kumbaraExpensesSummary.items.length} transfers deducted from main balance`
+                        : `${kumbaraExpensesSummary.grouped.length} kumbara · ${kumbaraExpensesSummary.items.length} aktarım toplam ana paradan düşüldü`}
                     </p>
                   </div>
                 </div>
                 <div className="text-right shrink-0">
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
-                    Toplam Kesinti
+                    {isEn ? "Total Deduction" : "Toplam Kesinti"}
                   </span>
                   <span className="text-base sm:text-lg font-black font-mono tabular-nums text-amber-600 dark:text-amber-400">
                     -{format(kumbaraExpensesSummary.total)}
@@ -1894,7 +1979,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                         {jar.name}
                       </p>
                       <p className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-                        {jar.typeLabel} · {jar.count} aktarım
+                        {jar.typeLabel} · {jar.count} {isEn ? "transfers" : "aktarım"}
                       </p>
                     </div>
                     <span className="text-xs sm:text-sm font-black font-mono tabular-nums text-emerald-700 dark:text-emerald-300 shrink-0">
@@ -1916,8 +2001,8 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                     className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-emerald-300/60 dark:border-emerald-700/50 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition cursor-pointer"
                   >
                     {selectedFilterCategoryId === kumbaraCategoryObj.id
-                      ? "Tüm Giderleri Göster"
-                      : "Sadece Kumbara Kayıtlarını Filtrele"}
+                      ? (isEn ? "Show All Expenses" : "Tüm Giderleri Göster")
+                      : (isEn ? "Filter Piggy Bank Only" : "Sadece Kumbara Kayıtlarını Filtrele")}
                   </button>
                 )}
                 {onNavigateToKumbara && (
@@ -1926,7 +2011,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                     onClick={onNavigateToKumbara}
                     className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 transition cursor-pointer ml-auto"
                   >
-                    <span>Kumbara Sayfasına Git</span>
+                    <span>{isEn ? "Go to Piggy Bank" : "Kumbara Sayfasına Git"}</span>
                     <FeatureAccessBadge featureKey="kumbara" isPremiumProp={isPremium} compact hideWhenPaid />
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
@@ -1938,8 +2023,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest flex items-center gap-1">
-                <ClipboardList className="w-4 h-4 text-rose-500" /> HARCAMA
-                KAYITLARI
+                <ClipboardList className="w-4 h-4 text-rose-500" /> {isEn ? "EXPENSE RECORDS" : "HARCAMA KAYITLARI"}
               </h4>
               <select
                 value={selectedFilterCategoryId || ""}
@@ -1950,10 +2034,10 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                 }
                 className="text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 rounded-xl px-2.5 py-1 text-slate-700 dark:text-slate-200 font-semibold outline-none focus:ring-1 focus:ring-rose-500/30 transition-all cursor-pointer max-w-[150px] shadow-sm shrink-0"
               >
-                <option value="">Tüm Kategoriler</option>
+                <option value="">{isEn ? "All Categories" : "Tüm Kategoriler"}</option>
                 {expenseCategories.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.icon || "🛒"} {c.name}
+                    {c.icon || "🛒"} {localizeCat(c.name)}
                   </option>
                 ))}
               </select>
@@ -1985,7 +2069,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
               <div className="flex items-center justify-between gap-4 relative z-10">
                 <div className="space-y-1">
                   <span className="text-[9px] font-black tracking-widest text-slate-400 dark:text-slate-500 uppercase block">
-                    SEÇİLİ KATEGORİ TOPLAMI
+                    {isEn ? "SELECTED CATEGORY TOTAL" : "SEÇİLİ KATEGORİ TOPLAMI"}
                   </span>
                   <div className="flex items-center gap-1.5">
                     {selectedFilterCategory && (
@@ -1998,22 +2082,22 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                     )}
                     <h5 className="text-xs sm:text-sm font-black text-slate-800 dark:text-slate-100 transition-all duration-300">
                       {selectedFilterCategory
-                        ? `${selectedFilterCategory.icon || "🛒"} ${selectedFilterCategory.name}`
-                        : "Tüm Kategoriler"}
+                        ? `${selectedFilterCategory.icon || "🛒"} ${localizeCat(selectedFilterCategory.name)}`
+                        : (isEn ? "All Categories" : "Tüm Kategoriler")}
                     </h5>
                   </div>
                   <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold flex items-center gap-1.5 pt-0.5">
-                    <span>{selectedCategoryCount} işlem kaydı</span>
+                    <span>{isEn ? `${selectedCategoryCount} transactions` : `${selectedCategoryCount} işlem kaydı`}</span>
                     <span>•</span>
                     <span className="font-bold text-rose-500 dark:text-rose-400">
-                      Toplamın %{percentageOfTotal}'i
+                      {isEn ? `${percentageOfTotal}% of total` : `Toplamın %${percentageOfTotal}'i`}
                     </span>
                   </p>
                 </div>
 
                 <div className="text-right space-y-0.5 shrink-0">
                   <span className="text-[9px] font-black tracking-widest text-slate-400 dark:text-slate-500 block uppercase">
-                    Tutar
+                    {isEn ? "Amount" : "Tutar"}
                   </span>
                   <motion.div
                     key={selectedCategoryTotal}
@@ -2049,7 +2133,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
 
             {filteredExpenses.length === 0 ? (
               <div className="text-center py-6 text-xs text-slate-400 font-medium bg-slate-50/50 dark:bg-slate-900/40 rounded-2xl p-4">
-                Bu kategoride henüz bir gider harcaması kaydedilmemiş.
+                {isEn ? "No expenses recorded in this category yet." : "Bu kategoride henüz bir gider harcaması kaydedilmemiş."}
               </div>
             ) : filteredExpenses.length <= 30 ? (
               <div className="space-y-3 pb-2">
@@ -2107,7 +2191,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide">
-                KATEGORİLERİ DÜZENLE
+                {isEn ? "MANAGE CATEGORIES" : "KATEGORİLERİ DÜZENLE"}
               </h4>
               <div className="flex gap-2">
                 <button
@@ -2118,9 +2202,9 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                     handleRandomizeColors();
                   }}
                   className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/20 dark:text-rose-400 text-[10px] font-extrabold rounded-lg border border-rose-200/50 dark:border-rose-900/30 shadow-xs transition-all duration-150 flex items-center gap-1 cursor-pointer hover:scale-105 active:scale-95"
-                  title="Renk Paletini Rastgele Düzenle"
+                  title={isEn ? "Randomize Color Palette" : "Renk Paletini Rastgele Düzenle"}
                 >
-                  ✨ Renk Paletini Yenile
+                  {isEn ? "✨ Shuffle Colors" : "✨ Renk Paletini Yenile"}
                 </button>
               </div>
             </div>
@@ -2131,7 +2215,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
               <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-2 select-none">
                 <div className="flex items-center gap-3">
                   <span>
-                    Tanımlı Kategori Sayısı:{" "}
+                    {isEn ? "Defined Categories:" : "Tanımlı Kategori Sayısı:"}{" "}
                     <span className="text-indigo-600 dark:text-indigo-400 font-mono font-bold">
                       {expenseCategories.length}
                     </span>
@@ -2154,14 +2238,14 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                           }
                         },
                         onError: () => {
-                          console.warn("[ExpensesList] kategori_ayarlari.json dışa aktarılamadı");
+                          console.warn("[ExpensesList] kategori_ayarlari.json export failed");
                         }
                       });
                     }}
                     className="px-2 py-0.5 bg-indigo-500/10 border border-indigo-500/20 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 rounded-lg text-[9px] font-black tracking-wider uppercase transition-all duration-300 flex items-center gap-1 cursor-pointer active:scale-95"
-                    title="Kategori konfigürasyonunu (isimler ve renkler) JSON dosyası olarak dışa aktar"
+                    title={isEn ? "Export category configuration (names & colors) as JSON" : "Kategori konfigürasyonunu (isimler ve renkler) JSON dosyası olarak dışa aktar"}
                   >
-                    <span>📥 JSON DIŞA AKTAR</span>
+                    <span>{isEn ? "📥 EXPORT JSON" : "📥 JSON DIŞA AKTAR"}</span>
                   </button>
                 </div>
                 <button
@@ -2177,11 +2261,11 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                 >
                   {isInlineEditingCategory ? (
                     <>
-                      <Check className="w-3 h-3" /> Düzenlemeyi Bitir
+                      <Check className="w-3 h-3" /> {isEn ? "Finish Editing" : "Düzenlemeyi Bitir"}
                     </>
                   ) : (
                     <>
-                      <Edit className="w-3 h-3" /> Hızlı Düzenleme Modu
+                      <Edit className="w-3 h-3" /> {isEn ? "Quick Edit Mode" : "Hızlı Düzenleme Modu"}
                     </>
                   )}
                 </button>
@@ -2200,30 +2284,50 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                     </div>
                     <div className="flex-1 space-y-1">
                       <p className="text-[11px] font-black tracking-wider uppercase font-sans text-rose-700 dark:text-rose-400">
-                        🚨 BÜTÇE SINIRI / DİKKAT!
+                        {isEn ? "🚨 BUDGET LIMIT / WARNING!" : "🚨 BÜTÇE SINIRI / DİKKAT!"}
                       </p>
                       <p className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold leading-relaxed">
-                        Mevcut ayın bütçe hedefinin (
-                        <span className="font-mono font-black">
-                          {format(budgetGoal)}
-                        </span>
-                        ){" "}
-                        <span className="text-rose-600 dark:text-rose-400 font-extrabold">
-                          %90'ını
-                        </span>{" "}
-                        geçtiniz! Toplam aylık harcama:{" "}
-                        <span className="font-mono font-black text-rose-600 dark:text-rose-400">
-                          {format(currentMonthExpensesTotal)}
-                        </span>{" "}
-                        (Hedefe Oranı:{" "}
-                        <span className="font-mono font-black">
-                          %
-                          {(
-                            (currentMonthExpensesTotal / budgetGoal) *
-                            100
-                          ).toFixed(1)}
-                        </span>
-                        ). Bütçenizi kontrol altında tutmanızı öneririz.
+                        {isEn ? (
+                          <>
+                            You have exceeded{" "}
+                            <span className="text-rose-600 dark:text-rose-400 font-extrabold">90%</span>{" "}
+                            of this month&apos;s budget goal (
+                            <span className="font-mono font-black">{format(budgetGoal)}</span>
+                            )! Total monthly expenses:{" "}
+                            <span className="font-mono font-black text-rose-600 dark:text-rose-400">
+                              {format(currentMonthExpensesTotal)}
+                            </span>{" "}
+                            (Ratio:{" "}
+                            <span className="font-mono font-black">
+                              {((currentMonthExpensesTotal / budgetGoal) * 100).toFixed(1)}%
+                            </span>
+                            ). We recommend keeping your spending under control.
+                          </>
+                        ) : (
+                          <>
+                            Mevcut ayın bütçe hedefinin (
+                            <span className="font-mono font-black">
+                              {format(budgetGoal)}
+                            </span>
+                            ){" "}
+                            <span className="text-rose-600 dark:text-rose-400 font-extrabold">
+                              %90&apos;ını
+                            </span>{" "}
+                            geçtiniz! Toplam aylık harcama:{" "}
+                            <span className="font-mono font-black text-rose-600 dark:text-rose-400">
+                              {format(currentMonthExpensesTotal)}
+                            </span>{" "}
+                            (Hedefe Oranı:{" "}
+                            <span className="font-mono font-black">
+                              %
+                              {(
+                                (currentMonthExpensesTotal / budgetGoal) *
+                                100
+                              ).toFixed(1)}
+                            </span>
+                            ). Bütçenizi kontrol altında tutmanızı öneririz.
+                          </>
+                        )}
                       </p>
                     </div>
                   </motion.div>
@@ -2293,15 +2397,15 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                       }}
                       title={
                         isInlineEditingCategory
-                          ? "Kategori ismini veya rengini doğrudan değiştirin"
-                          : "Giderleri filtrelemek için tıklayın | Sürükleyip bırakarak öncelik sırasını değiştirin"
+                          ? (isEn ? "Edit category name or color directly" : "Kategori ismini veya rengini doğrudan değiştirin")
+                          : (isEn ? "Click to filter expenses | Drag & drop to reorder" : "Giderleri filtrelemek için tıklayın | Sürükleyip bırakarak öncelik sırasını değiştirin")
                       }
                     >
                       {/* Hover Tooltip - Monthly Category Total (only when not inline editing to save space) */}
                       {!isInlineEditingCategory && (
                         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-slate-950/95 dark:bg-slate-900/95 text-white text-[10.5px] rounded-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 pointer-events-none whitespace-nowrap z-[100] shadow-2xl border border-indigo-500/15 flex flex-col items-center gap-0.5 animate-fade-in-fast">
                           <span className="text-slate-400 text-[8px] tracking-widest font-black uppercase">
-                            Bu Ayın Toplamı
+                            {isEn ? "This Month Total" : "Bu Ayın Toplamı"}
                           </span>
                           <span className="text-emerald-400 font-black text-xs font-mono">
                             {format(currentMonthTotal)}
@@ -2317,7 +2421,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                         >
                           <span
                             className="text-sm select-none shrink-0"
-                            title="Kategori simgesi"
+                            title={isEn ? "Category icon" : "Kategori simgesi"}
                           >
                             {c.icon || "🛒"}
                           </span>
@@ -2339,12 +2443,12 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                               onSaveCategory({ ...c, name: e.target.value });
                             }}
                             className="px-2 py-1 flex-1 min-w-0 bg-white/90 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 focus:ring-1 focus:ring-indigo-500/30 transition-all"
-                            placeholder="Kategori Adı"
+                            placeholder={isEn ? "Category Name" : "Kategori Adı"}
                           />
                           <button
                             onClick={() => onDeleteCategory(c.id)}
                             className="p-1 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition shrink-0"
-                            title="Kategoriyi Sil"
+                            title={isEn ? "Delete Category" : "Kategoriyi Sil"}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -2360,15 +2464,15 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                               />
                               <span
                                 className="text-sm select-none shrink-0"
-                                title={`${c.name} simgesi`}
+                                title={isEn ? `${localizeCat(c.name)} icon` : `${c.name} simgesi`}
                               >
                                 {c.icon || "🛒"}
                               </span>
                               <span
                                 className="truncate text-xs font-black leading-none text-slate-900 dark:text-white drop-shadow-xs"
-                                title={c.name}
+                                title={localizeCat(c.name)}
                               >
-                                {c.name}
+                                {localizeCat(c.name)}
                               </span>
                             </div>
                             <span
@@ -2377,7 +2481,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                                 color: catColor,
                                 borderColor: hexToRgba(catColor, 0.5),
                               }}
-                              title={`${c.name} bu ayki toplam harcaması`}
+                              title={isEn ? `${localizeCat(c.name)} total this month` : `${c.name} bu ayki toplam harcaması`}
                             >
                               {format(currentMonthTotal)}
                             </span>
@@ -2401,10 +2505,10 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                                   ? "bg-amber-500/25 text-amber-700 dark:text-amber-300 scale-105 font-black"
                                   : "text-amber-700 dark:text-amber-300 hover:text-amber-800 dark:hover:text-amber-200 hover:bg-amber-500/15 font-bold"
                               }`}
-                              title={`${c.name} için Tasarruf İpucu`}
+                              title={isEn ? `Saving Tip for ${localizeCat(c.name)}` : `${c.name} için Tasarruf İpucu`}
                             >
                               <Lightbulb className="w-3 h-3 shrink-0" />
-                              <span className="text-[8.5px] font-black ml-0.5">İpucu</span>
+                              <span className="text-[8.5px] font-black ml-0.5">{isEn ? "Tip" : "İpucu"}</span>
                             </button>
 
                             <div
@@ -2419,10 +2523,10 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                                 handleOpenEditCategory(c);
                               }}
                               className="px-1.5 py-0.5 text-slate-800 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-black/5 dark:hover:bg-white/10 rounded-md transition shrink-0 flex items-center justify-center gap-0.5 font-bold cursor-pointer"
-                              title="Düzenle"
+                              title={isEn ? "Edit" : "Düzenle"}
                             >
                               <Edit className="w-3 h-3 shrink-0" />
-                              <span className="text-[8.5px] font-bold ml-0.5">Düzenle</span>
+                              <span className="text-[8.5px] font-bold ml-0.5">{isEn ? "Edit" : "Düzenle"}</span>
                             </button>
 
                             <button
@@ -2432,10 +2536,10 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                                 onDeleteCategory(c.id);
                               }}
                               className="px-1.5 py-0.5 text-rose-700 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300 hover:bg-rose-500/15 rounded-md transition shrink-0 flex items-center justify-center gap-0.5 font-bold cursor-pointer"
-                              title="Sil"
+                              title={isEn ? "Delete" : "Sil"}
                             >
                               <Trash2 className="w-3 h-3 shrink-0" />
-                              <span className="text-[8.5px] font-bold ml-0.5">Sil</span>
+                              <span className="text-[8.5px] font-bold ml-0.5">{isEn ? "Delete" : "Sil"}</span>
                             </button>
                           </div>
                         </>
@@ -2463,17 +2567,17 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                     <div className="flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <h5 className="text-[11px] font-black text-amber-800 dark:text-amber-400 uppercase tracking-wider">
-                          {selectedCat.icon || "🔑"} {selectedCat.name} Tasarruf
-                          İpucu
+                          {selectedCat.icon || "🔑"} {localizeCat(selectedCat.name)} {isEn ? "Saving Tip" : "Tasarruf İpucu"}
                         </h5>
                         <span className="px-1.5 py-0.5 bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-400 text-[8px] font-black tracking-widest rounded-md uppercase">
-                          🤖 YAPAY ZEKA TAVSİYESİ
+                          {isEn ? "🤖 AI ADVICE" : "🤖 YAPAY ZEKA TAVSİYESİ"}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold leading-relaxed">
                         {getSavingTipForCategory(
                           selectedCat.name,
                           selectedCat.icon || "🛒",
+                          isEn
                         )}
                       </p>
                     </div>
@@ -2490,28 +2594,26 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
           {doughnutData.length > 0 ? (
             <div className="p-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/50 shadow-sm space-y-2">
               <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide text-center">
-                Gider Dağılım Grafiği
+                {isEn ? "Expense Distribution Chart" : "Gider Dağılım Grafiği"}
               </h4>
               <DoughnutChart data={doughnutData} />
             </div>
           ) : (
             <div className="p-8 text-center text-xs text-slate-400 font-medium bg-slate-50/20 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
-              Gider dağılım grafiği için harcama kaydı girilmelidir.
+              {isEn ? "Add expense records to see the distribution chart." : "Gider dağılım grafiği için harcama kaydı girilmelidir."}
             </div>
           )}
 
           {/* Monthly Expense Bar Chart */}
           <div className="p-5 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/50 shadow-sm space-y-4">
             <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
-              <BarChart3 className="w-4 h-4 text-rose-500" /> Aylık Harcama
-              Değişim Analizi
+              <BarChart3 className="w-4 h-4 text-rose-500" /> {isEn ? "Monthly Expense Trend Analysis" : "Aylık Harcama Değişim Analizi"}
             </h4>
             <div className="pt-2">
               <BarChart data={last6MonthsData} />
             </div>
             <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
-              * Son 6 aya ait harcamalarınızın aylık toplam değişim trendini
-              gösterir.
+              {isEn ? "* Shows the monthly total expense trend over the last 6 months." : "* Son 6 aya ait harcamalarınızın aylık toplam değişim trendini gösterir."}
             </p>
           </div>
         </div>
@@ -2531,7 +2633,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
               <button
                 type="button"
                 onClick={() => setIsExpModalOpen(false)}
-                aria-label="Kapat"
+                aria-label={isEn ? "Close" : "Kapat"}
                 className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -2558,7 +2660,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
               }}
               className="w-full py-2 sm:py-2.5 bg-indigo-50 dark:bg-indigo-950/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 text-xs font-bold rounded-xl border border-dashed border-indigo-500/40 flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-3xs"
             >
-              <Sparkles className="w-3.5 h-3.5 text-indigo-500 animate-pulse animate-duration-1000" /> Fiş Fotoğrafı ile Otomatik Doldur
+              <Sparkles className="w-3.5 h-3.5 text-indigo-500 animate-pulse animate-duration-1000" /> {isEn ? "Auto-fill with Receipt Photo" : "Fiş Fotoğrafı ile Otomatik Doldur"}
               <FeatureAccessBadge featureKey="expenses" isPremiumProp={isPremium} compact hideWhenPaid />
             </button>
 
@@ -2566,14 +2668,14 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
               {/* Amount + Quick Increment Chips */}
               <div>
                 <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
-                  HARCAMA TUTARI
+                  {isEn ? "EXPENSE AMOUNT" : "HARCAMA TUTARI"}
                 </label>
                 <input
                   type="number"
                   step="any"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  placeholder="Örn: 250,50"
+                  placeholder={isEn ? "e.g., 250.50" : "Örn: 250,50"}
                   className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl text-base font-black font-mono dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/35"
                 />
                 <QuickAmountChips
@@ -2586,14 +2688,14 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
               {/* Bespoke Bütçem Pro 4-column Expense Category Tile Grid */}
               <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
-                  KATEGORİ
+                  {isEn ? "CATEGORY" : "KATEGORİ"}
                 </label>
                 <CategoryTileGrid
                   items={expenseCategories.map((c) => {
                     const vis = getExpenseTileVisual(c.name, c.color);
                     return {
                       id: String(c.id),
-                      label: c.name,
+                      label: localizeCat(c.name),
                       icon: vis.icon,
                       tintBg: vis.tintBg,
                       tintText: vis.tintText,
@@ -2611,17 +2713,17 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                   onAddCustom={() => {
                     handleOpenAddCategory();
                   }}
-                  addLabel="Ekle"
+                  addLabel={isEn ? "Add" : "Ekle"}
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
-                    HARCAMA AÇIKLAMASI
+                    {isEn ? "EXPENSE DESCRIPTION" : "HARCAMA AÇIKLAMASI"}
                   </label>
                   <span className="text-[9px] font-extrabold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 rounded-md border border-indigo-200/50 dark:border-indigo-800/40">
                     <Sparkles className="w-2.5 h-2.5 text-indigo-500 animate-pulse" />
-                    AI Otomatik Kategori Önerisi
+                    {isEn ? "AI Auto Category" : "AI Otomatik Kategori Önerisi"}
                   </span>
                 </div>
                 <input
@@ -2630,7 +2732,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                   onChange={(e) => {
                     setDescription(e.target.value);
                   }}
-                  placeholder="Örn: Migros market alışverişi, benzin, Starbucks kahve..."
+                  placeholder={isEn ? "e.g., grocery shopping, gas, coffee..." : "Örn: Migros market alışverişi, benzin, Starbucks kahve..."}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/30 transition"
                 />
                 {suggestedCategory ? (
@@ -2641,10 +2743,10 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                       </div>
                       <div className="min-w-0">
                         <span className="text-[9px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-wider block leading-none">
-                          AI Algılanan Kategori:
+                          {isEn ? "AI Detected Category:" : "AI Algılanan Kategori:"}
                         </span>
                         <span className="text-xs font-black text-slate-800 dark:text-slate-100 truncate block mt-0.5">
-                          {suggestedCategory.icon || "🛒"} {suggestedCategory.name}
+                          {suggestedCategory.icon || "🛒"} {localizeCat(suggestedCategory.name)}
                         </span>
                       </div>
                     </div>
@@ -2658,24 +2760,24 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                         className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-[10px] font-black tracking-wide rounded-lg transition cursor-pointer shrink-0 shadow-xs flex items-center gap-1"
                       >
                         <Sparkles className="w-3 h-3 text-amber-300" />
-                        <span>Kategoriye Uygula</span>
+                        <span>{isEn ? "Apply Category" : "Kategoriye Uygula"}</span>
                       </button>
                     ) : (
                       <span className="px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-black flex items-center gap-1 text-[10px] rounded-lg shrink-0">
-                        <Check className="w-3 h-3" /> Seçildi
+                        <Check className="w-3 h-3" /> {isEn ? "Selected" : "Seçildi"}
                       </span>
                     )}
                   </div>
                 ) : description.trim().length >= 2 ? (
                   <div className="mt-1.5 text-[9.5px] text-slate-400 dark:text-slate-500 italic flex items-center gap-1 px-1">
                     <Sparkles className="w-2.5 h-2.5 text-slate-400" />
-                    <span>AI açıklamanıza uygun en iyi kategoriyi eşleştiriyor...</span>
+                    <span>{isEn ? "AI is matching the best category for your note..." : "AI açıklamanıza uygun en iyi kategoriyi eşleştiriyor..."}</span>
                   </div>
                 ) : null}
               </div>
               <div>
                 <label className="text-[10px] font-bold text-slate-400 block mb-1">
-                  HARCAMA TARİHİ
+                  {isEn ? "EXPENSE DATE" : "HARCAMA TARİHİ"}
                 </label>
                 <input
                   type="date"
@@ -2688,7 +2790,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
               {/* Ödeme Yöntemi Seçimi */}
               <div>
                 <label className="text-[10px] font-bold text-slate-400 block mb-1 uppercase tracking-wider">
-                  ÖDEME YÖNTEMİ
+                  {isEn ? "PAYMENT METHOD" : "ÖDEME YÖNTEMİ"}
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
                   {EXPENSE_PAYMENT_METHODS.map((method) => {
@@ -2706,7 +2808,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="text-sm shrink-0">{method.icon}</span>
-                          <span className="text-[11px] font-bold truncate">{method.name}</span>
+                          <span className="text-[11px] font-bold truncate">{localizePaymentMethod(method.id, method.name)}</span>
                         </div>
                         {isSelected && (
                           <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
@@ -2726,7 +2828,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                   {isRecurring && <Check className="w-3.5 h-3.5 text-white" />}
                 </div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
-                  🔄 Her Ay Düzenli / Sabit Gider (Kira, Fatura, Aidat vb.)
+                  {isEn ? "🔄 Monthly Recurring / Fixed Expense (Rent, Bills, etc.)" : "🔄 Her Ay Düzenli / Sabit Gider (Kira, Fatura, Aidat vb.)"}
                 </label>
               </div>
 
@@ -2748,7 +2850,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                     {expenseAlarm && hasExpensesProAccess && <Check className="w-3.5 h-3.5 text-white" />}
                   </div>
                   <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                    GİDER HATIRLATMA ALARMI KUR
+                    {isEn ? "SET EXPENSE REMINDER ALARM" : "GİDER HATIRLATMA ALARMI KUR"}
                     <FeatureAccessBadge featureKey="expenses" isPremiumProp={isPremium} compact hideWhenPaid />
                   </span>
                 </div>
@@ -2760,13 +2862,13 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                 onClick={() => setIsExpModalOpen(false)}
                 className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 rounded-xl font-bold text-xs"
               >
-                İptal
+                {isEn ? "Cancel" : "İptal"}
               </button>
               <button
                 onClick={handleSaveExpense}
                 className="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs"
               >
-                Kaydet
+                {isEn ? "Save" : "Kaydet"}
               </button>
             </div>
           </div>
@@ -2798,7 +2900,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
             {/* Live Card Preview Box */}
             <div className="space-y-1">
               <span className="text-[9px] font-black text-slate-400 dark:text-slate-550 uppercase tracking-widest block">
-                🔴 Canlı Kategori Kart Önizlemesi
+                {isEn ? "🔴 Live Category Card Preview" : "🔴 Canlı Kategori Kart Önizlemesi"}
               </span>
               <motion.div 
                 animate={{ scale: [1, 1.015, 1], boxShadow: [`0 2px 8px ${categoryColor}15`, `0 6px 16px ${categoryColor}25`, `0 2px 8px ${categoryColor}15`] }}
@@ -2815,16 +2917,16 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-black text-slate-900 dark:text-white truncate">
-                      {categoryName.trim() || "Kategori Adı Belirtin"}
+                      {categoryName.trim() ? localizeCat(categoryName.trim()) : (isEn ? "Enter Category Name" : "Kategori Adı Belirtin")}
                     </p>
                     <p className="text-[9px] text-slate-450 font-bold uppercase tracking-wider">
-                      Harcama Grubu Önizleme
+                      {isEn ? "Expense Group Preview" : "Harcama Grubu Önizleme"}
                     </p>
                   </div>
                 </div>
                 <div className="text-right flex flex-col items-end shrink-0">
                   <span className="text-xs font-black font-mono" style={{ color: categoryColor }}>
-                    0,00 ₺
+                    {format(0)}
                   </span>
                   <span className="text-[8px] font-mono font-bold text-slate-400">
                     {categoryColor}
@@ -2836,22 +2938,22 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
             {/* Quick Interactive Templates Section */}
             <div className="space-y-1.5">
               <span className="text-[9px] font-black text-slate-400 dark:text-slate-550 uppercase tracking-widest block">
-                ⚡ HIZLI VE RENKLİ HAZIR ŞABLONLAR (LİMİTSİZ)
+                {isEn ? "⚡ QUICK & COLORFUL PRESETS (UNLIMITED)" : "⚡ HIZLI VE RENKLİ HAZIR ŞABLONLAR (LİMİTSİZ)"}
               </span>
               <div className="grid grid-cols-4 gap-2 bg-slate-50 dark:bg-slate-950 p-2 rounded-2xl border border-slate-100 dark:border-slate-850 max-h-36 overflow-y-auto pr-1">
                 {[
-                  { name: "Market", icon: "🛒", color: "#10b981", d: "Gıda" },
-                  { name: "Kira", icon: "🏠", color: "#F43F5E", d: "Ev" },
-                  { name: "Ulaşım", icon: "🚗", color: "#34D399", d: "Yol" },
-                  { name: "Araç", icon: "🚘", color: "#0EA5E9", d: "Oto" },
-                  { name: "Yeme İçme", icon: "🍔", color: "#D946EF", d: "Kafe" },
-                  { name: "Sigara", icon: "🚬", color: "#2DD4BF", d: "Tütün" },
-                  { name: "Sağlık", icon: "💊", color: "#F97316", d: "İlaç" },
-                  { name: "Faturalar", icon: "⚡", color: "#ef4444", d: "Enerji" },
-                  { name: "Eğlence", icon: "🍿", color: "#8b5cf6", d: "Sosyal" },
-                  { name: "Eğitim", icon: "🎓", color: "#6366f1", d: "Okul" },
-                  { name: "Kişisel", icon: "💇", color: "#14b8a6", d: "Bakım" },
-                  { name: "Spor", icon: "⚽", color: "#22c55e", d: "Hobi" },
+                  { name: "Market", icon: "🛒", color: "#10b981", d: isEn ? "Food" : "Gıda" },
+                  { name: "Kira", icon: "🏠", color: "#F43F5E", d: isEn ? "Home" : "Ev" },
+                  { name: "Ulaşım", icon: "🚗", color: "#34D399", d: isEn ? "Transit" : "Yol" },
+                  { name: "Araç", icon: "🚘", color: "#0EA5E9", d: isEn ? "Auto" : "Oto" },
+                  { name: "Yeme İçme", icon: "🍔", color: "#D946EF", d: isEn ? "Cafe" : "Kafe" },
+                  { name: "Sigara", icon: "🚬", color: "#2DD4BF", d: isEn ? "Tobacco" : "Tütün" },
+                  { name: "Sağlık", icon: "💊", color: "#F97316", d: isEn ? "Medical" : "İlaç" },
+                  { name: "Faturalar", icon: "⚡", color: "#ef4444", d: isEn ? "Utilities" : "Enerji" },
+                  { name: "Eğlence", icon: "🍿", color: "#8b5cf6", d: isEn ? "Social" : "Sosyal" },
+                  { name: "Eğitim", icon: "🎓", color: "#6366f1", d: isEn ? "School" : "Okul" },
+                  { name: "Kişisel", icon: "💇", color: "#14b8a6", d: isEn ? "Care" : "Bakım" },
+                  { name: "Spor", icon: "⚽", color: "#22c55e", d: isEn ? "Fitness" : "Hobi" },
                 ].map((item) => {
                   const isMatch = categoryName.toLowerCase() === item.name.toLowerCase();
                   return (
@@ -2872,7 +2974,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                       }}
                     >
                       <span className="text-base select-none leading-none">{item.icon}</span>
-                      <span className="text-[8px] font-black tracking-wide truncate max-w-full text-slate-700 dark:text-slate-350">{item.name}</span>
+                      <span className="text-[8px] font-black tracking-wide truncate max-w-full text-slate-700 dark:text-slate-350">{localizeCat(item.name)}</span>
                       <span className="text-[7px] text-slate-400 opacity-80 leading-none truncate">{item.d}</span>
                     </motion.button>
                   );
@@ -2884,13 +2986,13 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
             <div className="space-y-3.5">
               <div>
                 <label className="text-[10px] font-bold text-slate-450 block mb-1">
-                  KATEGORİ ADI (MANUEL DEĞİŞTİR)
+                  {isEn ? "CATEGORY NAME (EDIT MANUALLY)" : "KATEGORİ ADI (MANUEL DEĞİŞTİR)"}
                 </label>
                 <input
                   type="text"
                   value={categoryName}
                   onChange={(e) => setCategoryName(e.target.value)}
-                  placeholder="Kira, faturalar, eğlence vb."
+                  placeholder={isEn ? "Rent, bills, fun, etc." : "Kira, faturalar, eğlence vb."}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs dark:text-white outline-none focus:ring-1 focus:ring-indigo-550 focus:border-indigo-500 font-bold"
                 />
               </div>
@@ -2898,7 +3000,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
               <div className="grid grid-cols-2 gap-3.5">
                 <div>
                   <label className="text-[10px] font-bold text-slate-450 block mb-1">
-                    KATEGORİ RENGİ
+                    {isEn ? "CATEGORY COLOR" : "KATEGORİ RENGİ"}
                   </label>
                   <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-1.5">
                     <div className="relative w-7 h-7 rounded-full border border-slate-300 dark:border-slate-700 overflow-hidden flex items-center justify-center cursor-pointer shadow-inner shrink-0 hover:scale-105 active:scale-95 transition-all">
@@ -2928,7 +3030,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
 
                 <div>
                   <label className="text-[10px] font-bold text-slate-450 block mb-1">
-                    SEÇİLİ SİMGE
+                    {isEn ? "SELECTED ICON" : "SEÇİLİ SİMGE"}
                   </label>
                   <div className="flex items-center justify-center h-10 w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-lg font-bold">
                     <motion.span animate={{ scale: [0.9, 1.1, 1] }} key={categoryIcon}>
@@ -2940,7 +3042,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
 
               <div>
                 <label className="text-[10px] font-bold text-slate-450 block mb-1">
-                  KULLANILABİLİR SİMGELER
+                  {isEn ? "AVAILABLE ICONS" : "KULLANILABİLİR SİMGELER"}
                 </label>
                 <div className="grid grid-cols-6 gap-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2 max-h-[105px] overflow-y-auto">
                   {[
@@ -2969,7 +3071,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
 
               <div>
                 <label className="text-[10px] font-bold text-slate-450 block mb-1">
-                  AYLIK BÜTÇE LİMİTİ (₺) - OPSİYONEL
+                  {isEn ? `MONTHLY BUDGET LIMIT (${currencySymbol}) - OPTIONAL` : `AYLIK BÜTÇE LİMİTİ (${currencySymbol}) - OPSİYONEL`}
                 </label>
                 <div className="relative">
                   <input
@@ -2978,11 +3080,11 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                     step="any"
                     value={categoryBudgetLimit}
                     onChange={(e) => setCategoryBudgetLimit(e.target.value)}
-                    placeholder="Örn: 5000 (%80 ve %100 aşımda uyarı alınır)"
+                    placeholder={isEn ? "e.g., 5000 (alerts at 80% & 100%)" : "Örn: 5000 (%80 ve %100 aşımda uyarı alınır)"}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs dark:text-white outline-none focus:ring-1 focus:ring-indigo-550 focus:border-indigo-500 font-bold"
                   />
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-bold pointer-events-none">
-                    ₺
+                    {currencySymbol}
                   </div>
                 </div>
               </div>
@@ -2994,13 +3096,13 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                 onClick={() => setIsCatModalOpen(false)}
                 className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 rounded-xl font-bold text-xs transition active:scale-95 cursor-pointer"
               >
-                İptal
+                {isEn ? "Cancel" : "İptal"}
               </button>
               <button
                 onClick={handleSaveCategory}
                 className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-indigo-600/10 hover:shadow-indigo-600/25 transition active:scale-95 cursor-pointer"
               >
-                Kaydet
+                {isEn ? "Save" : "Kaydet"}
               </button>
             </div>
           </motion.div>
@@ -3029,10 +3131,10 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                 </div>
                 <div>
                   <h4 className="text-sm font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight">
-                    {showTipCategory.name} Tasarruf İpucu
+                    {localizeCat(showTipCategory.name)} {isEn ? "Saving Tip" : "Tasarruf İpucu"}
                   </h4>
                   <p className="text-[9px] text-amber-600 dark:text-amber-400 font-extrabold tracking-wider uppercase">
-                    Yapay Zeka Bütçe Önerisi
+                    {isEn ? "AI Budget Recommendation" : "Yapay Zeka Bütçe Önerisi"}
                   </p>
                 </div>
               </div>
@@ -3049,20 +3151,22 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                 <div className="flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
                   <span className="text-[10px] font-black text-amber-800 dark:text-amber-400 uppercase tracking-widest">
-                    Bütçe Asistanı Tavsiyesi
+                    {isEn ? "Budget Assistant Tip" : "Bütçe Asistanı Tavsiyesi"}
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold leading-relaxed">
                   {getSavingTipForCategory(
                     showTipCategory.name,
                     showTipCategory.icon || "🛒",
+                    isEn
                   )}
                 </p>
               </div>
 
               <p className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold leading-normal italic text-center">
-                🤖 Analiz motorumuz bu tavsiyeyi kategori profiline özel
-                üretmiştir.
+                {isEn
+                  ? "🤖 Our analysis engine tailored this tip for your category profile."
+                  : "🤖 Analiz motorumuz bu tavsiyeyi kategori profiline özel üretmiştir."}
               </p>
             </div>
 
@@ -3070,7 +3174,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
               onClick={() => setShowTipCategory(null)}
               className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-black text-xs rounded-xl shadow-sm transition active:scale-95 cursor-pointer uppercase tracking-wider"
             >
-              Anladım, Kapat
+              {isEn ? "Got it, Close" : "Anladım, Kapat"}
             </button>
           </motion.div>
         </div>,

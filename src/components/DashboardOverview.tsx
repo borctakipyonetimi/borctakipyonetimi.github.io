@@ -12,6 +12,8 @@ import { useCurrency } from "../utils/CurrencyContext";
 import { AdMobBanner } from "./AdMobBanner";
 import { useAuth } from "../context/AuthContext";
 import { t } from "../utils/translations";
+import { useLanguage } from "../context/LanguageContext";
+import { localizeExpenseCategoryName } from "./CategoryTileGrid";
 
 interface DashboardOverviewProps {
   stats: FinancialStats;
@@ -104,7 +106,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
   colorTheme = "indigo",
   language = "tr",
 }) => {
-  const translate = (txt: string) => t(txt, language as "tr" | "en");
+  const { language: ctxLanguage, getMonthName } = useLanguage();
+  const activeLang = ctxLanguage || language;
+  const isEn = activeLang === "en";
+  const monthsList = useMemo(
+    () => Array.from({ length: 12 }, (_, i) => getMonthName(i, "long")),
+    [getMonthName]
+  );
+  const translate = (txt: string) => t(txt, activeLang as "tr" | "en");
   const { format, currencySymbol, rates, setRates, activeCurrency, isFetching, lastUpdated, updateRatesFromAPI, rateDetails } = useCurrency();
   const auth = useAuth();
   const showAds = auth.shouldShowAds && !isPremium && !auth.isPremium && !auth.isTrialActive;
@@ -179,19 +188,19 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
   // Formatted data arrays for animated SVG graphs (memoized to eliminate infinite re-renders)
   const comparativeChartData = useMemo(() => [
-    { label: "Toplam Borç", value: stats.totalDebt, color: "#1e3a8a" },
-    { label: "Kişi Borcu", value: stats.contactPayablesRemaining ?? stats.contactPayablesTotal ?? 0, color: "#8b5cf6" },
-    { label: "Gelir", value: stats.totalIncome, color: "#10b981" },
-    { label: "Gider", value: stats.totalExpense, color: "#ef4444" },
-    { label: "Net Kalan", value: stats.netIncome, color: stats.netIncome >= 0 ? "#f59e0b" : "#ef4444" },
-  ], [stats.totalDebt, stats.contactPayablesRemaining, stats.contactPayablesTotal, stats.totalIncome, stats.totalExpense, stats.netIncome]);
+    { label: isEn ? "Total Debt" : "Toplam Borç", value: stats.totalDebt, color: "#1e3a8a" },
+    { label: isEn ? "Contact Debts" : "Kişi Borcu", value: stats.contactPayablesRemaining ?? stats.contactPayablesTotal ?? 0, color: "#8b5cf6" },
+    { label: isEn ? "Income" : "Gelir", value: stats.totalIncome, color: "#10b981" },
+    { label: isEn ? "Expense" : "Gider", value: stats.totalExpense, color: "#ef4444" },
+    { label: isEn ? "Net Left" : "Net Kalan", value: stats.netIncome, color: stats.netIncome >= 0 ? "#f59e0b" : "#ef4444" },
+  ], [isEn, stats.totalDebt, stats.contactPayablesRemaining, stats.contactPayablesTotal, stats.totalIncome, stats.totalExpense, stats.netIncome]);
 
   const paidRemainingData = useMemo(() => [
-    { label: selectedMonth !== null ? "Bu Ay Ödenen" : "Ödenen Borç", value: selectedMonth !== null ? (stats.thisMonthPaidBorc ?? 0) : stats.totalPaid, color: "#10b981" },
-    { label: selectedMonth !== null ? "Bu Ay Kalan" : "Kalan Borç", value: selectedMonth !== null ? stats.thisMonthKalanBorc : stats.remaining, color: "#ef4444" },
-  ], [selectedMonth, stats.thisMonthPaidBorc, stats.totalPaid, stats.thisMonthKalanBorc, stats.remaining]);
+    { label: selectedMonth !== null ? (isEn ? "Paid This Mo" : "Bu Ay Ödenen") : (isEn ? "Paid Debt" : "Ödenen Borç"), value: selectedMonth !== null ? (stats.thisMonthPaidBorc ?? 0) : stats.totalPaid, color: "#10b981" },
+    { label: selectedMonth !== null ? (isEn ? "Left This Mo" : "Bu Ay Kalan") : (isEn ? "Remaining Debt" : "Kalan Borç"), value: selectedMonth !== null ? stats.thisMonthKalanBorc : stats.remaining, color: "#ef4444" },
+  ], [isEn, selectedMonth, stats.thisMonthPaidBorc, stats.totalPaid, stats.thisMonthKalanBorc, stats.remaining]);
 
-  const trendLabels = useMemo(() => ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran"], []);
+  const trendLabels = useMemo(() => [0, 1, 2, 3, 4, 5].map((i) => getMonthName(i, "long")), [getMonthName]);
   
   const trendValues = useMemo(() => [
     stats.totalDebt * 1.3,
@@ -229,12 +238,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
     ];
     return expenseCategories
       .map((c, idx) => ({
-        label: c.name,
+        label: localizeExpenseCategoryName(c.name, activeLang),
         value: categoryTotals[c.id] || 0,
         color: c.color || expenseColors[idx % expenseColors.length],
       }))
       .filter((item) => item.value > 0);
-  }, [expenses, expenseCategories]);
+  }, [expenses, expenseCategories, activeLang]);
 
   return (
     <div className="space-y-3.5">
@@ -245,7 +254,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
           className="text-base sm:text-xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2"
         >
-          🚀 FİNANSAL GELECEĞİNİZİ ANALİZ EDİN
+          {isEn ? "🚀 ANALYZE YOUR FINANCIAL FUTURE" : "🚀 FİNANSAL GELECEĞİNİZİ ANALİZ EDİN"}
         </motion.h2>
         <div className="w-10 h-1 bg-indigo-500 rounded-full mt-2 opacity-90 shadow-[0_0_8px_rgba(79,70,229,0.5)]" />
       </div>
@@ -261,19 +270,29 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         >
           <div className="flex items-center gap-1.5 mb-1">
             {auth.isPremium ? (
-              <div className="p-0.5 px-1.5 bg-indigo-500 text-white text-[8px] font-black rounded shadow-xs uppercase tracking-widest">👑 PREMİUM AKTİF</div>
+              <div className="p-0.5 px-1.5 bg-indigo-500 text-white text-[8px] font-black rounded shadow-xs uppercase tracking-widest">
+                {isEn ? "👑 PREMIUM ACTIVE" : "👑 PREMİUM AKTİF"}
+              </div>
             ) : auth.isTrialActive && auth.trialDaysRemaining > 0 ? (
-              <div className="p-0.5 px-1.5 bg-indigo-500 text-white text-[8px] font-black rounded shadow-xs uppercase tracking-widest">🎁 DENEME • {auth.trialDaysRemaining} GÜN KALDI</div>
+              <div className="p-0.5 px-1.5 bg-indigo-500 text-white text-[8px] font-black rounded shadow-xs uppercase tracking-widest">
+                {isEn ? `🎁 TRIAL • ${auth.trialDaysRemaining} DAYS LEFT` : `🎁 DENEME • ${auth.trialDaysRemaining} GÜN KALDI`}
+              </div>
             ) : (
-              <div className="p-0.5 px-1.5 bg-slate-600 text-white text-[8px] font-black rounded shadow-xs uppercase tracking-widest">🆓 ÜCRETSİZ MOD</div>
+              <div className="p-0.5 px-1.5 bg-slate-600 text-white text-[8px] font-black rounded shadow-xs uppercase tracking-widest">
+                {isEn ? "🆓 FREE MODE" : "🆓 ÜCRETSİZ MOD"}
+              </div>
             )}
-            <div className="p-0.5 px-1.5 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[8px] font-black rounded border border-emerald-500/20 uppercase tracking-widest">AI DESTEKLİ</div>
+            <div className="p-0.5 px-1.5 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[8px] font-black rounded border border-emerald-500/20 uppercase tracking-widest">
+              {isEn ? "AI POWERED" : "AI DESTEKLİ"}
+            </div>
           </div>
           <p className="text-[11px] sm:text-xs text-slate-800 dark:text-slate-100 font-extrabold max-w-md leading-relaxed">
-            Bütçem Pro ile finansal özgürlüğünüze giden yolda adım atın. Harcamalarınızı akıllıca takip edin, borçlarınızı planlayın ve geleceğinizi güvenle inşa edin. 👑
+            {isEn
+              ? "Take steps toward financial freedom with Bütçem Pro. Track your spending smartly, plan your debts, and build your future with confidence. 👑"
+              : "Bütçem Pro ile finansal özgürlüğünüze giden yolda adım atın. Harcamalarınızı akıllıca takip edin, borçlarınızı planlayın ve geleceğinizi güvenle inşa edin. 👑"}
           </p>
           <p className="text-[9px] sm:text-[10px] text-slate-500 dark:text-slate-400 font-bold mt-1 flex items-center gap-1 uppercase tracking-tighter">
-            <CheckCircle2 className="w-2.5 h-2.5 text-emerald-500 shrink-0" /> Tam Kontrol <span className="text-slate-300">|</span> <CheckCircle2 className="w-2.5 h-2.5 text-indigo-500 shrink-0" /> Akıllı Analiz <span className="text-slate-300">|</span> <CheckCircle2 className="w-2.5 h-2.5 text-amber-500 shrink-0" /> Maksimum Güvenlik
+            <CheckCircle2 className="w-2.5 h-2.5 text-emerald-500 shrink-0" /> {isEn ? "Full Control" : "Tam Kontrol"} <span className="text-slate-300">|</span> <CheckCircle2 className="w-2.5 h-2.5 text-indigo-500 shrink-0" /> {isEn ? "Smart Analysis" : "Akıllı Analiz"} <span className="text-slate-300">|</span> <CheckCircle2 className="w-2.5 h-2.5 text-amber-500 shrink-0" /> {isEn ? "Maximum Security" : "Maksimum Güvenlik"}
           </p>
         </motion.div>
       </div>
@@ -444,11 +463,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 <Calendar className="w-3.5 h-3.5 animate-pulse" />
               </div>
               <div className="min-w-0 shrink-0 flex flex-col justify-center">
-                <span className={`text-[7.5px] sm:text-[8.5px] font-black uppercase ${themeLabelColor} block leading-tight tracking-wider whitespace-nowrap`}>FİLTRELENEN DÖNEM</span>
+                <span className={`text-[7.5px] sm:text-[8.5px] font-black uppercase ${themeLabelColor} block leading-tight tracking-wider whitespace-nowrap`}>
+                  {isEn ? "FILTERED PERIOD" : "FİLTRELENEN DÖNEM"}
+                </span>
                 <span className="font-black text-slate-900 dark:text-slate-100 uppercase tracking-tight text-[11px] sm:text-[13px] flex items-center gap-1 sm:gap-1.5 whitespace-nowrap leading-tight mt-0.5">
                   {selectedMonth !== null && selectedYear !== null 
-                    ? `${["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"][selectedMonth]} ${selectedYear}`
-                    : "🔒 TÜM ZAMANLAR"}
+                    ? `${monthsList[selectedMonth]} ${selectedYear}`
+                    : (isEn ? "🔒 ALL TIME" : "🔒 TÜM ZAMANLAR")}
                   <span className="inline-flex w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping shrink-0" />
                 </span>
               </div>
@@ -472,10 +493,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 }}
                 disabled={selectedMonth === null}
                 className={`p-1.5 sm:px-2.5 sm:py-1 border ${themeSelectBorder} bg-white/95 dark:bg-slate-900 text-slate-800 dark:text-slate-200 rounded-lg cursor-pointer disabled:opacity-40 select-none text-[10px] font-black transition-all duration-200 shadow-xs flex items-center gap-0.5 shrink-0 ${themeBtnHover}`}
-                title="Önceki Ay"
+                title={isEn ? "Previous Month" : "Önceki Ay"}
               >
                 <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden md:inline">Önceki</span>
+                <span className="hidden md:inline">{isEn ? "Prev" : "Önceki"}</span>
               </button>
 
               <select
@@ -491,8 +512,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 }}
                 className={`px-1 sm:px-1.5 py-1 bg-white/95 dark:bg-slate-900 border ${themeSelectBorder} rounded-lg font-black text-slate-800 dark:text-slate-100 cursor-pointer text-[10px] sm:text-[10.5px] shadow-xs focus:outline-none focus:ring-1 ${themeFocusRing} shrink-0 max-w-[80px] sm:max-w-[110px] truncate`}
               >
-                <option value="all">Tüm Aylar</option>
-                {["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"].map((m, idx) => (
+                <option value="all">{isEn ? "All Months" : "Tüm Aylar"}</option>
+                {monthsList.map((m, idx) => (
                   <option key={idx} value={idx}>{m}</option>
                 ))}
               </select>
@@ -512,7 +533,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 disabled={selectedMonth === null}
                 className={`px-1.5 py-1 bg-white/95 dark:bg-slate-900 border ${themeSelectBorder} rounded-lg font-black text-slate-800 dark:text-slate-100 disabled:opacity-40 cursor-pointer text-[10.5px] shadow-xs focus:outline-none focus:ring-1 ${themeFocusRing} shrink-0`}
               >
-                <option value="all">Yıl</option>
+                <option value="all">{isEn ? "Year" : "Yıl"}</option>
                 {[2025, 2026, 2027, 2028].map((y) => (
                   <option key={y} value={y}>{y}</option>
                 ))}
@@ -534,9 +555,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 }}
                 disabled={selectedMonth === null}
                 className={`p-1.5 sm:px-2.5 sm:py-1 border ${themeSelectBorder} bg-white/95 dark:bg-slate-900 text-slate-800 dark:text-slate-200 rounded-lg cursor-pointer disabled:opacity-40 select-none text-[10px] font-black transition-all duration-200 shadow-xs flex items-center gap-0.5 shrink-0 ${themeBtnHover}`}
-                title="Sonraki Ay"
+                title={isEn ? "Next Month" : "Sonraki Ay"}
               >
-                <span className="hidden md:inline">Sonraki</span>
+                <span className="hidden md:inline">{isEn ? "Next" : "Sonraki"}</span>
                 <ChevronRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             </div>
@@ -712,10 +733,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
               <div className="flex flex-col space-y-0.2 z-10 w-full px-0.5">
                 <span className="text-[9.5px] sm:text-[11px] font-black uppercase tracking-wider text-white truncate">
-                  {language === "tr" ? "BORÇ EKLE" : "ADD DEBT"}
+                  {!isEn ? "BORÇ EKLE" : "ADD DEBT"}
                 </span>
                 <span className="text-[7.5px] sm:text-[8.5px] font-bold text-white/85 leading-none truncate block">
-                  {language === "tr" ? "Kredi & Kart" : "Loans & Credit"}
+                  {!isEn ? "Kredi & Kart" : "Loans & Credit"}
                 </span>
               </div>
             </motion.button>
@@ -768,10 +789,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               
               <div className="flex flex-col space-y-0.2 z-10 w-full px-0.5">
                 <span className="text-[9.5px] sm:text-[11px] font-black uppercase tracking-wider text-white truncate">
-                  {language === "tr" ? "GELİR EKLE" : "ADD INCOME"}
+                  {!isEn ? "GELİR EKLE" : "ADD INCOME"}
                 </span>
                 <span className="text-[7.5px] sm:text-[8.5px] font-bold text-white/85 leading-none truncate block">
-                  {language === "tr" ? "Maaş & Ek Kazanç" : "Salary & Earns"}
+                  {!isEn ? "Maaş & Ek Kazanç" : "Salary & Earns"}
                 </span>
               </div>
             </motion.button>
@@ -825,10 +846,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
               <div className="flex flex-col space-y-0.2 z-10 w-full px-0.5">
                 <span className="text-[9.5px] sm:text-[11px] font-black uppercase tracking-wider text-white truncate">
-                  {language === "tr" ? "GİDER EKLE" : "ADD EXPENSE"}
+                  {!isEn ? "GİDER EKLE" : "ADD EXPENSE"}
                 </span>
                 <span className="text-[7.5px] sm:text-[8.5px] font-bold text-white/85 leading-none truncate block">
-                  {language === "tr" ? "Fatura & Market" : "Bills & Market"}
+                  {!isEn ? "Fatura & Market" : "Bills & Market"}
                 </span>
               </div>
             </motion.button>
@@ -861,23 +882,23 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               <div>
                 <div className="flex items-center gap-1.5">
                   <h3 className="text-xs sm:text-[13px] font-black tracking-tight text-white uppercase">
-                    {language === "tr" ? "Cari Ay Borç Durumu" : "Current Month Debt Overview"}
+                    {!isEn ? "Cari Ay Borç Durumu" : "Current Month Debt Overview"}
                   </h3>
                   <span className="text-[8.5px] font-black px-2 py-0.2 rounded-full bg-white/20 text-white border border-white/30 shadow-xs">
                     {selectedMonth !== null && selectedYear !== null
-                      ? `${["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"][selectedMonth]} ${selectedYear}`
-                      : (language === "tr" ? "Cari Ay / Dönem" : "Current Period")}
+                      ? `${monthsList[selectedMonth]} ${selectedYear}`
+                      : (!isEn ? "Cari Ay / Dönem" : "Current Period")}
                   </span>
                 </div>
                 <p className="text-[9.5px] text-indigo-100/90 font-medium">
-                  {language === "tr"
+                  {!isEn
                     ? "Vadesi gelen borçlar, taksit yükümlülüğü ve ödeme tamamlama oranı"
                     : "Due loans, monthly installment pressure and settlement progress"}
                 </p>
               </div>
             </div>
             <span className="text-[8.5px] font-black px-2 py-0.2 rounded-full bg-indigo-400/30 text-white border border-indigo-300/40">
-              {selectedMonth !== null ? (language === "tr" ? "Filtrelenmiş Ay" : "Month Filtered") : (language === "tr" ? "Bu Ayın Özeti" : "Current Month")}
+              {selectedMonth !== null ? (!isEn ? "Filtrelenmiş Ay" : "Month Filtered") : (!isEn ? "Bu Ayın Özeti" : "Current Month")}
             </span>
           </div>
 
@@ -885,7 +906,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3 pt-2.5 relative z-10">
             <div className="p-2.5 sm:p-3 bg-white/15 dark:bg-[rgba(15,23,42,0.65)] rounded-xl border border-white/25 shadow-inner flex flex-col items-center justify-center text-center">
               <span className="text-[9.5px] sm:text-[10px] font-black text-indigo-100 uppercase tracking-wide">
-                {language === "tr" ? "Bu Ayki Toplam Borç" : "Monthly Total Debt"}
+                {!isEn ? "Bu Ayki Toplam Borç" : "Monthly Total Debt"}
               </span>
               <p className="text-sm sm:text-xl font-black font-mono text-white mt-0.5 tracking-tight drop-shadow-xs">
                 <CountUpNumber value={stats.thisMonthTotalBorc} formatFn={format} />
@@ -894,7 +915,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
             <div className="p-2.5 sm:p-3 bg-rose-500/30 dark:bg-[rgba(15,23,42,0.72)] rounded-xl border-2 border-rose-300/50 dark:border-rose-400/40 flex flex-col items-center justify-center text-center shadow-inner">
               <span className="text-[9.5px] sm:text-[10px] font-black text-rose-200 uppercase tracking-wide">
-                {language === "tr" ? "Bu Ay Kalan Borç" : "Month Remaining"}
+                {!isEn ? "Bu Ay Kalan Borç" : "Month Remaining"}
               </span>
               <p className="text-sm sm:text-xl font-black font-mono text-rose-100 mt-0.5 tracking-tight drop-shadow-xs">
                 <CountUpNumber value={stats.thisMonthKalanBorc} formatFn={format} />
@@ -905,13 +926,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           {/* Bottom details row */}
           <div className="flex flex-wrap items-center justify-between text-[9.5px] sm:text-[10px] font-semibold text-indigo-100 mt-2.5 pt-2 border-t border-white/15 gap-1.5 relative z-10">
             <div className="flex items-center gap-1.5">
-              <span>{language === "tr" ? "Bu Ay Kapatılan:" : "Settled this month:"}</span>
+              <span>{!isEn ? "Bu Ay Kapatılan:" : "Settled this month:"}</span>
               <span className="font-bold font-mono text-emerald-300 bg-emerald-400/20 border border-emerald-300/30 px-1.5 py-0.2 rounded-full">
                 <CountUpNumber value={selectedMonth !== null ? (stats.thisMonthPaidBorc ?? 0) : (stats.thisMonthTotalBorc - stats.thisMonthKalanBorc)} formatFn={format} />
               </span>
             </div>
             <span className="text-[9px] text-indigo-200/90 font-medium">
-              {language === "tr" ? "Cari aya ait vadesi gelen borç ve kapatılan bakiye" : "Current month maturing debt and settled balance"}
+              {!isEn ? "Cari aya ait vadesi gelen borç ve kapatılan bakiye" : "Current month maturing debt and settled balance"}
             </span>
           </div>
         </motion.div>
@@ -924,7 +945,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
             <TrendingUp className="w-3 h-3" />
           </div>
           <span className="text-[10.5px] font-black tracking-wider text-slate-800 dark:text-slate-100 uppercase">
-            {language === "tr" ? "Genel Finansal Göstergeler" : "General Financial Balances"}
+            {!isEn ? "Genel Finansal Göstergeler" : "General Financial Balances"}
           </span>
           <div className="h-px bg-slate-200 dark:bg-slate-800 flex-1" />
         </div>
@@ -939,7 +960,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           >
             <div className="flex items-center gap-1 text-[8.5px] sm:text-[9.5px] font-bold text-indigo-100 uppercase tracking-wide">
               <Coins className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-indigo-200" />
-              <span>{language === "tr" ? "TOPLAM BORÇ" : "TOTAL DEBT"}</span>
+              <span>{!isEn ? "TOPLAM BORÇ" : "TOTAL DEBT"}</span>
             </div>
             <p className="text-xs sm:text-sm font-black font-mono tracking-tight text-white">
               <CountUpNumber value={stats.totalDebt} formatFn={format} />
@@ -955,7 +976,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           >
             <div className="flex items-center gap-1 text-[8.5px] sm:text-[9.5px] font-bold text-purple-100 uppercase tracking-wide">
               <Users className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-purple-200" />
-              <span>{language === "tr" ? "KİŞİ BORÇLARI" : "CONTACTS"}</span>
+              <span>{!isEn ? "KİŞİ BORÇLARI" : "CONTACTS"}</span>
               <ArrowUpRight className="w-2.5 h-2.5 opacity-80 group-hover:opacity-100 group-hover:translate-x-0.5 transition" />
             </div>
             <p className="text-xs sm:text-sm font-black font-mono tracking-tight text-white">
@@ -963,7 +984,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
             </p>
             {(stats.contactReceivablesRemaining !== undefined && stats.contactReceivablesRemaining > 0) && (
               <span className="text-[8px] font-medium text-purple-200 block truncate max-w-full">
-                {language === "tr" ? "Alacak: " : "Recv: "}<CountUpNumber value={stats.contactReceivablesRemaining} formatFn={format} />
+                {!isEn ? "Alacak: " : "Recv: "}<CountUpNumber value={stats.contactReceivablesRemaining} formatFn={format} />
               </span>
             )}
           </motion.div>
@@ -976,14 +997,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           >
             <div className="flex items-center gap-1 text-[8.5px] sm:text-[9.5px] font-bold text-emerald-100 uppercase tracking-wide">
               <PlusCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-200" />
-              <span>{language === "tr" ? "AYLIK GELİR" : "MONTHLY INCOME"}</span>
+              <span>{!isEn ? "AYLIK GELİR" : "MONTHLY INCOME"}</span>
             </div>
             <p className="text-xs sm:text-sm font-black font-mono tabular-nums tracking-tight text-white">
               <CountUpNumber value={stats.totalIncome} formatFn={format} />
             </p>
             {(stats.kumbaraTotal || 0) > 0 && (
               <span className="text-[8px] font-medium text-emerald-100/95 block truncate max-w-full font-mono tabular-nums">
-                {language === "tr" ? "Kumbara sonrası: " : "After savings: "}
+                {!isEn ? "Kumbara sonrası: " : "After savings: "}
                 <CountUpNumber value={Math.max(0, stats.totalIncome - (stats.kumbaraTotal || 0))} formatFn={format} />
               </span>
             )}
@@ -997,14 +1018,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           >
             <div className="flex items-center gap-1 text-[8.5px] sm:text-[9.5px] font-bold text-rose-100 uppercase tracking-wide">
               <ArrowUpRight className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-rose-200" />
-              <span>{language === "tr" ? "AYLIK GİDER" : "MONTHLY EXPENSE"}</span>
+              <span>{!isEn ? "AYLIK GİDER" : "MONTHLY EXPENSE"}</span>
             </div>
             <p className="text-xs sm:text-sm font-black font-mono tabular-nums tracking-tight text-white">
               <CountUpNumber value={stats.totalExpense} formatFn={format} />
             </p>
             {(stats.kumbaraTotal || 0) > 0 && (
               <span className="text-[8px] font-medium text-rose-100/95 block truncate max-w-full font-mono tabular-nums">
-                Kumbara: <CountUpNumber value={stats.kumbaraTotal || 0} formatFn={format} />
+                {isEn ? "Savings: " : "Kumbara: "}<CountUpNumber value={stats.kumbaraTotal || 0} formatFn={format} />
               </span>
             )}
           </motion.div>
@@ -1018,7 +1039,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
             <div className="flex items-center gap-1 text-[8.5px] sm:text-[9.5px] font-bold text-teal-100 uppercase tracking-wide">
               <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-teal-200" />
               <span>
-                {language === "tr"
+                {!isEn
                   ? (selectedMonth !== null ? "BU AY ÖDENEN" : "ÖDENEN KISIM")
                   : (selectedMonth !== null ? "REPAID MONTH" : "TOTAL REPAID")}
               </span>
@@ -1040,7 +1061,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           >
             <div className="flex items-center gap-1 text-[8.5px] sm:text-[9.5px] font-bold text-blue-100 uppercase tracking-wide">
               <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-200 animate-pulse" />
-              <span>{language === "tr" ? "NET KALAN" : "NET SURPLUS"}</span>
+              <span>{!isEn ? "NET KALAN" : "NET SURPLUS"}</span>
             </div>
             <p className="text-xs sm:text-sm font-black font-mono tracking-tight text-white">
               <CountUpNumber value={stats.netIncome} formatFn={format} />
@@ -1084,7 +1105,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-[9.5px] sm:text-[10px] font-semibold text-violet-100 relative z-10">
             <span>{translate("Aktif Ödeme Planları")}</span>
             <span className="font-bold text-white bg-white/20 border border-white/30 px-2 py-0.2 rounded-full shadow-xs text-[9px]">
-              Cari Taksit Yükümlülüğü
+              {isEn ? "Current Installment Load" : "Cari Taksit Yükümlülüğü"}
             </span>
           </div>
         </motion.div>
@@ -1132,8 +1153,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               />
             </div>
             <div className="flex items-center justify-between text-[9.5px] text-emerald-100 font-medium">
-              <span><CountUpNumber value={stats.totalPaid} formatFn={format} /> {language === "tr" ? "kapatıldı" : "settled"}</span>
-              <span className="font-bold text-white drop-shadow-xs">Hedef: <CountUpNumber value={stats.totalDebt} formatFn={format} /></span>
+              <span><CountUpNumber value={stats.totalPaid} formatFn={format} /> {!isEn ? "kapatıldı" : "settled"}</span>
+              <span className="font-bold text-white drop-shadow-xs">{isEn ? "Goal:" : "Hedef:"} <CountUpNumber value={stats.totalDebt} formatFn={format} /></span>
             </div>
           </div>
         </motion.div>
@@ -1144,7 +1165,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         <AdMobBanner
           unitType="banner"
           onUpgradeClick={onUpgradeClick}
-          upgradeLabel="💎 PRO'YA GEÇ"
+          upgradeLabel={isEn ? "💎 GO PRO" : "💎 PRO'YA GEÇ"}
           className="pt-2.5 pb-1"
         />
       )}
@@ -1232,14 +1253,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 </div>
                 <div>
                   <h4 className="text-sm font-black text-slate-800 dark:text-slate-100 leading-tight flex flex-wrap items-center gap-2">
-                    Aylık Bütçe Hedefi Planlayıcı
+                    {isEn ? "Monthly Budget Goal Planner" : "Aylık Bütçe Hedefi Planlayıcı"}
                     {isOverGoal && (
                       <motion.span
                         animate={{ scale: [1, 1.05, 1] }}
                         transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }}
                         className="px-2 py-0.5 text-[9px] font-black tracking-wider bg-rose-600 text-white rounded-full uppercase shadow-[0_0_10px_rgba(239,68,68,0.45)] select-none shrink-0"
                       >
-                        LİMİT AŞILDI! 🚨
+                        {isEn ? "LIMIT EXCEEDED! 🚨" : "LİMİT AŞILDI! 🚨"}
                       </motion.span>
                     )}
                     {isCloseToGoal && (
@@ -1248,12 +1269,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                         transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }}
                         className="px-2 py-0.5 text-[9px] font-black tracking-wider bg-amber-500 text-slate-950 rounded-full uppercase shadow-[0_0_8px_rgba(245,158,11,0.35)] select-none shrink-0"
                       >
-                        YAKLAŞILDI! ⚠️
+                        {isEn ? "ALMOST THERE! ⚠️" : "YAKLAŞILDI! ⚠️"}
                       </motion.span>
                     )}
                   </h4>
                   <p className="text-[10px] text-slate-600 dark:text-slate-300 font-extrabold tracking-wider uppercase pt-0.5">
-                    Mali Gider Limit Takip Sistemi
+                    {isEn ? "Financial Expense Limit Tracker" : "Mali Gider Limit Takip Sistemi"}
                   </p>
                 </div>
               </div>
@@ -1268,13 +1289,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                       value={goalInput}
                       onChange={(e) => setGoalInput(e.target.value)}
                       className="w-24 bg-transparent border-none text-xs text-slate-800 dark:text-slate-200 font-bold font-mono outline-hidden px-1 py-1"
-                      placeholder="Hedef bütçe"
+                      placeholder={isEn ? "Target budget" : "Hedef bütçe"}
                       autoFocus
                     />
                     <button
                       onClick={handleSaveGoal}
                       className="p-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg transition active:scale-95 shrink-0 cursor-pointer"
-                      title="Kaydet"
+                      title={isEn ? "Save" : "Kaydet"}
                     >
                       <Check className="w-3.5 h-3.5" />
                     </button>
@@ -1285,7 +1306,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                         setGoalInput(Number((budgetGoal / curRate).toFixed(2)).toString());
                       }}
                       className="p-1.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 rounded-lg transition active:scale-95 shrink-0 cursor-pointer"
-                      title="İptal cursor-pointer"
+                      title={isEn ? "Cancel" : "İptal"}
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1293,7 +1314,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 ) : (
                   <div className="flex items-center gap-2">
                     <p className="text-xs text-slate-700 dark:text-slate-300 font-bold">
-                      Belirlenen Hedef: <span className="font-extrabold text-slate-900 dark:text-white font-mono">{format(budgetGoal)}</span>
+                      {isEn ? "Target Goal:" : "Belirlenen Hedef:"} <span className="font-extrabold text-slate-900 dark:text-white font-mono">{format(budgetGoal)}</span>
                     </p>
                     <button
                       onClick={() => {
@@ -1302,7 +1323,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                         setIsEditingGoal(true);
                       }}
                       className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-slate-500 dark:text-slate-400 rounded-xl transition cursor-pointer"
-                      title="Hedefi Düzenle"
+                      title={isEn ? "Edit Goal" : "Hedefi Düzenle"}
                     >
                       <Edit className="w-4 h-4" />
                     </button>
@@ -1318,7 +1339,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 <div className="grid grid-cols-2 gap-4">
                   <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30 rounded-2xl border border-slate-100 dark:border-slate-800/40">
                     <span className="text-[9px] font-black tracking-widest text-slate-600 dark:text-slate-300 uppercase block">
-                      TOPLAM GİDER
+                      {isEn ? "TOTAL EXPENSE" : "TOPLAM GİDER"}
                     </span>
                     <span className="text-sm font-black text-rose-600 dark:text-rose-400 font-mono leading-none block mt-1.5">
                       {format(totalExpense)}
@@ -1327,7 +1348,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
                   <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30 rounded-2xl border border-slate-100 dark:border-slate-800/40">
                     <span className="text-[9px] font-black tracking-widest text-slate-600 dark:text-slate-300 uppercase block">
-                      BÜTÇE HEDEFİ
+                      {isEn ? "BUDGET GOAL" : "BÜTÇE HEDEFİ"}
                     </span>
                     <span className="text-sm font-black text-slate-700 dark:text-slate-300 font-mono leading-none block mt-1.5">
                       {format(budgetGoal)}
@@ -1337,10 +1358,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
                 <div className="p-3.5 rounded-2xl bg-linear-to-r from-slate-50/70 to-slate-100/30 dark:from-slate-900/40 dark:to-slate-900/10 border border-slate-100/80 dark:border-slate-800/60">
                   <p className="text-[10px] text-slate-600 dark:text-slate-300 font-extrabold tracking-wider uppercase">
-                    HARCAMA / LİMİT DURUMU
+                    {isEn ? "SPENDING / LIMIT STATUS" : "HARCAMA / LİMİT DURUMU"}
                   </p>
                   <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold pt-1.5 leading-relaxed">
-                    Toplam bütçenizin <span className="font-extrabold text-indigo-500 dark:text-indigo-400">%{expensePercentage.toFixed(1)}</span> kadarını harcadınız.
+                    {isEn ? (
+                      <>You have spent <span className="font-extrabold text-indigo-500 dark:text-indigo-400">{expensePercentage.toFixed(1)}%</span> of your total budget.</>
+                    ) : (
+                      <>Toplam bütçenizin <span className="font-extrabold text-indigo-500 dark:text-indigo-400">%{expensePercentage.toFixed(1)}</span> kadarını harcadınız.</>
+                    )}
                   </p>
                 </div>
               </div>
@@ -1349,9 +1374,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               <div className="md:col-span-7 flex flex-col justify-center space-y-4">
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs font-bold text-slate-400 dark:text-slate-500">
-                    <span>Gider İlerlemesi</span>
+                    <span>{isEn ? "Expense Progress" : "Gider İlerlemesi"}</span>
                     <span className={isOverGoal ? "text-rose-500 font-black" : isCloseToGoal ? "text-amber-500 font-black" : "text-emerald-500 font-black"}>
-                      %{expensePercentage.toFixed(1)}
+                      {isEn ? `${expensePercentage.toFixed(1)}%` : `%${expensePercentage.toFixed(1)}`}
                     </span>
                   </div>
 
@@ -1401,10 +1426,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                     <ShieldAlert className="w-5 h-5 text-rose-500 shrink-0 mt-0.5 animate-bounce" />
                     <div>
                       <p className="text-xs font-black text-rose-700 dark:text-rose-400">
-                        Bütçe Aşımı Uyarısı!
+                        {isEn ? "Budget Overrun Warning!" : "Bütçe Aşımı Uyarısı!"}
                       </p>
                       <p className="text-[10px] text-rose-600/90 dark:text-rose-300 font-medium leading-relaxed pt-0.5">
-                        Aylık harcama limitinizi <span className="font-extrabold font-mono text-xs">{format(totalExpense - budgetGoal)}</span> geçtiniz. Tasarruf tedbirleri almanız gerekebilir.
+                        {isEn ? (
+                          <>You exceeded your monthly spending limit by <span className="font-extrabold font-mono text-xs">{format(totalExpense - budgetGoal)}</span>. Consider taking saving measures.</>
+                        ) : (
+                          <>Aylık harcama limitinizi <span className="font-extrabold font-mono text-xs">{format(totalExpense - budgetGoal)}</span> geçtiniz. Tasarruf tedbirleri almanız gerekebilir.</>
+                        )}
                       </p>
                     </div>
                   </motion.div>
@@ -1417,10 +1446,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                     <Bell className="w-5 h-5 text-amber-500 shrink-0 mt-0.5 animate-pulse" />
                     <div>
                       <p className="text-xs font-black text-amber-700 dark:text-amber-400">
-                        Kritik Sınıra Yaklaştınız
+                        {isEn ? "Approaching Critical Limit" : "Kritik Sınıra Yaklaştınız"}
                       </p>
                       <p className="text-[10px] text-amber-600/90 dark:text-amber-300 font-medium leading-relaxed pt-0.5">
-                        Giderlerinizin oranı kritiktir (%{expensePercentage.toFixed(1)}). Hedefinizin aşılmaması için zorunlu olmayan yeni harcamalarınızı erteleyebilirsiniz.
+                        {isEn
+                          ? `Your expense ratio is critical (${expensePercentage.toFixed(1)}%). Consider deferring non-essential spending to stay within your target.`
+                          : `Giderlerinizin oranı kritiktir (%${expensePercentage.toFixed(1)}). Hedefinizin aşılmaması için zorunlu olmayan yeni harcamalarınızı erteleyebilirsiniz.`}
                       </p>
                     </div>
                   </motion.div>
@@ -1433,10 +1464,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                     <Award className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
                     <div>
                       <p className="text-xs font-black text-emerald-700 dark:text-emerald-400">
-                        Bütçeniz Dengede
+                        {isEn ? "Your Budget Is Balanced" : "Bütçeniz Dengede"}
                       </p>
                       <p className="text-[10px] text-emerald-600/90 dark:text-emerald-300 font-medium leading-relaxed pt-0.5">
-                        Giderleriniz normal değerlerdedir. Aylık harcamalarınız belirlediğiniz hedef bütçenin güvenli sınırları altında seyrediyor.
+                        {isEn
+                          ? "Your expenses are within normal limits. Monthly spending remains safely below your budget goal."
+                          : "Giderleriniz normal değerlerdedir. Aylık harcamalarınız belirlediğiniz hedef bütçenin güvenli sınırları altında seyrediyor."}
                       </p>
                     </div>
                   </motion.div>
@@ -1451,7 +1484,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
       <div className="grid gap-6 md:grid-cols-2">
         {/* Paid vs Remaining doughnut */}
         <div className="p-4 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/40 dark:border-slate-700/50 shadow-sm flex flex-col justify-between">
-          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide text-center mb-2">Ödenen / Kalan Borç Dağılımı</h4>
+          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide text-center mb-2">
+            {isEn ? "Paid / Remaining Debt Split" : "Ödenen / Kalan Borç Dağılımı"}
+          </h4>
           <div className="flex-1 flex items-center justify-center">
             <DoughnutChart data={paidRemainingData} />
           </div>
@@ -1459,7 +1494,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
         {/* Line curves chart trend */}
         <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/40 dark:border-slate-700/50 shadow-sm space-y-4 flex flex-col justify-between">
-          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide">6 Aylık Tahmini Borç Eğilimi</h4>
+          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide">
+            {isEn ? "6-Month Projected Debt Trend" : "6 Aylık Tahmini Borç Eğilimi"}
+          </h4>
           <div className="flex-grow">
             <LineChart labels={trendLabels} values={trendValues} lineColor="#3b82f6" />
           </div>

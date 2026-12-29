@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { getApiUrl, isCapacitorOrStaticLocalOrigin } from "./api";
+import { useLanguageOptional } from "../context/LanguageContext";
+import { getLanguageLocale } from "./i18nFormat";
 
 export type CurrencyType = "TRY" | "USD" | "EUR" | "GBP";
 
@@ -157,6 +159,8 @@ function loadSavedSnapshot(): {
 
 export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initialSnapshot = useMemo(() => loadSavedSnapshot(), []);
+  const langCtx = useLanguageOptional();
+  const activeLocale = langCtx?.locale || getLanguageLocale("tr");
 
   const [activeCurrency, setActiveCurrencySetting] = useState<CurrencyType>(() => {
     return (localStorage.getItem("activeCurrency") as CurrencyType) || "TRY";
@@ -524,19 +528,14 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const format = useCallback(
     (amount: number): string => {
       const converted = convert(amount);
-
-      let locale = "tr-TR";
-      if (activeCurrency === "USD") locale = "en-US";
-      if (activeCurrency === "EUR") locale = "de-DE";
-      if (activeCurrency === "GBP") locale = "en-GB";
-
       const isTry = activeCurrency === "TRY";
-      return `${currencySymbol}${converted.toLocaleString(locale, {
+      const safeVal = Number.isFinite(converted) ? converted : 0;
+      return `${currencySymbol}${safeVal.toLocaleString(activeLocale, {
         minimumFractionDigits: isTry ? 0 : 2,
         maximumFractionDigits: 2
       })}`;
     },
-    [convert, activeCurrency, currencySymbol]
+    [convert, activeCurrency, currencySymbol, activeLocale]
   );
 
   const hasLiveSnapshot = Boolean(rates.USD && rates.USD > 0);

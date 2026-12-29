@@ -22,6 +22,7 @@ import { useCurrency } from "../utils/CurrencyContext";
 import { parseDateParts } from "../utils/dateUtils";
 import { PeriodFilter } from "./PeriodFilter";
 import { KumbaraLogo } from "./KumbaraLogo";
+import { useLanguage } from "../context/LanguageContext";
 
 interface KumbaraViewProps {
   kumbaraEntries: KumbaraEntry[];
@@ -73,12 +74,12 @@ const KUMBARA_TYPE_META: Record<
   },
 };
 
-const QUICK_KUMBARA_PRESETS: Array<{ name: string; type: KumbaraType }> = [
-  { name: "Altın Kumbaram", type: "yatirim" },
-  { name: "Yatırım Fonu", type: "yatirim" },
-  { name: "Acil Durum", type: "acil_durum" },
-  { name: "Döviz / Nakit", type: "birikim" },
-  { name: "Tatil Kumbarası", type: "hedef" },
+const QUICK_KUMBARA_PRESETS: Array<{ name: string; labelEn: string; type: KumbaraType }> = [
+  { name: "Altın Kumbaram", labelEn: "Gold Savings", type: "yatirim" },
+  { name: "Yatırım Fonu", labelEn: "Investment Fund", type: "yatirim" },
+  { name: "Acil Durum", labelEn: "Emergency Fund", type: "acil_durum" },
+  { name: "Döviz / Nakit", labelEn: "FX / Cash", type: "birikim" },
+  { name: "Tatil Kumbarası", labelEn: "Vacation Fund", type: "hedef" },
 ];
 
 export const KumbaraView: React.FC<KumbaraViewProps> = ({
@@ -95,8 +96,10 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
   setSelectedYear,
   language = "tr",
 }) => {
+  const { language: ctxLanguage, locale } = useLanguage();
+  const activeLang = ctxLanguage || language;
   const { format } = useCurrency();
-  const isTr = language !== "en";
+  const isTr = activeLang !== "en";
 
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
   const [name, setName] = useState("");
@@ -384,7 +387,7 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
                     key={preset.name}
                     type="button"
                     onClick={() => {
-                      setName(preset.name);
+                      setName(isTr ? preset.name : preset.labelEn);
                       setType(preset.type);
                       setFormError(null);
                     }}
@@ -394,7 +397,7 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
                         : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400"
                     }`}
                   >
-                    {preset.name}
+                    {isTr ? preset.name : preset.labelEn}
                   </button>
                 );
               })}
@@ -469,7 +472,7 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
                 min="0"
                 value={targetAmount}
                 onChange={(e) => setTargetAmount(e.target.value)}
-                placeholder="Örn: 50000"
+                placeholder={isTr ? "Örn: 50000" : "e.g. 50000"}
                 className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-sm font-mono tabular-nums font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
@@ -611,7 +614,7 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
                                 {isTr ? "Hedef:" : "Goal:"} {format(jar.targetAmount)}
                               </span>
                               <span className="font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
-                                %{pct}
+                                {isTr ? `%${pct}` : `${pct}%`}
                               </span>
                             </div>
                             <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
@@ -672,7 +675,7 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
                   const meta = KUMBARA_TYPE_META[entry.type] || KUMBARA_TYPE_META.birikim;
                   let formattedDate = entry.date;
                   try {
-                    formattedDate = new Date(entry.date).toLocaleDateString("tr-TR");
+                    formattedDate = new Date(entry.date).toLocaleDateString(locale);
                   } catch {}
 
                   return (

@@ -27,7 +27,8 @@ import { motion, AnimatePresence } from "motion/react";
 import appLogo from "../assets/logo.png";
 import { Debt, Income, Expense, InstallmentDebt, FinancialStats } from "../types";
 import { getApiUrl, isCapacitorOrStaticLocalOrigin } from "../utils/api";
-import { t } from "../utils/translations";
+import { t, tKey } from "../utils/translations";
+import { getLanguageLocale, getLocalizedMonthNames, normalizeLanguage } from "../utils/i18nFormat";
 import { parseDateParts } from "../utils/dateUtils";
 import { useCurrency } from "../utils/CurrencyContext";
 import { useAuth } from "../context/AuthContext";
@@ -293,7 +294,12 @@ export const AIChat: React.FC<AIChatProps> = ({
   onConsumeInitialPrompt,
 }) => {
   const auth = useAuth();
-  const translate = (txt: string) => t(txt, language as "tr" | "en");
+  const activeLang = normalizeLanguage(language || "tr");
+  const isEn = activeLang === "en";
+  const activeLocale = getLanguageLocale(activeLang);
+  const tr = (key: Parameters<typeof tKey>[0], params?: Record<string, string | number>) =>
+    tKey(key, activeLang, params);
+  const translate = (txt: string) => t(txt, activeLang);
   
   const { rates, rateDetails, lastUpdated: ratesLastUpdated } = useCurrency();
 
@@ -746,7 +752,7 @@ export const AIChat: React.FC<AIChatProps> = ({
       ? sessionsRef.current.find((s) => s.id === targetSessionId)?.messages ?? []
       : [];
 
-    const timeStr = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    const timeStr = new Date().toLocaleTimeString(activeLocale, { hour: "2-digit", minute: "2-digit" });
     const bubbleText = (displayText ?? question).trim();
     const priorHistory = priorMessages
       .filter((m) => !m.isError && m.text.trim().length > 0)
@@ -800,9 +806,10 @@ export const AIChat: React.FC<AIChatProps> = ({
         message: question,
         compactContext,
         chatHistory: priorHistory,
+        language: activeLang,
         signal: controller.signal,
       });
-      const botTime = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      const botTime = new Date().toLocaleTimeString(activeLocale, { hour: "2-digit", minute: "2-digit" });
       const botReplyMsg: ChatMessage = {
         sender: "bot",
         text: result.reply,
@@ -812,7 +819,7 @@ export const AIChat: React.FC<AIChatProps> = ({
     };
 
     const pushDirectError = (err: unknown) => {
-      const botTime = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      const botTime = new Date().toLocaleTimeString(activeLocale, { hour: "2-digit", minute: "2-digit" });
       if (err instanceof DirectChatError) {
         const errorMsg: ChatMessage = {
           sender: "bot",
@@ -827,9 +834,7 @@ export const AIChat: React.FC<AIChatProps> = ({
       const isAbort = (err as any)?.name === "AbortError";
       const errorMsg: ChatMessage = {
         sender: "bot",
-        text: isAbort
-          ? "Yanıt süresi zaman aşımına uğradı. Lütfen tekrar deneyin."
-          : "Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+        text: isAbort ? tr("ai_err_timeout") : tr("ai_err_network"),
         timestamp: botTime,
         isError: true,
         errorCode: isAbort ? "TIMEOUT" : "NETWORK_ERROR",
@@ -855,6 +860,7 @@ export const AIChat: React.FC<AIChatProps> = ({
         signal: controller.signal,
         body: JSON.stringify({
           message: question,
+          language: activeLang,
           context: {
             compact: compactContext,
             selectedMonth,
@@ -885,10 +891,10 @@ export const AIChat: React.FC<AIChatProps> = ({
           return;
         }
         clearTimeout(timeoutId);
-        const botTime = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+        const botTime = new Date().toLocaleTimeString(activeLocale, { hour: "2-digit", minute: "2-digit" });
         const errorMsg: ChatMessage = {
           sender: "bot",
-          text: "Bütçem Pro Asistan'ın yanıt verebilmesi için bir API anahtarı gerekiyor. Aşağıdaki Yapay Zekâ Motor Ayarları bölümünden kendi anahtarınızı kaydedebilirsiniz.",
+          text: tr("ai_err_missing_key"),
           timestamp: botTime,
           isError: true,
           errorCode: "MISSING_API_KEY",
@@ -899,13 +905,13 @@ export const AIChat: React.FC<AIChatProps> = ({
 
       clearTimeout(timeoutId);
 
-      const botTime = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      const botTime = new Date().toLocaleTimeString(activeLocale, { hour: "2-digit", minute: "2-digit" });
 
       if (!response.ok || !data?.reply) {
         const errorText =
           typeof data?.error === "string" && data.error.trim()
             ? data.error.trim()
-            : "Bütçem Pro Asistan şu an yanıt veremedi. Lütfen tekrar deneyin.";
+            : tr("ai_err_generic");
         const errorMsg: ChatMessage = {
           sender: "bot",
           text: errorText,
@@ -1132,7 +1138,35 @@ export const AIChat: React.FC<AIChatProps> = ({
       installmentDetailsStr += `• Tamamen Kapatılmış Taksitler: ${paidInstCount} adet taksitli borç tamamen ödendi.\n`;
     }
 
-    const prompt = `Lütfen benim için '${monthName} ${yNum} Aylık Finansal Analiz Raporu' oluştur.
+    const localizedMonthName = getLocalizedMonthNames(activeLang)[Math.max(0, Math.min(11, mNum))] || monthName;
+    const prompt = isEn
+      ? `Please generate my '${localizedMonthName} ${yNum} Monthly Financial Analysis Report' in English.
+CRITICAL RULES:
+1. LIST EVERY SINGLE DEBT & INSTALLMENT: Include every standard debt and installment plan individually. Never group items under 'other debts' or hide any item.
+2. INSTALLMENTS SECTION: Add heading '### 🗓️ Active Installment Plans' with monthly payment, remaining installments, and total remaining.
+3. STANDARD DEBTS SECTION: Add heading '### 💳 Active Standard Debts' with remaining balance for each item.
+4. Analyze income vs. expenses vs. debt balance and give actionable savings tips.
+5. Prioritize debts using Snowball or Avalanche method.
+6. Keep formatting clean and mobile-friendly with clear headings and bullet points.
+
+Monthly Snapshot (${localizedMonthName} ${yNum}):
+- Total Monthly Income: ₺${Math.round(totalMonthlyIncome).toLocaleString(activeLocale)}
+- Total Monthly Expense: ₺${Math.round(totalMonthlyExpense).toLocaleString(activeLocale)}
+- Net Balance: ₺${Math.round(totalMonthlyNet).toLocaleString(activeLocale)} (${totalMonthlyNet >= 0 ? "Surplus" : "Deficit"})
+- Debt Due Remaining This Month: ₺${Math.round(thisMonthDebtDue).toLocaleString(activeLocale)}
+- Debt Paid This Month: ₺${Math.round(thisMonthDebtPaid).toLocaleString(activeLocale)}
+- Total Debt Load This Month: ₺${Math.round(thisMonthDebtTotal).toLocaleString(activeLocale)}
+- Overall Remaining Debt Portfolio: ₺${Math.round(overallRemainingDebt).toLocaleString(activeLocale)}
+
+Spending by Category:
+${categoryDetailsStr}
+
+Active Standard Debts:
+${debtsDetailsStr}
+
+Active Installment Plans:
+${installmentDetailsStr}`
+      : `Lütfen benim için '${monthName} ${yNum} Aylık Finansal Analiz Raporu' oluştur.
 KRİTİK VE KESİN KURALLAR:
 1. TÜM BORÇLARI VE TAKSİTLERİ EKSİKSİZ TEK TEK SIRALA: Aşağıda verilen tüm standart borçları ve tüm taksitli borçları TEK TEK ayrı maddeler halinde döküm olarak listele. Asla 'Diğer borçlar', 've benzeri' adı altında gruplama yapma, hiçbir borcu gizleme!
 2. TAKSİTLİ BORÇLAR BÖLÜMÜ: Raporda mutlaka '### 🗓️ Aktif Taksitli Borçlar ve Aylık Ödeme Planı' başlığı aç ve tüm taksitli borçları aylık taksiti, kalan taksit sayısı ve toplam kalan borcuyla tek tek listele.
@@ -1159,7 +1193,12 @@ ${debtsDetailsStr}
 Aktif Taksitli Borçlarım:
 ${installmentDetailsStr}`;
 
-    handleSend(prompt, `📊 ${monthName} ${yNum} Aylık Finansal Analiz Raporu`);
+    handleSend(
+      prompt,
+      isEn
+        ? `📊 ${localizedMonthName} ${yNum} Monthly Financial Report`
+        : `📊 ${monthName} ${yNum} Aylık Finansal Analiz Raporu`
+    );
   };
 
   return (
@@ -1176,17 +1215,17 @@ ${installmentDetailsStr}`;
             <div className="w-11 h-11 rounded-2xl bg-white/95 dark:bg-slate-900 border border-emerald-300/35 p-0.5 shadow-md shadow-emerald-950/40 shrink-0 overflow-hidden flex items-center justify-center">
               <img
                 src={appLogo}
-                alt="Bütçem Pro Asistan"
+                alt={tr("ai_name")}
                 className="w-full h-full object-contain rounded-xl"
               />
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-black tracking-tight text-white truncate whitespace-nowrap leading-tight">
-                Bütçem Pro Asistan
+                {tr("ai_name")}
               </h3>
               <p className="text-[11px] text-emerald-300/90 font-semibold mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                <span>Akıllı Finans Koçu</span>
+                <span>{tr("ai_role")}</span>
               </p>
             </div>
           </div>
@@ -1198,8 +1237,8 @@ ${installmentDetailsStr}`;
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.94 }}
               onClick={handleStartNewConversation}
-              title="Yeni Konuşma Başlat"
-              aria-label="Yeni Konuşma Başlat"
+              title={tr("ai_new_chat_start")}
+              aria-label={tr("ai_new_chat_start")}
               className="w-9 h-9 bg-white/10 hover:bg-white/20 text-emerald-100 rounded-xl border border-emerald-400/25 flex items-center justify-center transition cursor-pointer active:scale-95 shrink-0"
             >
               <MessageSquarePlus className="w-4 h-4" />
@@ -1213,7 +1252,7 @@ ${installmentDetailsStr}`;
               className="px-3 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-emerald-950 text-[11px] sm:text-xs font-black rounded-xl shadow-md shadow-emerald-950/30 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 active:scale-95 whitespace-nowrap"
             >
               <TrendingUp className="w-3.5 h-3.5 shrink-0" />
-              <span>Aylık Rapor Üret</span>
+              <span>{tr("ai_monthly_report")}</span>
             </motion.button>
           </div>
         </div>
@@ -1223,37 +1262,37 @@ ${installmentDetailsStr}`;
           <div className="mt-3 pt-2.5 border-t border-emerald-400/15 flex items-center justify-between gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 font-black text-[10px] tracking-wider uppercase border border-emerald-400/35">
               <Crown className="w-3 h-3 text-emerald-300" />
-              PRO AKTİF
+              {tr("ai_pro_active")}
             </span>
             <span className="text-[11px] text-emerald-100/75 font-medium truncate">
-              Akıllı Finans Koçu sınırsız kullanımınızda
+              {tr("ai_pro_desc")}
             </span>
           </div>
         ) : effectiveTrialActive ? (
           <div className="mt-3 pt-2.5 border-t border-emerald-400/15 flex items-center justify-between gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 font-black text-[10px] tracking-wider uppercase border border-emerald-400/35">
-              7 Günlük Deneme
+              {tr("ai_trial_badge")}
             </span>
             <span className="font-mono font-bold text-emerald-200 text-[11px] shrink-0">
-              {effectiveTrialDays} Gün Kaldı
+              {tr("ai_days_left", { days: effectiveTrialDays })}
             </span>
           </div>
         ) : passRemaining ? (
           <div className="mt-3 pt-2.5 border-t border-emerald-400/15 flex items-center justify-between gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 font-bold text-emerald-200 text-[11px]">
-              Reklamla Açıldı
+              {tr("ai_ad_unlocked")}
             </span>
             <span className="font-mono font-bold text-emerald-200 text-[11px] shrink-0">
-              {Math.max(1, passDaysRemaining)} Gün Kaldı ({passRemaining})
+              {tr("ai_days_left", { days: Math.max(1, passDaysRemaining) })} ({passRemaining})
             </span>
           </div>
         ) : (
           <div className="mt-3 pt-2.5 border-t border-emerald-400/15 flex items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-emerald-100/80 text-[11px]">
-              Ücretsiz / Misafir Modu
+              {tr("ai_free_mode")}
             </span>
             <span className="font-mono font-bold text-emerald-300 text-[11px] shrink-0">
-              Reklamla Açılabilir
+              {tr("ai_unlock_with_ad")}
             </span>
           </div>
         )}
@@ -1262,22 +1301,10 @@ ${installmentDetailsStr}`;
       {/* Horizontal Scrollable Quick Questions Row (Right under the welcome card) */}
       <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none -mx-0.5 px-0.5">
         {[
-          {
-            text: "Borcum kaç senede biter?",
-            label: "⏳ Borcum ne zaman biter?",
-          },
-          {
-            text: "Hangi borcumu öncelikli olarak ödemeliyim?",
-            label: "⚖️ Hangi borç öncelikli?",
-          },
-          {
-            text: "Gereksiz harcamaları azaltıp nasıl tasarruf fonu yaparım?",
-            label: "🎯 Nasıl tasarruf ederim?",
-          },
-          {
-            text: "Bugün güncel dolar, euro kuru ve altın fiyatları ne kadar?",
-            label: "📈 Güncel kur & altın",
-          },
+          { text: tr("ai_quick_1_text"), label: tr("ai_quick_1_label") },
+          { text: tr("ai_quick_2_text"), label: tr("ai_quick_2_label") },
+          { text: tr("ai_quick_3_text"), label: tr("ai_quick_3_label") },
+          { text: tr("ai_quick_4_text"), label: tr("ai_quick_4_label") },
         ].map((qn, i) => (
           <motion.button
             key={i}
@@ -1298,7 +1325,7 @@ ${installmentDetailsStr}`;
           <div className="flex items-center gap-2 min-w-0">
             <Key className="w-4 h-4 text-amber-500 shrink-0" />
             <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-200 leading-snug">
-              Yapay zekâ asistanı ve fiş tarama için kendi API anahtarınızın girilmesi gerekir.
+              {tr("ai_key_notice")}
             </span>
           </div>
           <button
@@ -1306,7 +1333,7 @@ ${installmentDetailsStr}`;
             onClick={openApiKeySettings}
             className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-[10px] rounded-xl shrink-0 cursor-pointer transition"
           >
-            Anahtar Gir
+            {tr("ai_key_enter")}
           </button>
         </div>
       )}
@@ -1346,7 +1373,7 @@ ${installmentDetailsStr}`;
               }`}
             >
               <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-              <span>Sohbet</span>
+              <span>{tr("ai_tab_chat")}</span>
             </button>
             <button
               type="button"
@@ -1362,7 +1389,7 @@ ${installmentDetailsStr}`;
               }`}
             >
               <History className="w-3.5 h-3.5 shrink-0" />
-              <span>Geçmiş</span>
+              <span>{tr("ai_tab_history")}</span>
               {sessions.length > 0 && (
                 <span
                   className={`px-1.5 py-0.5 rounded-md text-[9px] font-black leading-none ${
@@ -1384,7 +1411,7 @@ ${installmentDetailsStr}`;
             className="px-2.5 sm:px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white text-[11px] font-black rounded-xl shadow-xs flex items-center gap-1.5 transition cursor-pointer active:scale-95 disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             <MessageSquarePlus className="w-3.5 h-3.5 shrink-0" />
-            <span>Yeni Konuşma</span>
+            <span>{tr("ai_new_chat")}</span>
           </button>
         </div>
 
@@ -1394,10 +1421,10 @@ ${installmentDetailsStr}`;
             <div className="flex items-center justify-between gap-2 pb-1">
               <div>
                 <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-emerald-50">
-                  Kayıtlı Konuşmalar
+                  {tr("ai_history_title")}
                 </h4>
                 <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-emerald-200/65">
-                  Siz silene kadar tüm görüşmeleriniz burada saklanır.
+                  {tr("ai_history_desc")}
                 </p>
               </div>
               {sessions.length > 0 && (
@@ -1408,14 +1435,14 @@ ${installmentDetailsStr}`;
                       onClick={handleDeleteAllSessions}
                       className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-black rounded-lg cursor-pointer transition"
                     >
-                      Evet, Sil
+                      {tr("confirm_delete")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmClearAll(false)}
                       className="px-2 py-1 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold rounded-lg cursor-pointer transition"
                     >
-                      İptal
+                      {tr("cancel")}
                     </button>
                   </div>
                 ) : (
@@ -1428,7 +1455,7 @@ ${installmentDetailsStr}`;
                     className="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/25 text-[10px] font-bold rounded-xl flex items-center gap-1 cursor-pointer transition shrink-0"
                   >
                     <Trash2 className="w-3 h-3" />
-                    <span>Tümünü Sil</span>
+                    <span>{tr("delete_all")}</span>
                   </button>
                 )
               )}
@@ -1440,10 +1467,10 @@ ${installmentDetailsStr}`;
                   <History className="w-6 h-6" />
                 </div>
                 <p className="text-sm font-black text-slate-800 dark:text-emerald-50">
-                  Henüz kayıtlı konuşma yok
+                  {tr("ai_history_empty_title")}
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-emerald-200/70 max-w-xs">
-                  İlk mesajınızı gönderdiğinizde konuşmanız otomatik olarak buraya kaydedilir.
+                  {tr("ai_history_empty_desc")}
                 </p>
                 <button
                   type="button"
@@ -1451,7 +1478,7 @@ ${installmentDetailsStr}`;
                   className="mt-4 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black rounded-xl flex items-center gap-1.5 cursor-pointer transition"
                 >
                   <MessageSquarePlus className="w-3.5 h-3.5" />
-                  <span>Yeni Konuşma Başlat</span>
+                  <span>{tr("ai_new_chat_start")}</span>
                 </button>
               </div>
             ) : (
@@ -1480,20 +1507,20 @@ ${installmentDetailsStr}`;
                           </span>
                           {isActive && (
                             <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[9px] font-black uppercase shrink-0">
-                              Açık
+                              {tr("ai_history_open")}
                             </span>
                           )}
                         </div>
                         {lastMsg && (
                           <p className="mt-1 text-[11px] text-slate-600 dark:text-emerald-200/70 line-clamp-1">
-                            {lastMsg.sender === "user" ? "Siz: " : "Asistan: "}
+                            {lastMsg.sender === "user" ? `${tr("ai_you")}: ` : `${tr("ai_assistant_short")}: `}
                             {lastMsg.text.replace(/\s+/g, " ").trim()}
                           </p>
                         )}
                         <div className="mt-1.5 flex items-center gap-2 text-[10px] font-medium text-slate-500 dark:text-emerald-300/60 font-mono">
                           <span>{formatSessionTimestamp(session.updatedAt)}</span>
                           <span>•</span>
-                          <span>{session.messages.length} mesaj</span>
+                          <span>{tr("ai_history_messages", { count: session.messages.length })}</span>
                         </div>
                       </button>
 
@@ -1504,14 +1531,14 @@ ${installmentDetailsStr}`;
                             onClick={() => handleDeleteSession(session.id)}
                             className="px-2 py-1 bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-black rounded-lg cursor-pointer transition"
                           >
-                            Sil
+                            {tr("delete")}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteSessionId(null)}
                             className="px-2 py-1 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold rounded-lg cursor-pointer transition"
                           >
-                            Vazgeç
+                            {tr("dismiss")}
                           </button>
                         </div>
                       ) : (
@@ -1521,8 +1548,8 @@ ${installmentDetailsStr}`;
                             setConfirmClearAll(false);
                             setConfirmDeleteSessionId(session.id);
                           }}
-                          title="Konuşmayı Sil"
-                          aria-label="Konuşmayı Sil"
+                          title={tr("ai_history_delete_title")}
+                          aria-label={tr("ai_history_delete_title")}
                           className="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer transition shrink-0 self-center"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1548,15 +1575,15 @@ ${installmentDetailsStr}`;
               <div className="w-14 h-14 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-400/30 p-1 shadow-lg shadow-emerald-950/30 mb-3.5 overflow-hidden flex items-center justify-center">
                 <img
                   src={appLogo}
-                  alt="Bütçem Pro Asistan"
+                  alt={tr("ai_name")}
                   className="w-full h-full object-contain rounded-xl"
                 />
               </div>
               <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-emerald-50">
-                Bütçem Pro Asistan hazır
+                {tr("ai_ready_title")}
               </h4>
               <p className="mt-1.5 max-w-sm text-xs sm:text-sm text-slate-600 dark:text-emerald-200/75 leading-relaxed">
-                Gelir, gider, borç, vade, yatırım portföyünüz veya genel konular hakkında doğrudan soru sorabilirsiniz. Konuşmanız siz silene kadar kayıtlı kalır.
+                {tr("ai_ready_desc")}
               </p>
               {sessions.length > 0 && (
                 <button
@@ -1565,7 +1592,7 @@ ${installmentDetailsStr}`;
                   className="mt-4 px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-200 border border-emerald-500/30 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition"
                 >
                   <History className="w-3.5 h-3.5" />
-                  <span>Önceki Konuşmaları Gör ({sessions.length})</span>
+                  <span>{tr("ai_history_view_prev", { count: sessions.length })}</span>
                 </button>
               )}
             </div>
@@ -1595,12 +1622,12 @@ ${installmentDetailsStr}`;
                         <div className={`w-5 h-5 rounded-full bg-white dark:bg-slate-900 border p-0.5 overflow-hidden flex items-center justify-center shrink-0 ${isErr ? "border-amber-500/45" : "border-emerald-400/35"}`}>
                           <img
                             src={appLogo}
-                            alt="Bütçem Pro Asistan"
+                            alt={tr("ai_name")}
                             className="w-full h-full object-contain rounded-full"
                           />
                         </div>
                       )}
-                      <span className="font-extrabold">{isUser ? "Siz" : "Bütçem Pro Asistan"}</span>
+                      <span className="font-extrabold">{isUser ? tr("ai_you") : tr("ai_name")}</span>
                     </span>
                     {msg.timestamp && (
                       <span className="text-[9px] opacity-75 font-mono">
@@ -1633,7 +1660,7 @@ ${installmentDetailsStr}`;
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-[11px] rounded-xl cursor-pointer transition"
                           >
                             <Key className="w-3.5 h-3.5" />
-                            <span>API Anahtarı Ayarla</span>
+                            <span>{tr("ai_key_setup")}</span>
                           </button>
                         )}
                       </div>
@@ -1663,22 +1690,22 @@ ${installmentDetailsStr}`;
                             <span className="w-4 h-4 rounded-md bg-white dark:bg-slate-900 border border-emerald-500/25 p-[1px] overflow-hidden flex items-center justify-center shrink-0">
                               <img
                                 src={appLogo}
-                                alt="Bütçem Pro Asistan"
+                                alt={tr("ai_name")}
                                 className="w-full h-full object-contain rounded-xs"
                               />
                             </span>
-                            <span>Bütçem Pro Asistan</span>
+                            <span>{tr("ai_name")}</span>
                           </span>
 
                           <button
                             onClick={() => handleCopyMessage(msg.text, idx)}
-                            title="Metni Kopyala"
+                            title={tr("copy")}
                             className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-[#061510] dark:hover:bg-[#0d2c21] dark:text-emerald-100 dark:border-emerald-500/25 transition cursor-pointer flex items-center gap-1 active:scale-95"
                           >
                             {copiedIdx === idx ? (
                               <>
                                 <CheckCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-black">Kopyalandı</span>
+                                <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-black">{tr("copied")}</span>
                               </>
                             ) : (
                               <Copy className="w-3.5 h-3.5" />
@@ -1703,13 +1730,13 @@ ${installmentDetailsStr}`;
               <div className="w-8 h-8 rounded-xl bg-white dark:bg-slate-900 border border-emerald-400/35 p-0.5 shadow-md animate-pulse shrink-0 overflow-hidden flex items-center justify-center">
                 <img
                   src={appLogo}
-                  alt="Bütçem Pro Asistan"
+                  alt={tr("ai_name")}
                   className="w-full h-full object-contain rounded-lg"
                 />
               </div>
               <div className="p-4 rounded-2xl bg-white dark:bg-[#0a231a] border border-emerald-200 dark:border-emerald-500/25 shadow-md space-y-2 w-full">
                 <div className="flex items-center gap-2 text-xs font-black text-emerald-700 dark:text-emerald-300">
-                  <span>Bütçem Pro Asistan yanıt hazırlıyor</span>
+                  <span>{tr("ai_thinking")}</span>
                   <span className="flex items-center gap-0.5">
                     <motion.span
                       animate={{ y: [0, -3, 0] }}
@@ -1729,7 +1756,7 @@ ${installmentDetailsStr}`;
                   </span>
                 </div>
                 <p className="text-[10px] text-slate-600 dark:text-emerald-200/70 font-medium">
-                  Güncel bütçe, vade ve portföy verilerinizle birlikte değerlendiriliyor...
+                  {tr("ai_thinking_sub")}
                 </p>
               </div>
             </motion.div>
@@ -1765,7 +1792,7 @@ ${installmentDetailsStr}`;
                 ref={inputRef}
                 type="text"
                 dir="ltr"
-                lang="tr"
+                lang={activeLang}
                 inputMode="text"
                 enterKeyHint="send"
                 autoComplete="off"
@@ -1795,7 +1822,7 @@ ${installmentDetailsStr}`;
                   }
                 }}
                 disabled={loading}
-                placeholder="Bir soru sorun veya sohbet başlatın..."
+                placeholder={tr("ai_placeholder")}
                 className="no-forced-border flex-1 min-w-0 pl-4 pr-1 py-3 bg-transparent border-0 text-left text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none placeholder-slate-400 dark:placeholder-emerald-200/40 font-medium"
               />
 
@@ -1811,8 +1838,8 @@ ${installmentDetailsStr}`;
                 className={`mr-2 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white shrink-0 transition-opacity ${
                   hasRawInput ? "opacity-100 cursor-pointer" : "opacity-0 pointer-events-none"
                 }`}
-                title="Temizle"
-                aria-label="Temizle"
+                title={tr("clear")}
+                aria-label={tr("clear")}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1827,8 +1854,8 @@ ${installmentDetailsStr}`;
               onClick={() => handleSend()}
               disabled={loading || !canSend}
               className="w-11 h-11 bg-gradient-to-tr from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white rounded-2xl flex items-center justify-center shadow-md shadow-emerald-900/30 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer transition active:scale-95 border border-emerald-400/30"
-              title="Gönder"
-              aria-label="Gönder"
+              title={tr("send")}
+              aria-label={tr("send")}
             >
               <Send className="w-4 h-4" />
             </motion.button>
@@ -1849,15 +1876,15 @@ ${installmentDetailsStr}`;
             </span>
             <div>
               <span className="text-xs font-bold uppercase text-slate-800 dark:text-emerald-50 block">
-                Yapay Zekâ Motor Ayarları
+                {tr("ai_settings_title")}
               </span>
               <p className="text-[10px] text-slate-500 dark:text-emerald-200/60 font-medium">
-                Kendi API anahtarınızı girerek fiş tarama ve asistan özelliklerini yönetin
+                {tr("ai_settings_desc")}
               </p>
             </div>
           </div>
           <span className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-3 py-1.5 rounded-xl font-bold transition uppercase tracking-wider shrink-0">
-            {showApiKeyField ? "Gizle ▲" : "Yapılandır ▼"}
+            {showApiKeyField ? `${tr("hide")} ▲` : `${tr("configure")} ▼`}
           </span>
         </button>
 
@@ -1871,7 +1898,7 @@ ${installmentDetailsStr}`;
               className="overflow-hidden mt-3 pt-3 border-t border-slate-200 dark:border-emerald-500/20 space-y-3"
             >
               <p className="text-xs text-slate-600 dark:text-emerald-100/75 leading-relaxed font-normal">
-                Fiş tarama ve yapay zekâ destekli analizlerin doğrudan çalışabilmesi için Google AI Studio üzerinden alacağınız kendi <strong className="text-emerald-700 dark:text-emerald-300 font-semibold">Gemini API anahtarınızı</strong> girmeniz gerekir.
+                {tr("ai_settings_body")}
               </p>
               
               <div className="flex flex-col sm:flex-row gap-2 items-stretch max-w-lg">
@@ -1904,14 +1931,14 @@ ${installmentDetailsStr}`;
                         setHasAnyApiKey(hasAnyGeminiApiKey(activeAccountHint));
                       }
                     }}
-                    placeholder="AIzaSy... API anahtarınızı yapıştırın"
+                    placeholder={tr("ai_key_placeholder")}
                     className="w-full pl-3.5 pr-9 py-2 text-base sm:text-xs bg-white dark:bg-[#061510] text-slate-900 dark:text-white border border-slate-200 dark:border-emerald-500/30 focus:border-emerald-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   />
                   <button
                     type="button"
                     onClick={() => setShowApiKeyValue((v) => !v)}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-emerald-200 cursor-pointer"
-                    title={showApiKeyValue ? "Gizle" : "Göster"}
+                    title={showApiKeyValue ? tr("hide") : tr("show")}
                   >
                     {showApiKeyValue ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -1929,7 +1956,7 @@ ${installmentDetailsStr}`;
                   }}
                   className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white rounded-xl shadow-xs transition cursor-pointer shrink-0"
                 >
-                  Kaydet 💾
+                  {tr("save")} 💾
                 </button>
                 {isApiKeySaved && (
                   <button
@@ -1942,7 +1969,7 @@ ${installmentDetailsStr}`;
                     }}
                     className="px-3 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 font-bold text-xs text-slate-700 dark:text-slate-200 rounded-xl transition cursor-pointer shrink-0"
                   >
-                    Sil
+                    {tr("delete")}
                   </button>
                 )}
               </div>
@@ -1950,7 +1977,7 @@ ${installmentDetailsStr}`;
               {isApiKeySaved && (
                 <div className="p-2.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-xl text-xs font-bold border border-emerald-500/20 flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                  <span>Özel Gemini API anahtarı başarıyla kaydedildi!</span>
+                  <span>{tr("ai_key_saved")}</span>
                 </div>
               )}
             </motion.div>

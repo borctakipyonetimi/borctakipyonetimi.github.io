@@ -9,6 +9,20 @@ import { Edit, Trash2, CheckCircle2, Circle, Calendar, Coins, BellRing, CheckSqu
 import { Debt } from "../types";
 import { ProviderBadge } from "./ProviderBadge";
 import { getProviderById, detectProviderFromName } from "../data/providers";
+import { useLanguage } from "../context/LanguageContext";
+
+const DEBT_CAT_EN: Record<string, string> = {
+  "Kredi Kartı": "Credit Card",
+  "Kredi": "Loan",
+  "Konut": "Housing",
+  "Araç": "Vehicle",
+  "Sağlık": "Health",
+  "Eğitim": "Education",
+  "Kira": "Rent",
+  "Fatura": "Bill",
+  "Diğer": "Other",
+  "Kişisel": "Personal",
+};
 
 export const DEBT_CARD_THEMES = [
   {
@@ -136,7 +150,10 @@ function DebtItemCardComponent({
   isSelected = false,
   onToggleSelect,
 }: DebtItemCardProps) {
+  const { language, locale } = useLanguage();
+  const isEn = language === "en";
   const isPaid = d.paid >= d.amount;
+  const displayCategory = isEn ? (DEBT_CAT_EN[d.category] || d.category) : d.category;
 
   // Memoized percentage
   const percentage = useMemo(() => {
@@ -163,11 +180,11 @@ function DebtItemCardComponent({
   const formattedDueDate = useMemo(() => {
     if (!d.dueDate) return "";
     try {
-      return new Date(d.dueDate).toLocaleDateString("tr-TR");
+      return new Date(d.dueDate).toLocaleDateString(locale);
     } catch {
       return d.dueDate;
     }
-  }, [d.dueDate]);
+  }, [d.dueDate, locale]);
 
   const isOverdue = !isPaid && diffDays !== null && diffDays < 0;
   const isNearDue = !isPaid && !isOverdue && diffDays !== null && diffDays >= 0 && diffDays <= 3;
@@ -213,7 +230,7 @@ function DebtItemCardComponent({
                     ? "bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-400"
                     : "bg-slate-200/90 hover:bg-slate-300 text-slate-500 dark:bg-white/15 dark:hover:bg-white/25 dark:text-white/70"
                 }`}
-                title={isSelected ? "Seçimi Kaldır" : "Borcu Seç"}
+                title={isSelected ? (isEn ? "Deselect" : "Seçimi Kaldır") : (isEn ? "Select Debt" : "Borcu Seç")}
               >
                 {isSelected ? (
                   <CheckSquare className="w-4 h-4 text-white" />
@@ -247,33 +264,33 @@ function DebtItemCardComponent({
 
           {/* Sağ Üst Köşe: Borç Sıra Numarası Rozeti */}
           <div
-            title={`Borç Sıra Numarası: ${itemIdx + 1} / ${totalCount}`}
+            title={isEn ? `Debt Order: ${itemIdx + 1} / ${totalCount}` : `Borç Sıra Numarası: ${itemIdx + 1} / ${totalCount}`}
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/95 dark:bg-black/45 border-2 border-indigo-400/80 dark:border-white/20 text-slate-900 dark:text-white font-mono font-black text-xs shadow-md shadow-indigo-200/50 dark:shadow-none shrink-0 select-none ml-auto"
           >
             <span className="w-5 h-5 rounded-lg bg-gradient-to-tr from-indigo-600 to-blue-600 text-white flex items-center justify-center text-[10.5px] font-black shadow-xs">
               {itemIdx + 1}
             </span>
-            <span className="text-[10px] font-extrabold text-slate-600 dark:text-white/60">/ {totalCount} Borç</span>
+            <span className="text-[10px] font-extrabold text-slate-600 dark:text-white/60">/ {totalCount} {isEn ? "Debt" : "Borç"}</span>
           </div>
         </div>
 
         {/* Badges row: Category, Status, SKT */}
         <div className="flex items-center flex-wrap gap-1.5">
           <span className="px-2.5 py-0.5 bg-slate-100/90 dark:bg-white/15 text-slate-700 dark:text-white text-[10.5px] font-bold rounded-full border border-slate-200/80 dark:border-white/20 backdrop-blur-xs">
-            📁 {d.category}
+            📁 {displayCategory}
           </span>
           {isPaid ? (
             <span className="px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-400/30 text-emerald-700 dark:text-emerald-100 text-[10.5px] font-black rounded-full border border-emerald-200 dark:border-emerald-300/40 backdrop-blur-xs flex items-center gap-1 shadow-xs">
-              🟢 Ödendi
+              🟢 {isEn ? "Paid" : "Ödendi"}
             </span>
           ) : (
             <span className="px-2.5 py-0.5 bg-slate-100/90 dark:bg-black/30 text-slate-700 dark:text-white/90 text-[10.5px] font-black rounded-full border border-slate-200/80 dark:border-white/20 backdrop-blur-xs flex items-center gap-1">
-              🔴 Ödenmedi
+              🔴 {isEn ? "Unpaid" : "Ödenmedi"}
             </span>
           )}
           {formattedDueDate && (
             <span className="flex items-center gap-1 text-[11px] font-bold text-slate-700 dark:text-white/85 bg-slate-100/90 dark:bg-black/20 px-2 py-0.5 rounded-lg border border-slate-200/80 dark:border-white/10">
-              <Calendar className="w-3.5 h-3.5 text-amber-500 dark:text-amber-300" /> SKT: {formattedDueDate}
+              <Calendar className="w-3.5 h-3.5 text-amber-500 dark:text-amber-300" /> {isEn ? "Due" : "SKT"}: {formattedDueDate}
             </span>
           )}
         </div>
@@ -283,7 +300,11 @@ function DebtItemCardComponent({
           <div className="pt-0.5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-gradient-to-r from-rose-600 via-rose-500 to-rose-600 text-white text-xs font-black shadow-md shadow-rose-500/25 border border-rose-400/80 select-none animate-pulse">
               <span className="inline-block text-sm">⚠️</span>
-              <span>Vadesi Geçmiş {diffDays !== null && `(${Math.abs(diffDays)} gün geçti)`}</span>
+              <span>
+                {isEn
+                  ? `Overdue ${diffDays !== null ? `(${Math.abs(diffDays)}d late)` : ""}`
+                  : `Vadesi Geçmiş ${diffDays !== null ? `(${Math.abs(diffDays)} gün geçti)` : ""}`}
+              </span>
             </div>
           </div>
         )}
@@ -292,7 +313,11 @@ function DebtItemCardComponent({
           <div className="pt-0.5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 text-xs font-black shadow-md shadow-amber-500/25 border border-amber-300 select-none">
               <BellRing className="w-4 h-4 text-slate-950 animate-bounce" />
-              <span>Vadesi Yakın {diffDays === 0 ? "(Bugün Son Gün!)" : `(${diffDays} gün kaldı)`}</span>
+              <span>
+                {isEn
+                  ? `Due Soon ${diffDays === 0 ? "(Due Today!)" : `(${diffDays}d left)`}`
+                  : `Vadesi Yakın ${diffDays === 0 ? "(Bugün Son Gün!)" : `(${diffDays} gün kaldı)`}`}
+              </span>
             </div>
           </div>
         )}
@@ -300,15 +325,15 @@ function DebtItemCardComponent({
         {/* Amount indicators stats grid */}
         <div className="flex items-center flex-wrap gap-2 text-xs font-medium">
           <div className="bg-slate-100/90 dark:bg-black/20 px-2.5 py-1 rounded-xl border border-slate-200/80 dark:border-white/10 flex items-center gap-1.5 shadow-xs">
-            <span className="text-slate-500 dark:text-white/60 text-[10px] uppercase font-bold">Tutar:</span>
+            <span className="text-slate-500 dark:text-white/60 text-[10px] uppercase font-bold">{isEn ? "Amount:" : "Tutar:"}</span>
             <span className="font-black font-mono text-slate-900 dark:text-white text-xs sm:text-sm">{format(d.amount)}</span>
           </div>
           <div className="bg-emerald-50 dark:bg-black/20 px-2.5 py-1 rounded-xl border border-emerald-200/70 dark:border-white/10 flex items-center gap-1.5 shadow-xs">
-            <span className="text-emerald-700 dark:text-emerald-300 text-[10px] uppercase font-bold">Ödenen:</span>
+            <span className="text-emerald-700 dark:text-emerald-300 text-[10px] uppercase font-bold">{isEn ? "Paid:" : "Ödenen:"}</span>
             <span className="font-black text-emerald-700 dark:text-emerald-300 font-mono text-xs sm:text-sm">{format(d.paid)}</span>
           </div>
           <div className="bg-rose-50 dark:bg-black/20 px-2.5 py-1 rounded-xl border border-rose-200/70 dark:border-white/10 flex items-center gap-1.5 shadow-xs">
-            <span className="text-rose-700 dark:text-rose-300 text-[10px] uppercase font-bold">Kalan:</span>
+            <span className="text-rose-700 dark:text-rose-300 text-[10px] uppercase font-bold">{isEn ? "Left:" : "Kalan:"}</span>
             <span className="font-black text-rose-700 dark:text-rose-300 font-mono text-xs sm:text-sm">{format(d.amount - d.paid)}</span>
           </div>
         </div>
@@ -316,8 +341,8 @@ function DebtItemCardComponent({
         {/* High tech progress bar */}
         <div className="space-y-1 pt-1">
           <div className="flex justify-between text-[10px] text-slate-500 dark:text-white/70 font-mono font-bold">
-            <span>Ödeme Oranı</span>
-            <span>%{percentage.toFixed(0)}</span>
+            <span>{isEn ? "Payment Progress" : "Ödeme Oranı"}</span>
+            <span>{isEn ? `${percentage.toFixed(0)}%` : `%${percentage.toFixed(0)}`}</span>
           </div>
           <div className="w-full bg-slate-200/80 dark:bg-black/30 h-2 rounded-full overflow-hidden shadow-inner border border-slate-300/60 dark:border-white/10">
             <div
@@ -340,7 +365,7 @@ function DebtItemCardComponent({
         <button
           type="button"
           onClick={() => onEdit(d)}
-          title="Borcu Düzenle"
+          title={isEn ? "Edit Debt" : "Borcu Düzenle"}
           className="p-2.5 text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200/80 dark:text-white/80 dark:hover:text-white dark:bg-white/10 dark:hover:bg-white/20 dark:border-white/15 rounded-xl transition cursor-pointer backdrop-blur-xs shadow-xs"
         >
           <Edit className="w-4 h-4" />
@@ -348,7 +373,7 @@ function DebtItemCardComponent({
         <button
           type="button"
           onClick={() => onDelete(d.id)}
-          title="Borcu Sil"
+          title={isEn ? "Delete Debt" : "Borcu Sil"}
           className="p-2.5 text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 dark:text-rose-200 dark:hover:text-white dark:bg-rose-500/20 dark:hover:bg-rose-500/40 dark:border-rose-400/30 rounded-xl transition cursor-pointer backdrop-blur-xs shadow-xs"
         >
           <Trash2 className="w-4 h-4" />
@@ -371,7 +396,7 @@ function DebtItemCardComponent({
               <Circle className="w-4 h-4 text-slate-400 dark:text-slate-600" />
             </span>
           )}
-          <span>{isPaid ? "Ödenmedi Yap" : "Ödendi Yap"}</span>
+          <span>{isPaid ? (isEn ? "Mark Unpaid" : "Ödenmedi Yap") : (isEn ? "Mark Paid" : "Ödendi Yap")}</span>
         </button>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Calendar } from "lucide-react";
+import { useLanguage } from "../context/LanguageContext";
 
 interface PeriodFilterProps {
   selectedMonth: number | null;
@@ -64,10 +65,9 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
   setSelectedYear,
   themeColor = "blue",
 }) => {
-  const months = [
-    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
-  ];
+  const { language, getMonthName } = useLanguage();
+  const isEn = language === "en";
+  const months = Array.from({ length: 12 }, (_, idx) => getMonthName(idx, "long"));
 
   const handlePrevMonth = () => {
     if (selectedMonth === null || selectedYear === null) {
@@ -115,12 +115,12 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
         </div>
         <div className="min-w-0 shrink-0 flex flex-col justify-center">
           <span className={`text-[7.5px] sm:text-[8.5px] font-black uppercase ${theme.labelColor} block leading-tight tracking-wider whitespace-nowrap`}>
-            FİLTRELENEN DÖNEM
+            {isEn ? "FILTERED PERIOD" : "FİLTRELENEN DÖNEM"}
           </span>
           <span className="font-black text-slate-900 dark:text-slate-100 uppercase tracking-tight text-[11px] sm:text-[13px] flex items-center gap-1 sm:gap-1.5 whitespace-nowrap leading-tight mt-0.5">
             {selectedMonth !== null && selectedYear !== null
               ? `${months[selectedMonth]} ${selectedYear}`
-              : "🔒 TÜM ZAMANLAR"}
+              : (isEn ? "🔒 ALL TIME" : "🔒 TÜM ZAMANLAR")}
             <span className="inline-flex w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping shrink-0" />
           </span>
         </div>
@@ -133,10 +133,10 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
           onClick={handlePrevMonth}
           disabled={selectedMonth === null}
           className={`p-1.5 sm:px-2.5 sm:py-1 border ${theme.selectBorder} bg-white/95 dark:bg-slate-900 text-slate-800 dark:text-slate-200 rounded-lg cursor-pointer disabled:opacity-40 select-none text-[10px] font-black transition-all duration-200 shadow-xs flex items-center gap-0.5 shrink-0 ${theme.btnHover}`}
-          title="Önceki Ay"
+          title={isEn ? "Previous Month" : "Önceki Ay"}
         >
           <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden md:inline">Önceki</span>
+          <span className="hidden md:inline">{isEn ? "Prev" : "Önceki"}</span>
         </button>
 
         <select
@@ -152,7 +152,7 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
           }}
           className={`px-1 sm:px-1.5 py-1 bg-white/95 dark:bg-slate-900 border ${theme.selectBorder} rounded-lg font-black text-slate-800 dark:text-slate-100 cursor-pointer text-[10px] sm:text-[10.5px] shadow-xs focus:outline-none focus:ring-1 ${theme.focusRing} shrink-0 max-w-[80px] sm:max-w-[110px] truncate`}
         >
-          <option value="all">Tüm Aylar</option>
+          <option value="all">{isEn ? "All Months" : "Tüm Aylar"}</option>
           {months.map((m, idx) => (
             <option key={idx} value={idx}>{m}</option>
           ))}
@@ -173,7 +173,7 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
           disabled={selectedMonth === null}
           className={`px-1 sm:px-1.5 py-1 bg-white/95 dark:bg-slate-900 border ${theme.selectBorder} rounded-lg font-black text-slate-800 dark:text-slate-100 disabled:opacity-40 cursor-pointer text-[10px] sm:text-[10.5px] shadow-xs focus:outline-none focus:ring-1 ${theme.focusRing} shrink-0 max-w-[58px] sm:max-w-[70px]`}
         >
-          <option value="all">Yıl</option>
+          <option value="all">{isEn ? "Year" : "Yıl"}</option>
           {[2024, 2025, 2026, 2027, 2028].map((y) => (
             <option key={y} value={y}>{y}</option>
           ))}
@@ -184,9 +184,9 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
           onClick={handleNextMonth}
           disabled={selectedMonth === null}
           className={`p-1.5 sm:px-2.5 sm:py-1 border ${theme.selectBorder} bg-white/95 dark:bg-slate-900 text-slate-800 dark:text-slate-200 rounded-lg cursor-pointer disabled:opacity-40 select-none text-[10px] font-black transition-all duration-200 shadow-xs flex items-center gap-0.5 shrink-0 ${theme.btnHover}`}
-          title="Sonraki Ay"
+          title={isEn ? "Next Month" : "Sonraki Ay"}
         >
-          <span className="hidden md:inline">Sonraki</span>
+          <span className="hidden md:inline">{isEn ? "Next" : "Sonraki"}</span>
           <ChevronRight className="w-3.5 h-3.5 shrink-0" />
         </button>
       </div>

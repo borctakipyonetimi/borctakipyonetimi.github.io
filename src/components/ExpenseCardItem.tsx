@@ -6,6 +6,7 @@
 import React, { useMemo } from "react";
 import { Calendar, Edit, Trash2 } from "lucide-react";
 import { Expense } from "../types";
+import { useLanguage } from "../context/LanguageContext";
 
 export interface ExpenseCardItemProps {
   e: Expense;
@@ -27,14 +28,16 @@ function ExpenseCardItemComponent({
   onEdit,
   onDelete,
 }: ExpenseCardItemProps) {
+  const { language, locale } = useLanguage();
+  const isEn = language === "en";
   // Memoized formatted date
   const formattedDate = useMemo(() => {
     try {
-      return new Date(e.date).toLocaleDateString("tr-TR");
+      return new Date(e.date).toLocaleDateString(locale);
     } catch {
       return e.date;
     }
-  }, [e.date]);
+  }, [e.date, locale]);
 
   return (
     <div
@@ -68,10 +71,10 @@ function ExpenseCardItemComponent({
               className="w-1.5 h-1.5 rounded-full shrink-0"
               style={{ backgroundColor: cat?.color || undefined }}
             />
-            {cat ? `${cat.icon || "🛒"} ${cat.name}` : "Kategorisiz"}
+            {cat ? `${cat.icon || "🛒"} ${cat.name}` : (isEn ? "Uncategorized" : "Kategorisiz")}
           </span>
           <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate tracking-tight">
-            {e.description || "Harcama açıklaması girmediniz"}
+            {e.description || (isEn ? "No description" : "Harcama açıklaması girmediniz")}
           </span>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -80,8 +83,13 @@ function ExpenseCardItemComponent({
           </p>
           {e.paymentMethod && (
             <span className="text-[10px] text-slate-700 dark:text-slate-300 font-bold bg-white/80 dark:bg-black/40 px-2 py-0.5 rounded-md border border-slate-200/80 dark:border-white/10 flex items-center gap-1">
-              {e.paymentMethod === "credit_card" ? "💳 Kredi Kartı" :
-               e.paymentMethod === "cash" ? "💵 Nakit" : e.paymentMethod}
+              {e.paymentMethod === "credit_card" || e.paymentMethod === "Kredi Kartı"
+                ? (isEn ? "💳 Credit Card" : "💳 Kredi Kartı")
+                : e.paymentMethod === "cash" || e.paymentMethod === "Nakit"
+                ? (isEn ? "💵 Cash" : "💵 Nakit")
+                : e.paymentMethod === "Banka Kartı"
+                ? (isEn ? "🏦 Debit Card" : "🏦 Banka Kartı")
+                : e.paymentMethod}
             </span>
           )}
         </div>
@@ -96,7 +104,7 @@ function ExpenseCardItemComponent({
             type="button"
             onClick={() => onEdit(e)}
             className="p-2 text-slate-600 hover:text-slate-900 bg-white/80 hover:bg-white border border-slate-200/80 dark:text-white/80 dark:hover:text-white dark:bg-white/10 dark:hover:bg-white/20 dark:border-white/15 rounded-xl transition cursor-pointer backdrop-blur-xs shadow-xs"
-            title="Düzenle"
+            title={isEn ? "Edit" : "Düzenle"}
           >
             <Edit className="w-3.5 h-3.5" />
           </button>
@@ -104,7 +112,7 @@ function ExpenseCardItemComponent({
             type="button"
             onClick={() => onDelete(e.id)}
             className="p-2 text-rose-600 hover:text-rose-700 bg-rose-50/80 hover:bg-rose-100 border border-rose-200/80 dark:text-rose-200 dark:hover:text-white dark:bg-rose-500/20 dark:hover:bg-rose-500/40 dark:border-rose-400/30 rounded-xl transition cursor-pointer backdrop-blur-xs shadow-xs"
-            title="Sil"
+            title={isEn ? "Delete" : "Sil"}
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>

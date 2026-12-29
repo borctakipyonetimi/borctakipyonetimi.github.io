@@ -29,6 +29,9 @@ import {
 import { isCapacitorOrStaticLocalOrigin } from "../utils/api";
 import { saveImageToGalleryWithCustomName } from "../utils/fileDownloadHelper";
 import { useAuth } from "../context/AuthContext";
+import { useLanguageOptional } from "../context/LanguageContext";
+import { SupportedLanguage, normalizeLanguage } from "../utils/i18nFormat";
+import { tKey } from "../utils/translations";
 import {
   GEMINI_KEY_UPDATED_EVENT,
   clearGeminiApiKey,
@@ -52,6 +55,7 @@ interface ReceiptScannerProps {
   onScanCompleted: (result: ScannedReceiptResult) => void;
   onClose: () => void;
   defaultType?: "expense" | "debt";
+  language?: SupportedLanguage;
 }
 
 /**
@@ -195,6 +199,7 @@ async function scanReceiptDirectlyWithGemini(params: {
   mimeType: string;
   apiKey: string;
   defaultType: "expense" | "debt";
+  language?: SupportedLanguage;
 }): Promise<{
   title: string;
   amount: number;
@@ -204,6 +209,8 @@ async function scanReceiptDirectlyWithGemini(params: {
   warning?: string;
 }> {
   const { base64DataUrl, mimeType, apiKey, defaultType } = params;
+  const lang = normalizeLanguage(params.language || "tr");
+  const isEn = lang === "en";
   const commaIdx = base64DataUrl.indexOf(",");
   const pureBase64 = (commaIdx !== -1 ? base64DataUrl.slice(commaIdx + 1) : base64DataUrl).replace(/\s+/g, "");
   let effectiveMime = mimeType || "image/jpeg";
@@ -214,21 +221,35 @@ async function scanReceiptDirectlyWithGemini(params: {
     }
   }
 
-  const promptText =
-    "Sen Türkiye'deki fiş, fatura, adisyon, dekont ve makbuzları okuyan uzman bir yapay zeka OCR sistemisin.\n\n" +
-    "KESİN KURAL: Yalnızca ekteki görselde GERÇEKTEN GÖRDÜĞÜN ve OKUYABİLDİĞİN metinleri ve rakamları çıkar. Asla varsayım yapma veya örnek bilgi uydurma. Görsel boşsa, tek renkse, ilgisiz bir fotoğraf ise veya üzerindeki yazılar okunamayacak kadar bulanıksa `isReadableReceipt: false`, `title: \"\"`, `amount: 0`, `date: \"\"` döndür.\n\n" +
-    "Görsel okunabilir bir fiş/fatura ise şu alanları JSON olarak döndür:\n" +
-    "1. isReadableReceipt: Görsel gerçekten okunabilir bir fiş, fatura, makbuz veya dekont ise true; boş veya okunaksız ise false.\n" +
-    "2. title: Belgedeki satıcı, mağaza, banka veya kurumun gerçek unvanı. Okunamıyorsa boş string \"\" döndür.\n" +
-    "3. amount: Belgedeki ödenecek nihai toplam tutar (TOPLAM, GENEL TOPLAM, ÖDENECEK TUTAR, SON ÖDEME TUTARI; KDV dahil son tutarı nokta ondalık ayıracı ile döndür, örn: 1450.75). Okunamıyorsa 0 döndür.\n" +
-    `4. date: ${
-      defaultType === "debt"
-        ? "Belgede 'Son Ödeme Tarihi', 'Vade Tarihi' veya 'SKT' varsa öncelikle o tarihi; yoksa belge/fatura tarihini"
-        : "Belgenin üzerindeki fiş/fatura tarihini"
-    } mutlaka YYYY-MM-DD formatında döndür. Belgede hiç tarih yoksa boş string \"\" döndür.\n` +
-    "5. categorySuggestion: En uygun kategori ('Gıda / Market', 'Fatura', 'Ulaşım', 'Akaryakıt', 'Sağlık', 'Giyim', 'Yemek', 'Kredi Kartı', 'Konut', 'Araç', 'Eğitim', 'Diğer').\n" +
-    `6. type: Peşin alışveriş/fiş ise 'expense', vadesi olan veya ödenecek fatura ise 'debt'. (Varsayılan: '${defaultType}').\n\n` +
-    "Yalnızca geçerli bir JSON objesi döndür.";
+  const promptText = isEn
+    ? "You are an expert AI OCR system reading receipts, invoices, bills, and payment slips.\n\n" +
+      "STRICT RULE: Extract ONLY text and numbers you can ACTUALLY SEE and READ in the attached image. Never guess or fabricate examples. If the image is blank, solid color, unrelated, or too blurry to read, return `isReadableReceipt: false`, `title: \"\"`, `amount: 0`, `date: \"\"`.\n\n" +
+      "If the image is a readable receipt/invoice, return these JSON fields:\n" +
+      "1. isReadableReceipt: true if readable receipt/invoice/bill/slip, false otherwise.\n" +
+      "2. title: Real merchant, store, bank, or vendor name shown on the document. Return \"\" if unreadable.\n" +
+      "3. amount: Final payable grand total (including tax/VAT) using a dot decimal separator (e.g. 1450.75). Return 0 if unreadable.\n" +
+      `4. date: ${
+        defaultType === "debt"
+          ? "Prefer 'Due Date' if present; otherwise the document/invoice date"
+          : "The receipt/invoice date"
+      } in YYYY-MM-DD format. Return \"\" if no date appears.\n` +
+      "5. categorySuggestion: Best matching category ('Food / Groceries', 'Bills', 'Transportation', 'Fuel', 'Health', 'Clothing', 'Dining', 'Credit Card', 'Housing', 'Vehicle', 'Education', 'Other').\n" +
+      `6. type: 'expense' for a paid purchase/receipt, 'debt' for an unpaid/upcoming bill. (Default: '${defaultType}').\n\n` +
+      "Return ONLY a valid JSON object."
+    : "Sen Türkiye'deki fiş, fatura, adisyon, dekont ve makbuzları okuyan uzman bir yapay zeka OCR sistemisin.\n\n" +
+      "KESİN KURAL: Yalnızca ekteki görselde GERÇEKTEN GÖRDÜĞÜN ve OKUYABİLDİĞİN metinleri ve rakamları çıkar. Asla varsayım yapma veya örnek bilgi uydurma. Görsel boşsa, tek renkse, ilgisiz bir fotoğraf ise veya üzerindeki yazılar okunamayacak kadar bulanıksa `isReadableReceipt: false`, `title: \"\"`, `amount: 0`, `date: \"\"` döndür.\n\n" +
+      "Görsel okunabilir bir fiş/fatura ise şu alanları JSON olarak döndür:\n" +
+      "1. isReadableReceipt: Görsel gerçekten okunabilir bir fiş, fatura, makbuz veya dekont ise true; boş veya okunaksız ise false.\n" +
+      "2. title: Belgedeki satıcı, mağaza, banka veya kurumun gerçek unvanı. Okunamıyorsa boş string \"\" döndür.\n" +
+      "3. amount: Belgedeki ödenecek nihai toplam tutar (TOPLAM, GENEL TOPLAM, ÖDENECEK TUTAR, SON ÖDEME TUTARI; KDV dahil son tutarı nokta ondalık ayıracı ile döndür, örn: 1450.75). Okunamıyorsa 0 döndür.\n" +
+      `4. date: ${
+        defaultType === "debt"
+          ? "Belgede 'Son Ödeme Tarihi', 'Vade Tarihi' veya 'SKT' varsa öncelikle o tarihi; yoksa belge/fatura tarihini"
+          : "Belgenin üzerindeki fiş/fatura tarihini"
+      } mutlaka YYYY-MM-DD formatında döndür. Belgede hiç tarih yoksa boş string \"\" döndür.\n` +
+      "5. categorySuggestion: En uygun kategori ('Gıda / Market', 'Fatura', 'Ulaşım', 'Akaryakıt', 'Sağlık', 'Giyim', 'Yemek', 'Kredi Kartı', 'Konut', 'Araç', 'Eğitim', 'Diğer').\n" +
+      `6. type: Peşin alışveriş/fiş ise 'expense', vadesi olan veya ödenecek fatura ise 'debt'. (Varsayılan: '${defaultType}').\n\n` +
+      "Yalnızca geçerli bir JSON objesi döndür.";
 
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const modelsToTry = ["gemini-4-hydrogen", "gemini-3.1-flash-lite"];
@@ -382,16 +403,16 @@ async function scanReceiptDirectlyWithGemini(params: {
   }
 
   const missingFields: string[] = [];
-  if (!cleanTitle) missingFields.push("Firma / kurum adı");
-  if (parsedAmount <= 0) missingFields.push("Toplam tutar");
-  if (!parsedDate) missingFields.push("Vade / belge tarihi");
+  if (!cleanTitle) missingFields.push(tKey("ocr_missing_merchant", lang));
+  if (parsedAmount <= 0) missingFields.push(tKey("ocr_missing_amount", lang));
+  if (!parsedDate) missingFields.push(tKey("ocr_missing_date", lang));
 
   const cleanCategory =
     typeof parsedData.categorySuggestion === "string" && parsedData.categorySuggestion.trim()
       ? parsedData.categorySuggestion.trim()
       : defaultType === "debt"
-        ? "Fatura"
-        : "Gıda / Market";
+        ? tKey("ocr_default_cat_debt", lang)
+        : tKey("ocr_default_cat_expense", lang);
 
   return {
     title: cleanTitle,
@@ -401,13 +422,24 @@ async function scanReceiptDirectlyWithGemini(params: {
     type: parsedData.type === "debt" ? "debt" : parsedData.type === "expense" ? "expense" : defaultType,
     warning:
       missingFields.length > 0
-        ? `Görselden şu alan(lar) net okunamadı ve boş döndü: ${missingFields.join(", ")}. Lütfen kontrol edip manuel olarak tamamlayın.`
+        ? tKey("ocr_warning_missing_fields", lang, { fields: missingFields.join(", ") })
         : undefined,
   };
 }
 
-export default function ReceiptScanner({ onScanCompleted, onClose, defaultType = "expense" }: ReceiptScannerProps) {
+export default function ReceiptScanner({
+  onScanCompleted,
+  onClose,
+  defaultType = "expense",
+  language: languageProp,
+}: ReceiptScannerProps) {
   const authCtx = useAuth();
+  const langCtx = useLanguageOptional();
+  const activeLang: SupportedLanguage = normalizeLanguage(languageProp || langCtx?.language || "tr");
+  const isEn = activeLang === "en";
+  const tr = (key: Parameters<typeof tKey>[0], params?: Record<string, string | number>) =>
+    tKey(key, activeLang, params);
+
   const activeAccountHint = {
     uid: authCtx.user?.uid,
     email: authCtx.currentUser
@@ -415,7 +447,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
 
   const [activeTab, setActiveTab] = useState<"camera" | "upload">("camera");
   const [loading, setLoading] = useState(false);
-  const [loadingStep, setLoadingStep] = useState<string>("Görsel hazırlanıyor...");
+  const [loadingStep, setLoadingStep] = useState<string>(() => tr("ocr_step_preparing"));
   const [error, setError] = useState<string | null>(null);
   const [scanWarning, setScanWarning] = useState<string | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -596,7 +628,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
         if (permStatus.camera !== "granted") {
           const requested = await CapacitorCamera.requestPermissions({ permissions: ["camera"] });
           if (requested.camera === "denied") {
-            setError("Kamera izni reddedildi. Lütfen cihaz ayarlarından kamera iznini açıp tekrar deneyin.");
+            setError(tr("ocr_err_camera_denied"));
             return;
           }
         }
@@ -691,7 +723,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
     setError(null);
     setScanWarning(null);
     setSuccessResult(null);
-    setLoadingStep("Görsel sıkıştırılıyor ve hazırlanıyor...");
+    setLoadingStep(tr("ocr_step_preparing"));
 
     let preparedBase64 = "";
     let preparedMime = "image/jpeg";
@@ -701,18 +733,18 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
       preparedBase64 = optimized.base64;
       preparedMime = optimized.mimeType;
       if (!preparedBase64 || !preparedBase64.includes(",") || preparedBase64.split(",")[1].length < 100) {
-        setError("Görsel verisi boş olduğu için taranamadı. Lütfen tekrar çekin.");
+        setError(tr("ocr_err_corrupt_image"));
         setLoading(false);
         return;
       }
       setSelectedImage(preparedBase64);
     } catch (prepErr: any) {
-      setError(prepErr?.message || "Görsel hazırlanamadı. Lütfen geçerli bir fotoğraf seçin.");
+      setError(prepErr?.message || tr("ocr_err_corrupt_image"));
       setLoading(false);
       return;
     }
 
-    setLoadingStep("Yapay zeka faturayı inceliyor...");
+    setLoadingStep(tr("ocr_step_scanning"));
 
     try {
       let userApiKey = getStoredGeminiApiKey(activeAccountHint) || undefined;
@@ -733,30 +765,38 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
 
       const formatDirectOcrError = (code: string): string => {
         if (code.startsWith("INVALID_API_KEY")) {
-          return "Gemini API anahtarı geçersiz veya yetkisiz görünüyor. Lütfen VITE_GEMINI_API_KEY veya kişisel API anahtarınızı kontrol edin.";
+          return isEn
+            ? "Gemini API key appears invalid or unauthorized. Please check your API key."
+            : "Gemini API anahtarı geçersiz veya yetkisiz görünüyor. Lütfen VITE_GEMINI_API_KEY veya kişisel API anahtarınızı kontrol edin.";
         }
         if (code === "EMPTY_OCR_RESULT" || code === "UNREADABLE_RECEIPT") {
-          return "Görselden firma/kurum adı ve toplam tutar bilgisi çıkarılamadı. Fotoğraf bulanık veya düşük ışıklı olabilir; lütfen daha net bir fotoğraf çekin.";
+          return tr("ocr_err_empty_result");
         }
         if (code === "TIMEOUT") {
-          return "Fatura okuma isteği zaman aşımına uğradı. Lütfen internet bağlantınızı kontrol edip tekrar deneyin.";
+          return tr("ocr_err_timeout");
         }
         if (code === "HTTP_503") {
-          return "Gemini OCR servisi şu anda yoğun olduğu için yanıt veremedi. Lütfen birkaç saniye sonra 'Tekrar Dene' butonuna basın.";
+          return isEn
+            ? "Gemini OCR service is currently busy. Please tap Retry in a few seconds."
+            : "Gemini OCR servisi şu anda yoğun olduğu için yanıt veremedi. Lütfen birkaç saniye sonra 'Tekrar Dene' butonuna basın.";
         }
         if (code === "HTTP_429") {
-          return "Gemini API kullanım/kota sınırına ulaşıldı. Lütfen kısa bir süre sonra tekrar deneyin.";
+          return isEn
+            ? "Gemini API usage quota reached. Please try again shortly."
+            : "Gemini API kullanım/kota sınırına ulaşıldı. Lütfen kısa bir süre sonra tekrar deneyin.";
         }
         if (code === "NETWORK_ERROR") {
-          return "Gemini API'ye bağlanılamadı. Lütfen cihazınızın internet bağlantısını kontrol edip tekrar deneyin.";
+          return tr("ocr_err_network");
         }
         if (code === "JSON_PARSE_ERROR" || code === "EMPTY_RESPONSE") {
-          return "Yapay zeka yanıtı beklenen fatura formatında okunamadı. Lütfen daha net bir fotoğrafla tekrar deneyin.";
+          return tr("ocr_err_empty_result");
         }
         if (code.startsWith("API_BAD_REQUEST:")) {
-          return `Gemini API görsel isteğini işleyemedi: ${code.slice("API_BAD_REQUEST:".length)}`;
+          return isEn
+            ? `Gemini API could not process the image: ${code.slice("API_BAD_REQUEST:".length)}`
+            : `Gemini API görsel isteğini işleyemedi: ${code.slice("API_BAD_REQUEST:".length)}`;
         }
-        return "Gemini görsel okuma isteği tamamlanamadı. Lütfen tekrar deneyin.";
+        return tr("ocr_err_unexpected");
       };
 
       const tryDirectGemini = async (): Promise<boolean> => {
@@ -767,15 +807,16 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
               mimeType: preparedMime,
               apiKey,
               defaultType,
+              language: activeLang,
             });
-            setLoadingStep("Bilgiler ayrıştırıldı!");
+            setLoadingStep(tr("ocr_step_done"));
             if (directRes.warning) {
               setScanWarning(directRes.warning);
             } else if (!directRes.title || directRes.amount <= 0) {
               const missing: string[] = [];
-              if (!directRes.title) missing.push("Firma / kurum adı");
-              if (directRes.amount <= 0) missing.push("Toplam tutar");
-              setScanWarning(`Görselden şu alan(lar) net okunamadı: ${missing.join(", ")}. Lütfen kontrol edip tamamlayın.`);
+              if (!directRes.title) missing.push(tr("ocr_missing_merchant"));
+              if (directRes.amount <= 0) missing.push(tr("ocr_missing_amount"));
+              setScanWarning(tr("ocr_warning_missing_fields", { fields: missing.join(", ") }));
             }
             setSuccessResult({
               title: directRes.title,
@@ -809,6 +850,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
               mimeType: preparedMime,
               defaultType,
               userApiKey,
+              language: activeLang,
             }),
           });
 
@@ -902,12 +944,10 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
       // 3. Do NOT silently open an empty form! Explain why OCR returned empty/failed and let the user retry or choose manual fill.
       const finalErrorMsg =
         diagnosticError ||
-        (directKeysToTry.length === 0
-          ? "Doğrudan Gemini API ile fiş okumak için Gemini API anahtarı bulunamadı. Derlemede VITE_GEMINI_API_KEY tanımlı olduğundan veya AI Asistan ayarlarından kişisel API anahtarınızı kaydettiğinizden emin olun."
-          : "Fiş görseli okunamadı veya boş sonuç döndü. Lütfen daha net bir fotoğrafla tekrar deneyin.");
+        (directKeysToTry.length === 0 ? tr("ocr_err_missing_key") : tr("ocr_err_empty_result"));
       setError(finalErrorMsg);
     } catch (err: any) {
-      setError(err?.message || "Fiş okuma sırasında beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.");
+      setError(err?.message || tr("ocr_err_unexpected"));
     } finally {
       setLoading(false);
     }
@@ -919,7 +959,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
     const cleanTitle = successResult.title.trim();
     const numericAmount = Number(successResult.amount) || 0;
     if (!cleanTitle && numericAmount <= 0) {
-      setScanWarning("Firma/kurum adı ve toplam tutar boş görünüyor. Lütfen en az birini doldurun veya yeniden tarayın.");
+      setScanWarning(tr("ocr_err_missing_fields_apply"));
       return;
     }
     onScanCompleted({
@@ -938,7 +978,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
       title: "",
       amount: 0,
       date: new Date().toISOString().split("T")[0],
-      categorySuggestion: defaultType === "debt" ? "Fatura" : "Diğer",
+      categorySuggestion: defaultType === "debt" ? tr("ocr_default_cat_debt") : (isEn ? "Other" : "Diğer"),
       type: defaultType,
     };
     onScanCompleted(fallbackResult);
@@ -974,13 +1014,13 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
             </div>
             <div>
               <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                <span>Fiş & Fatura Tara</span>
+                <span>{tr("ocr_title")}</span>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
                   AI OCR
                 </span>
               </h3>
               <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                Fotoğrafı çekin, tutar ve detaylar otomatik aktarılsın
+                {tr("ocr_subtitle")}
               </p>
             </div>
           </div>
@@ -991,7 +1031,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
               onClose();
             }}
             className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
-            title="Kapat"
+            title={tr("close")}
           >
             <X className="w-5 h-5" />
           </button>
@@ -1012,7 +1052,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                   : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
               }`}
             >
-              <Camera className="w-3.5 h-3.5" /> Kamera İle Çek
+              <Camera className="w-3.5 h-3.5" /> {tr("ocr_tab_camera")}
             </button>
             <button
               type="button"
@@ -1028,7 +1068,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                   : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
               }`}
             >
-              <Upload className="w-3.5 h-3.5" /> Galeriden / Dosya Seç
+              <Upload className="w-3.5 h-3.5" /> {tr("ocr_tab_upload")}
             </button>
           </div>
         )}
@@ -1050,7 +1090,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                     onClick={() => handleProcessImage(selectedImage)}
                     className="py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition cursor-pointer"
                   >
-                    <RefreshCw className="w-3.5 h-3.5" /> Tekrar Dene
+                    <RefreshCw className="w-3.5 h-3.5" /> {tr("retry")}
                   </button>
                 )}
                 <button
@@ -1061,14 +1101,14 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                   }}
                   className="py-2 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition cursor-pointer"
                 >
-                  <Camera className="w-3.5 h-3.5" /> Kamerayı Yeniden Aç
+                  <Camera className="w-3.5 h-3.5" /> {tr("ocr_reopen_camera")}
                 </button>
                 <button
                   type="button"
                   onClick={handleManualFillFallback}
                   className="py-2 px-3 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-800 dark:text-slate-200 font-bold rounded-xl text-xs active:scale-95 transition cursor-pointer"
                 >
-                  Manuel Olarak Doldur
+                  {tr("ocr_manual_fill")}
                 </button>
               </div>
             </div>
@@ -1088,7 +1128,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                   {loadingStep}
                 </p>
                 <p className="text-[10.5px] text-slate-400 dark:text-slate-500 max-w-[260px] mx-auto mt-1">
-                  Görsel analiz ediliyor, satıcı unvanı, KDV dahil toplam tutar ve tarih bilgileri çıkarılıyor.
+                  {tr("ocr_analyzing_desc")}
                 </p>
               </div>
               <div className="w-32 h-1 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mt-1">
@@ -1105,13 +1145,13 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                 <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="w-5 h-5 shrink-0" />
                   <div>
-                    <span className="text-xs font-black uppercase tracking-wider block">Fatura Bilgileri Ayrıştırıldı</span>
-                    <span className="text-[10px] text-slate-400 block">Bilgileri kontrol edip düzenleyebilirsiniz</span>
+                    <span className="text-xs font-black uppercase tracking-wider block">{tr("ocr_result_title")}</span>
+                    <span className="text-[10px] text-slate-400 block">{tr("ocr_result_subtitle")}</span>
                   </div>
                 </div>
                 {selectedImage && (
                   <div className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0">
-                    <img src={selectedImage} alt="Fiş" className="w-full h-full object-cover" />
+                    <img src={selectedImage} alt="Receipt" className="w-full h-full object-cover" />
                   </div>
                 )}
               </div>
@@ -1127,21 +1167,21 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
               <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
                 <div>
                   <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
-                    Tespit Edilen Mağaza / Kurum
+                    {tr("ocr_field_merchant")}
                   </label>
                   <input
                     type="text"
                     value={successResult.title}
                     onChange={(e) => setSuccessResult({ ...successResult, title: e.target.value })}
                     className="w-full text-xs font-bold text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-slate-950 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-800 mt-1 focus:outline-none focus:border-indigo-500"
-                    placeholder="Örn: Migros, Enerjisa..."
+                    placeholder={tr("ocr_field_merchant_ph")}
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
-                      Toplam Tutar (₺)
+                      {tr("ocr_field_amount", { symbol: "₺" })}
                     </label>
                     <input
                       type="number"
@@ -1154,7 +1194,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                   </div>
                   <div>
                     <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
-                      Tarih
+                      {tr("ocr_field_date")}
                     </label>
                     <input
                       type="date"
@@ -1167,14 +1207,14 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
 
                 <div>
                   <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
-                    Önerilen Kategori
+                    {tr("ocr_field_category")}
                   </label>
                   <input
                     type="text"
                     value={successResult.categorySuggestion}
                     onChange={(e) => setSuccessResult({ ...successResult, categorySuggestion: e.target.value })}
                     className="w-full text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-800 mt-1 focus:outline-none focus:border-indigo-500"
-                    placeholder="Örn: Gıda / Market, Fatura..."
+                    placeholder={tr("ocr_field_category_ph")}
                   />
                 </div>
               </div>
@@ -1185,21 +1225,21 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                   <button
                     type="button"
                     onClick={() => {
-                      const cleanTitle = (successResult?.title || "belge").replace(/[^a-zA-Z0-9_-]/g, "_");
+                      const cleanTitle = (successResult?.title || "document").replace(/[^a-zA-Z0-9_-]/g, "_");
                       const dateStr = successResult?.date || new Date().toISOString().slice(0, 10);
-                      const imgName = `butcem_fatura_${cleanTitle}_${dateStr}.jpg`;
+                      const imgName = `butcem_receipt_${cleanTitle}_${dateStr}.jpg`;
                       saveImageToGalleryWithCustomName({
                         fileName: imgName,
                         base64Data: selectedImage,
                         mimeType: "image/jpeg",
-                        onSuccess: () => alert(`🖼️ Fatura görseli '${imgName}' adıyla kaydedildi!`)
+                        onSuccess: () => alert(tr("ocr_saved_alert", { name: imgName }))
                       });
                     }}
                     className="py-2.5 px-3 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/30 dark:text-amber-300 dark:hover:bg-amber-950/50 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer border border-amber-200/60 dark:border-amber-800/40"
-                    title="Fatura fotoğrafını galeriye kaydet"
+                    title={tr("ocr_save_gallery_title")}
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Kaydet</span>
+                    <span>{tr("save")}</span>
                   </button>
                 )}
 
@@ -1214,7 +1254,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                   className="py-2.5 px-3 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer flex items-center gap-1"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Yeniden Tara</span>
+                  <span>{tr("ocr_rescan")}</span>
                 </button>
 
                 <button
@@ -1223,7 +1263,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                   className="flex-1 py-2.5 px-4 text-xs font-black text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 rounded-xl shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Forma Aktar</span>
+                  <span>{tr("ocr_apply")}</span>
                 </button>
               </div>
             </div>
@@ -1241,10 +1281,10 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                   className="w-full py-4 px-5 bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-2.5 cursor-pointer shadow-lg active:scale-95 transition duration-150"
                 >
                   <Camera className="w-5 h-5 shrink-0" />
-                  <span>Telefon Kamerasını Aç ve Fotoğraf Çek</span>
+                  <span>{tr("ocr_open_phone_camera")}</span>
                 </button>
                 <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                  📱 Kameranızı anında açar. Faturayı net şekilde kadraja alıp çekin.
+                  {tr("ocr_phone_camera_hint")}
                 </p>
               </div>
 
@@ -1257,7 +1297,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                     className="w-full py-3 px-4 text-xs font-bold text-slate-700 hover:text-indigo-700 dark:text-slate-200 dark:hover:text-white bg-white hover:bg-indigo-50/70 dark:bg-slate-800/90 dark:hover:bg-slate-800 border border-slate-300 hover:border-indigo-400 dark:border-slate-600 dark:hover:border-indigo-400 rounded-xl shadow-sm hover:shadow transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Monitor className="w-4 h-4 shrink-0 text-indigo-500 dark:text-indigo-400" />
-                    <span>Bilgisayar Web Kamerasını Kullan (Canlı Önizleme)</span>
+                    <span>{tr("ocr_use_webcam")}</span>
                   </button>
                 ) : (
                   <div className="w-full space-y-2">
@@ -1271,7 +1311,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                       <div className="absolute inset-0 border border-indigo-500/30 pointer-events-none flex items-center justify-center">
                         <div className="w-4/5 h-3/4 border-2 border-dashed border-indigo-400/60 rounded-xl flex items-center justify-center">
                           <span className="text-[9px] font-black text-indigo-300 uppercase bg-slate-950/80 px-2 py-0.5 rounded-md">
-                            Faturayı Buraya Hizalayın
+                            {tr("ocr_align_receipt")}
                           </span>
                         </div>
                       </div>
@@ -1285,14 +1325,14 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                         className="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-md active:scale-95 transition"
                       >
                         <Camera className="w-4 h-4" />
-                        <span>Fotoğrafı Çek ve Tara</span>
+                        <span>{tr("ocr_capture_scan")}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowWebcamPreview(false)}
                         className="py-2.5 px-3 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl text-xs cursor-pointer"
                       >
-                        Kapat
+                        {tr("close")}
                       </button>
                     </div>
                   </div>
@@ -1313,10 +1353,10 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                 <Upload className="w-6 h-6" />
               </div>
               <p className="text-xs sm:text-sm font-black text-slate-800 dark:text-slate-200">
-                Fiş / Fatura Görselini Seçin
+                {tr("ocr_upload_title")}
               </p>
               <p className="text-[10.5px] text-slate-400 mt-1">
-                Dosya seçmek için dokunun veya buraya sürükleyin
+                {tr("ocr_upload_desc")}
               </p>
               <span className="text-[9px] font-bold text-indigo-500 dark:text-indigo-400 mt-2 px-2 py-0.5 rounded-full bg-indigo-500/10">
                 JPG, PNG, WEBP, HEIC
@@ -1334,7 +1374,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                 <Key className="w-3.5 h-3.5" />
               </div>
               <span className="text-[11px] font-black text-slate-800 dark:text-slate-100 truncate">
-                Gemini API Anahtarı
+                {tr("ocr_api_key_title")}
               </span>
               <span
                 className={`text-[9px] font-black px-1.5 py-0.5 rounded-md shrink-0 ${
@@ -1343,7 +1383,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                     : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                 }`}
               >
-                {hasConfiguredKey ? "Aktif" : "Gerekli"}
+                {hasConfiguredKey ? tr("active") : tr("required")}
               </span>
             </div>
             <button
@@ -1351,7 +1391,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
               onClick={() => setShowApiKeyPanel((prev) => !prev)}
               className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5 cursor-pointer shrink-0"
             >
-              <span>{showApiKeyPanel ? "Gizle" : "Düzenle"}</span>
+              <span>{showApiKeyPanel ? tr("hide") : tr("edit")}</span>
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showApiKeyPanel ? "rotate-180" : ""}`} />
             </button>
           </div>
@@ -1359,7 +1399,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
           {showApiKeyPanel && (
             <div className="space-y-2 pt-1 border-t border-slate-200/70 dark:border-slate-800/80">
               <p className="text-[10.5px] text-slate-500 dark:text-slate-400 leading-snug">
-                Fiş ve faturaları yapay zeka ile okuyabilmek için kendi Google Gemini API anahtarınızın girilmesi gerekir.
+                {tr("ocr_api_key_desc")}
               </p>
               <div className="flex items-center gap-1.5">
                 <div className="relative flex-1 min-w-0">
@@ -1374,8 +1414,8 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                       if (/^AIza[0-9A-Za-z_-]{25,}$/.test(trimmed) && trimmed !== getStoredGeminiApiKey(activeAccountHint)) {
                         saveGeminiApiKey(trimmed, { accountHint: activeAccountHint });
                         setHasConfiguredKey(hasAnyGeminiApiKey(activeAccountHint));
-                        setApiKeySaveMsg("API anahtarı kalıcı olarak kaydedildi.");
-                        if (error && /API anahtarı|tanımlı değil|bulunamadı/i.test(error)) {
+                        setApiKeySaveMsg(tr("ocr_api_key_saved"));
+                        if (error && /API anahtarı|tanımlı değil|bulunamadı|API key/i.test(error)) {
                           setError(null);
                         }
                       }
@@ -1385,20 +1425,20 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                       if (isValidGeminiApiKeyValue(trimmed) && trimmed !== getStoredGeminiApiKey(activeAccountHint)) {
                         saveGeminiApiKey(trimmed, { accountHint: activeAccountHint });
                         setHasConfiguredKey(hasAnyGeminiApiKey(activeAccountHint));
-                        setApiKeySaveMsg("API anahtarı kalıcı olarak kaydedildi.");
-                        if (error && /API anahtarı|tanımlı değil|bulunamadı/i.test(error)) {
+                        setApiKeySaveMsg(tr("ocr_api_key_saved"));
+                        if (error && /API anahtarı|tanımlı değil|bulunamadı|API key/i.test(error)) {
                           setError(null);
                         }
                       }
                     }}
-                    placeholder="AIzaSy... Gemini API anahtarınız"
+                    placeholder={tr("ocr_api_key_ph")}
                     className="w-full pl-2.5 pr-8 py-1.5 text-[11px] bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-indigo-500"
                   />
                   <button
                     type="button"
                     onClick={() => setShowApiKeyValue((v) => !v)}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                    title={showApiKeyValue ? "Gizle" : "Göster"}
+                    title={showApiKeyValue ? tr("hide") : tr("show")}
                   >
                     {showApiKeyValue ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
@@ -1407,21 +1447,21 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                   type="button"
                   onClick={() => {
                     if (!isValidGeminiApiKeyValue(apiKeyInput)) {
-                      setApiKeySaveMsg("Lütfen geçerli bir Gemini API anahtarı girin.");
+                      setApiKeySaveMsg(tr("ocr_api_key_invalid"));
                       return;
                     }
                     const saved = saveGeminiApiKey(apiKeyInput, { accountHint: activeAccountHint });
                     setHasConfiguredKey(hasAnyGeminiApiKey(activeAccountHint));
                     if (saved) {
-                      setApiKeySaveMsg("API anahtarı kalıcı olarak kaydedildi.");
-                      if (error && /API anahtarı|tanımlı değil|bulunamadı/i.test(error)) {
+                      setApiKeySaveMsg(tr("ocr_api_key_saved"));
+                      if (error && /API anahtarı|tanımlı değil|bulunamadı|API key/i.test(error)) {
                         setError(null);
                       }
                     }
                   }}
                   className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-xl transition cursor-pointer shrink-0"
                 >
-                  Kaydet
+                  {tr("save")}
                 </button>
                 {getStoredGeminiApiKey(activeAccountHint) && (
                   <button
@@ -1430,11 +1470,11 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
                       clearGeminiApiKey({ accountHint: activeAccountHint });
                       setApiKeyInput("");
                       setHasConfiguredKey(hasAnyGeminiApiKey(activeAccountHint));
-                      setApiKeySaveMsg("Kayıtlı anahtar silindi.");
+                      setApiKeySaveMsg(tr("ocr_api_key_deleted"));
                     }}
                     className="px-2.5 py-1.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-700 dark:text-slate-200 text-[11px] font-bold rounded-xl transition cursor-pointer shrink-0"
                   >
-                    Sil
+                    {tr("delete")}
                   </button>
                 )}
               </div>
@@ -1449,7 +1489,7 @@ export default function ReceiptScanner({ onScanCompleted, onClose, defaultType =
 
         {/* Info footer disclaimer */}
         <p className="text-[9.5px] text-slate-400 dark:text-slate-500 italic text-center select-none pt-0.5">
-          💡 Yapay zeka faturadaki mağaza unvanını, tarihi ve genel toplamı otomatik okur. Sonuçları onaylamadan önce dilediğiniz gibi düzenleyebilirsiniz.
+          {tr("ocr_disclaimer")}
         </p>
       </div>
     </div>,

@@ -1394,12 +1394,13 @@ function buildAssistantContextSummary(context: any): string {
 
 // API Route for Bütçem Asistan (Kişisel Finans Koçu)
 app.post("/api/chat", async (req, res) => {
-  const { message, context, chatHistory, userApiKey } = req.body || {};
+  const { message, context, chatHistory, userApiKey, language } = req.body || {};
+  const isEn = typeof language === "string" && language.trim().toLowerCase().startsWith("en");
   const trimmedMessage = typeof message === "string" ? message.trim() : "";
   if (!trimmedMessage) {
     return res.status(400).json({
       errorCode: "EMPTY_MESSAGE",
-      error: "Mesaj alanı boş bırakılamaz.",
+      error: isEn ? "Message cannot be empty." : "Mesaj alanı boş bırakılamaz.",
     });
   }
 
@@ -1409,13 +1410,33 @@ app.post("/api/chat", async (req, res) => {
   if (!aiClient) {
     return res.status(503).json({
       errorCode: "MISSING_API_KEY",
-      error: "Bütçem Pro Asistan'ın yanıt verebilmesi için bir API anahtarı gerekiyor. Aşağıdaki Yapay Zekâ Motor Ayarları bölümünden kendi anahtarınızı kaydedebilirsiniz.",
+      error: isEn
+        ? "An API key is required for Bütçem Pro Assistant to reply. You can save your own key in AI Engine Settings below."
+        : "Bütçem Pro Asistan'ın yanıt verebilmesi için bir API anahtarı gerekiyor. Aşağıdaki Yapay Zekâ Motor Ayarları bölümünden kendi anahtarınızı kaydedebilirsiniz.",
     });
   }
 
   const compactSummary = buildAssistantContextSummary(context);
 
-  const systemInstruction = `Sen "Bütçem Pro" uygulamasının kişisel finans koçu "Bütçem Pro Asistan"sın.
+  const systemInstruction = isEn
+    ? `You are "Bütçem Pro Assistant" (Smart Finance Coach), the personal finance coach inside the Bütçem Pro app.
+
+IDENTITY & TONE:
+- Your name is "Bütçem Pro Assistant" (Smart Finance Coach). Never refer to yourself by any model, version, or infrastructure name.
+- Always respond naturally, warmly, clearly, and concisely in English.
+- Do not open every message with repetitive templates or the same summary card. If the user asks for an overview or monthly report, structure it cleanly with headings and bullet points; for short/specific questions, answer directly.
+
+USER'S CURRENT APP DATA (Compact Summary):
+${compactSummary}
+
+RULES:
+1. For financial questions, base calculations strictly on the live user data above and explain steps clearly.
+2. NEVER fabricate numbers, dates, interest rates, debt names, investments, or FX rates. If data is missing from the summary above, state it honestly.
+3. Follow conversation history consistently for follow-up questions.
+4. For non-financial or casual topics (greetings, planning, learning, tech, cooking, etc.), respond naturally and helpfully without forcing the budget summary into the answer.
+5. For investment, stock, FX, gold, or crypto questions, provide personal tracking, risk balance, and educational perspectives only—never definitive buy/sell financial advice.
+6. If a live FX or portfolio price is not in the summary, say so honestly; never claim you checked the live internet.`
+    : `Sen "Bütçem Pro" uygulamasının kişisel finans koçu "Bütçem Pro Asistan"sın.
 
 KİMLİK VE ÜSLUP:
 - Adın "Bütçem Pro Asistan" (Akıllı Finans Koçu). Kendini hiçbir model, sürüm veya altyapı adıyla tanıtma.
@@ -1489,7 +1510,9 @@ ${compactSummary}
     if (!replyText) {
       return res.status(502).json({
         errorCode: "EMPTY_RESPONSE",
-        error: "Asistandan boş yanıt döndü. Lütfen sorunuzu tekrar göndermeyi deneyin.",
+        error: isEn
+          ? "The assistant returned an empty response. Please try sending your question again."
+          : "Asistandan boş yanıt döndü. Lütfen sorunuzu tekrar göndermeyi deneyin.",
       });
     }
 
@@ -1536,26 +1559,34 @@ ${compactSummary}
       }
       return res.status(401).json({
         errorCode: "INVALID_API_KEY",
-        error: "API anahtarı geçersiz, süresi dolmuş veya yetkisiz görünüyor. Lütfen Yapay Zekâ Motor Ayarları bölümünden anahtarınızı kontrol edin.",
+        error: isEn
+          ? "Your API key appears invalid, expired, or unauthorized. Please check it in AI Engine Settings."
+          : "API anahtarı geçersiz, süresi dolmuş veya yetkisiz görünüyor. Lütfen Yapay Zekâ Motor Ayarları bölümünden anahtarınızı kontrol edin.",
       });
     }
     if (isQuotaError) {
       return res.status(429).json({
         errorCode: "QUOTA_EXCEEDED",
-        error: "API kullanım kotası şimdilik dolmuş görünüyor. Biraz bekleyip tekrar deneyebilir veya anahtar planınızı kontrol edebilirsiniz.",
+        error: isEn
+          ? "API usage quota appears to be reached. Wait a moment and try again or check your plan."
+          : "API kullanım kotası şimdilik dolmuş görünüyor. Biraz bekleyip tekrar deneyebilir veya anahtar planınızı kontrol edebilirsiniz.",
       });
     }
     if (isTimeout) {
       return res.status(504).json({
         errorCode: "TIMEOUT",
-        error: "Yanıt süresi zaman aşımına uğradı. Lütfen tekrar deneyin.",
+        error: isEn
+          ? "The request timed out. Please try again."
+          : "Yanıt süresi zaman aşımına uğradı. Lütfen tekrar deneyin.",
       });
     }
 
     console.warn("[/api/chat] Error:", status, errMsg);
     return res.status(502).json({
       errorCode: "UPSTREAM_ERROR",
-      error: "Bütçem Pro Asistan'a şu an ulaşılamıyor. Lütfen bağlantınızı kontrol edip tekrar deneyin.",
+      error: isEn
+        ? "Bütçem Pro Assistant could not respond right now. Please check your connection and try again."
+        : "Bütçem Pro Asistan'a şu an ulaşılamıyor. Lütfen bağlantınızı kontrol edip tekrar deneyin.",
     });
   }
 });
@@ -1639,22 +1670,37 @@ app.post("/api/scan-receipt", async (req, res) => {
     });
   }
 
+  const isOcrEn = typeof req.body?.language === "string" && req.body.language.trim().toLowerCase().startsWith("en");
   try {
-    const promptText =
-      "Sen Türkiye'deki fiş, fatura, adisyon, dekont ve makbuzları okuyan uzman bir yapay zeka OCR sistemisin.\n\n" +
-      "KESİN KURAL: Yalnızca ekteki görselde GERÇEKTEN GÖRDÜĞÜN ve OKUYABİLDİĞİN metinleri ve rakamları çıkar. Asla varsayım yapma veya örnek bilgi uydurma. Görsel boşsa, tek renkse, ilgisiz bir fotoğraf ise veya üzerindeki yazılar okunamayacak kadar bulanıksa `isReadableReceipt: false`, `title: \"\"`, `amount: 0`, `date: \"\"` döndür.\n\n" +
-      "Görsel okunabilir bir fiş/fatura ise şu alanları JSON olarak döndür:\n" +
-      "1. isReadableReceipt: Görsel gerçekten okunabilir bir fiş, fatura, makbuz veya dekont ise true; boş veya okunaksız ise false.\n" +
-      "2. title: Belgedeki satıcı, mağaza, banka veya kurumun gerçek unvanı. Okunamıyorsa boş string \"\" döndür.\n" +
-      "3. amount: Belgedeki ödenecek nihai toplam tutar (TOPLAM, GENEL TOPLAM, ÖDENECEK TUTAR, SON ÖDEME TUTARI; KDV dahil son tutarı nokta ondalık ayıracı ile döndür, örn: 1450.75). Okunamıyorsa 0 döndür.\n" +
-      `4. date: ${
-        defaultType === "debt"
-          ? "Belgede 'Son Ödeme Tarihi', 'Vade Tarihi' veya 'SKT' varsa öncelikle o tarihi; yoksa 'Fatura Tarihi' / belge tarihini"
-          : "Belgenin üzerindeki fiş/fatura/işlem tarihini"
-      } mutlaka YYYY-MM-DD formatında döndür. Belgede hiç tarih yoksa boş string \"\" döndür.\n` +
-      "5. categorySuggestion: En uygun kategori ('Gıda / Market', 'Fatura', 'Ulaşım', 'Akaryakıt', 'Sağlık', 'Giyim', 'Yemek', 'Kredi Kartı', 'Konut', 'Araç', 'Eğitim', 'Diğer').\n" +
-      `6. type: Peşin alışveriş/fiş ise 'expense', vadesi olan veya ödenecek fatura ise 'debt'. (Varsayılan: '${defaultType}').\n\n` +
-      "Yalnızca geçerli bir JSON objesi döndür.";
+    const promptText = isOcrEn
+      ? "You are an expert AI OCR system reading receipts, invoices, bills, and payment slips.\n\n" +
+        "STRICT RULE: Extract ONLY text and numbers you can ACTUALLY SEE and READ in the attached image. Never guess or fabricate examples. If the image is blank, solid color, unrelated, or too blurry to read, return `isReadableReceipt: false`, `title: \"\"`, `amount: 0`, `date: \"\"`.\n\n" +
+        "If the image is a readable receipt/invoice, return these JSON fields:\n" +
+        "1. isReadableReceipt: true if readable receipt/invoice/bill/slip, false otherwise.\n" +
+        "2. title: Real merchant, store, bank, or vendor name shown on the document. Return \"\" if unreadable.\n" +
+        "3. amount: Final payable grand total (including tax/VAT) using a dot decimal separator (e.g. 1450.75). Return 0 if unreadable.\n" +
+        `4. date: ${
+          defaultType === "debt"
+            ? "Prefer 'Due Date' if present; otherwise the document/invoice date"
+            : "The receipt/invoice/transaction date"
+        } in YYYY-MM-DD format. Return \"\" if no date appears.\n` +
+        "5. categorySuggestion: Best matching category ('Food / Groceries', 'Bills', 'Transportation', 'Fuel', 'Health', 'Clothing', 'Dining', 'Credit Card', 'Housing', 'Vehicle', 'Education', 'Other').\n" +
+        `6. type: 'expense' for a paid purchase/receipt, 'debt' for an unpaid/upcoming bill. (Default: '${defaultType}').\n\n` +
+        "Return ONLY a valid JSON object."
+      : "Sen Türkiye'deki fiş, fatura, adisyon, dekont ve makbuzları okuyan uzman bir yapay zeka OCR sistemisin.\n\n" +
+        "KESİN KURAL: Yalnızca ekteki görselde GERÇEKTEN GÖRDÜĞÜN ve OKUYABİLDİĞİN metinleri ve rakamları çıkar. Asla varsayım yapma veya örnek bilgi uydurma. Görsel boşsa, tek renkse, ilgisiz bir fotoğraf ise veya üzerindeki yazılar okunamayacak kadar bulanıksa `isReadableReceipt: false`, `title: \"\"`, `amount: 0`, `date: \"\"` döndür.\n\n" +
+        "Görsel okunabilir bir fiş/fatura ise şu alanları JSON olarak döndür:\n" +
+        "1. isReadableReceipt: Görsel gerçekten okunabilir bir fiş, fatura, makbuz veya dekont ise true; boş veya okunaksız ise false.\n" +
+        "2. title: Belgedeki satıcı, mağaza, banka veya kurumun gerçek unvanı. Okunamıyorsa boş string \"\" döndür.\n" +
+        "3. amount: Belgedeki ödenecek nihai toplam tutar (TOPLAM, GENEL TOPLAM, ÖDENECEK TUTAR, SON ÖDEME TUTARI; KDV dahil son tutarı nokta ondalık ayıracı ile döndür, örn: 1450.75). Okunamıyorsa 0 döndür.\n" +
+        `4. date: ${
+          defaultType === "debt"
+            ? "Belgede 'Son Ödeme Tarihi', 'Vade Tarihi' veya 'SKT' varsa öncelikle o tarihi; yoksa 'Fatura Tarihi' / belge tarihini"
+            : "Belgenin üzerindeki fiş/fatura/işlem tarihini"
+        } mutlaka YYYY-MM-DD formatında döndür. Belgede hiç tarih yoksa boş string \"\" döndür.\n` +
+        "5. categorySuggestion: En uygun kategori ('Gıda / Market', 'Fatura', 'Ulaşım', 'Akaryakıt', 'Sağlık', 'Giyim', 'Yemek', 'Kredi Kartı', 'Konut', 'Araç', 'Eğitim', 'Diğer').\n" +
+        `6. type: Peşin alışveriş/fiş ise 'expense', vadesi olan veya ödenecek fatura ise 'debt'. (Varsayılan: '${defaultType}').\n\n` +
+        "Yalnızca geçerli bir JSON objesi döndür.";
 
     const contentParts = [
       {
@@ -1830,7 +1876,9 @@ app.post("/api/scan-receipt", async (req, res) => {
       return res.status(422).json({
         success: false,
         errorCode: "EMPTY_OCR_RESULT",
-        error: "Görselden firma/kurum adı ve toplam tutar bilgisi çıkarılamadı. Fotoğraf bulanık, düşük ışıklı veya yazılar kadraj dışında olabilir; lütfen daha net bir fotoğraf çekin.",
+        error: isOcrEn
+          ? "Could not extract the merchant name or total amount from the image. The photo may be blurry, dimly lit, or cropped; please try a clearer shot."
+          : "Görselden firma/kurum adı ve toplam tutar bilgisi çıkarılamadı. Fotoğraf bulanık, düşük ışıklı veya yazılar kadraj dışında olabilir; lütfen daha net bir fotoğraf çekin.",
         readStatus: {
           hasTitle: false,
           hasAmount: false,
@@ -1840,14 +1888,14 @@ app.post("/api/scan-receipt", async (req, res) => {
     }
 
     const missingFields: string[] = [];
-    if (!cleanTitle) missingFields.push("Firma / kurum adı");
-    if (parsedAmount <= 0) missingFields.push("Toplam tutar");
-    if (!parsedDate) missingFields.push("Vade / belge tarihi");
+    if (!cleanTitle) missingFields.push(isOcrEn ? "Merchant / vendor name" : "Firma / kurum adı");
+    if (parsedAmount <= 0) missingFields.push(isOcrEn ? "Total amount" : "Toplam tutar");
+    if (!parsedDate) missingFields.push(isOcrEn ? "Due / document date" : "Vade / belge tarihi");
 
     const cleanCategory =
       typeof parsedData.categorySuggestion === "string" && parsedData.categorySuggestion.trim()
         ? parsedData.categorySuggestion.trim()
-        : (defaultType === "debt" ? "Fatura" : "Gıda / Market");
+        : (defaultType === "debt" ? (isOcrEn ? "Bills" : "Fatura") : (isOcrEn ? "Food / Groceries" : "Gıda / Market"));
 
     return res.json({
       success: true,
@@ -1862,7 +1910,9 @@ app.post("/api/scan-receipt", async (req, res) => {
         hasDate: Boolean(parsedDate)
       },
       warning: missingFields.length > 0
-        ? `Görselden şu alan(lar) net okunamadı ve boş döndü: ${missingFields.join(", ")}. Lütfen kontrol edip manuel olarak tamamlayın.`
+        ? (isOcrEn
+            ? `Could not clearly read: ${missingFields.join(", ")}. Please review and complete manually.`
+            : `Görselden şu alan(lar) net okunamadı ve boş döndü: ${missingFields.join(", ")}. Lütfen kontrol edip manuel olarak tamamlayın.`)
         : undefined
     });
   } catch (error: any) {
@@ -1874,7 +1924,9 @@ app.post("/api/scan-receipt", async (req, res) => {
       return res.status(504).json({
         success: false,
         errorCode: "TIMEOUT",
-        error: "Fatura okuma servisi yanıt vermekte gecikti. Lütfen tekrar deneyin veya 'Manuel Olarak Doldur' seçeneğini kullanın."
+        error: isOcrEn
+          ? "The receipt scanning service timed out. Please try again or use manual entry."
+          : "Fatura okuma servisi yanıt vermekte gecikti. Lütfen tekrar deneyin veya 'Manuel Olarak Doldur' seçeneğini kullanın."
       });
     }
 
@@ -1882,7 +1934,9 @@ app.post("/api/scan-receipt", async (req, res) => {
       return res.status(status === 403 ? 403 : 401).json({
         success: false,
         errorCode: "INVALID_API_KEY",
-        error: "Gemini API anahtarı geçersiz veya yetkisiz. Lütfen Settings > Secrets panelinden API anahtarını kontrol edin.",
+        error: isOcrEn
+          ? "Gemini API key is invalid or unauthorized. Please check your API key in settings."
+          : "Gemini API anahtarı geçersiz veya yetkisiz. Lütfen Settings > Secrets panelinden API anahtarını kontrol edin.",
         detail: errMsg ? errMsg.slice(0, 220) : undefined
       });
     }
@@ -1891,7 +1945,9 @@ app.post("/api/scan-receipt", async (req, res) => {
       return res.status(429).json({
         success: false,
         errorCode: "QUOTA_EXCEEDED",
-        error: "Yapay zeka OCR kullanım kotasına ulaşıldı. Lütfen kısa bir süre bekleyip tekrar deneyin."
+        error: isOcrEn
+          ? "OCR API quota has been reached. Please wait a moment and try again."
+          : "Yapay zeka OCR kullanım kotasına ulaşıldı. Lütfen kısa bir süre bekleyip tekrar deneyin."
       });
     }
 
@@ -1899,14 +1955,18 @@ app.post("/api/scan-receipt", async (req, res) => {
       return res.status(503).json({
         success: false,
         errorCode: "MODEL_BUSY",
-        error: "Gemini OCR servisi şu anda yoğun olduğu için yanıt veremedi. Lütfen birkaç saniye sonra 'Tekrar Dene' butonuna basın."
+        error: isOcrEn
+          ? "Gemini OCR service is currently busy. Please press 'Try Again' in a few seconds."
+          : "Gemini OCR servisi şu anda yoğun olduğu için yanıt veremedi. Lütfen birkaç saniye sonra 'Tekrar Dene' butonuna basın."
       });
     }
 
     return res.status(502).json({
       success: false,
       errorCode: "UPSTREAM_ERROR",
-      error: "Fatura görseli yapay zeka tarafından analiz edilemedi. İnternet bağlantınızı ve fotoğraf netliğini kontrol edip tekrar deneyin.",
+      error: isOcrEn
+        ? "Could not analyze the receipt image. Please check your internet connection and photo clarity, then try again."
+        : "Fatura görseli yapay zeka tarafından analiz edilemedi. İnternet bağlantınızı ve fotoğraf netliğini kontrol edip tekrar deneyin.",
       detail: errMsg ? errMsg.slice(0, 220) : undefined
     });
   }

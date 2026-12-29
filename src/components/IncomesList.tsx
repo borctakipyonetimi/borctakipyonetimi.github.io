@@ -44,11 +44,13 @@ import {
   CategoryTileGrid,
   QuickAmountChips,
   INCOME_CATEGORY_PRESETS,
+  localizeIncomePreset,
   loadCustomIncomeCategories,
   saveCustomIncomeCategory,
   buildCustomIncomeTile,
   type StoredCustomIncomeCat
 } from "./CategoryTileGrid";
+import { useLanguage } from "../context/LanguageContext";
 
 interface IncomesListProps {
   incomes: Income[];
@@ -94,7 +96,10 @@ export const IncomesList: React.FC<IncomesListProps> = ({
   setSelectedMonth,
   setSelectedYear,
 }) => {
-  const translate = (txt: string) => t(txt, language as "tr" | "en");
+  const { language: ctxLanguage, locale, getMonthName } = useLanguage();
+  const activeLang = ctxLanguage || language;
+  const isEn = activeLang === "en";
+  const translate = (txt: string) => t(txt, activeLang as "tr" | "en");
   const { format, currencySymbol } = useCurrency();
   const auth = useAuth();
   const { hasAccess: hasIncomesProAccess } = useFeatureAccess("incomes", isPremium);
@@ -102,7 +107,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
 
   // Add/Edit Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalTitle, setModalTitle] = useState("Gelir Ekle");
+  const [modalTitle, setModalTitle] = useState(() => (isEn ? "Add Income" : "Gelir Ekle"));
   const incomeModalCardRef = useRef<HTMLDivElement | null>(null);
   useMascotPerch(isModalOpen, incomeModalCardRef);
 
@@ -131,10 +136,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
     }
   });
 
-  const MONTH_NAMES = [
-    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
-  ];
+  const MONTH_NAMES = Array.from({ length: 12 }, (_, idx) => getMonthName(idx, "long"));
 
   const selectedMonthVal = selectedMonth !== null ? selectedMonth : new Date().getMonth();
   const selectedYearVal = selectedYear !== null ? selectedYear : new Date().getFullYear();
@@ -154,7 +156,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
   const [incomeAlarm, setIncomeAlarm] = useState(false);
 
   const handleOpenAdd = () => {
-    setModalTitle("Gelir Ekle");
+    setModalTitle(isEn ? "Add Income" : "Gelir Ekle");
     setIncomeId(undefined);
     setSelectedIncomePresetId("inc_salary");
     setIsAddingCustomIncomeCat(false);
@@ -167,7 +169,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
   };
 
   const handleOpenEdit = (inc: Income) => {
-    setModalTitle("Gelir Düzenle");
+    setModalTitle(isEn ? "Edit Income" : "Gelir Düzenle");
     setIncomeId(inc.id);
     setIsAddingCustomIncomeCat(false);
     setCustomIncomeCatDraft("");
@@ -175,7 +177,15 @@ export const IncomesList: React.FC<IncomesListProps> = ({
     const matchedPreset = [
       ...INCOME_CATEGORY_PRESETS,
       ...customIncomeCats.map(buildCustomIncomeTile)
-    ].find((p) => lower.includes(p.label.toLowerCase()) || lower.includes(p.defaultName.toLowerCase()));
+    ].find((p) => {
+      const loc = localizeIncomePreset(p, activeLang);
+      return (
+        lower.includes(p.label.toLowerCase()) ||
+        lower.includes(p.defaultName.toLowerCase()) ||
+        lower.includes(loc.label.toLowerCase()) ||
+        lower.includes(loc.defaultName.toLowerCase())
+      );
+    });
     setSelectedIncomePresetId(matchedPreset ? matchedPreset.id : null);
     setName(inc.name);
     setAmount(inc.amount.toString());
@@ -187,11 +197,11 @@ export const IncomesList: React.FC<IncomesListProps> = ({
   const handleSave = () => {
     const parsedAmount = parseFloat(amount);
     if (!name.trim()) {
-      alert("Lütfen gelir adını girin.");
+      alert(isEn ? "Please enter an income title." : "Lütfen gelir adını girin.");
       return;
     }
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      alert("Lütfen geçerli bir gelir tutarı girin.");
+      alert(isEn ? "Please enter a valid income amount." : "Lütfen geçerli bir gelir tutarı girin.");
       return;
     }
 
@@ -233,11 +243,11 @@ export const IncomesList: React.FC<IncomesListProps> = ({
 
     const targetIncomes = getSourceIncomesForTemplate();
     if (targetIncomes.length === 0) {
-      alert("Kaydedilecek herhangi bir gelir bulunamadı!");
+      alert(isEn ? "No income entries found to save!" : "Kaydedilecek herhangi bir gelir bulunamadı!");
       return;
     }
 
-    let cleanName = (saveTemplateName.trim() || `Gelir_Sablonu_${MONTH_NAMES[selectedMonthVal]}_${selectedYearVal}`).replace(/\.json$/i, "");
+    let cleanName = (saveTemplateName.trim() || `${isEn ? "Income_Template" : "Gelir_Sablonu"}_${MONTH_NAMES[selectedMonthVal]}_${selectedYearVal}`).replace(/\.json$/i, "");
     const fileName = `${cleanName}.json`;
 
     const exportPayload = {
@@ -256,7 +266,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
       const newT: IncomeTemplate = {
         id: "inc_tpl_" + Date.now(),
         name: cleanName,
-        date: new Date().toLocaleDateString("tr-TR"),
+        date: new Date().toLocaleDateString(locale),
         count: targetIncomes.length,
         totalAmount: exportPayload.totalAmount,
         incomes: targetIncomes,
@@ -268,7 +278,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
       } catch (err) {
         console.warn("Could not save to localStorage:", err);
       }
-      alert(`✅ '${cleanName}' isimli gelir şablonu başarıyla hafızaya kaydedildi!`);
+      alert(isEn ? `✅ Income template '${cleanName}' saved in app!` : `✅ '${cleanName}' isimli gelir şablonu başarıyla hafızaya kaydedildi!`);
       setIsSaveTemplateModalOpen(false);
       return;
     }
@@ -276,10 +286,10 @@ export const IncomesList: React.FC<IncomesListProps> = ({
     if (method === "copy") {
       try {
         await navigator.clipboard.writeText(jsonString);
-        alert("✅ Gelir şablon verisi panoya kopyalandı!");
+        alert(isEn ? "✅ Income template copied to clipboard!" : "✅ Gelir şablon verisi panoya kopyalandı!");
         setIsSaveTemplateModalOpen(false);
       } catch {
-        alert("❌ Panoya kopyalama başarısız oldu.");
+        alert(isEn ? "❌ Failed to copy to clipboard." : "❌ Panoya kopyalama başarısız oldu.");
       }
       return;
     }
@@ -338,7 +348,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
             suggestedName: fileName,
             types: [
               {
-                description: "JSON Gelir Şablon Dosyası",
+                description: isEn ? "JSON Income Template File" : "JSON Gelir Şablon Dosyası",
                 accept: { "application/json": [".json"] },
               },
             ],
@@ -346,7 +356,11 @@ export const IncomesList: React.FC<IncomesListProps> = ({
           const writable = await handle.createWritable();
           await writable.write(jsonString);
           await writable.close();
-          alert(`✅ Gelir şablonu seçtiğiniz konuma başarıyla kaydedildi: ${fileName}`);
+          alert(
+            isEn
+              ? `✅ Income template saved to your chosen location: ${fileName}`
+              : `✅ Gelir şablonu seçtiğiniz konuma başarıyla kaydedildi: ${fileName}`
+          );
           setIsSaveTemplateModalOpen(false);
           return;
         } catch (err: any) {
@@ -363,11 +377,11 @@ export const IncomesList: React.FC<IncomesListProps> = ({
       mimeType: "application/json",
       openShareSheet: method === "file_picker",
       onSuccess: () => {
-        alert(`✅ Gelir Şablonu '${fileName}' adıyla başarıyla dışa aktarıldı!`);
+        alert(isEn ? `✅ Income template exported as '${fileName}'!` : `✅ Gelir Şablonu '${fileName}' adıyla başarıyla dışa aktarıldı!`);
         setIsSaveTemplateModalOpen(false);
       },
       onError: () => {
-        alert(`⚠️ Gelir Şablonu '${fileName}' dışa aktarılamadı.`);
+        alert(isEn ? `⚠️ Could not export income template '${fileName}'.` : `⚠️ Gelir Şablonu '${fileName}' dışa aktarılamadı.`);
         setIsSaveTemplateModalOpen(false);
       }
     });
@@ -376,7 +390,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
   // Process imported items into current list
   const handleImportIncomesData = (incomingIncomes: any[]) => {
     if (!Array.isArray(incomingIncomes) || incomingIncomes.length === 0) {
-      alert("Yüklenecek geçerli bir gelir kaydı bulunamadı.");
+      alert(isEn ? "No valid income entries found to import." : "Yüklenecek geçerli bir gelir kaydı bulunamadı.");
       return;
     }
 
@@ -384,7 +398,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
       .filter((i) => i && (i.name || i.amount))
       .map((i, idx) => ({
         id: i.id || Date.now() + idx,
-        name: String(i.name || "Gelir").trim(),
+        name: String(i.name || (isEn ? "Income" : "Gelir")).trim(),
         amount: Number(i.amount) || 0,
         date: i.date || new Date().toISOString().slice(0, 10),
         isRecurring: i.isRecurring !== false,
@@ -412,10 +426,10 @@ export const IncomesList: React.FC<IncomesListProps> = ({
         if (Array.isArray(incoming) && incoming.length > 0) {
           handleImportIncomesData(incoming);
         } else {
-          alert("Seçilen dosya içerisinde gelir verisi bulunamadı!");
+          alert(isEn ? "No income data found in the selected file!" : "Seçilen dosya içerisinde gelir verisi bulunamadı!");
         }
       } catch (err) {
-        alert("Dosya okunamadı veya geçersiz bir JSON formatı.");
+        alert(isEn ? "Could not read file or invalid JSON format." : "Dosya okunamadı veya geçersiz bir JSON formatı.");
       }
     };
     reader.readAsText(file);
@@ -464,7 +478,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
           transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
           className="text-2xl sm:text-3xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
         >
-          <PiggyBank className="w-7 h-7 text-emerald-500 animate-pulse" /> GELİRLER
+          <PiggyBank className="w-7 h-7 text-emerald-500 animate-pulse" /> {isEn ? "INCOMES" : "GELİRLER"}
         </motion.h2>
         <div className="w-16 h-1 bg-emerald-500 rounded-full mt-2 opacity-80" />
       </div>
@@ -484,7 +498,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
             onClick={handleOpenAdd}
             className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl flex items-center gap-1.5 transition active:scale-95 shadow-md shadow-emerald-600/20 cursor-pointer"
           >
-            <PlusCircle className="w-4 h-4" /> Gelir Ekle
+            <PlusCircle className="w-4 h-4" /> {isEn ? "Add Income" : "Gelir Ekle"}
           </button>
 
           <button
@@ -501,10 +515,10 @@ export const IncomesList: React.FC<IncomesListProps> = ({
               handleOpenSaveTemplateModal();
             }}
             className="px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-xs"
-            title="Gelirleri dosyaya veya şablona kaydet"
+            title={isEn ? "Save incomes to file or template" : "Gelirleri dosyaya veya şablona kaydet"}
           >
             <Save className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Gelirleri Kaydet / Şablon Sakla</span>
+            <span>{isEn ? "Save Template" : "Gelirleri Kaydet / Şablon Sakla"}</span>
             <FeatureAccessBadge featureKey="incomes" isPremiumProp={isPremium} compact hideWhenPaid />
           </button>
 
@@ -522,10 +536,10 @@ export const IncomesList: React.FC<IncomesListProps> = ({
               setIsLoadTemplateModalOpen(true);
             }}
             className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-xs"
-            title="Kayıtlı gelir şablonu veya dosyadan gelirleri aktar"
+            title={isEn ? "Import incomes from saved template or file" : "Kayıtlı gelir şablonu veya dosyadan gelirleri aktar"}
           >
             <FolderInput className="w-3.5 h-3.5 text-indigo-500" />
-            <span>Şablondan / Dosyadan Yükle</span>
+            <span>{isEn ? "Load Template / File" : "Şablondan / Dosyadan Yükle"}</span>
             <FeatureAccessBadge featureKey="incomes" isPremiumProp={isPremium} compact hideWhenPaid />
           </button>
         </div>
@@ -546,12 +560,14 @@ export const IncomesList: React.FC<IncomesListProps> = ({
             >
               <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-emerald-100 uppercase tracking-wide">
                 <PlusCircle className="w-3 h-3 text-emerald-200" />
-                <span>TOPLAM GELİR</span>
+                <span>{isEn ? "TOTAL INCOME" : "TOPLAM GELİR"}</span>
               </div>
               <p className="text-sm sm:text-base font-black font-mono tabular-nums tracking-tight text-white">{format(totalIncomes)}</p>
               {kumbaraTotal > 0 ? (
                 <span className="text-[8.5px] font-semibold text-emerald-100/95 block font-mono tabular-nums leading-tight">
-                  Kumbara: -{format(kumbaraTotal)} · Kalan: {format(Math.max(0, totalIncomes - kumbaraTotal))}
+                  {isEn
+                    ? `Savings: -${format(kumbaraTotal)} · Left: ${format(Math.max(0, totalIncomes - kumbaraTotal))}`
+                    : `Kumbara: -${format(kumbaraTotal)} · Kalan: ${format(Math.max(0, totalIncomes - kumbaraTotal))}`}
                 </span>
               ) : (
                 <span className="text-[8.5px] font-medium text-emerald-100/90 block">
@@ -568,11 +584,11 @@ export const IncomesList: React.FC<IncomesListProps> = ({
             >
               <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-blue-100 uppercase tracking-wide">
                 <Wallet className="w-3 h-3 text-blue-200" />
-                <span>SABİT GELİRLER</span>
+                <span>{isEn ? "FIXED INCOME" : "SABİT GELİRLER"}</span>
               </div>
               <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">{format(recurringTotal)}</p>
               <span className="text-[8.5px] font-medium text-blue-100/90 block">
-                Maaş & Düzenli Gelir
+                {isEn ? "Salary & Recurring" : "Maaş & Düzenli Gelir"}
               </span>
             </motion.div>
 
@@ -584,11 +600,11 @@ export const IncomesList: React.FC<IncomesListProps> = ({
             >
               <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-amber-100 uppercase tracking-wide">
                 <Sparkles className="w-3 h-3 text-amber-200" />
-                <span>EK KAZANÇLAR</span>
+                <span>{isEn ? "EXTRA INCOME" : "EK KAZANÇLAR"}</span>
               </div>
               <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">{format(oneTimeTotal)}</p>
               <span className="text-[8.5px] font-medium text-amber-100/90 block">
-                Prim, Ek İş & Diğer
+                {isEn ? "Bonus, Side Job & Other" : "Prim, Ek İş & Diğer"}
               </span>
             </motion.div>
 
@@ -600,11 +616,11 @@ export const IncomesList: React.FC<IncomesListProps> = ({
             >
               <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-teal-100 uppercase tracking-wide">
                 <PiggyBank className="w-3 h-3 text-teal-200" />
-                <span>KAYIT SAYISI</span>
+                <span>{isEn ? "ENTRIES" : "KAYIT SAYISI"}</span>
               </div>
-              <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">{incomes.length} Adet</p>
+              <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">{incomes.length} {isEn ? "Items" : "Adet"}</p>
               <span className="text-[8.5px] font-medium text-teal-100/90 block">
-                Aktif Gelir Kalemi
+                {isEn ? "Active Income Entries" : "Aktif Gelir Kalemi"}
               </span>
             </motion.div>
           </div>
@@ -616,7 +632,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
         <div className="space-y-3 lg:col-span-7">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide">
-              Gelir Kayıtları ({incomes.length} Adet)
+              {isEn ? `Income Entries (${incomes.length})` : `Gelir Kayıtları (${incomes.length} Adet)`}
             </h4>
           </div>
 
@@ -626,21 +642,23 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                 💰
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                Seçili dönemde ({MONTH_NAMES[selectedMonthVal]} {selectedYearVal}) henüz bir gelir kaydı bulunmuyor.
+                {isEn
+                  ? `No income entries recorded for ${MONTH_NAMES[selectedMonthVal]} ${selectedYearVal} yet.`
+                  : `Seçili dönemde (${MONTH_NAMES[selectedMonthVal]} ${selectedYearVal}) henüz bir gelir kaydı bulunmuyor.`}
               </p>
               <div className="flex justify-center gap-2 pt-1">
                 <button
                   onClick={handleOpenAdd}
                   className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition cursor-pointer"
                 >
-                  + Yeni Gelir Ekle
+                  {isEn ? "+ Add New Income" : "+ Yeni Gelir Ekle"}
                 </button>
                 {namedTemplates.length > 0 && (
                   <button
                     onClick={() => setIsLoadTemplateModalOpen(true)}
                     className="px-3.5 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-bold transition cursor-pointer"
                   >
-                    Şablondan Doldur
+                    {isEn ? "Load from Template" : "Şablondan Doldur"}
                   </button>
                 )}
               </div>
@@ -666,7 +684,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
             <>
               <div className="p-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/50 shadow-sm space-y-2">
                 <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide text-center">
-                  Gelir Dağılım Grafiği
+                  {isEn ? "Income Distribution" : "Gelir Dağılım Grafiği"}
                 </h4>
                 <DoughnutChart data={doughnutData} type="income" />
               </div>
@@ -674,7 +692,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
               {trendValues.length > 1 && (
                 <div className="p-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/50 shadow-sm space-y-2">
                   <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide text-center">
-                    Gelir Eğilim Çizgisi
+                    {isEn ? "Income Trend" : "Gelir Eğilim Çizgisi"}
                   </h4>
                   <LineChart labels={trendLabels} values={trendValues} lineColor="#10b981" />
                 </div>
@@ -701,7 +719,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                aria-label="Kapat"
+                aria-label={isEn ? "Close" : "Kapat"}
                 className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -712,14 +730,14 @@ export const IncomesList: React.FC<IncomesListProps> = ({
               {/* Amount + Quick Chips */}
               <div>
                 <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
-                  GELİR TUTARI ({currencySymbol})
+                  {isEn ? `INCOME AMOUNT (${currencySymbol})` : `GELİR TUTARI (${currencySymbol})`}
                 </label>
                 <input
                   type="number"
                   step="any"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  placeholder={`Örn: 25000`}
+                  placeholder={isEn ? "e.g. 2500" : "Örn: 25000"}
                   className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl text-base font-black font-mono dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                 />
                 <QuickAmountChips
@@ -732,17 +750,17 @@ export const IncomesList: React.FC<IncomesListProps> = ({
               {/* Bespoke Bütçem Pro Income Category Tile Grid */}
               <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
-                  KATEGORİ
+                  {isEn ? "CATEGORY" : "KATEGORİ"}
                 </label>
                 <CategoryTileGrid
                   items={[
-                    ...INCOME_CATEGORY_PRESETS,
+                    ...INCOME_CATEGORY_PRESETS.map((p) => localizeIncomePreset(p, activeLang)),
                     ...customIncomeCats.map(buildCustomIncomeTile)
                   ]}
                   selectedId={selectedIncomePresetId}
                   onSelect={(id) => {
                     const allTiles = [
-                      ...INCOME_CATEGORY_PRESETS,
+                      ...INCOME_CATEGORY_PRESETS.map((p) => localizeIncomePreset(p, activeLang)),
                       ...customIncomeCats.map(buildCustomIncomeTile)
                     ];
                     const picked = allTiles.find((t) => t.id === id);
@@ -750,11 +768,16 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                     setSelectedIncomePresetId(picked.id);
                     const wasPresetName =
                       !name.trim() ||
-                      allTiles.some(
-                        (t) =>
-                          t.label.toLowerCase() === name.trim().toLowerCase() ||
-                          t.defaultName.toLowerCase() === name.trim().toLowerCase()
-                      );
+                      INCOME_CATEGORY_PRESETS.some((p) => {
+                        const loc = localizeIncomePreset(p, activeLang);
+                        return (
+                          p.label.toLowerCase() === name.trim().toLowerCase() ||
+                          p.defaultName.toLowerCase() === name.trim().toLowerCase() ||
+                          loc.label.toLowerCase() === name.trim().toLowerCase() ||
+                          loc.defaultName.toLowerCase() === name.trim().toLowerCase()
+                        );
+                      }) ||
+                      customIncomeCats.some((c) => c.label.toLowerCase() === name.trim().toLowerCase());
                     if (wasPresetName || !incomeId) {
                       setName(picked.defaultName);
                     }
@@ -763,7 +786,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                     }
                   }}
                   onAddCustom={() => setIsAddingCustomIncomeCat((v) => !v)}
-                  addLabel="Ekle"
+                  addLabel={isEn ? "Add" : "Ekle"}
                 />
 
                 {isAddingCustomIncomeCat && (
@@ -772,7 +795,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                       type="text"
                       value={customIncomeCatDraft}
                       onChange={(e) => setCustomIncomeCatDraft(e.target.value)}
-                      placeholder="Özel gelir kategorisi..."
+                      placeholder={isEn ? "Custom income category..." : "Özel gelir kategorisi..."}
                       className="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                     />
                     <button
@@ -792,7 +815,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                       }}
                       className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer shrink-0"
                     >
-                      Ekle
+                      {isEn ? "Add" : "Ekle"}
                     </button>
                   </div>
                 )}
@@ -800,13 +823,13 @@ export const IncomesList: React.FC<IncomesListProps> = ({
 
               <div>
                 <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
-                  GELİR BAŞLIĞI
+                  {isEn ? "INCOME TITLE" : "GELİR BAŞLIĞI"}
                 </label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Maaş, prim, kira geliri vb."
+                  placeholder={isEn ? "Salary, bonus, rental income, etc." : "Maaş, prim, kira geliri vb."}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold dark:text-white"
                 />
               </div>
@@ -814,12 +837,12 @@ export const IncomesList: React.FC<IncomesListProps> = ({
               {/* Date + Quick Day Buttons */}
               <div className="space-y-1.5">
                 <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
-                  TAHSİLAT TARİHİ
+                  {isEn ? "DATE" : "TAHSİLAT TARİHİ"}
                 </label>
                 <div className="flex items-center gap-1.5">
                   {[
-                    { label: "Bugün", offset: 0 },
-                    { label: "Dün", offset: -1 }
+                    { label: isEn ? "Today" : "Bugün", offset: 0 },
+                    { label: isEn ? "Yesterday" : "Dün", offset: -1 }
                   ].map((chip) => {
                     const targetDt = new Date();
                     targetDt.setDate(targetDt.getDate() + chip.offset);
@@ -858,7 +881,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                   className="w-4 h-4 text-emerald-600 border-slate-200 dark:border-slate-700 accent-emerald-500 rounded focus:ring-emerald-500 cursor-pointer"
                 />
                 <label htmlFor="isRecurring" className="text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-                  Sabit Gelir (Her Ay Otomatik Devretsin)
+                  {isEn ? "Fixed Income (Auto Carry Over Monthly)" : "Sabit Gelir (Her Ay Otomatik Devretsin)"}
                 </label>
               </div>
               <div className="flex items-center gap-2 pt-0.5">
@@ -890,7 +913,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                   className="w-4 h-4 text-indigo-600 border-slate-200 dark:border-slate-700 accent-indigo-500 rounded focus:ring-indigo-500 cursor-pointer"
                 />
                 <label htmlFor="incomeAlarmOpt" className="text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer select-none flex items-center gap-1">
-                  Gelir Tahsilat Alarmı Kur
+                  {isEn ? "Set Income Collection Alarm" : "Gelir Tahsilat Alarmı Kur"}
                   <FeatureAccessBadge featureKey="incomes" isPremiumProp={isPremium} compact hideWhenPaid />
                 </label>
               </div>
@@ -902,14 +925,14 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                 onClick={() => setIsModalOpen(false)}
                 className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 rounded-2xl font-bold text-xs cursor-pointer"
               >
-                İptal
+                {isEn ? "Cancel" : "İptal"}
               </button>
               <button
                 type="button"
                 onClick={handleSave}
                 className="flex-[1.5] py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-xs shadow-md shadow-emerald-600/20 cursor-pointer"
               >
-                Kaydet
+                {isEn ? "Save" : "Kaydet"}
               </button>
             </div>
           </div>
@@ -931,8 +954,12 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                   <Save className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Gelirleri Şablon Olarak Kaydet</h3>
-                  <p className="text-xs text-slate-500 font-medium">İsim vererek dosya veya hafızaya kaydedin</p>
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                    {isEn ? "Save Incomes as Template" : "Gelirleri Şablon Olarak Kaydet"}
+                  </h3>
+                  <p className="text-xs text-slate-500 font-medium">
+                    {isEn ? "Save to a file or app storage" : "İsim vererek dosya veya hafızaya kaydedin"}
+                  </p>
                 </div>
               </div>
               <button
@@ -945,14 +972,14 @@ export const IncomesList: React.FC<IncomesListProps> = ({
 
             <div className="space-y-1.5">
               <label className="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider block">
-                ŞABLON / DOSYA ADI
+                {isEn ? "TEMPLATE / FILE NAME" : "ŞABLON / DOSYA ADI"}
               </label>
               <div className="relative flex items-center">
                 <input
                   type="text"
                   value={saveTemplateName}
                   onChange={(e) => setSaveTemplateName(e.target.value)}
-                  placeholder="Gelir_Sablonu_2026"
+                  placeholder="Income_Template_2026"
                   className="w-full pl-3.5 pr-16 py-2.5 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
                   autoFocus
                 />
@@ -961,7 +988,9 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                 </span>
               </div>
               <p className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium">
-                💡 Şablonunuza istediğiniz ismi vererek cihazınızda dilediğiniz konuma veya uygulama içi hafızaya kaydedebilirsiniz.
+                {isEn
+                  ? "💡 Name your template and save it to your device or in-app storage."
+                  : "💡 Şablonunuza istediğiniz ismi vererek cihazınızda dilediğiniz konuma veya uygulama içi hafızaya kaydedebilirsiniz."}
               </p>
             </div>
 
@@ -975,7 +1004,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                     : "text-slate-600 dark:text-slate-400"
                 }`}
               >
-                Seçili Ay ({incomes.length} Gelir)
+                {isEn ? `Selected Month (${incomes.length})` : `Seçili Ay (${incomes.length} Gelir)`}
               </button>
               <button
                 type="button"
@@ -986,14 +1015,14 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                     : "text-slate-600 dark:text-slate-400"
                 }`}
               >
-                Tüm Gelirler ({allIncomes.length || incomes.length})
+                {isEn ? `All Incomes (${allIncomes.length || incomes.length})` : `Tüm Gelirler (${allIncomes.length || incomes.length})`}
               </button>
             </div>
 
             <div className="p-3 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-500/20 rounded-2xl flex items-center justify-between text-xs font-bold text-emerald-800 dark:text-emerald-300">
-              <span>Kaydedilecek Gelir Sayısı & Toplamı:</span>
+              <span>{isEn ? "Items & Total:" : "Kaydedilecek Gelir Sayısı & Toplamı:"}</span>
               <span className="font-extrabold">
-                {getSourceIncomesForTemplate().length} Adet • {format(getSourceIncomesForTemplate().reduce((s, i) => s + i.amount, 0))}
+                {getSourceIncomesForTemplate().length} {isEn ? "Items" : "Adet"} • {format(getSourceIncomesForTemplate().reduce((s, i) => s + i.amount, 0))}
               </span>
             </div>
 
@@ -1006,8 +1035,10 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                 <div className="flex items-center gap-2.5 text-left">
                   <Folder className="w-4 h-4 text-emerald-200" />
                   <div>
-                    <div className="font-extrabold">📁 Konum Seç / Paylaş (Drive & Dosyalarım)</div>
-                    <div className="text-[10px] text-emerald-200 font-normal">Android Dosyalarım, Google Drive veya klasör seçimi</div>
+                    <div className="font-extrabold">{isEn ? "📁 Choose Location / Share" : "📁 Konum Seç / Paylaş (Drive & Dosyalarım)"}</div>
+                    <div className="text-[10px] text-emerald-200 font-normal">
+                      {isEn ? "Files, Google Drive or folder selection" : "Android Dosyalarım, Google Drive veya klasör seçimi"}
+                    </div>
                   </div>
                 </div>
                 <Download className="w-4 h-4 text-emerald-200" />
@@ -1021,8 +1052,10 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                 <div className="flex items-center gap-2.5 text-left">
                   <FolderInput className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                   <div>
-                    <div className="font-extrabold">💾 Uygulama İçi Şablon Listesine Kaydet</div>
-                    <div className="text-[10px] text-indigo-500 dark:text-indigo-400 font-normal">Dosya indirmeden uygulama hafızasında saklar</div>
+                    <div className="font-extrabold">{isEn ? "💾 Save to In-App Templates" : "💾 Uygulama İçi Şablon Listesine Kaydet"}</div>
+                    <div className="text-[10px] text-indigo-500 dark:text-indigo-400 font-normal">
+                      {isEn ? "Stores inside app without downloading" : "Dosya indirmeden uygulama hafızasında saklar"}
+                    </div>
                   </div>
                 </div>
                 <Save className="w-4 h-4 text-indigo-500" />
@@ -1034,14 +1067,14 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                   onClick={() => executeSaveTemplate("download")}
                   className="p-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" /> Hızlı İndir (.json)
+                  <Download className="w-3.5 h-3.5" /> {isEn ? "Download (.json)" : "Hızlı İndir (.json)"}
                 </button>
                 <button
                   type="button"
                   onClick={() => executeSaveTemplate("copy")}
                   className="p-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer"
                 >
-                  <Copy className="w-3.5 h-3.5 text-indigo-500" /> JSON Kopyala
+                  <Copy className="w-3.5 h-3.5 text-indigo-500" /> {isEn ? "Copy JSON" : "JSON Kopyala"}
                 </button>
               </div>
             </div>
@@ -1052,7 +1085,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                 onClick={() => setIsSaveTemplateModalOpen(false)}
                 className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 rounded-xl text-xs font-bold transition cursor-pointer"
               >
-                Vazgeç
+                {isEn ? "Cancel" : "Vazgeç"}
               </button>
             </div>
           </motion.div>
@@ -1074,9 +1107,12 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                   <FolderInput className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Gelir Şablonu / Dosyadan Yükle</h3>
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                    {isEn ? "Load Income Template / File" : "Gelir Şablonu / Dosyadan Yükle"}
+                  </h3>
                   <p className="text-xs text-slate-500 font-medium">
-                    Hedef Dönem: <span className="font-bold text-emerald-600 dark:text-emerald-400">{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</span>
+                    {isEn ? "Target Period: " : "Hedef Dönem: "}
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</span>
                   </p>
                 </div>
               </div>
@@ -1089,7 +1125,11 @@ export const IncomesList: React.FC<IncomesListProps> = ({
             </div>
 
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Düzenli gelirlerinizi her ay tek tek girmek yerine kayıtlı şablonlarınızdan veya dosyanızdan <strong>{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</strong> dönemine tek tıkla aktarabilirsiniz.
+              {isEn ? (
+                <>Import recurring incomes from saved templates or a JSON file into <strong>{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</strong> with one tap.</>
+              ) : (
+                <>Düzenli gelirlerinizi her ay tek tek girmek yerine kayıtlı şablonlarınızdan veya dosyanızdan <strong>{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</strong> dönemine tek tıkla aktarabilirsiniz.</>
+              )}
             </p>
 
             {/* Restore Mode Switch */}
@@ -1103,7 +1143,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                     : "text-slate-600 dark:text-slate-400"
                 }`}
               >
-                <PlusCircle className="w-3.5 h-3.5" /> Üzerine Ekle (Koru)
+                <PlusCircle className="w-3.5 h-3.5" /> {isEn ? "Append (Keep)" : "Üzerine Ekle (Koru)"}
               </button>
               <button
                 type="button"
@@ -1114,7 +1154,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                     : "text-slate-600 dark:text-slate-400"
                 }`}
               >
-                <CheckCircle2 className="w-3.5 h-3.5" /> Listeyi Değiştir (Sıfırla)
+                <CheckCircle2 className="w-3.5 h-3.5" /> {isEn ? "Replace List" : "Listeyi Değiştir (Sıfırla)"}
               </button>
             </div>
 
@@ -1123,7 +1163,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
               {namedTemplates.length > 0 && (
                 <div className="space-y-2">
                   <div className="text-[11px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">
-                    KAYITLI GELİR ŞABLONLARINIZ ({namedTemplates.length})
+                    {isEn ? `SAVED TEMPLATES (${namedTemplates.length})` : `KAYITLI GELİR ŞABLONLARINIZ (${namedTemplates.length})`}
                   </div>
                   <div className="space-y-2">
                     {namedTemplates.map((t) => (
@@ -1138,7 +1178,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                           <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
                             <span>{t.date}</span>
                             <span>•</span>
-                            <span className="font-bold text-emerald-600 dark:text-emerald-400">{t.count} Gelir</span>
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400">{t.count} {isEn ? "Entries" : "Gelir"}</span>
                             <span>•</span>
                             <span className="font-bold text-slate-700 dark:text-slate-300">{format(t.totalAmount || 0)}</span>
                           </div>
@@ -1149,13 +1189,13 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                             onClick={() => handleImportIncomesData(t.incomes)}
                             className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition active:scale-95 cursor-pointer shadow-xs"
                           >
-                            Bu Aya Yükle
+                            {isEn ? "Load" : "Bu Aya Yükle"}
                           </button>
                           <button
                             type="button"
                             onClick={(e) => handleDeleteNamedTemplate(t.id, e)}
                             className="p-1.5 text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 rounded-lg transition cursor-pointer"
-                            title="Şablonu Sil"
+                            title={isEn ? "Delete Template" : "Şablonu Sil"}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1175,9 +1215,11 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                 >
                   <Upload className="w-5 h-5 text-emerald-600 dark:text-emerald-400 animate-bounce" />
                   <div className="text-center">
-                    <span className="font-extrabold text-xs block">📂 Cihazdan / Klasörden Gelir Dosyası (.json) Seç</span>
+                    <span className="font-extrabold text-xs block">
+                      {isEn ? "📂 Choose Income File (.json)" : "📂 Cihazdan / Klasörden Gelir Dosyası (.json) Seç"}
+                    </span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
-                      Önceden indirdiğiniz veya yedeklediğiniz gelir JSON dosyasını içeri aktarır
+                      {isEn ? "Import a previously exported income JSON file" : "Önceden indirdiğiniz veya yedeklediğiniz gelir JSON dosyasını içeri aktarır"}
                     </span>
                   </div>
                 </button>
@@ -1190,7 +1232,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
                 onClick={() => setIsLoadTemplateModalOpen(false)}
                 className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 rounded-xl text-xs font-bold transition cursor-pointer"
               >
-                Kapat
+                {isEn ? "Close" : "Kapat"}
               </button>
             </div>
           </motion.div>

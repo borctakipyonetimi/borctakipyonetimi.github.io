@@ -9,6 +9,7 @@ import * as d3 from "d3";
 import { Check, AlertTriangle, TrendingUp, CheckCircle2, Clock, Zap, PieChart as PieChartIcon } from "lucide-react";
 import { Debt, InstallmentDebt } from "../types";
 import { useCurrency } from "../utils/CurrencyContext";
+import { useLanguage } from "../context/LanguageContext";
 
 interface AnimatedDebtStatusPanelProps {
   debts: Debt[];
@@ -73,6 +74,9 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
   selectedMonth = null,
   selectedYear = null,
 }) => {
+  const { language: ctxLanguage } = useLanguage();
+  const activeLang = ctxLanguage || language;
+  const isEn = activeLang === "en";
   const { format } = useCurrency();
   const [activeHover, setActiveHover] = useState<"paid" | "unpaid" | null>(null);
 
@@ -183,7 +187,7 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
       return [
         {
           id: "paid",
-          label: language === "tr" ? "Ödenmiş Borçlar" : "Paid Debts",
+          label: isEn ? "Paid Debts" : "Ödenmiş Borçlar",
           value: 1,
           colorFrom: "#10b981",
           colorTo: "#059669",
@@ -196,7 +200,7 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
     if (totalPaid > 0) {
       slices.push({
         id: "paid",
-        label: language === "tr" ? "Ödenmiş Borçlar" : "Paid Debts",
+        label: isEn ? "Paid Debts" : "Ödenmiş Borçlar",
         value: totalPaid,
         colorFrom: "#10b981",
         colorTo: "#059669",
@@ -206,7 +210,7 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
     if (totalRemaining > 0) {
       slices.push({
         id: "unpaid",
-        label: language === "tr" ? "Ödenmemiş Borçlar" : "Unpaid Debts",
+        label: isEn ? "Unpaid Debts" : "Ödenmemiş Borçlar",
         value: totalRemaining,
         colorFrom: "#f43f5e",
         colorTo: "#ea580c",
@@ -214,7 +218,7 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
       });
     }
     return slices;
-  }, [totalPaid, totalRemaining, grandTotal, language]);
+  }, [totalPaid, totalRemaining, grandTotal, isEn]);
 
   // D3 Pie & Arc Layout Generators
   const pieGenerator = useMemo(() => {
@@ -273,15 +277,15 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-xs sm:text-sm font-black tracking-wider text-slate-900 dark:text-slate-100 uppercase">
-                  {language === "tr" ? "BORÇ DURUM PANELİ" : "DEBT STATUS PANEL"}
+                  {!isEn ? "BORÇ DURUM PANELİ" : "DEBT STATUS PANEL"}
                 </h3>
                 <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                   <Zap className="w-2.5 h-2.5" />
-                  {language === "tr" ? "Pasta Grafiği Analizi" : "Pie Chart Analysis"}
+                  {!isEn ? "Pasta Grafiği Analizi" : "Pie Chart Analysis"}
                 </span>
               </div>
               <p className="text-[10px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-                {language === "tr"
+                {!isEn
                   ? "Ödenen ve kalan anapara borç portföyünün etkileşimli pasta grafiği görünümü"
                   : "Interactive animated pie chart breakdown of paid vs remaining debt portfolio"}
               </p>
@@ -292,7 +296,7 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
           <div className="flex items-center gap-2 self-start sm:self-auto">
             <div className="px-3 py-1.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 flex items-center gap-2">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                {language === "tr" ? "Toplam Portföy" : "Total Portfolio"}:
+                {!isEn ? "Toplam Portföy" : "Total Portfolio"}:
               </span>
               <span className="text-xs font-black font-mono text-slate-800 dark:text-slate-100">
                 {format(grandTotal)}
@@ -309,7 +313,7 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
           <div className="flex items-center justify-between text-xs font-black">
             <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
               <TrendingUp className="w-4 h-4 text-emerald-500" />
-              <span>{language === "tr" ? "Genel Borç Kapanma İlerlemesi" : "Overall Debt Payoff Progress"}</span>
+              <span>{!isEn ? "Genel Borç Kapanma İlerlemesi" : "Overall Debt Payoff Progress"}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
@@ -505,7 +509,7 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
                       >
                         <div className="flex items-center justify-center gap-1 text-[9px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                           <Check className="w-2.5 h-2.5 stroke-[3]" />
-                          <span>{language === "tr" ? "ÖDENMİŞ" : "PAID"}</span>
+                          <span>{!isEn ? "ÖDENMİŞ" : "PAID"}</span>
                         </div>
                         <span className="text-base sm:text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 block leading-tight">
                           %{paymentPercentage.toFixed(1)}
@@ -525,7 +529,7 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
                       >
                         <div className="flex items-center justify-center gap-1 text-[9px] font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
                           <AlertTriangle className="w-2.5 h-2.5" />
-                          <span>{language === "tr" ? "ÖDENMEMİŞ" : "UNPAID"}</span>
+                          <span>{!isEn ? "ÖDENMEMİŞ" : "UNPAID"}</span>
                         </div>
                         <span className="text-base sm:text-lg font-black font-mono text-rose-600 dark:text-rose-400 block leading-tight">
                           %{remainingPercentage.toFixed(1)}
@@ -544,13 +548,13 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
                         className="space-y-0.5"
                       >
                         <span className="text-[8.5px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 block">
-                          {language === "tr" ? "ÖDENME ORANI" : "PAID RATIO"}
+                          {!isEn ? "ÖDENME ORANI" : "PAID RATIO"}
                         </span>
                         <span className="text-xl sm:text-2xl font-black font-mono text-slate-800 dark:text-slate-100 block tracking-tight leading-tight">
                           %{animatedPercentage.toFixed(1)}
                         </span>
                         <span className="text-[9px] font-semibold text-emerald-600 dark:text-emerald-400 block">
-                          {language === "tr" ? "Tamamlandı" : "Completed"}
+                          {!isEn ? "Tamamlandı" : "Completed"}
                         </span>
                       </motion.div>
                     )}
@@ -561,7 +565,7 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
 
             {/* Micro Caption */}
             <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 text-center mt-2">
-              {language === "tr"
+              {!isEn
                 ? "Dilimlerin üzerine gelerek detayları canlı inceleyebilirsiniz"
                 : "Hover over the pie slices for live detail preview"}
             </p>
@@ -598,7 +602,7 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-                        {language === "tr" ? "Ödenmiş Borçlar" : "Paid Debts"}
+                        {!isEn ? "Ödenmiş Borçlar" : "Paid Debts"}
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-mono">
                         %{paymentPercentage.toFixed(1)}
@@ -615,19 +619,19 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
                   <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/90 dark:bg-emerald-950/70 border border-emerald-300/60 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-[11px] font-black shadow-xs">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>
-                      {Math.round(animatedPaidInstallments)} {language === "tr" ? "Taksit Ödendi" : "Installments Paid"}
+                      {Math.round(animatedPaidInstallments)} {!isEn ? "Taksit Ödendi" : "Installments Paid"}
                     </span>
                   </div>
                   <span className="text-[10px] font-bold text-emerald-700/80 dark:text-emerald-400/80">
-                    {singleDebtsPaidCount} {language === "tr" ? "Tekil Borç Kapatıldı" : "Single Debts Settled"}
+                    {singleDebtsPaidCount} {!isEn ? "Tekil Borç Kapatıldı" : "Single Debts Settled"}
                   </span>
                 </div>
               </div>
 
               {/* Mobile Only Sub-Row */}
               <div className="sm:hidden pt-2 mt-2 border-t border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                <span>{Math.round(animatedPaidInstallments)} Taksit Ödendi</span>
-                <span>{singleDebtsPaidCount} Tekil Borç</span>
+                <span>{Math.round(animatedPaidInstallments)} {isEn ? "Installments Paid" : "Taksit Ödendi"}</span>
+                <span>{singleDebtsPaidCount} {isEn ? "Single Debts" : "Tekil Borç"}</span>
               </div>
             </div>
 
@@ -660,7 +664,7 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-black uppercase tracking-wider text-rose-800 dark:text-rose-300">
-                        {language === "tr" ? "Ödenmemiş Borçlar" : "Unpaid Debts"}
+                        {!isEn ? "Ödenmemiş Borçlar" : "Unpaid Debts"}
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30 font-mono">
                         %{remainingPercentage.toFixed(1)}
@@ -677,19 +681,19 @@ const AnimatedDebtStatusPanelComponent: React.FC<AnimatedDebtStatusPanelProps> =
                   <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/90 dark:bg-rose-950/70 border border-rose-300/60 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 text-[11px] font-black shadow-xs">
                     <Clock className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
                     <span>
-                      {Math.round(animatedRemainingInstallments)} {language === "tr" ? "Kalan Taksit" : "Remaining Installments"}
+                      {Math.round(animatedRemainingInstallments)} {!isEn ? "Kalan Taksit" : "Remaining Installments"}
                     </span>
                   </div>
                   <span className="text-[10px] font-bold text-rose-700/80 dark:text-rose-400/80">
-                    {singleDebtsUnpaidCount} {language === "tr" ? "Aktif Borç Bekliyor" : "Active Debts Pending"}
+                    {singleDebtsUnpaidCount} {!isEn ? "Aktif Borç Bekliyor" : "Active Debts Pending"}
                   </span>
                 </div>
               </div>
 
               {/* Mobile Only Sub-Row */}
               <div className="sm:hidden pt-2 mt-2 border-t border-rose-200/60 dark:border-rose-800/40 flex items-center justify-between text-[11px] font-bold text-rose-700 dark:text-rose-300">
-                <span>{Math.round(animatedRemainingInstallments)} Kalan Taksit</span>
-                <span>{singleDebtsUnpaidCount} Aktif Borç</span>
+                <span>{Math.round(animatedRemainingInstallments)} {isEn ? "Remaining" : "Kalan Taksit"}</span>
+                <span>{singleDebtsUnpaidCount} {isEn ? "Active Debts" : "Aktif Borç"}</span>
               </div>
             </div>
           </div>

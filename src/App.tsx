@@ -138,6 +138,7 @@ import {
 // Import Modular Sub-Components
 import { useCurrency, CurrencyType } from "./utils/CurrencyContext";
 import { useAuth } from "./context/AuthContext";
+import { useLanguage } from "./context/LanguageContext";
 import { getThemeById, applyThemeToDom } from "./utils/themeContext";
 import { ColorThemeDropdown } from "./components/ColorThemeDropdown";
 import { DashboardOverview } from "./components/DashboardOverview";
@@ -384,7 +385,14 @@ export default function App() {
     }));
   }, []);
   const [contactSyncTrigger, setContactSyncTrigger] = useState(0);
-  const [language, setLanguage] = useState<"tr" | "en">("tr");
+  const {
+    language,
+    setLanguage,
+    syncLanguageFromRemote,
+    availableLanguages,
+    meta: activeLanguageMeta,
+    tKey: trKey,
+  } = useLanguage();
 
   // Public Landing / Blog routing state
   const [showPublicView, setShowPublicView] = useState<"landing" | "blog" | null>(() => {
@@ -4256,6 +4264,9 @@ export default function App() {
         setMarqueeEnabled(Boolean(data.marqueeEnabled));
         localStorage.setItem("marqueeEnabled", String(data.marqueeEnabled));
       }
+      if (data.language !== undefined) {
+        syncLanguageFromRemote(data.language);
+      }
 
       // Cache locally for instant offline loading
       const userKey = currentUser || (auth.currentUser?.email ? auth.currentUser.email.toLowerCase() : auth.currentUser?.uid);
@@ -5147,7 +5158,8 @@ export default function App() {
       kumbaraEntries: updatedKumbaraEntries || [],
       marqueeSpeed: typeof marqueeSpeed === "number" ? marqueeSpeed : 50,
       marqueePaused: Boolean(marqueePaused),
-      marqueeEnabled: marqueeEnabled !== false
+      marqueeEnabled: marqueeEnabled !== false,
+      language
     };
 
     const mutationTs = Date.now();
@@ -5175,6 +5187,7 @@ export default function App() {
           marqueeSpeed: typeof marqueeSpeed === "number" ? marqueeSpeed : 50,
           marqueePaused: Boolean(marqueePaused),
           marqueeEnabled: marqueeEnabled !== false,
+          language,
           ...(currentStoredGeminiKey
             ? {
                 geminiApiKey: currentStoredGeminiKey,
@@ -9263,57 +9276,57 @@ export default function App() {
   const sidebarCategories = useMemo(() => [
     {
       id: "tracking",
-      label: "Ana Menü & Takip",
+      label: trKey("cat_tracking"),
       icon: LayoutDashboard,
       color: "indigo",
       items: [
-        { id: "overview", label: "GENEL BAKIŞ", icon: LayoutDashboard },
-        { id: "monthly", label: "AYLIK TAKİP", icon: Calendar },
-        { id: "yearly", label: "YILLIK TAKİP", icon: Activity },
-        { id: "markets", label: "CANLI PİYASA & PORTFÖY", icon: TrendingUp }
+        { id: "overview", label: trKey("overview"), icon: LayoutDashboard },
+        { id: "monthly", label: trKey("monthly"), icon: Calendar },
+        { id: "yearly", label: trKey("yearly"), icon: Activity },
+        { id: "markets", label: trKey("markets"), icon: TrendingUp }
       ]
     },
     {
       id: "finance",
-      label: "Gelir & Borç Yönetimi",
+      label: trKey("cat_finance"),
       icon: Wallet,
       color: "emerald",
       items: [
-        { id: "debts", label: "BORÇ LİSTESİ", icon: Coins },
-        { id: "installments", label: "TAKSİTLİ BORÇLAR", icon: Calendar },
-        { id: "income", label: "GELİRLER", icon: Wallet },
-        { id: "expenses", label: "GİDERLER", icon: ShoppingCart },
-        { id: "kumbara", label: "KUMBARA & BİRİKİM", icon: Vault, isPro: true },
-        { id: "contacts", label: "KİŞİ ALACAK/VERECEK", icon: Users, isPro: true }
+        { id: "debts", label: trKey("debts"), icon: Coins },
+        { id: "installments", label: trKey("installments"), icon: Calendar },
+        { id: "income", label: trKey("income"), icon: Wallet },
+        { id: "expenses", label: trKey("expenses"), icon: ShoppingCart },
+        { id: "kumbara", label: trKey("kumbara"), icon: Vault, isPro: true },
+        { id: "contacts", label: trKey("contacts"), icon: Users, isPro: true }
       ]
     },
     {
       id: "pro_tools",
-      label: "Akıllı & Pro Araçlar",
+      label: trKey("cat_pro_tools"),
       icon: Sparkles,
       color: "amber",
       items: [
-        { id: "aiStrategy", label: "AKILLI ASİSTAN (AI)", icon: Sparkles, isPro: true },
-        { id: "financialTools", label: "FİNANSAL ANALİZ", icon: TrendingUp, isPro: true },
-        { id: "gplay_enhancements", label: "PRO ÖZELLİKLER", icon: Sparkles, isPro: true },
-        { id: "notifications", label: "BİLDİRİM AYARLARI", icon: Bell, isPro: true }
+        { id: "aiStrategy", label: trKey("aiStrategy"), icon: Sparkles, isPro: true },
+        { id: "financialTools", label: trKey("financialTools"), icon: TrendingUp, isPro: true },
+        { id: "gplay_enhancements", label: trKey("gplay_enhancements"), icon: Sparkles, isPro: true },
+        { id: "notifications", label: trKey("notifications"), icon: Bell, isPro: true }
       ]
     },
     {
       id: "settings_support",
-      label: "Ayarlar & Bilgi",
+      label: trKey("cat_settings_support"),
       icon: Settings,
       color: "slate",
       items: [
-        { id: "settings", label: "GÜVENLİK VE AYARLAR", icon: Settings },
-        { id: "widgets", label: "ANA EKRAN WİDGET’LARI", icon: Smartphone },
-        { id: "faq", label: "SIK SORULAN SORULAR", icon: HelpCircle },
-        { id: "feedback", label: "GERİ BİLDİRİM", icon: MessageSquare },
-        { id: "about", label: "HAKKINDA", icon: Star },
-        { id: "privacy", label: "GİZLİLİK POLİTİKASI", icon: Shield }
+        { id: "settings", label: trKey("settings"), icon: Settings },
+        { id: "widgets", label: trKey("widgets"), icon: Smartphone },
+        { id: "faq", label: trKey("faq"), icon: HelpCircle },
+        { id: "feedback", label: trKey("feedback"), icon: MessageSquare },
+        { id: "about", label: trKey("about"), icon: Star },
+        { id: "privacy", label: trKey("privacy"), icon: Shield }
       ]
     }
-  ], []);
+  ], [language, trKey]);
 
   const totalKumbaraSaved = useMemo(
     () => kumbaraEntries.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0),
@@ -9827,8 +9840,14 @@ export default function App() {
                       </>
                     )}
                   </span>
-                  <span className="hidden sm:inline">{isOfflineMode ? "ÇEVRİMDIŞI (GÜVENLİ)" : "FİNANSAL ÖZGÜRLÜĞÜNÜZÜ BİZİMLE KEŞFEDİN"}</span>
-                  <span className="sm:hidden">{isOfflineMode ? "GÜVENLİ" : "AKILLI ASİSTAN"}</span>
+                  <span className="hidden sm:inline">
+                    {isOfflineMode
+                      ? (language === "en" ? "OFFLINE (SAFE)" : "ÇEVRİMDIŞI (GÜVENLİ)")
+                      : (language === "en" ? "SMART PERSONAL FINANCE ASSISTANT" : "FİNANSAL ÖZGÜRLÜĞÜNÜZÜ BİZİMLE KEŞFEDİN")}
+                  </span>
+                  <span className="sm:hidden">
+                    {isOfflineMode ? trKey("app_safe_mode") : trKey("app_subtitle")}
+                  </span>
                 </p>
               </div>
             </div>
@@ -9903,7 +9922,7 @@ export default function App() {
                   </div>
                   <div className="flex flex-col text-left leading-tight min-w-0 pr-0.5 select-none">
                     <span className="text-[6px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                      HOŞGELDİNİZ
+                      {trKey("welcome")}
                     </span>
                     <div className="flex items-center gap-0.5">
                       <span className={`text-[9px] font-bold leading-tight ${themeStyles.textGradient} truncate max-w-[85px] xs:max-w-[120px] sm:max-w-[160px]`}>
@@ -9928,9 +9947,9 @@ export default function App() {
           <motion.button
             onClick={() => {
               handleNavClick("contacts");
-              triggerToast("Cari Hesaplar & Kişi Rehberi Açıldı! 👤📖");
+              triggerToast(language === "en" ? "Contacts & Balances Opened! 👤📖" : "Cari Hesaplar & Kişi Rehberi Açıldı! 👤📖");
             }}
-            title="Kişi Rehberi & Cari Hesaplar"
+            title={language === "en" ? "Contacts & Balances" : "Kişi Rehberi & Cari Hesaplar"}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             animate={{
@@ -9966,7 +9985,7 @@ export default function App() {
             onClick={() => {
               openUpgradeModal();
             }}
-            title="Abonelik ve Deneme Durumu"
+            title={language === "en" ? "Subscription & Trial Status" : "Abonelik ve Deneme Durumu"}
             className={`px-2 py-1.5 rounded-xl border transition-all flex items-center justify-center space-x-1 duration-300 cursor-pointer shrink-0 active:scale-95 ${
               isPaidPremium 
                 ? "bg-amber-500/20 hover:bg-amber-500/30 text-amber-500 border-amber-500/40 shadow-sm" 
@@ -9975,13 +9994,13 @@ export default function App() {
           >
             <Sparkles className="w-3 h-3 text-amber-400" />
             <span className="text-[8px] sm:text-[9px] font-black tracking-wide uppercase">
-              {isPaidPremium ? "PREMIUM" : "PRO'YA GEÇ"}
+              {isPaidPremium ? "PREMIUM" : (language === "en" ? "GO PRO" : "PRO'YA GEÇ")}
             </span>
           </button>
 
           <button
             onClick={() => handleNavClick("settings")}
-            title="Güvenlik ve Ayarlar"
+            title={language === "en" ? "Security & Settings" : "Güvenlik ve Ayarlar"}
             className={`p-1.5 sm:p-2 rounded-xl border transition-all flex items-center justify-center duration-300 cursor-pointer shrink-0 active:scale-95 ${
               activeTab === "settings"
                 ? "bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-600/20"
@@ -9999,27 +10018,31 @@ export default function App() {
                 setThemeMode(nextMode);
                 setDarkMode(nextDark);
                 localStorage.setItem("themeMode", nextMode);
-                triggerToast(nextDark ? "Karanlık Mod Sabitlendi 🌙 (Otomatik için tekrar dokunun)" : "Aydınlık Mod Sabitlendi ☀️ (Otomatik için tekrar dokunun)");
+                triggerToast(
+                  nextDark
+                    ? (language === "en" ? "Dark Mode Locked 🌙 (Tap again for Auto)" : "Karanlık Mod Sabitlendi 🌙 (Otomatik için tekrar dokunun)")
+                    : (language === "en" ? "Light Mode Locked ☀️ (Tap again for Auto)" : "Aydınlık Mod Sabitlendi ☀️ (Otomatik için tekrar dokunun)")
+                );
               } else if (themeMode === "dark") {
                 setThemeMode("light");
                 setDarkMode(false);
                 localStorage.setItem("themeMode", "light");
-                triggerToast("Aydınlık Mod Sabitlendi ☀️ (Otomatik için tekrar dokunun)");
+                triggerToast(language === "en" ? "Light Mode Locked ☀️ (Tap again for Auto)" : "Aydınlık Mod Sabitlendi ☀️ (Otomatik için tekrar dokunun)");
               } else {
                 setThemeMode("auto");
                 localStorage.setItem("themeMode", "auto");
                 const isSysDark = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
                 setDarkMode(!!isSysDark);
-                triggerToast(`Telefona Uyarlandı (Otomatik Mod) 📱 (${isSysDark ? "Karanlık" : "Aydınlık"})`);
+                triggerToast(`${trKey("theme_auto_toast")} (${isSysDark ? trKey("theme_dark") : trKey("theme_light")})`);
               }
             }}
-            title={`Tema: ${themeMode === "auto" ? "Telefona Göre Otomatik 📱" : themeMode === "dark" ? "Karanlık Mod 🌙" : "Aydınlık Mod ☀️"}`}
+            title={`${trKey("theme")}: ${themeMode === "auto" ? trKey("theme_auto_badge") : themeMode === "dark" ? trKey("theme_dark_badge") : trKey("theme_light_badge")}`}
             className="p-1.5 sm:p-2 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 active:scale-95 rounded-xl transition-all text-slate-700 dark:text-white flex items-center justify-center duration-300 cursor-pointer shadow-xs dark:shadow-inner shrink-0 relative"
           >
             {darkMode ? <Sun className="w-3.5 h-3.5 text-amber-500 dark:text-amber-300" /> : <Moon className="w-3.5 h-3.5 text-indigo-600 dark:text-sky-200" />}
             {themeMode === "auto" && (
               <span className="absolute -top-1 -right-1 px-1 py-0.2 text-[7px] font-black bg-emerald-500 text-slate-950 rounded-full leading-none shadow-xs">
-                OTO
+                {language === "en" ? "AUTO" : "OTO"}
               </span>
             )}
           </button>
@@ -10068,9 +10091,13 @@ export default function App() {
               value={activeCurrency}
               onChange={(e) => {
                 setActiveCurrency(e.target.value as any);
-                triggerToast(`Hesaplama Birimi Değiştirildi: ${e.target.value}`);
+                triggerToast(
+                  language === "en"
+                    ? `Currency changed to: ${e.target.value}`
+                    : `Hesaplama Birimi Değiştirildi: ${e.target.value}`
+                );
               }}
-              title="Para Birimi / Kur Çevirici Değiştir"
+              title={language === "en" ? "Change Currency / Converter" : "Para Birimi / Kur Çevirici Değiştir"}
               className="appearance-none pl-1 pr-3.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:border-emerald-500/30 dark:text-emerald-300 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black uppercase focus:outline-none cursor-pointer transition active:scale-95 text-center w-[48px] sm:w-[56px]"
             >
               <option value="TRY" className="text-slate-900 bg-white font-bold">₺ TRY</option>
@@ -10570,19 +10597,27 @@ export default function App() {
                     <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0" />
                     <span className="font-bold text-slate-700 dark:text-slate-300 truncate">
                       {unpaidDebtsWithoutDueDate.length > 0
-                        ? `💡 Vade Takibi: ${unpaidDebtsWithoutDueDate.length} adet borcunuza son ödeme tarihi belirleyerek canlı geri sayımı buradan izleyebilirsiniz.`
-                        : "✨ Harika! Vadesi yaklaşan veya gecikmiş borcunuz bulunmuyor • Tüm vadeleriniz kontrol altında."}
+                        ? (language === "en"
+                            ? `💡 Due Tracking: Set due dates for ${unpaidDebtsWithoutDueDate.length} debt(s) to see the live countdown here.`
+                            : `💡 Vade Takibi: ${unpaidDebtsWithoutDueDate.length} adet borcunuza son ödeme tarihi belirleyerek canlı geri sayımı buradan izleyebilirsiniz.`)
+                        : (language === "en"
+                            ? `✨ ${trKey("ticker_no_due")}`
+                            : "✨ Harika! Vadesi yaklaşan veya gecikmiş borcunuz bulunmuyor • Tüm vadeleriniz kontrol altında.")}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
                       setActiveTab("debts");
-                      triggerToast("Borçlar ve vadeler ekranına yönlendiriliyorsunuz...");
+                      triggerToast(
+                        language === "en"
+                          ? "Opening debts and due dates..."
+                          : "Borçlar ve vadeler ekranına yönlendiriliyorsunuz..."
+                      );
                     }}
                     className="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black tracking-wide cursor-pointer transition shadow-xs active:scale-95"
                   >
-                    {unpaidDebtsWithoutDueDate.length > 0 ? "Vade Belirle 📅" : "+ Borç Ekle 💳"}
+                    {unpaidDebtsWithoutDueDate.length > 0 ? trKey("ticker_set_due") : trKey("ticker_add_debt")}
                   </button>
                 </div>
               )}
@@ -10634,7 +10669,7 @@ export default function App() {
             type="button"
             onClick={() => setIsSidebarOpen(false)}
             className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition cursor-pointer active:scale-95 border border-slate-200/70 dark:border-slate-700/70 shrink-0"
-            title="Menüyü Kapat"
+            title={trKey("close_menu")}
           >
             <X className="w-4 h-4" />
           </button>
@@ -10648,9 +10683,9 @@ export default function App() {
           {/* Tema Seçici: Telefona Uyarla (Otomatik) / Aydınlık / Karanlık */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <span className="text-[9.5px] font-black uppercase text-slate-400 tracking-wider">Görünüm Teması</span>
+              <span className="text-[9.5px] font-black uppercase text-slate-400 tracking-wider">{trKey("theme_appearance")}</span>
               <span className="text-[9px] font-bold text-indigo-600 dark:text-indigo-400">
-                {themeMode === "auto" ? "Telefona Uyumlu 📱" : themeMode === "dark" ? "Karanlık 🌙" : "Aydınlık ☀️"}
+                {themeMode === "auto" ? trKey("theme_auto_badge") : themeMode === "dark" ? trKey("theme_dark_badge") : trKey("theme_light_badge")}
               </span>
             </div>
             <div className="p-1 bg-slate-100/90 dark:bg-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-700/70 flex items-center gap-1">
@@ -10661,17 +10696,17 @@ export default function App() {
                   localStorage.setItem("themeMode", "auto");
                   const isSysDark = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
                   setDarkMode(!!isSysDark);
-                  triggerToast(`Telefona Uyarlandı (Otomatik Mod) 📱 (${isSysDark ? "Karanlık" : "Aydınlık"})`);
+                  triggerToast(`${trKey("theme_auto_toast")} (${isSysDark ? trKey("theme_dark") : trKey("theme_light")})`);
                 }}
                 className={`flex-1 py-1.5 px-2 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
                   themeMode === "auto"
                     ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm border border-slate-200/60 dark:border-slate-600"
                     : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
                 }`}
-                title="Telefonunuzun sistem ayarına göre otomatik geçiş yapar"
+                title={language === "en" ? "Automatically matches your device theme" : "Telefonunuzun sistem ayarına göre otomatik geçiş yapar"}
               >
                 <Smartphone className="w-3 h-3 text-indigo-500" />
-                <span>Otomatik</span>
+                <span>{trKey("theme_auto")}</span>
               </button>
               <button
                 type="button"
@@ -10679,7 +10714,7 @@ export default function App() {
                   setThemeMode("light");
                   localStorage.setItem("themeMode", "light");
                   setDarkMode(false);
-                  triggerToast("Aydınlık Mod Etkinleştirildi ☀️");
+                  triggerToast(trKey("theme_light_toast"));
                 }}
                 className={`flex-1 py-1.5 px-2 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
                   themeMode === "light"
@@ -10688,7 +10723,7 @@ export default function App() {
                 }`}
               >
                 <Sun className="w-3 h-3 text-amber-500" />
-                <span>Aydınlık</span>
+                <span>{trKey("theme_light")}</span>
               </button>
               <button
                 type="button"
@@ -10696,7 +10731,7 @@ export default function App() {
                   setThemeMode("dark");
                   localStorage.setItem("themeMode", "dark");
                   setDarkMode(true);
-                  triggerToast("Karanlık Mod Etkinleştirildi 🌙");
+                  triggerToast(trKey("theme_dark_toast"));
                 }}
                 className={`flex-1 py-1.5 px-2 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
                   themeMode === "dark"
@@ -10705,8 +10740,45 @@ export default function App() {
                 }`}
               >
                 <Moon className="w-3 h-3 text-sky-400" />
-                <span>Karanlık</span>
+                <span>{trKey("theme_dark")}</span>
               </button>
+            </div>
+          </div>
+
+          {/* Dil Seçici (i18n): Hızlı Geçiş */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[9.5px] font-black uppercase text-slate-400 tracking-wider">{trKey("lang_selection")}</span>
+              <span className="text-[9px] font-bold text-sky-600 dark:text-sky-400">
+                {activeLanguageMeta.flag} {activeLanguageMeta.nativeName}
+              </span>
+            </div>
+            <div className="p-1 bg-slate-100/90 dark:bg-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-700/70 flex items-center gap-1">
+              {availableLanguages.map((langItem) => {
+                const isActiveLang = language === langItem.code;
+                return (
+                  <button
+                    key={langItem.code}
+                    type="button"
+                    onClick={() => {
+                      setLanguage(langItem.code);
+                      triggerToast(
+                        langItem.code === "en"
+                          ? `Language updated to ${langItem.nativeName}`
+                          : `Uygulama dili ${langItem.nativeName} olarak güncellendi`
+                      );
+                    }}
+                    className={`flex-1 py-1.5 px-2 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                      isActiveLang
+                        ? "bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-300 shadow-sm border border-slate-200/60 dark:border-slate-600"
+                        : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                    }`}
+                  >
+                    <span>{langItem.flag}</span>
+                    <span>{langItem.nativeName}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -10716,16 +10788,18 @@ export default function App() {
               <div className="py-5 text-center space-y-2.5">
                 <span className="w-6 h-6 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin inline-block" />
                 <p className="text-[11px] font-black text-indigo-600 dark:text-indigo-400 animate-pulse">
-                  Google Hesabına Bağlanılıyor...
+                  {language === "en" ? "Connecting to Google Account..." : "Google Hesabına Bağlanılıyor..."}
                 </p>
-                <p className="text-[9.5px] text-slate-400 font-medium">Lütfen açılan pencereyi onaylayın...</p>
+                <p className="text-[9.5px] text-slate-400 font-medium">
+                  {language === "en" ? "Please approve the opened window..." : "Lütfen açılan pencereyi onaylayın..."}
+                </p>
               </div>
             ) : !currentUser ? (
               <div className="space-y-2">
                 <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/70 dark:border-slate-800">
                   <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-wider flex items-center gap-1.5">
                     <Shield className="w-3 h-3 text-indigo-500" />
-                    <span>Bulut & Cihaz Girişi</span>
+                    <span>{language === "en" ? "Cloud & Device Login" : "Bulut & Cihaz Girişi"}</span>
                   </span>
                   <span className="text-[8.5px] font-black px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex items-center gap-1">
                     <span className="relative flex h-1.5 w-1.5">
@@ -10737,7 +10811,9 @@ export default function App() {
                 </div>
 
                 <p className="text-[9.5px] text-slate-500 dark:text-slate-400 font-medium leading-tight">
-                  Kayıtlarınızı korumak ve tüm cihazlarınızdan senkronize etmek için bağlanın:
+                  {language === "en"
+                    ? "Sign in to protect your data and sync across all your devices:"
+                    : "Kayıtlarınızı korumak ve tüm cihazlarınızdan senkronize etmek için bağlanın:"}
                 </p>
 
                 {/* E-Posta ile Bulut Giriş & Kayıt Kartı */}
@@ -10753,15 +10829,17 @@ export default function App() {
                       </div>
                       <div>
                         <div className="text-[11px] font-black text-white leading-tight flex items-center gap-1.5">
-                          <span>E-Posta ile Giriş / Kayıt</span>
+                          <span>{language === "en" ? "Sign In / Register with Email" : "E-Posta ile Giriş / Kayıt"}</span>
                         </div>
-                        <div className="text-[8.5px] text-amber-200/90 font-semibold">👑 Premium Üyelere Özel</div>
+                        <div className="text-[8.5px] text-amber-200/90 font-semibold">
+                          {language === "en" ? "👑 Exclusive for Premium" : "👑 Premium Üyelere Özel"}
+                        </div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-1 relative z-10 shrink-0">
                       <span className="text-[8px] font-black text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 px-1.5 py-0.5 rounded shadow-xs flex items-center gap-0.5">
-                        <span>👑</span> PREMİUM
+                        <span>👑</span> PREMIUM
                       </span>
                     </div>
                   </button>
@@ -10851,37 +10929,37 @@ export default function App() {
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">Aktif Profil</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase">{language === "en" ? "Active Profile" : "Aktif Profil"}</p>
                     <button
                       type="button"
                       onClick={handlePromptEditName}
                       className="text-[9.5px] font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1 cursor-pointer transition active:scale-95"
-                      title="İsmi Güncelle"
+                      title={language === "en" ? "Update Name" : "İsmi Güncelle"}
                     >
                       <Pencil className="w-2.5 h-2.5" />
-                      <span>{userProfileName?.trim() ? "İsmi Değiştir" : "İsim Ekle"}</span>
+                      <span>{userProfileName?.trim() ? (language === "en" ? "Change Name" : "İsmi Değiştir") : (language === "en" ? "Add Name" : "İsim Ekle")}</span>
                     </button>
                   </div>
                   <div 
                     onClick={handlePromptEditName}
                     className="px-3 py-2 bg-indigo-50/70 dark:bg-indigo-950/20 hover:bg-indigo-100/70 dark:hover:bg-indigo-950/40 rounded-xl border border-indigo-100 dark:border-indigo-900/20 cursor-pointer transition group"
-                    title="İsminizi güncellemek için tıklayın"
+                    title={language === "en" ? "Click to update your name" : "İsminizi güncellemek için tıklayın"}
                   >
                     <div className="flex items-center justify-between gap-1 flex-wrap pb-1 border-b border-slate-200/60 dark:border-slate-800/85 mb-1">
                       <span className="text-[10px] font-extrabold text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1">
                         {currentUser?.includes("@") && !currentUser.endsWith("@borctakip.app") ? (
                           <>
-                            <Shield className="w-3 h-3 text-indigo-400 shrink-0" /> Bulut Hesap
+                            <Shield className="w-3 h-3 text-indigo-400 shrink-0" /> {language === "en" ? "Cloud Account" : "Bulut Hesap"}
                           </>
                         ) : (
-                          "Kişisel Hesap"
+                          language === "en" ? "Personal Account" : "Kişisel Hesap"
                         )}
                       </span>
                       {isPaidPremium ? (
                         <span
                           onClick={(e) => { e.stopPropagation(); setIsUpgradeModalOpen(true); }}
                           className="px-1.5 py-0.5 bg-gradient-to-tr from-amber-500 via-yellow-400 to-amber-600 text-white rounded-md text-[8px] font-black tracking-wider cursor-pointer shadow-xs flex items-center gap-0.5"
-                          title="Abonelik Yönetimi"
+                          title={language === "en" ? "Manage Subscription" : "Abonelik Yönetimi"}
                         >
                           PREMIUM 👑
                         </span>
@@ -10889,26 +10967,28 @@ export default function App() {
                         <span
                           onClick={(e) => { e.stopPropagation(); setIsUpgradeModalOpen(true); }}
                           className="px-1.5 py-0.5 bg-gradient-to-tr from-indigo-500 to-purple-600 text-white rounded-md text-[8px] font-black tracking-wider cursor-pointer shadow-xs flex items-center gap-1"
-                          title="7 Günlük Ücretsiz Deneme Hesabı"
+                          title={language === "en" ? "7-Day Free Trial Account" : "7 Günlük Ücretsiz Deneme Hesabı"}
                         >
-                          <span>🎁 DENEME</span>
-                          <span className="bg-amber-400 text-slate-950 px-1 rounded-sm text-[7.5px] font-black">{effectiveTrialDaysRemaining} GÜN</span>
+                          <span>{language === "en" ? "🎁 TRIAL" : "🎁 DENEME"}</span>
+                          <span className="bg-amber-400 text-slate-950 px-1 rounded-sm text-[7.5px] font-black">
+                            {language === "en" ? `${effectiveTrialDaysRemaining}D` : `${effectiveTrialDaysRemaining} GÜN`}
+                          </span>
                         </span>
                       ) : isTrialExpiredLocked ? (
                         <span
                           onClick={(e) => { e.stopPropagation(); setIsUpgradeModalOpen(true); }}
                           className="px-1.5 py-0.5 bg-rose-500 text-white rounded-md text-[8px] font-black tracking-wider cursor-pointer shadow-xs flex items-center gap-0.5"
-                          title="7 Günlük Süreniz Doldu - Paket Seçin"
+                          title={language === "en" ? "7-day trial ended - Choose a plan" : "7 Günlük Süreniz Doldu - Paket Seçin"}
                         >
-                          ⚠️ DENEME BİTTİ
+                          {language === "en" ? "⚠️ TRIAL ENDED" : "⚠️ DENEME BİTTİ"}
                         </span>
                       ) : (
                         <span
                           onClick={(e) => { e.stopPropagation(); setIsUpgradeModalOpen(true); }}
                           className="px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-amber-500 hover:text-white dark:hover:bg-amber-600 dark:hover:text-white rounded-md text-[8px] font-black tracking-wider cursor-pointer transition flex items-center gap-0.5"
-                          title="Premium'a Geç"
+                          title={language === "en" ? "Upgrade to Premium" : "Premium'a Geç"}
                         >
-                          ÜCRETSİZ ⭐
+                          {language === "en" ? "FREE ⭐" : "ÜCRETSİZ ⭐"}
                         </span>
                       )}
                     </div>
@@ -10917,7 +10997,7 @@ export default function App() {
                         {userLoggedIn && !effectiveIsGuestMode ? (
                           <>
                             <p className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100 truncate">
-                              {userProfileName?.trim() || currentUser || auth.currentUser?.email || "Hesabım"}
+                              {userProfileName?.trim() || currentUser || auth.currentUser?.email || (language === "en" ? "My Account" : "Hesabım")}
                             </p>
                             {userProfileName?.trim() && (currentUser || auth.currentUser?.email) && (
                               <p className="text-[8.5px] font-mono text-slate-400 dark:text-slate-500 truncate">
@@ -10928,10 +11008,10 @@ export default function App() {
                         ) : (
                           <>
                             <p className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100 truncate">
-                              Giriş Yapılmadı
+                              {language === "en" ? "Not Signed In" : "Giriş Yapılmadı"}
                             </p>
                             <p className="text-[8.5px] text-slate-400 dark:text-slate-500 truncate">
-                              Oturum açın
+                              {language === "en" ? "Sign in" : "Oturum açın"}
                             </p>
                           </>
                         )}
@@ -10945,7 +11025,7 @@ export default function App() {
                     onClick={handleLogout}
                     className="w-full py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/20 dark:text-rose-400 text-[10px] font-extrabold rounded-xl flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer"
                   >
-                    <LogOut className="w-3.5 h-3.5" /> Çıkış Yap
+                    <LogOut className="w-3.5 h-3.5" /> {language === "en" ? "Sign Out" : "Çıkış Yap"}
                   </button>
                 </div>
               </div>
@@ -10976,7 +11056,7 @@ export default function App() {
                 </div>
                 <div className="text-left min-w-0">
                   <span className="text-xs font-black tracking-tight block truncate">
-                    KUMBARA
+                    {language === "en" ? "PIGGY BANK" : "KUMBARA"}
                   </span>
                   <span
                     className={`text-[10px] font-semibold block truncate font-mono tabular-nums ${
@@ -10985,7 +11065,7 @@ export default function App() {
                         : "text-emerald-700 dark:text-emerald-300"
                     }`}
                   >
-                    {totalKumbaraSaved > 0 ? format(totalKumbaraSaved) : "Birikim & Yatırım"}
+                    {totalKumbaraSaved > 0 ? format(totalKumbaraSaved) : (language === "en" ? "Savings & Investments" : "Birikim & Yatırım")}
                   </span>
                 </div>
               </div>
@@ -11004,10 +11084,10 @@ export default function App() {
                   {isPaidPremium
                     ? "PRO 👑"
                     : effectiveIsTrialActive
-                    ? `${effectiveTrialDaysRemaining} GÜN KALDI`
+                    ? (language === "en" ? `${effectiveTrialDaysRemaining}D LEFT` : `${effectiveTrialDaysRemaining} GÜN KALDI`)
                     : isTemporaryPassActive("kumbara")
-                    ? `${Math.max(1, getTemporaryPassDaysRemaining("kumbara"))} GÜN KALDI`
-                    : "REKLAM"}
+                    ? (language === "en" ? `${Math.max(1, getTemporaryPassDaysRemaining("kumbara"))}D LEFT` : `${Math.max(1, getTemporaryPassDaysRemaining("kumbara"))} GÜN KALDI`)
+                    : (language === "en" ? "AD" : "REKLAM")}
                 </span>
                 <ChevronRight
                   className={`w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 ${
@@ -11157,11 +11237,11 @@ export default function App() {
                                     {isPaidPremium
                                       ? "PRO 👑"
                                       : effectiveIsTrialActive
-                                      ? `${effectiveTrialDaysRemaining} GÜN KALDI`
+                                      ? (language === "en" ? `${effectiveTrialDaysRemaining}D LEFT` : `${effectiveTrialDaysRemaining} GÜN KALDI`)
                                       : isPassOpen && rewardKey
-                                      ? `${Math.max(1, getTemporaryPassDaysRemaining(rewardKey))} GÜN KALDI`
+                                      ? (language === "en" ? `${Math.max(1, getTemporaryPassDaysRemaining(rewardKey))}D LEFT` : `${Math.max(1, getTemporaryPassDaysRemaining(rewardKey))} GÜN KALDI`)
                                       : rewardKey
-                                      ? "REKLAM"
+                                      ? (language === "en" ? "AD" : "REKLAM")
                                       : "PRO ✨"}
                                   </span>
                                 );
@@ -11195,7 +11275,9 @@ export default function App() {
                   }`}>
                     <Folder className="w-4 h-4" />
                   </div>
-                  <span className="text-xs font-black tracking-tight truncate">Yedekleme & Raporlar</span>
+                  <span className="text-xs font-black tracking-tight truncate">
+                    {language === "en" ? "Backup & Reports" : "Yedekleme & Raporlar"}
+                  </span>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0 ml-2">
                   <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
@@ -11231,19 +11313,19 @@ export default function App() {
                         className="py-2 px-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl flex items-center justify-center gap-1 active:scale-95 transition border border-slate-200/70 dark:border-slate-700/70 shadow-2xs cursor-pointer truncate"
                       >
                         <Download className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                        <span className="truncate">DIŞA AKTAR</span>
+                        <span className="truncate">{language === "en" ? "EXPORT" : "DIŞA AKTAR"}</span>
                         {isPaidPremium ? (
                           <span className="text-[7px] bg-amber-400 text-slate-950 px-1 rounded font-black font-mono shrink-0">PRO</span>
                         ) : effectiveIsTrialActive ? (
                           <span className="text-[7px] bg-indigo-500 text-white px-1 rounded font-black font-mono shrink-0">
-                            {effectiveTrialDaysRemaining} GÜN KALDI
+                            {language === "en" ? `${effectiveTrialDaysRemaining}D` : `${effectiveTrialDaysRemaining} GÜN KALDI`}
                           </span>
                         ) : isTemporaryPassActive("export") ? (
                           <span className="text-[7px] bg-emerald-500 text-white px-1 rounded font-black font-mono shrink-0">
-                            {Math.max(1, getTemporaryPassDaysRemaining("export"))} GÜN KALDI
+                            {language === "en" ? `${Math.max(1, getTemporaryPassDaysRemaining("export"))}D` : `${Math.max(1, getTemporaryPassDaysRemaining("export"))} GÜN KALDI`}
                           </span>
                         ) : (
-                          <span className="text-[7px] bg-amber-500 text-slate-950 px-1 rounded font-black font-mono shrink-0">REKLAM</span>
+                          <span className="text-[7px] bg-amber-500 text-slate-950 px-1 rounded font-black font-mono shrink-0">{language === "en" ? "AD" : "REKLAM"}</span>
                         )}
                       </button>
                       <button
@@ -11258,19 +11340,19 @@ export default function App() {
                         className="py-2 px-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl flex items-center justify-center gap-1 active:scale-95 transition border border-slate-200/70 dark:border-slate-700/70 shadow-2xs cursor-pointer truncate"
                       >
                         <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span className="truncate">İÇE AKTAR</span>
+                        <span className="truncate">{language === "en" ? "IMPORT" : "İÇE AKTAR"}</span>
                         {isPaidPremium ? (
                           <span className="text-[7px] bg-amber-400 text-slate-950 px-1 rounded font-black font-mono shrink-0">PRO</span>
                         ) : effectiveIsTrialActive ? (
                           <span className="text-[7px] bg-indigo-500 text-white px-1 rounded font-black font-mono shrink-0">
-                            {effectiveTrialDaysRemaining} GÜN KALDI
+                            {language === "en" ? `${effectiveTrialDaysRemaining}D` : `${effectiveTrialDaysRemaining} GÜN KALDI`}
                           </span>
                         ) : isTemporaryPassActive("import") ? (
                           <span className="text-[7px] bg-emerald-500 text-white px-1 rounded font-black font-mono shrink-0">
-                            {Math.max(1, getTemporaryPassDaysRemaining("import"))} GÜN KALDI
+                            {language === "en" ? `${Math.max(1, getTemporaryPassDaysRemaining("import"))}D` : `${Math.max(1, getTemporaryPassDaysRemaining("import"))} GÜN KALDI`}
                           </span>
                         ) : (
-                          <span className="text-[7px] bg-amber-500 text-slate-950 px-1 rounded font-black font-mono shrink-0">REKLAM</span>
+                          <span className="text-[7px] bg-amber-500 text-slate-950 px-1 rounded font-black font-mono shrink-0">{language === "en" ? "AD" : "REKLAM"}</span>
                         )}
                       </button>
                     </div>
@@ -11290,19 +11372,19 @@ export default function App() {
                       className="w-full py-2 px-2 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-[9.5px] font-black flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-xs cursor-pointer uppercase tracking-tight"
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">FİNANSAL RAPORU İNDİR (.CSV)</span>
+                      <span className="truncate">{language === "en" ? "DOWNLOAD REPORT (.CSV)" : "FİNANSAL RAPORU İNDİR (.CSV)"}</span>
                       {isPaidPremium ? (
                         <span className="text-[7px] bg-amber-300 text-slate-950 px-1 rounded font-black font-mono shrink-0">PRO</span>
                       ) : effectiveIsTrialActive ? (
                         <span className="text-[7px] bg-indigo-500 text-white px-1 rounded font-black font-mono shrink-0">
-                          {effectiveTrialDaysRemaining} GÜN KALDI
+                          {language === "en" ? `${effectiveTrialDaysRemaining}D` : `${effectiveTrialDaysRemaining} GÜN KALDI`}
                         </span>
                       ) : isTemporaryPassActive("report") ? (
                         <span className="text-[7px] bg-emerald-300 text-slate-950 px-1 rounded font-black font-mono shrink-0">
-                          {Math.max(1, getTemporaryPassDaysRemaining("report"))} GÜN KALDI
+                          {language === "en" ? `${Math.max(1, getTemporaryPassDaysRemaining("report"))}D` : `${Math.max(1, getTemporaryPassDaysRemaining("report"))} GÜN KALDI`}
                         </span>
                       ) : (
-                        <span className="text-[7px] bg-amber-400 text-slate-950 px-1 rounded font-black font-mono shrink-0">REKLAM</span>
+                        <span className="text-[7px] bg-amber-400 text-slate-950 px-1 rounded font-black font-mono shrink-0">{language === "en" ? "AD" : "REKLAM"}</span>
                       )}
                     </button>
                     <button
@@ -11311,7 +11393,7 @@ export default function App() {
                       className="w-full py-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-xl text-[9px] font-extrabold flex items-center justify-center gap-1 transition-all border border-dashed border-rose-400/40 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>TÜM VERİLERİ SIFIRLA</span>
+                      <span>{language === "en" ? "RESET ALL DATA" : "TÜM VERİLERİ SIFIRLA"}</span>
                     </button>
                   </motion.div>
                 )}
@@ -11337,7 +11419,9 @@ export default function App() {
                   }`}>
                     <Key className="w-4 h-4" />
                   </div>
-                  <span className="text-xs font-black tracking-tight truncate">Gemini API Anahtarı</span>
+                  <span className="text-xs font-black tracking-tight truncate">
+                    {language === "en" ? "Gemini API Key" : "Gemini API Anahtarı"}
+                  </span>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0 ml-2">
                   <span
@@ -11347,7 +11431,7 @@ export default function App() {
                         : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                     }`}
                   >
-                    {hasSidebarGeminiKey ? "Aktif" : "Gerekli"}
+                    {hasSidebarGeminiKey ? trKey("active") : trKey("required")}
                   </span>
                   <ChevronDown
                     className={`w-4 h-4 transition-transform duration-200 ${
@@ -11367,7 +11451,7 @@ export default function App() {
                     className="overflow-hidden p-2.5 space-y-2 border-t border-slate-200/60 dark:border-slate-800/70 bg-slate-50/40 dark:bg-slate-950/20"
                   >
                     <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
-                      Fiş & fatura tarama ve yapay zekâ asistanı için kendi Gemini API anahtarınızın girilmesi gerekir.
+                      {trKey("ai_key_notice")}
                     </p>
                     <div className="relative">
                       <input
@@ -11381,7 +11465,7 @@ export default function App() {
                           if (/^AIza[0-9A-Za-z_-]{25,}$/.test(trimmed) && trimmed !== getStoredGeminiApiKey(currentUser)) {
                             saveGeminiApiKey(trimmed, { accountHint: currentUser });
                             setHasSidebarGeminiKey(hasAnyGeminiApiKey(currentUser));
-                            setSidebarGeminiKeyMsg("✓ API anahtarı kalıcı olarak kaydedildi.");
+                            setSidebarGeminiKeyMsg(language === "en" ? "✓ API key saved permanently." : "✓ API anahtarı kalıcı olarak kaydedildi.");
                           }
                         }}
                         onBlur={() => {
@@ -11389,17 +11473,17 @@ export default function App() {
                           if (isValidGeminiApiKeyValue(trimmed) && trimmed !== getStoredGeminiApiKey(currentUser)) {
                             saveGeminiApiKey(trimmed, { accountHint: currentUser });
                             setHasSidebarGeminiKey(hasAnyGeminiApiKey(currentUser));
-                            setSidebarGeminiKeyMsg("✓ API anahtarı kalıcı olarak kaydedildi.");
+                            setSidebarGeminiKeyMsg(language === "en" ? "✓ API key saved permanently." : "✓ API anahtarı kalıcı olarak kaydedildi.");
                           }
                         }}
-                        placeholder="AIzaSy... API anahtarınız"
+                        placeholder={language === "en" ? "AIzaSy... your API key" : "AIzaSy... API anahtarınız"}
                         className="w-full pl-2.5 pr-8 py-1.5 text-[11px] bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-indigo-500"
                       />
                       <button
                         type="button"
                         onClick={() => setShowSidebarGeminiKey((v) => !v)}
                         className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                        title={showSidebarGeminiKey ? "Gizle" : "Göster"}
+                        title={showSidebarGeminiKey ? (language === "en" ? "Hide" : "Gizle") : (language === "en" ? "Show" : "Göster")}
                       >
                         {showSidebarGeminiKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
@@ -11409,18 +11493,18 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           if (!isValidGeminiApiKeyValue(sidebarGeminiKeyInput)) {
-                            setSidebarGeminiKeyMsg("Lütfen geçerli bir API anahtarı girin.");
+                            setSidebarGeminiKeyMsg(language === "en" ? "Please enter a valid API key." : "Lütfen geçerli bir API anahtarı girin.");
                             return;
                           }
                           const saved = saveGeminiApiKey(sidebarGeminiKeyInput, { accountHint: currentUser });
                           setHasSidebarGeminiKey(hasAnyGeminiApiKey(currentUser));
                           if (saved) {
-                            setSidebarGeminiKeyMsg("✓ API anahtarı kalıcı olarak kaydedildi.");
+                            setSidebarGeminiKeyMsg(language === "en" ? "✓ API key saved permanently." : "✓ API anahtarı kalıcı olarak kaydedildi.");
                           }
                         }}
                         className="flex-1 py-1.5 px-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10.5px] font-bold transition cursor-pointer"
                       >
-                        Kaydet
+                        {language === "en" ? "Save" : "Kaydet"}
                       </button>
                       {getStoredGeminiApiKey(currentUser) && (
                         <button
@@ -11429,11 +11513,11 @@ export default function App() {
                             clearGeminiApiKey({ accountHint: currentUser });
                             setSidebarGeminiKeyInput("");
                             setHasSidebarGeminiKey(hasAnyGeminiApiKey(currentUser));
-                            setSidebarGeminiKeyMsg("Kayıtlı anahtar silindi.");
+                            setSidebarGeminiKeyMsg(language === "en" ? "Saved key deleted." : "Kayıtlı anahtar silindi.");
                           }}
                           className="py-1.5 px-2.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-700 dark:text-slate-200 rounded-xl text-[10.5px] font-bold transition cursor-pointer"
                         >
-                          Sil
+                          {language === "en" ? "Delete" : "Sil"}
                         </button>
                       )}
                     </div>
@@ -11451,7 +11535,9 @@ export default function App() {
           {/* Quick Footer inside scroll body */}
           <div className="pt-2 pb-4 text-center space-y-1">
             <p className="text-[9px] font-bold text-slate-400 dark:text-slate-500">
-              Bütçem Pro © {new Date().getFullYear()} • Güvenli & Şifreli
+              {language === "en"
+                ? `Bütçem Pro © ${new Date().getFullYear()} • Safe & Encrypted`
+                : `Bütçem Pro © ${new Date().getFullYear()} • Güvenli & Şifreli`}
             </p>
             <p className="text-[10px] font-medium text-slate-400/80 dark:text-slate-500/80 select-none">
               v1.0.{(import.meta.env.VITE_APP_VERSION || "0").trim() || "0"}
@@ -11475,23 +11561,23 @@ export default function App() {
               <span className="text-sm shrink-0">🎁</span>
               <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                 <span className="text-[11px] font-black text-slate-800 dark:text-slate-100">
-                  7 Günlük Deneme
+                  {language === "en" ? "7-Day Trial" : "7 Günlük Deneme"}
                 </span>
                 <span className="bg-amber-400 text-slate-950 font-black text-[9px] px-1.5 py-0.2 rounded-md uppercase tracking-tight shrink-0">
-                  {effectiveTrialDaysRemaining} Gün Kaldı
+                  {language === "en" ? `${effectiveTrialDaysRemaining} Days Left` : `${effectiveTrialDaysRemaining} Gün Kaldı`}
                 </span>
                 <span className="hidden sm:inline text-[10.5px] text-slate-500 dark:text-slate-400 font-medium truncate">
-                  • PRO özellikler aktif
+                  {language === "en" ? "• PRO features active" : "• PRO özellikler aktif"}
                 </span>
               </div>
             </div>
             <button
               type="button"
-              onClick={() => openUpgradeModal("Paket Seçimi")}
+              onClick={() => openUpgradeModal(language === "en" ? "Select Plan" : "Paket Seçimi")}
               className="px-2.5 py-1 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-[10px] rounded-lg uppercase tracking-wider transition cursor-pointer shadow-xs active:scale-95 shrink-0 flex items-center gap-1"
             >
               <span>👑</span>
-              <span>Paket Seç</span>
+              <span>{language === "en" ? "Plans" : "Paket Seç"}</span>
             </button>
           </div>
         )}
@@ -11503,10 +11589,14 @@ export default function App() {
               <span className="text-sm shrink-0">🎬</span>
               <div className="min-w-0">
                 <span className="text-[11px] font-black text-emerald-700 dark:text-emerald-300 block leading-tight">
-                  1 Video İzle → 7 Gün Reklamsız & Sınırsız PRO Kullan!
+                  {language === "en"
+                    ? "Watch 1 Video → 7 Days Ad-Free & Unlimited PRO!"
+                    : "1 Video İzle → 7 Gün Reklamsız & Sınırsız PRO Kullan!"}
                 </span>
                 <span className="text-[10px] text-slate-600 dark:text-slate-400 font-medium block truncate">
-                  Şu an reklamlar açıktır. Tek video ile 7 günlük denemeyi hemen başlatabilirsiniz.
+                  {language === "en"
+                    ? "Ads are currently enabled. Start your 7-day trial right away with one short video."
+                    : "Şu an reklamlar açıktır. Tek video ile 7 günlük denemeyi hemen başlatabilirsiniz."}
                 </span>
               </div>
             </div>
@@ -11521,7 +11611,7 @@ export default function App() {
               }}
               className="px-2.5 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black text-[10px] rounded-lg uppercase tracking-wider transition cursor-pointer shadow-xs active:scale-95 shrink-0"
             >
-              Video İzle (7 Gün Aç)
+              {language === "en" ? "Watch Video (Unlock 7d)" : "Video İzle (7 Gün Aç)"}
             </button>
           </div>
         )}
@@ -11533,10 +11623,12 @@ export default function App() {
               <span className="text-sm shrink-0">📢</span>
               <div className="min-w-0">
                 <span className="text-[11px] font-black text-amber-700 dark:text-amber-300 block leading-tight">
-                  Kayıt Olmadan Giriş (Reklamlı Mod)
+                  {language === "en" ? "Guest Access (Ad-Supported Mode)" : "Kayıt Olmadan Giriş (Reklamlı Mod)"}
                 </span>
                 <span className="text-[10px] text-slate-600 dark:text-slate-400 font-medium block truncate">
-                  E-posta ile kayıt olup 1 video izleyerek 7 gün reklamsız kullanabilirsiniz.
+                  {language === "en"
+                    ? "Sign up with email and watch 1 video for 7 ad-free days."
+                    : "E-posta ile kayıt olup 1 video izleyerek 7 gün reklamsız kullanabilirsiniz."}
                 </span>
               </div>
             </div>
@@ -11549,7 +11641,7 @@ export default function App() {
               }}
               className="px-2.5 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black text-[10px] rounded-lg uppercase tracking-wider transition cursor-pointer shadow-xs active:scale-95 shrink-0"
             >
-              Kayıt Ol
+              {language === "en" ? "Sign Up" : "Kayıt Ol"}
             </button>
           </div>
         )}
@@ -11560,20 +11652,20 @@ export default function App() {
               <span className="text-sm shrink-0">⚠️</span>
               <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                 <span className="text-[11px] font-black text-rose-600 dark:text-rose-400 uppercase tracking-tight">
-                  Deneme Süresi Doldu
+                  {language === "en" ? "Trial Expired" : "Deneme Süresi Doldu"}
                 </span>
                 <span className="hidden sm:inline text-[10.5px] text-slate-600 dark:text-slate-400 font-medium truncate">
-                  • Devam etmek için paket seçin
+                  {language === "en" ? "• Select a plan to continue" : "• Devam etmek için paket seçin"}
                 </span>
               </div>
             </div>
             <button
               type="button"
-              onClick={() => openUpgradeModal("Zorunlu Paket Seçimi")}
+              onClick={() => openUpgradeModal(language === "en" ? "Required Plan Selection" : "Zorunlu Paket Seçimi")}
               className="px-2.5 py-1 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white font-black text-[10px] rounded-lg uppercase tracking-wider transition cursor-pointer shadow-xs active:scale-95 shrink-0 flex items-center gap-1"
             >
               <span>👑</span>
-              <span>Paket Seç</span>
+              <span>{language === "en" ? "Plans" : "Paket Seç"}</span>
             </button>
           </div>
         )}
@@ -11602,7 +11694,7 @@ export default function App() {
                 localStorage.setItem(`special_banner_dismissed_${todayStr}_${activeSpecialDay.id}`, "true");
               }}
               className="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition shrink-0 cursor-pointer"
-              title="Kapat"
+              title={language === "en" ? "Close" : "Kapat"}
             >
               <X className="w-4 h-4" />
             </button>
@@ -11764,13 +11856,15 @@ export default function App() {
               </div>
               <div className="space-y-1.5">
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                  PRO ÖZELLİK · REKLAM İLE AÇILIR
+                  {language === "en" ? "PRO FEATURE · UNLOCK WITH AD" : "PRO ÖZELLİK · REKLAM İLE AÇILIR"}
                 </span>
                 <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
-                  Kumbara & Birikim Yönetimi
+                  {language === "en" ? "Piggy Bank & Savings Management" : "Kumbara & Birikim Yönetimi"}
                 </h2>
                 <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Kumbara bölümü Premium üyelere özeldir. Ücretsiz kullanımda kısa bir ödüllü reklam izleyerek 24 saat boyunca kumbaranızı açabilirsiniz.
+                  {language === "en"
+                    ? "The Piggy Bank section is exclusive to Premium members. On the free plan, watch a short rewarded ad to unlock it for 24 hours."
+                    : "Kumbara bölümü Premium üyelere özeldir. Ücretsiz kullanımda kısa bir ödüllü reklam izleyerek 24 saat boyunca kumbaranızı açabilirsiniz."}
                 </p>
               </div>
               <div className="space-y-2.5 pt-1">
@@ -11779,14 +11873,14 @@ export default function App() {
                   onClick={() => openRewardedModal("kumbara")}
                   className="w-full min-h-[44px] py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/25 transition cursor-pointer"
                 >
-                  Ödüllü Reklam İzle & Aç (24 Saat)
+                  {language === "en" ? "Watch Rewarded Ad & Unlock (24h)" : "Ödüllü Reklam İzle & Aç (24 Saat)"}
                 </button>
                 <button
                   type="button"
-                  onClick={() => openUpgradeModal("Kumbara & Birikim Yönetimi")}
+                  onClick={() => openUpgradeModal(language === "en" ? "Piggy Bank & Savings Management" : "Kumbara & Birikim Yönetimi")}
                   className="w-full min-h-[42px] py-2.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-bold text-xs transition cursor-pointer"
                 >
-                  Sınırsız PRO&apos;ya Geç
+                  {language === "en" ? "Upgrade to Unlimited PRO" : "Sınırsız PRO'ya Geç"}
                 </button>
               </div>
             </div>
@@ -11821,17 +11915,19 @@ export default function App() {
             <div className="text-center max-w-2xl mx-auto space-y-2">
               <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 text-[11px] font-black uppercase tracking-wider shadow-xs">
                 <Bell className="w-3.5 h-3.5 animate-swing" />
-                <span>BİLDİRİM & ALARM MERKEZİ</span>
+                <span>{language === "en" ? "NOTIFICATION & ALARM CENTER" : "BİLDİRİM & ALARM MERKEZİ"}</span>
               </div>
               <motion.h2
                 animate={{ y: [0, -1.2, 0] }}
                 transition={{ repeat: Infinity, duration: 4.5, ease: "easeInOut" }}
                 className="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100 tracking-tight"
               >
-                Bildirimler, Alarmlar ve Ayarlar
+                {language === "en" ? "Notifications, Alarms & Settings" : "Bildirimler, Alarmlar ve Ayarlar"}
               </motion.h2>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium max-w-lg mx-auto leading-relaxed">
-                Ödeme alarmları, anlık sistem uyarıları, zil sesi melodileri ve e-posta bildirim ayarlarınızı tek ekrandan kolayca yönetin.
+                {language === "en"
+                  ? "Easily manage payment alarms, instant system alerts, ringtones, and email notification settings from one screen."
+                  : "Ödeme alarmları, anlık sistem uyarıları, zil sesi melodileri ve e-posta bildirim ayarlarınızı tek ekrandan kolayca yönetin."}
               </p>
             </div>
 
@@ -11847,7 +11943,7 @@ export default function App() {
                 }`}
               >
                 <Bell className="w-4 h-4" />
-                <span>Bildirimler & Alarmlar</span>
+                <span>{language === "en" ? "Notifications & Alarms" : "Bildirimler & Alarmlar"}</span>
                 {(unreadNotifsCount + getUpcomingPayments().length) > 0 && (
                   <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
                     getUpcomingPayments().length > 0
@@ -13322,12 +13418,12 @@ export default function App() {
             {/* 1. ALT MENÜ / NAVİGASYON (ÜSTTE - ASLA REKLAMLAR İLE KAPATILMAZ) */}
             <footer className="w-full max-w-xl mx-auto px-2 py-1.5 sm:p-2.5 flex items-center justify-around select-none">
               {[
-                { id: "overview", labelTr: "Genel", labelEn: "Dashboard", icon: LayoutDashboard },
-                { id: "income", labelTr: "Gelirler", labelEn: "Incomes", icon: Wallet },
-                { id: "debts", labelTr: "Borçlar", labelEn: "Debts", icon: Coins },
-                { id: "expenses", labelTr: "Giderler", labelEn: "Expenses", icon: ShoppingCart },
-                { id: "installments", labelTr: "Taksitler", labelEn: "Installments", icon: Calendar },
-                { id: "aiStrategy", labelTr: "Asistan", labelEn: "AI Advisor", icon: Sparkles, isAi: true }
+                { id: "overview", label: trKey("nav_overview"), icon: LayoutDashboard },
+                { id: "income", label: trKey("nav_income"), icon: Wallet },
+                { id: "debts", label: trKey("nav_debts"), icon: Coins },
+                { id: "expenses", label: trKey("nav_expenses"), icon: ShoppingCart },
+                { id: "installments", label: trKey("nav_installments"), icon: Calendar },
+                { id: "aiStrategy", label: trKey("nav_assistant"), icon: Sparkles, isAi: true }
               ].map((item) => {
                 const isActive = activeTab === item.id;
                 const IconComponent = item.icon;
@@ -13355,7 +13451,7 @@ export default function App() {
                       <IconComponent className={`w-4 h-4 transition-transform duration-300 ${isActive ? "scale-110 " + (item.isAi ? "animate-spin" : "") : ""}`} />
                     </div>
                     <span className="relative z-10 text-[9px] tracking-tight leading-none whitespace-nowrap">
-                      {language === "tr" ? item.labelTr : item.labelEn}
+                      {item.label}
                     </span>
                   </motion.button>
                 );

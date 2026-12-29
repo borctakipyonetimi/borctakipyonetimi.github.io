@@ -608,60 +608,95 @@ export function buildCompactFinancialContext(input: CompactContextInput): Compac
   };
 }
 
-export function formatCompactFinancialContextSummary(c: CompactFinancialContext): string {
+export function formatCompactFinancialContextSummary(
+  c: CompactFinancialContext,
+  lang: "tr" | "en" | string = "tr"
+): string {
+  const isEn = String(lang || "tr").toLowerCase().startsWith("en");
+  const numLocale = isEn ? "en-US" : "tr-TR";
   const fmtTl = (v: unknown) => {
     const n = Number(v);
     if (!Number.isFinite(n)) return "0 TL";
-    return `${Math.round(n).toLocaleString("tr-TR")} TL`;
+    return `${Math.round(n).toLocaleString(numLocale)} TL`;
   };
   const fmtRate = (v: unknown, dec = 2) => {
     const n = Number(v);
     if (!Number.isFinite(n) || n <= 0) return null;
-    return n.toLocaleString("tr-TR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    return n.toLocaleString(numLocale, { minimumFractionDigits: dec, maximumFractionDigits: dec });
   };
 
   const lines: string[] = [];
-  const periodLabel = c.period?.label || "Mevcut Dönem";
+  const periodLabel = c.period?.label || (isEn ? "Current Period" : "Mevcut Dönem");
   const today = c.period?.today || new Date().toISOString().slice(0, 10);
   const s = c.summary;
 
-  lines.push(`Dönem: ${periodLabel} (Bugün: ${today})`);
+  if (isEn) {
+    lines.push(`Period: ${periodLabel} (Today: ${today})`);
+    lines.push(
+      `Summary: Monthly Income ${fmtTl(s.totalIncome)} | Monthly Expense ${fmtTl(s.totalExpense)} | ` +
+      `Net Balance ${fmtTl(s.netIncome)} | Saving/Payoff Power (Income-Expense) ${fmtTl(s.monthlyNetSavingBudget)}`
+    );
+    lines.push(
+      `This Month Debt/Installments: Total ${fmtTl(s.thisMonthTotalBorc)} | Remaining ${fmtTl(s.thisMonthKalanBorc)} | Paid ${fmtTl(s.thisMonthPaidBorc)}`
+    );
+  } else {
+    lines.push(`Dönem: ${periodLabel} (Bugün: ${today})`);
+    lines.push(
+      `Özet: Aylık Gelir ${fmtTl(s.totalIncome)} | Aylık Gider ${fmtTl(s.totalExpense)} | ` +
+      `Net Bakiye ${fmtTl(s.netIncome)} | Tasarruf/Borç Ödeme Gücü (Gelir-Gider) ${fmtTl(s.monthlyNetSavingBudget)}`
+    );
+    lines.push(
+      `Bu Ayki Borç/Taksit: Toplam ${fmtTl(s.thisMonthTotalBorc)} | Kalan ${fmtTl(s.thisMonthKalanBorc)} | Ödenen ${fmtTl(s.thisMonthPaidBorc)}`
+    );
+  }
   lines.push(
-    `Özet: Aylık Gelir ${fmtTl(s.totalIncome)} | Aylık Gider ${fmtTl(s.totalExpense)} | ` +
-    `Net Bakiye ${fmtTl(s.netIncome)} | Tasarruf/Borç Ödeme Gücü (Gelir-Gider) ${fmtTl(s.monthlyNetSavingBudget)}`
-  );
-  lines.push(
-    `Bu Ayki Borç/Taksit: Toplam ${fmtTl(s.thisMonthTotalBorc)} | Kalan ${fmtTl(s.thisMonthKalanBorc)} | Ödenen ${fmtTl(s.thisMonthPaidBorc)}`
-  );
-  lines.push(
-    `Tüm Vadeler Toplam Kalan Borç: ${fmtTl(s.totalDebtRemaining)} | Toplam Ödenen: ${fmtTl(s.totalDebtPaid)}` +
-    (s.estimatedPayoffMonths ? ` | Tahmini Bitiş (mevcut tasarruf gücüyle): ~${s.estimatedPayoffMonths} ay` : "")
+    isEn
+      ? `Total Remaining Debt (All Due Dates): ${fmtTl(s.totalDebtRemaining)} | Total Paid: ${fmtTl(s.totalDebtPaid)}` +
+        (s.estimatedPayoffMonths ? ` | Est. Payoff (current saving power): ~${s.estimatedPayoffMonths} mo` : "")
+      : `Tüm Vadeler Toplam Kalan Borç: ${fmtTl(s.totalDebtRemaining)} | Toplam Ödenen: ${fmtTl(s.totalDebtPaid)}` +
+        (s.estimatedPayoffMonths ? ` | Tahmini Bitiş (mevcut tasarruf gücüyle): ~${s.estimatedPayoffMonths} ay` : "")
   );
   if (Number(s.kumbaraTotal) > 0) {
-    lines.push(`Kumbara / Birikim Toplamı: ${fmtTl(s.kumbaraTotal)}`);
+    lines.push(
+      isEn ? `Piggy Bank / Savings Total: ${fmtTl(s.kumbaraTotal)}` : `Kumbara / Birikim Toplamı: ${fmtTl(s.kumbaraTotal)}`
+    );
   }
   if (Number(s.contactPayablesRemaining) > 0 || Number(s.contactReceivablesRemaining) > 0) {
     lines.push(
-      `Kişi Borç/Alacak Özeti: Ödenecek ${fmtTl(s.contactPayablesRemaining)} | Alacak ${fmtTl(s.contactReceivablesRemaining)}`
+      isEn
+        ? `Contact Balances: Payable ${fmtTl(s.contactPayablesRemaining)} | Receivable ${fmtTl(s.contactReceivablesRemaining)}`
+        : `Kişi Borç/Alacak Özeti: Ödenecek ${fmtTl(s.contactPayablesRemaining)} | Alacak ${fmtTl(s.contactReceivablesRemaining)}`
     );
   }
 
   if (c.incomes.length > 0) {
     const incText = c.incomes
       .slice(0, 10)
-      .map((i) => `${i.name}: ${fmtTl(i.amount)}${i.isRecurring ? " (düzenli)" : " (tek seferlik)"}`)
+      .map((i) =>
+        `${i.name}: ${fmtTl(i.amount)}${
+          i.isRecurring ? (isEn ? " (recurring)" : " (düzenli)") : (isEn ? " (one-time)" : " (tek seferlik)")
+        }`
+      )
       .join("; ");
-    lines.push(`Gelir Kalemleri: ${incText}`);
+    lines.push(isEn ? `Income Items: ${incText}` : `Gelir Kalemleri: ${incText}`);
   }
 
   if (c.expenseCategories.length > 0) {
     const catText = c.expenseCategories
       .slice(0, 10)
-      .map((cat) => `${cat.name}: ${fmtTl(cat.total)} (%${cat.pct}, ${cat.count} işlem)`)
+      .map((cat) =>
+        isEn
+          ? `${cat.name}: ${fmtTl(cat.total)} (${cat.pct}%, ${cat.count} tx)`
+          : `${cat.name}: ${fmtTl(cat.total)} (%${cat.pct}, ${cat.count} işlem)`
+      )
       .join("; ");
-    lines.push(`Gider Kategorileri: ${catText}`);
+    lines.push(isEn ? `Expense Categories: ${catText}` : `Gider Kategorileri: ${catText}`);
   } else {
-    lines.push("Gider Kategorileri: Bu dönem için kayıtlı harcama bulunmuyor.");
+    lines.push(
+      isEn
+        ? "Expense Categories: No recorded expenses for this period."
+        : "Gider Kategorileri: Bu dönem için kayıtlı harcama bulunmuyor."
+    );
   }
 
   if (c.recentExpenses.length > 0) {
@@ -669,78 +704,118 @@ export function formatCompactFinancialContextSummary(c: CompactFinancialContext)
       .slice(0, 8)
       .map((e) => `${e.description} (${e.category}, ${fmtTl(e.amount)}${e.date ? `, ${e.date}` : ""})`)
       .join("; ");
-    lines.push(`Son Harcamalar: ${expText}`);
+    lines.push(isEn ? `Recent Expenses: ${expText}` : `Son Harcamalar: ${expText}`);
   }
 
   if (c.dueAlerts.overdue.length > 0) {
     const oText = c.dueAlerts.overdue
-      .map((x) => `[${x.type}] ${x.name}: ${fmtTl(x.amount)} (${x.daysLate} gün gecikmiş, vade: ${x.dueDate})`)
+      .map((x) =>
+        isEn
+          ? `[${x.type}] ${x.name}: ${fmtTl(x.amount)} (${x.daysLate} days overdue, due: ${x.dueDate})`
+          : `[${x.type}] ${x.name}: ${fmtTl(x.amount)} (${x.daysLate} gün gecikmiş, vade: ${x.dueDate})`
+      )
       .join("; ");
-    lines.push(`Vadesi Geçmiş Ödemeler: ${oText}`);
+    lines.push(isEn ? `Overdue Payments: ${oText}` : `Vadesi Geçmiş Ödemeler: ${oText}`);
   } else {
-    lines.push("Vadesi Geçmiş Ödemeler: Yok.");
+    lines.push(isEn ? "Overdue Payments: None." : "Vadesi Geçmiş Ödemeler: Yok.");
   }
 
   if (c.dueAlerts.upcoming14Days.length > 0) {
     const uText = c.dueAlerts.upcoming14Days
-      .map((x) => `[${x.type}] ${x.name}: ${fmtTl(x.amount)} (${x.daysLeft === 0 ? "bugün" : `${x.daysLeft} gün sonra`}, vade: ${x.dueDate})`)
+      .map((x) =>
+        isEn
+          ? `[${x.type}] ${x.name}: ${fmtTl(x.amount)} (${x.daysLeft === 0 ? "today" : `in ${x.daysLeft} days`}, due: ${x.dueDate})`
+          : `[${x.type}] ${x.name}: ${fmtTl(x.amount)} (${x.daysLeft === 0 ? "bugün" : `${x.daysLeft} gün sonra`}, vade: ${x.dueDate})`
+      )
       .join("; ");
-    lines.push(`Yaklaşan Vadeler (14 Gün İçinde): ${uText}`);
+    lines.push(isEn ? `Upcoming Due Dates (Next 14 Days): ${uText}` : `Yaklaşan Vadeler (14 Gün İçinde): ${uText}`);
   }
 
   if (c.activeDebts.length > 0) {
     const dText = c.activeDebts
       .slice(0, 15)
-      .map((d) => `${d.name} (${d.category}): kalan ${fmtTl(d.remaining)}${d.dueDate ? `, vade ${d.dueDate}` : ""}`)
+      .map((d) =>
+        isEn
+          ? `${d.name} (${d.category}): remaining ${fmtTl(d.remaining)}${d.dueDate ? `, due ${d.dueDate}` : ""}`
+          : `${d.name} (${d.category}): kalan ${fmtTl(d.remaining)}${d.dueDate ? `, vade ${d.dueDate}` : ""}`
+      )
       .join("; ");
-    lines.push(`Aktif Standart Borçlar (${c.activeDebts.length}): ${dText}`);
+    lines.push(
+      isEn ? `Active Standard Debts (${c.activeDebts.length}): ${dText}` : `Aktif Standart Borçlar (${c.activeDebts.length}): ${dText}`
+    );
   } else {
-    lines.push("Aktif Standart Borçlar: Yok.");
+    lines.push(isEn ? "Active Standard Debts: None." : "Aktif Standart Borçlar: Yok.");
   }
 
   if (c.closedDebtsCount > 0) {
-    lines.push(`Kapatılmış Borçlar: ${c.closedDebtsCount} adet (${fmtTl(c.closedDebtsTotal)})`);
+    lines.push(
+      isEn
+        ? `Closed Debts: ${c.closedDebtsCount} (${fmtTl(c.closedDebtsTotal)})`
+        : `Kapatılmış Borçlar: ${c.closedDebtsCount} adet (${fmtTl(c.closedDebtsTotal)})`
+    );
   }
 
   if (c.activeInstallments.length > 0) {
     const iText = c.activeInstallments
       .slice(0, 15)
-      .map(
-        (inst) =>
-          `${inst.name}: aylık ${fmtTl(inst.monthlyInstallment)}, kalan ${inst.remainingMonths}/${inst.totalMonths} taksit, toplam kalan ${fmtTl(inst.remainingAmount)}${inst.nextDueDate ? `, sonraki vade ${inst.nextDueDate}` : ""}`
+      .map((inst) =>
+        isEn
+          ? `${inst.name}: monthly ${fmtTl(inst.monthlyInstallment)}, remaining ${inst.remainingMonths}/${inst.totalMonths}, total remaining ${fmtTl(inst.remainingAmount)}${inst.nextDueDate ? `, next due ${inst.nextDueDate}` : ""}`
+          : `${inst.name}: aylık ${fmtTl(inst.monthlyInstallment)}, kalan ${inst.remainingMonths}/${inst.totalMonths} taksit, toplam kalan ${fmtTl(inst.remainingAmount)}${inst.nextDueDate ? `, sonraki vade ${inst.nextDueDate}` : ""}`
       )
       .join("; ");
-    lines.push(`Aktif Taksitli Borçlar (${c.activeInstallments.length}): ${iText}`);
+    lines.push(
+      isEn
+        ? `Active Installment Debts (${c.activeInstallments.length}): ${iText}`
+        : `Aktif Taksitli Borçlar (${c.activeInstallments.length}): ${iText}`
+    );
   } else {
-    lines.push("Aktif Taksitli Borçlar: Yok.");
+    lines.push(isEn ? "Active Installment Debts: None." : "Aktif Taksitli Borçlar: Yok.");
   }
 
   if (c.contacts.unpaidCount > 0 && c.contacts.items.length > 0) {
     const ctText = c.contacts.items
       .slice(0, 10)
-      .map((tx) => `${tx.person} (${tx.type}): ${fmtTl(tx.amount)}${tx.dueDate ? `, vade ${tx.dueDate}` : ""}`)
+      .map((tx) =>
+        isEn
+          ? `${tx.person} (${tx.type}): ${fmtTl(tx.amount)}${tx.dueDate ? `, due ${tx.dueDate}` : ""}`
+          : `${tx.person} (${tx.type}): ${fmtTl(tx.amount)}${tx.dueDate ? `, vade ${tx.dueDate}` : ""}`
+      )
       .join("; ");
-    lines.push(`Açık Rehber/Kişi İşlemleri: ${ctText}`);
+    lines.push(isEn ? `Open Contact Transactions: ${ctText}` : `Açık Rehber/Kişi İşlemleri: ${ctText}`);
   }
 
   const p = c.portfolio;
   if (p.hasData && p.holdings.length > 0) {
-    const marginPart = p.marginPct !== null && p.marginPct !== undefined ? ` (%${p.marginPct})` : "";
+    const marginPart =
+      p.marginPct !== null && p.marginPct !== undefined
+        ? isEn ? ` (${p.marginPct}%)` : ` (%${p.marginPct})`
+        : "";
     lines.push(
-      `Yatırım Portföyü: ${p.totalOpenPositions} açık pozisyon | Yatırılan ${fmtTl(p.totalInvestedTry)} | ` +
-      `Güncel Değer ${fmtTl(p.totalCurrentValueTry)} | Net Kâr/Zarar ${fmtTl(p.netPnlTry)}${marginPart}`
+      isEn
+        ? `Investment Portfolio: ${p.totalOpenPositions} open positions | Invested ${fmtTl(p.totalInvestedTry)} | Current Value ${fmtTl(p.totalCurrentValueTry)} | Net P/L ${fmtTl(p.netPnlTry)}${marginPart}`
+        : `Yatırım Portföyü: ${p.totalOpenPositions} açık pozisyon | Yatırılan ${fmtTl(p.totalInvestedTry)} | Güncel Değer ${fmtTl(p.totalCurrentValueTry)} | Net Kâr/Zarar ${fmtTl(p.netPnlTry)}${marginPart}`
     );
     const hText = p.holdings
       .slice(0, 12)
       .map((h) => {
+        if (isEn) {
+          const valPart = h.currentValueTry !== null ? `, current ${fmtTl(h.currentValueTry)}` : ", no current price";
+          const pnlPart = h.netPnlTry !== null ? `, P/L ${fmtTl(h.netPnlTry)}${h.marginPct !== null ? ` (${h.marginPct}%)` : ""}` : "";
+          return `${h.symbol} (${h.market}): ${h.quantity} units, avg cost ${fmtTl(h.avgCostTry)}${valPart}${pnlPart}`;
+        }
         const valPart = h.currentValueTry !== null ? `, güncel ${fmtTl(h.currentValueTry)}` : ", güncel fiyat yok";
         const pnlPart = h.netPnlTry !== null ? `, K/Z ${fmtTl(h.netPnlTry)}${h.marginPct !== null ? ` (%${h.marginPct})` : ""}` : "";
         return `${h.symbol} (${h.market}): ${h.quantity} adet, ort. maliyet ${fmtTl(h.avgCostTry)}${valPart}${pnlPart}`;
       })
       .join("; ");
-    lines.push(`Portföy Varlıkları: ${hText}`);
+    lines.push(isEn ? `Portfolio Assets: ${hText}` : `Portföy Varlıkları: ${hText}`);
   } else {
-    lines.push("Yatırım Portföyü: Henüz kayıtlı yatırım işlemi yok.");
+    lines.push(
+      isEn
+        ? "Investment Portfolio: No recorded investment transactions yet."
+        : "Yatırım Portföyü: Henüz kayıtlı yatırım işlemi yok."
+    );
   }
 
   const ratePairs: string[] = [];
@@ -748,7 +823,7 @@ export function formatCompactFinancialContextSummary(c: CompactFinancialContext)
     const sell = fmtRate(c.rates[key], dec);
     if (!sell) return;
     const buy = fmtRate(c.rateDetails[key]?.buying, dec);
-    ratePairs.push(`${label}: ${sell} ${unit}${buy ? ` (alış ${buy})` : ""}`);
+    ratePairs.push(`${label}: ${sell} ${unit}${buy ? ` (${isEn ? "buy" : "alış"} ${buy})` : ""}`);
   };
   pushRate("USD", "USD", "TL");
   pushRate("EUR", "EUR", "TL");

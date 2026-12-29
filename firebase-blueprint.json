@@ -114,6 +114,10 @@
           "type": "number",
           "description": "Timestamp in ms of the latest Gemini API key update"
         },
+        "language": {
+          "type": "string",
+          "description": "Preferred UI language code (e.g. 'tr', 'en')"
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time",

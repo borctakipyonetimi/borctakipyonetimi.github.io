@@ -30,6 +30,19 @@ import { isAndroidAlarmBridgeAvailable, shareAndroidNativeBackupFile, saveAndroi
 import { RewardedFeatureType } from "../utils/rewardedAdService";
 import { FeatureAccessBadge, useFeatureAccess } from "./FeatureAccessBadge";
 import { useMascotPerch } from "../utils/mascotPerch";
+import { useLanguage } from "../context/LanguageContext";
+
+const DEBT_CAT_EN: Record<string, string> = {
+  "Kredi Kartı": "Credit Card",
+  "Konut": "Housing",
+  "Ev & Tasarruf Finansmanı": "Home & Savings Finance",
+  "Araç": "Vehicle",
+  "Dijital Abonelik": "Digital Subscription",
+  "Yapay Zeka": "AI Subscription",
+  "Sağlık": "Health",
+  "Eğitim": "Education",
+  "Diğer": "Other",
+};
 
 interface DebtListProps {
   debts: Debt[];
@@ -86,7 +99,11 @@ export const DebtList: React.FC<DebtListProps> = ({
   onResetPayments,
   triggerToast,
 }) => {
-  const translate = (txt: string) => t(txt, language as "tr" | "en");
+  const { language: ctxLanguage, locale, getMonthName } = useLanguage();
+  const activeLang = ctxLanguage || language;
+  const isEn = activeLang === "en";
+  const translate = (txt: string) => t(txt, activeLang);
+  const localizeDebtCategory = (cat: string) => (isEn ? DEBT_CAT_EN[cat] || cat : cat);
   const { format, currencySymbol } = useCurrency();
   const auth = useAuth();
   const {
@@ -128,7 +145,7 @@ export const DebtList: React.FC<DebtListProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const debtModalCardRef = useRef<HTMLDivElement | null>(null);
   useMascotPerch(isModalOpen, debtModalCardRef);
-  const [modalTitle, setModalTitle] = useState("Yeni Borç Ekle");
+  const [modalTitle, setModalTitle] = useState("");
 
   useEffect(() => {
     if (localStorage.getItem("auto_open_add_debt") === "true") {
@@ -223,7 +240,7 @@ export const DebtList: React.FC<DebtListProps> = ({
 
     const detectedProvider = detectProviderFromName(cleanTitle, mappedCategory);
 
-    setModalTitle("Yeni Borç Ekle");
+    setModalTitle(isEn ? "Add New Debt" : "Yeni Borç Ekle");
     setDebtId(undefined);
     setName(cleanTitle);
     setAmount(formattedAmount);
@@ -240,10 +257,7 @@ export const DebtList: React.FC<DebtListProps> = ({
 
   const categories = ["Kredi Kartı", "Konut", "Ev & Tasarruf Finansmanı", "Araç", "Dijital Abonelik", "Yapay Zeka", "Sağlık", "Eğitim", "Diğer"];
 
-  const MONTH_NAMES = [
-    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
-  ];
+  const MONTH_NAMES = Array.from({ length: 12 }, (_, idx) => getMonthName(idx, "long"));
 
   // 1. Unpaid single debts for the selected period (or all unpaid if all-time) - MEMOIZED
   const thisMonthUnpaidSingleDebts = useMemo(() => {
@@ -285,7 +299,7 @@ export const DebtList: React.FC<DebtListProps> = ({
         const monthly = inst.totalAmount / (inst.installmentCount || 1);
         return {
           id: inst.id,
-          name: `${inst.name} (${selectedMonth !== null ? MONTH_NAMES[selectedMonth] : "Bu Ay"} Taksiti)`,
+          name: `${inst.name} (${selectedMonth !== null ? MONTH_NAMES[selectedMonth] : (isEn ? "This Month" : "Bu Ay")} ${isEn ? "Installment" : "Taksiti"})`,
           type: "installment" as const,
           remaining: monthly,
           total: monthly,
@@ -293,7 +307,7 @@ export const DebtList: React.FC<DebtListProps> = ({
         };
       })
     ];
-  }, [thisMonthUnpaidSingleDebts, thisMonthUnpaidInstallmentDebts, selectedMonth]);
+  }, [thisMonthUnpaidSingleDebts, thisMonthUnpaidInstallmentDebts, selectedMonth, isEn]);
 
   // Unified items for all-time total principal burden - MEMOIZED
   const allTimeUnifiedUnpaid = useMemo(() => {
@@ -311,7 +325,7 @@ export const DebtList: React.FC<DebtListProps> = ({
         const remainingPrincipal = inst.totalAmount - (inst.paidInstallmentCount * monthly);
         return {
           id: inst.id,
-          name: `${inst.name} (Kalan ${inst.installmentCount - inst.paidInstallmentCount} Taksit)`,
+          name: `${inst.name} (${isEn ? `${inst.installmentCount - inst.paidInstallmentCount} left` : `Kalan ${inst.installmentCount - inst.paidInstallmentCount} Taksit`})`,
           type: "installment" as const,
           remaining: remainingPrincipal,
           total: inst.totalAmount,
@@ -319,7 +333,7 @@ export const DebtList: React.FC<DebtListProps> = ({
         };
       })
     ];
-  }, [debts, installmentDebts]);
+  }, [debts, installmentDebts, isEn]);
 
   // Candidates for priority action: prefer this month's obligations, or fallback to all-time if this month has none
   const priorityCandidates = useMemo(() => {
@@ -465,11 +479,23 @@ export const DebtList: React.FC<DebtListProps> = ({
     setSelectedDebtIds([]);
 
     if (addedCount > 0 && skippedCount > 0) {
-      alert(`Seçilen borçlardan ${addedCount} adedi ${MONTH_NAMES[targetMonth]} ${targetYear} ödenmemiş borçlarına eklendi. (${skippedCount} adet borç bu ayda zaten kayıtlı olduğu için tekrar eklenmedi.) 📋`);
+      alert(
+        isEn
+          ? `${addedCount} selected debts added to ${MONTH_NAMES[targetMonth]} ${targetYear}. (${skippedCount} skipped as already present.) 📋`
+          : `Seçilen borçlardan ${addedCount} adedi ${MONTH_NAMES[targetMonth]} ${targetYear} ödenmemiş borçlarına eklendi. (${skippedCount} adet borç bu ayda zaten kayıtlı olduğu için tekrar eklenmedi.) 📋`
+      );
     } else if (addedCount > 0) {
-      alert(`Seçilen ${addedCount} borç ${MONTH_NAMES[targetMonth]} ${targetYear} ödenmemiş borçlarına eklendi! 📋`);
+      alert(
+        isEn
+          ? `${addedCount} selected debts added to ${MONTH_NAMES[targetMonth]} ${targetYear}! 📋`
+          : `Seçilen ${addedCount} borç ${MONTH_NAMES[targetMonth]} ${targetYear} ödenmemiş borçlarına eklendi! 📋`
+      );
     } else if (skippedCount > 0) {
-      alert(`Seçilen borçların tamamı (${skippedCount} adet) ${MONTH_NAMES[targetMonth]} ${targetYear} listesinde zaten mevcut olduğu için ekleme yapılmadı! 🛑`);
+      alert(
+        isEn
+          ? `All selected debts (${skippedCount}) already exist in ${MONTH_NAMES[targetMonth]} ${targetYear}. 🛑`
+          : `Seçilen borçların tamamı (${skippedCount} adet) ${MONTH_NAMES[targetMonth]} ${targetYear} listesinde zaten mevcut olduğu için ekleme yapılmadı! 🛑`
+      );
     }
   };
 
@@ -487,10 +513,10 @@ export const DebtList: React.FC<DebtListProps> = ({
   const handleOpenSaveTemplateModal = () => {
     const sourceDebts = getSourceDebtsForTemplate();
     if (sourceDebts.length === 0) {
-      alert("Saklanacak borç bulunamadı! Lütfen önce bu aya en az bir borç ekleyin.");
+      alert(isEn ? "No debts found to save! Please add at least one debt first." : "Saklanacak borç bulunamadı! Lütfen önce bu aya en az bir borç ekleyin.");
       return;
     }
-    const defaultName = `Borc_Sablonu_${MONTH_NAMES[selectedMonthVal]}_${selectedYearVal}`;
+    const defaultName = `${isEn ? "Debt_Template" : "Borc_Sablonu"}_${MONTH_NAMES[selectedMonthVal]}_${selectedYearVal}`;
     setTemplateNameInput(defaultName);
     setIsSaveTemplateModalOpen(true);
   };
@@ -530,7 +556,7 @@ export const DebtList: React.FC<DebtListProps> = ({
       const newTemplate = {
         id: String(Date.now()),
         name: baseName,
-        date: new Date().toLocaleDateString("tr-TR"),
+        date: new Date().toLocaleDateString(locale),
         count: templateData.length,
         totalAmount: totalTemplateSum,
         debts: templateData,
@@ -538,7 +564,7 @@ export const DebtList: React.FC<DebtListProps> = ({
       const updatedList = [newTemplate, ...namedTemplates.filter((t) => t.name !== baseName)];
       setNamedTemplates(updatedList);
       localStorage.setItem("user_named_debt_templates", JSON.stringify(updatedList));
-      notify(`✅ '${baseName}' isimli şablon (${templateData.length} adet borç) uygulama hafızasına başarıyla kaydedildi!`);
+      notify(isEn ? `✅ Template '${baseName}' (${templateData.length} debts) saved in app!` : `✅ '${baseName}' isimli şablon (${templateData.length} adet borç) uygulama hafızasına başarıyla kaydedildi!`);
       setIsSaveTemplateModalOpen(false);
       return;
     }
@@ -546,10 +572,10 @@ export const DebtList: React.FC<DebtListProps> = ({
     if (destination === "copy") {
       try {
         await navigator.clipboard.writeText(jsonString);
-        notify("✅ Şablon JSON verisi panoya kopyalandı!");
+        notify(isEn ? "✅ Template JSON copied to clipboard!" : "✅ Şablon JSON verisi panoya kopyalandı!");
         setIsSaveTemplateModalOpen(false);
       } catch {
-        notify("⚠️ Panoya kopyalama başarısız oldu.");
+        notify(isEn ? "⚠️ Failed to copy to clipboard." : "⚠️ Panoya kopyalama başarısız oldu.");
       }
       return;
     }
@@ -633,18 +659,26 @@ export const DebtList: React.FC<DebtListProps> = ({
       mimeType: "application/json",
       openShareSheet: destination === "file_picker",
       onSuccess: () => {
-        notify(`✅ ${templateData.length} adet borç şablonu '${fileName}' adıyla dışa aktarıldı!`);
+        notify(
+          isEn
+            ? `✅ ${templateData.length} debt templates exported as '${fileName}'!`
+            : `✅ ${templateData.length} adet borç şablonu '${fileName}' adıyla dışa aktarıldı!`
+        );
         setIsSaveTemplateModalOpen(false);
       },
       onError: () => {
-        notify(`⚠️ '${fileName}' dosyası dışa aktarılamadı.`);
+        notify(
+          isEn
+            ? `⚠️ Could not export '${fileName}'.`
+            : `⚠️ '${fileName}' dosyası dışa aktarılamadı.`
+        );
         setIsSaveTemplateModalOpen(false);
       }
     });
   };
 
   const handleDeleteNamedTemplate = (id: string, name: string) => {
-    if (!confirm(`'${name}' isimli şablonu silmek istediğinize emin misiniz?`)) return;
+    if (!confirm(isEn ? `Delete template '${name}'?` : `'${name}' isimli şablonu silmek istediğinize emin misiniz?`)) return;
     const updated = namedTemplates.filter((t) => t.id !== id);
     setNamedTemplates(updated);
     localStorage.setItem("user_named_debt_templates", JSON.stringify(updated));
@@ -652,7 +686,7 @@ export const DebtList: React.FC<DebtListProps> = ({
 
   const handleImportTemplateItems = (items: Array<{ name: string; amount: number; category?: string; dueDate?: string; providerId?: string | null }>) => {
     if (!Array.isArray(items) || items.length === 0) {
-      alert("Yüklenecek geçerli borç verisi bulunamadı!");
+      alert(isEn ? "No valid debt data found to import!" : "Yüklenecek geçerli borç verisi bulunamadı!");
       return;
     }
 
@@ -728,11 +762,11 @@ export const DebtList: React.FC<DebtListProps> = ({
 
     const targetMonthName = MONTH_NAMES[targetMonth];
     if (addedCount > 0 && skippedCount > 0) {
-      alert(`📋 Şablondan ${addedCount} adet borç ${targetMonthName} ${targetYear} dönemine yüklendi. (${skippedCount} adet borç bu ayda zaten kayıtlı olduğu için tekrar eklenmedi.)`);
+      alert(isEn ? `📋 Loaded ${addedCount} debts into ${targetMonthName} ${targetYear}. (${skippedCount} skipped as already present.)` : `📋 Şablondan ${addedCount} adet borç ${targetMonthName} ${targetYear} dönemine yüklendi. (${skippedCount} adet borç bu ayda zaten kayıtlı olduğu için tekrar eklenmedi.)`);
     } else if (addedCount > 0) {
-      alert(`🎉 Şablondan ${addedCount} adet borç ${targetMonthName} ${targetYear} dönemine başarıyla yüklendi!`);
+      alert(isEn ? `🎉 Loaded ${addedCount} debts into ${targetMonthName} ${targetYear}!` : `🎉 Şablondan ${addedCount} adet borç ${targetMonthName} ${targetYear} dönemine başarıyla yüklendi!`);
     } else if (skippedCount > 0) {
-      alert(`🛑 Yüklenmek istenen borçların tamamı (${skippedCount} adet) ${targetMonthName} ${targetYear} listesinde zaten mevcut olduğu için ekleme yapılmadı.`);
+      alert(isEn ? `🛑 All ${skippedCount} debts already exist in ${targetMonthName} ${targetYear}.` : `🛑 Yüklenmek istenen borçların tamamı (${skippedCount} adet) ${targetMonthName} ${targetYear} listesinde zaten mevcut olduğu için ekleme yapılmadı.`);
     }
   };
 
@@ -754,7 +788,7 @@ export const DebtList: React.FC<DebtListProps> = ({
         const items = Array.isArray(parsed) ? parsed : (parsed.debts || []);
         createFromTemplate(items);
       } catch {
-        alert("Dosya okunamadı veya geçersiz JSON formatı!");
+        alert(isEn ? "File could not be read or invalid JSON format!" : "Dosya okunamadı veya geçersiz JSON formatı!");
       }
     };
     reader.readAsText(file);
@@ -764,14 +798,14 @@ export const DebtList: React.FC<DebtListProps> = ({
   const handleLoadFromSavedStorage = () => {
     const saved = localStorage.getItem("saved_debt_template_json");
     if (!saved) {
-      alert("Daha önce saklanmış herhangi bir borç şablonu bulunamadı! Lütfen önce 'Şablon Sakla' butonunu kullanarak borçlarınızı saklayın.");
+      alert(isEn ? "No saved debt template found! Please use 'Save Template' first." : "Daha önce saklanmış herhangi bir borç şablonu bulunamadı! Lütfen önce 'Şablon Sakla' butonunu kullanarak borçlarınızı saklayın.");
       return;
     }
     try {
       const parsed = JSON.parse(saved);
       createFromTemplate(parsed);
     } catch {
-      alert("Kayıtlı şablon verisi okunamadı veya bozuk.");
+      alert(isEn ? "Saved template data could not be read or is corrupted." : "Kayıtlı şablon verisi okunamadı veya bozuk.");
     }
   };
 
@@ -872,24 +906,28 @@ export const DebtList: React.FC<DebtListProps> = ({
       }
     });
     if (triggerToast) {
-      triggerToast(`🎉 ${count > 0 ? count : selectedDebtIds.length} adet borç 'Ödendi' olarak işaretlendi!`);
+      triggerToast(
+        isEn
+          ? `🎉 ${count > 0 ? count : selectedDebtIds.length} debts marked as Paid!`
+          : `🎉 ${count > 0 ? count : selectedDebtIds.length} adet borç 'Ödendi' olarak işaretlendi!`
+      );
     }
     setSelectedDebtIds([]);
-  }, [selectedDebtIds, debts, onToggleDebtPaid, triggerToast]);
+  }, [selectedDebtIds, debts, onToggleDebtPaid, triggerToast, isEn]);
 
   const renderPagination = (position: "top" | "bottom") => {
     if (totalPages <= 1) return null;
     return (
       <div className={`flex items-center justify-center gap-1.5 py-2.5 px-2 bg-white/60 dark:bg-slate-800/60 backdrop-blur-sm rounded-2xl border border-slate-200/50 dark:border-slate-700/50 shadow-xs ${position === "top" ? "mb-3" : "mt-3"}`}>
         <span className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider mr-2 hidden sm:inline">
-          Sayfa:
+          {isEn ? "Page:" : "Sayfa:"}
         </span>
         <button
           onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
           disabled={currentPage === 1}
           className="px-3 py-1.5 text-xs font-bold rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-indigo-50 dark:hover:bg-slate-600 transition cursor-pointer"
         >
-          Önceki
+          {isEn ? "Prev" : "Önceki"}
         </button>
         <div className="flex items-center gap-1 overflow-x-auto max-w-[240px] px-1 py-0.5">
           {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
@@ -911,7 +949,7 @@ export const DebtList: React.FC<DebtListProps> = ({
           disabled={currentPage === totalPages}
           className="px-3 py-1.5 text-xs font-bold rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-indigo-50 dark:hover:bg-slate-600 transition cursor-pointer"
         >
-          Sonraki
+          {isEn ? "Next" : "Sonraki"}
         </button>
       </div>
     );
@@ -1115,7 +1153,7 @@ export const DebtList: React.FC<DebtListProps> = ({
   const dueThisMonthAmount = simpleDueThisMonthAmount + installmentsDueThisMonthAmount + periodContactPayablesRemainingLocal;
 
   const handleOpenAdd = () => {
-    setModalTitle("Yeni Borç Ekle");
+    setModalTitle(isEn ? "Add New Debt" : "Yeni Borç Ekle");
     setDebtId(undefined);
     setName("");
     setAmount("");
@@ -1130,7 +1168,7 @@ export const DebtList: React.FC<DebtListProps> = ({
   };
 
   const handleOpenEdit = useCallback((d: Debt) => {
-    setModalTitle("Borç Düzenle");
+    setModalTitle(isEn ? "Edit Debt" : "Borç Düzenle");
     setDebtId(d.id);
     setName(d.name);
     setAmount(formatNumberWithDots(d.amount.toString()));
@@ -1142,7 +1180,7 @@ export const DebtList: React.FC<DebtListProps> = ({
     setCreateAlarm(false);
     setIsInstallment(false);
     setIsModalOpen(true);
-  }, []);
+  }, [isEn]);
 
   useEffect(() => {
     if (focusedDebtId) {
@@ -1176,22 +1214,22 @@ export const DebtList: React.FC<DebtListProps> = ({
     const parsedPaid = parseNumberFromDots(paid);
 
     if (!name.trim()) {
-      alert("Lütfen geçerli bir borç adı giriniz.");
+      alert(isEn ? "Please enter a valid debt name." : "Lütfen geçerli bir borç adı giriniz.");
       return;
     }
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      alert("Lütfen sıfırdan büyük bir borç tutarı giriniz.");
+      alert(isEn ? "Please enter a debt amount greater than zero." : "Lütfen sıfırdan büyük bir borç tutarı giriniz.");
       return;
     }
     if (parsedPaid > parsedAmount) {
-      alert("Ödenen tutar, toplam borç tutarından büyük olamaz.");
+      alert(isEn ? "Paid amount cannot exceed total debt." : "Ödenen tutar, toplam borç tutarından büyük olamaz.");
       return;
     }
 
     if (isInstallment && debtId === undefined) {
       const count = parseInt(installmentCount) || 12;
       if (count <= 0) {
-        alert("Lütfen geçerli bir taksit sayısı giriniz (en az 1).");
+        alert(isEn ? "Please enter a valid installment count (at least 1)." : "Lütfen geçerli bir taksit sayısı giriniz (en az 1).");
         return;
       }
       const perMonth = parsedAmount / count;
@@ -1209,7 +1247,7 @@ export const DebtList: React.FC<DebtListProps> = ({
       }
     } else {
       if (createAlarm && !dueDate) {
-        alert("Klasik alarm kurulabilmesi için lütfen geçerli bir Vade Tarihi seçiniz.");
+        alert(isEn ? "Please select a valid due date to set an alarm." : "Klasik alarm kurulabilmesi için lütfen geçerli bir Vade Tarihi seçiniz.");
         return;
       }
       onSaveDebt({
@@ -1231,7 +1269,7 @@ export const DebtList: React.FC<DebtListProps> = ({
     const filtered = filteredDebts;
     const hasAnyReportData = filtered.length > 0 || (isPdf && (installmentDebts.length > 0 || expenses.length > 0));
     if (!hasAnyReportData) {
-      notify("Yazdırılacak veya PDF oluşturulacak borç kaydı bulunamadı.");
+      notify(isEn ? "No debt records found to print or export as PDF." : "Yazdırılacak veya PDF oluşturulacak borç kaydı bulunamadı.");
       return false;
     }
 
@@ -1607,14 +1645,26 @@ export const DebtList: React.FC<DebtListProps> = ({
         const pdfFileName = `Butcem_Pro_Borc_Raporu_${new Date().toISOString().slice(0, 10)}.pdf`;
         const savedOk = await savePdfDocument(doc, pdfFileName);
         if (savedOk) {
-          notify(`📄 Borç Durum Raporu (${pdfFileName}) başarıyla hazırlandı!`);
+          notify(
+            isEn
+              ? `📄 Debt Status Report (${pdfFileName}) is ready!`
+              : `📄 Borç Durum Raporu (${pdfFileName}) başarıyla hazırlandı!`
+          );
         } else {
-          notify("⚠️ PDF dosyası kaydedilemedi. Lütfen tekrar deneyin.");
+          notify(
+            isEn
+              ? "⚠️ Could not save PDF file. Please try again."
+              : "⚠️ PDF dosyası kaydedilemedi. Lütfen tekrar deneyin."
+          );
         }
         return savedOk;
       } catch (pdfErr: any) {
         console.error("PDF export error:", pdfErr);
-        notify(`PDF oluşturulurken hata oluştu: ${pdfErr?.message || "Bilinmeyen hata"}`);
+        notify(
+          isEn
+            ? `Error generating PDF: ${pdfErr?.message || "Unknown error"}`
+            : `PDF oluşturulurken hata oluştu: ${pdfErr?.message || "Bilinmeyen hata"}`
+        );
         return false;
       } finally {
         setIsGeneratingPdf(false);
@@ -1626,27 +1676,27 @@ export const DebtList: React.FC<DebtListProps> = ({
         <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 20px;">
           <div>
             <h2 style="color: #4f46e5; margin: 0; font-size: 22px; font-weight: 800;">BÜTÇEM PRO</h2>
-            <p style="margin: 3px 0 0 0; font-size: 10px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Akıllı Bireysel Bütçe ve Borç Yönetim Sistemi</p>
+            <p style="margin: 3px 0 0 0; font-size: 10px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">${isEn ? "Smart Personal Budget & Debt Management System" : "Akıllı Bireysel Bütçe ve Borç Yönetim Sistemi"}</p>
           </div>
           <div style="text-align: right;">
-            <h3 style="margin: 0; font-size: 13px; color: #0f172a;">Borç Durum Raporu</h3>
-            <p style="margin: 3px 0 0 0; font-size: 10px; color: #64748b;">Tarih: ${new Date().toLocaleDateString("tr-TR")} ${new Date().toLocaleTimeString("tr-TR")}</p>
+            <h3 style="margin: 0; font-size: 13px; color: #0f172a;">${isEn ? "Debt Status Report" : "Borç Durum Raporu"}</h3>
+            <p style="margin: 3px 0 0 0; font-size: 10px; color: #64748b;">${isEn ? "Date:" : "Tarih:"} ${new Date().toLocaleDateString(locale)} ${new Date().toLocaleTimeString(locale)}</p>
           </div>
         </div>
         
         <p style="font-size: 12px; color: #475569; margin-bottom: 12px;">
-          <strong>Rapor Tipi:</strong> ${activeTab === "unpaid" ? "Ödenmemiş Borçlar" : activeTab === "paid" ? "Ödenmiş Borçlar" : "Tüm Borçlar"}
+          <strong>${isEn ? "Report Type:" : "Rapor Tipi:"}</strong> ${isEn ? (activeTab === "unpaid" ? "Unpaid Debts" : activeTab === "paid" ? "Paid Debts" : "All Debts") : (activeTab === "unpaid" ? "Ödenmemiş Borçlar" : activeTab === "paid" ? "Ödenmiş Borçlar" : "Tüm Borçlar")}
         </p>
 
         <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
           <thead>
             <tr>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 11px; background: #f1f5f9; font-weight: bold; color: #334155;">Borç Adı</th>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 11px; background: #f1f5f9; font-weight: bold; color: #334155;">Kategori</th>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 11px; background: #f1f5f9; font-weight: bold; color: #334155;">Son Ödeme</th>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; font-size: 11px; background: #f1f5f9; font-weight: bold; color: #334155;">Toplam Tutar</th>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; font-size: 11px; background: #f1f5f9; font-weight: bold; color: #334155;">Ödenen Tutar</th>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; font-size: 11px; background: #f1f5f9; font-weight: bold; color: #334155;">Kalan Tutar</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 11px; background: #f1f5f9; font-weight: bold; color: #334155;">${isEn ? "Debt Name" : "Borç Adı"}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 11px; background: #f1f5f9; font-weight: bold; color: #334155;">${isEn ? "Category" : "Kategori"}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 11px; background: #f1f5f9; font-weight: bold; color: #334155;">${isEn ? "Due Date" : "Son Ödeme"}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; font-size: 11px; background: #f1f5f9; font-weight: bold; color: #334155;">${isEn ? "Total Amount" : "Toplam Tutar"}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; font-size: 11px; background: #f1f5f9; font-weight: bold; color: #334155;">${isEn ? "Paid Amount" : "Ödenen Tutar"}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; font-size: 11px; background: #f1f5f9; font-weight: bold; color: #334155;">${isEn ? "Remaining" : "Kalan Tutar"}</th>
             </tr>
           </thead>
           <tbody>
@@ -1655,8 +1705,8 @@ export const DebtList: React.FC<DebtListProps> = ({
                 (d) => `
               <tr>
                 <td style="border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 11px; color: #1e293b;">${d.name}</td>
-                <td style="border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 11px; color: #475569;">${d.category}</td>
-                <td style="border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 11px; color: #475569;">${d.dueDate || "Belirtilmemiş"}</td>
+                <td style="border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 11px; color: #475569;">${localizeDebtCategory(d.category)}</td>
+                <td style="border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 11px; color: #475569;">${d.dueDate || (isEn ? "Not set" : "Belirtilmemiş")}</td>
                 <td style="border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 11px; text-align: right; color: #1e293b; font-weight: 500;">${format(d.amount)}</td>
                 <td style="border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 11px; text-align: right; color: #16a34a; font-weight: 500;">${format(d.paid)}</td>
                 <td style="border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 11px; text-align: right; color: ${d.amount - d.paid > 0 ? '#dc2626' : '#1e293b'}; font-weight: bold;">${format(d.amount - d.paid)}</td>
@@ -1665,7 +1715,7 @@ export const DebtList: React.FC<DebtListProps> = ({
               )
               .join("")}
             <tr style="font-weight: bold; background: #f8fafc;">
-              <td colspan="3" style="border: 1px solid #cbd5e1; padding: 9px 10px; font-size: 11px; color: #0f172a;">GENEL TOPLAM</td>
+              <td colspan="3" style="border: 1px solid #cbd5e1; padding: 9px 10px; font-size: 11px; color: #0f172a;">${isEn ? "GRAND TOTAL" : "GENEL TOPLAM"}</td>
               <td style="border: 1px solid #cbd5e1; padding: 9px 10px; font-size: 11px; text-align: right; color: #0f172a;">${format(filtered.reduce((s, d) => s + d.amount, 0))}</td>
               <td style="border: 1px solid #cbd5e1; padding: 9px 10px; font-size: 11px; text-align: right; color: #16a34a;">${format(filtered.reduce((s, d) => s + d.paid, 0))}</td>
               <td style="border: 1px solid #cbd5e1; padding: 9px 10px; font-size: 11px; text-align: right; color: #dc2626; font-weight: 900;">${format(filtered.reduce((s, d) => s + (d.amount - d.paid), 0))}</td>
@@ -1674,7 +1724,7 @@ export const DebtList: React.FC<DebtListProps> = ({
         </table>
         
         <div style="margin-top: 28px; border-top: 1px solid #e2e8f0; padding-top: 12px; text-align: center; font-size: 10px; color: #94a3b8; font-weight: 600;">
-          Bütçem Pro Bireysel Finans ve Borç Yönetim Platformu | Güvenli & Şifreli Yerel Defter
+          ${isEn ? "Bütçem Pro Personal Finance & Debt Management Platform | Secure Local Ledger" : "Bütçem Pro Bireysel Finans ve Borç Yönetim Platformu | Güvenli & Şifreli Yerel Defter"}
         </div>
       </div>
     `;
@@ -1696,7 +1746,7 @@ export const DebtList: React.FC<DebtListProps> = ({
           transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
           className="text-2xl sm:text-3xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
         >
-          <ClipboardList className="w-7 h-7 text-indigo-500 animate-pulse" /> BORÇ LİSTESİ
+          <ClipboardList className="w-7 h-7 text-indigo-500 animate-pulse" /> {isEn ? "DEBT LIST" : "BORÇ LİSTESİ"}
         </motion.h2>
         <div className="w-16 h-1 bg-indigo-500 rounded-full mt-2 opacity-80" />
       </div>
@@ -1724,10 +1774,10 @@ export const DebtList: React.FC<DebtListProps> = ({
               }
               handleOpenSaveTemplateModal();
             }}
-            title="Bu ayki borç listesini şablon olarak kaydet / konum seçerek indir"
+            title={isEn ? "Save this month's debt list as a reusable template" : "Bu ayki borç listesini şablon olarak kaydet / konum seçerek indir"}
             className="px-3 py-1.5 bg-emerald-600/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 rounded-xl text-xs font-bold flex items-center gap-1 hover:bg-emerald-600/20 transition cursor-pointer"
           >
-            <Save className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Şablon Sakla
+            <Save className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> {isEn ? "Save Template" : "Şablon Sakla"}
             <FeatureAccessBadge featureKey="debts" isPremiumProp={isPremium} compact hideWhenPaid />
           </button>
           <button
@@ -1742,19 +1792,19 @@ export const DebtList: React.FC<DebtListProps> = ({
               }
               setIsTemplateModalOpen(true);
             }}
-            title="Kayıtlı borç şablonunu veya dosyayı bu aya yükle"
+            title={isEn ? "Load a saved debt template or file into this month" : "Kayıtlı borç şablonunu veya dosyayı bu aya yükle"}
             className="px-3 py-1.5 bg-indigo-600/10 border border-indigo-500/25 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-bold flex items-center gap-1 hover:bg-indigo-600/20 transition cursor-pointer"
           >
-            <FolderInput className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Şablondan Yükle
+            <FolderInput className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> {isEn ? "Load Template" : "Şablondan Yükle"}
             <FeatureAccessBadge featureKey="debts" isPremiumProp={isPremium} compact hideWhenPaid />
           </button>
           {onResetPayments && (
             <button
               onClick={() => setIsResetPaymentsModalOpen(true)}
-              title="Ödemeleri sıfırla"
+              title={isEn ? "Reset payments" : "Ödemeleri sıfırla"}
               className="px-3 py-1.5 bg-rose-600/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-bold flex items-center gap-1 hover:bg-rose-600/20 transition cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" /> Ödemeleri Sıfırla
+              <RotateCcw className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" /> {isEn ? "Reset Payments" : "Ödemeleri Sıfırla"}
             </button>
           )}
           <button
@@ -1771,7 +1821,7 @@ export const DebtList: React.FC<DebtListProps> = ({
             }}
             className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1 hover:bg-slate-50 transition cursor-pointer"
           >
-            <Printer className="w-3.5 h-3.5" /> Yazdır
+            <Printer className="w-3.5 h-3.5" /> {isEn ? "Print" : "Yazdır"}
             <FeatureAccessBadge featureKey="debts" isPremiumProp={isPremium} compact hideWhenPaid />
           </button>
           <button
@@ -1790,7 +1840,7 @@ export const DebtList: React.FC<DebtListProps> = ({
             }}
             className="px-3 py-1.5 bg-amber-500 text-white rounded-xl text-xs font-bold flex items-center gap-1 hover:bg-amber-600 disabled:opacity-60 transition cursor-pointer"
           >
-            <FileText className="w-3.5 h-3.5" /> {isGeneratingPdf ? "Hazırlanıyor..." : "PDF Al"}
+            <FileText className="w-3.5 h-3.5" /> {isGeneratingPdf ? (isEn ? "Preparing..." : "Hazırlanıyor...") : (isEn ? "Get PDF" : "PDF Al")}
             <FeatureAccessBadge featureKey="debts" isPremiumProp={isPremium} compact hideWhenPaid />
           </button>
           <button
@@ -1807,14 +1857,14 @@ export const DebtList: React.FC<DebtListProps> = ({
             }}
             className="px-3 py-1.5 bg-indigo-600/10 border border-indigo-500/25 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-bold flex items-center gap-1 hover:bg-indigo-600/20 transition cursor-pointer"
           >
-            <Camera className="w-3.5 h-3.5" /> Fatura Tara (AI)
+            <Camera className="w-3.5 h-3.5" /> {isEn ? "Scan Bill (AI)" : "Fatura Tara (AI)"}
             <FeatureAccessBadge featureKey="debts" isPremiumProp={isPremium} compact hideWhenPaid />
           </button>
           <button
             onClick={handleOpenAdd}
             className="px-3 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-bold flex items-center gap-1 hover:bg-indigo-700 transition"
           >
-            <PlusCircle className="w-3.5 h-3.5" /> Ekle
+            <PlusCircle className="w-3.5 h-3.5" /> {isEn ? "Add" : "Ekle"}
           </button>
         </div>
       </div>
@@ -1830,22 +1880,22 @@ export const DebtList: React.FC<DebtListProps> = ({
 
       {/* Top Level Key Debt Aggregates Cards matching Dashboard */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
-        {/* 0. EKLENMİŞ BORÇLAR (SADECE O AYKİ ÖDENMEMİŞ BORÇ KARTLARI - TAKSİTLER KESİNLİKLE HARİÇ) */}
+        {/* 0. EKLENMİŞ BORÇLAR */}
         <motion.div 
           whileHover={{ y: -2, scale: 1.02 }}
           transition={{ type: "spring", stiffness: 300, damping: 20 }}
-          title={`Eklenmiş Borçlar: ${format(currentMonthUnpaidDebtsTotal)} (${currentMonthUnpaidDebtsCount} Borç Kaydı - Taksitli borçlar hariç tutulmuştur)`}
+          title={isEn ? `Added Debts: ${format(currentMonthUnpaidDebtsTotal)} (${currentMonthUnpaidDebtsCount} records, excl. installments)` : `Eklenmiş Borçlar: ${format(currentMonthUnpaidDebtsTotal)} (${currentMonthUnpaidDebtsCount} Borç Kaydı - Taksitli borçlar hariç tutulmuştur)`}
           className="p-3.5 sm:p-4 bg-gradient-to-br from-cyan-600 via-blue-600 to-indigo-800 dark:from-cyan-950 dark:via-blue-950 dark:to-slate-900 border-2 border-cyan-400/40 dark:border-cyan-500/40 text-white rounded-2xl space-y-1 relative overflow-hidden shadow-lg shadow-cyan-600/20 hover:shadow-xl transition-all duration-300 flex flex-col items-center justify-center text-center min-h-[92px] sm:min-h-[102px] group"
         >
           <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-cyan-100 uppercase tracking-wide">
             <Receipt className="w-3 h-3 text-cyan-200" />
-            <span>EKLENMİŞ BORÇLAR</span>
+            <span>{isEn ? "ADDED DEBTS" : "EKLENMİŞ BORÇLAR"}</span>
           </div>
           <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">
             {format(currentMonthUnpaidDebtsTotal)}
           </p>
           <span className="text-[8.5px] font-medium text-cyan-100/90 block">
-            {currentMonthUnpaidDebtsCount} Borç Kaydı • Taksitler Hariç
+            {isEn ? `${currentMonthUnpaidDebtsCount} Debts • Excl. Inst.` : `${currentMonthUnpaidDebtsCount} Borç Kaydı • Taksitler Hariç`}
           </span>
         </motion.div>
 
@@ -1857,11 +1907,11 @@ export const DebtList: React.FC<DebtListProps> = ({
         >
           <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-indigo-100 uppercase tracking-wide">
             <ClipboardList className="w-3 h-3 text-indigo-200" />
-            <span>GENEL TOPLAM</span>
+            <span>{isEn ? "GRAND TOTAL" : "GENEL TOPLAM"}</span>
           </div>
           <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">{format(stats?.totalDebt ?? allTimeTotalAmount)}</p>
           <span className="text-[8.5px] font-medium text-indigo-100/90 block">
-            Aktif & Taksitli Borçlar
+            {isEn ? "Active & Installment Debts" : "Aktif & Taksitli Borçlar"}
           </span>
         </motion.div>
 
@@ -1873,11 +1923,11 @@ export const DebtList: React.FC<DebtListProps> = ({
         >
           <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-amber-100 uppercase tracking-wide">
             <Calendar className="w-3 h-3 text-amber-200" />
-            <span>BU AY ÖDENECEK</span>
+            <span>{isEn ? "DUE THIS MONTH" : "BU AY ÖDENECEK"}</span>
           </div>
           <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">{format(stats?.thisMonthTotalBorc ?? dueThisMonthAmount)}</p>
           <span className="text-[8.5px] font-medium text-amber-100/90 block">
-            Vadesi Gelen Taksit & Borçlar
+            {isEn ? "Debts & Installments Due" : "Vadesi Gelen Taksit & Borçlar"}
           </span>
         </motion.div>
 
@@ -1889,14 +1939,14 @@ export const DebtList: React.FC<DebtListProps> = ({
         >
           <div className="flex items-center justify-center gap-1.5 text-[9.5px] sm:text-[10px] font-bold text-teal-100 uppercase tracking-wide">
             <CheckCircle2 className="w-3 h-3 text-teal-200" />
-            <span>BU AY ÖDENEN</span>
+            <span>{isEn ? "PAID THIS MONTH" : "BU AY ÖDENEN"}</span>
             {onResetPayments && (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   setIsResetPaymentsModalOpen(true);
                 }}
-                title="Ödemeleri Sıfırla"
+                title={isEn ? "Reset Payments" : "Ödemeleri Sıfırla"}
                 className="p-0.5 hover:bg-white/20 rounded-md transition text-teal-100 hover:text-white cursor-pointer ml-0.5"
               >
                 <RotateCcw className="w-3 h-3" />
@@ -1905,7 +1955,7 @@ export const DebtList: React.FC<DebtListProps> = ({
           </div>
           <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">{format(stats?.thisMonthPaidBorc ?? (stats !== undefined ? (stats.thisMonthTotalBorc - stats.thisMonthKalanBorc) : allTimeTotalPaid))}</p>
           <span className="text-[8.5px] font-medium text-teal-100/90 block">
-            Kapatılan Borç/Taksitler
+            {isEn ? "Settled Debts/Installments" : "Kapatılan Borç/Taksitler"}
           </span>
         </motion.div>
 
@@ -1917,11 +1967,11 @@ export const DebtList: React.FC<DebtListProps> = ({
         >
           <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-rose-100 uppercase tracking-wide">
             <AlertCircle className="w-3 h-3 text-rose-200" />
-            <span>KALAN BORÇ</span>
+            <span>{isEn ? "REMAINING DEBT" : "KALAN BORÇ"}</span>
           </div>
           <p className="text-sm sm:text-base font-black font-mono tracking-tight text-white">{format(stats?.thisMonthKalanBorc ?? dueThisMonthAmount)}</p>
           <span className="text-[8.5px] font-medium text-rose-100/90 block">
-            Ödenmesi Gereken Net Bakiye
+            {isEn ? "Net Balance Remaining" : "Ödenmesi Gereken Net Bakiye"}
           </span>
         </motion.div>
       </div>
@@ -1936,26 +1986,26 @@ export const DebtList: React.FC<DebtListProps> = ({
           data-search-input="true"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={language === "tr" ? "Borç listesinde hızlı ara... (İsim veya Kategori)" : "Quick search in debt list... (Name or Category)"}
+          placeholder={!isEn ? "Borç listesinde hızlı ara... (İsim veya Kategori)" : "Quick search in debt list... (Name or Category)"}
           className="w-full bg-transparent no-forced-border text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-400 focus:outline-none border-0 ring-0 p-0"
         />
         {searchQuery ? (
           <div className="flex items-center gap-1.5 shrink-0 pl-2">
             <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 whitespace-nowrap">
-              {filteredDebts.length} {language === "tr" ? "kayıt" : "records"}
+              {filteredDebts.length} {!isEn ? "kayıt" : "records"}
             </span>
             <button
               type="button"
               onClick={() => setSearchQuery("")}
               className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 active:scale-90 transition cursor-pointer"
-              title="Aramayı Temizle"
+              title={isEn ? "Clear Search" : "Aramayı Temizle"}
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
         ) : (
           <div className="hidden sm:flex items-center text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-200/60 dark:border-slate-700/60 shrink-0 pointer-events-none select-none">
-            {filteredDebts.length} BORÇ
+            {filteredDebts.length} {isEn ? "DEBTS" : "BORÇ"}
           </div>
         )}
       </div>
@@ -1969,7 +2019,7 @@ export const DebtList: React.FC<DebtListProps> = ({
               activeTab === "unpaid" ? "bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
-            🚨 ÖDENMEMİŞ
+            {isEn ? "🚨 UNPAID" : "🚨 ÖDENMEMİŞ"}
           </button>
           <button
             onClick={() => setActiveTab("paid")}
@@ -1977,25 +2027,25 @@ export const DebtList: React.FC<DebtListProps> = ({
               activeTab === "paid" ? "bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
-            🟢 ÖDENMİŞ
+            {isEn ? "🟢 PAID" : "🟢 ÖDENMİŞ"}
           </button>
         </div>
 
         <div className="flex items-center gap-2 px-2 shrink-0 self-stretch sm:self-center justify-between sm:justify-start">
           <div className="flex items-center gap-1.5">
             <ArrowUpDown className="w-3.5 h-3.5 text-indigo-500" />
-            <span className="text-[10px] font-extrabold text-slate-400 dark:text-slate-400 uppercase tracking-wider">SIRALA:</span>
+            <span className="text-[10px] font-extrabold text-slate-400 dark:text-slate-400 uppercase tracking-wider">{isEn ? "SORT:" : "SIRALA:"}</span>
           </div>
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as any)}
             className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-extrabold focus:outline-none focus:ring-1 focus:ring-indigo-500 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
           >
-            <option value="none">Varsayılan</option>
-            <option value="amount_desc">En Yüksek Tutar</option>
-            <option value="amount_asc">En Düşük Tutar</option>
-            <option value="due_date_asc">Vade Tarihi (En Yakın Önce)</option>
-            <option value="due_date_desc">Vade Tarihi (En Uzak Önce)</option>
+            <option value="none">{isEn ? "Default" : "Varsayılan"}</option>
+            <option value="amount_desc">{isEn ? "Highest Amount" : "En Yüksek Tutar"}</option>
+            <option value="amount_asc">{isEn ? "Lowest Amount" : "En Düşük Tutar"}</option>
+            <option value="due_date_asc">{isEn ? "Due Date (Soonest First)" : "Vade Tarihi (En Yakın Önce)"}</option>
+            <option value="due_date_desc">{isEn ? "Due Date (Latest First)" : "Vade Tarihi (En Uzak Önce)"}</option>
           </select>
         </div>
       </div>
@@ -2006,16 +2056,16 @@ export const DebtList: React.FC<DebtListProps> = ({
           <div className="text-center py-8 text-xs text-slate-400 font-medium space-y-2">
             {searchQuery ? (
               <div>
-                <p>"{searchQuery}" aramasına uygun borç kaydı bulunamadı.</p>
+                <p>{isEn ? `No debts matched "${searchQuery}".` : `"${searchQuery}" aramasına uygun borç kaydı bulunamadı.`}</p>
                 <button
                   onClick={() => setSearchQuery("")}
                   className="mt-2 text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
                 >
-                  Aramayı Temizle
+                  {isEn ? "Clear Search" : "Aramayı Temizle"}
                 </button>
               </div>
             ) : (
-              <p>Gösterilecek borç bulunmuyor.</p>
+              <p>{isEn ? "No debts to display." : "Gösterilecek borç bulunmuyor."}</p>
             )}
           </div>
         ) : (
@@ -2025,7 +2075,7 @@ export const DebtList: React.FC<DebtListProps> = ({
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-indigo-100/90 dark:bg-indigo-950/50 border border-indigo-300/80 dark:border-indigo-800/50 text-indigo-900 dark:text-indigo-300 text-xs font-black shadow-xs">
                   <Coins className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                  <span>Toplam {filteredDebts.length} Borç Kaydı (Sayfa başına 5 kart)</span>
+                  <span>{isEn ? `Total ${filteredDebts.length} Debt Records (5 per page)` : `Toplam ${filteredDebts.length} Borç Kaydı (Sayfa başına 5 kart)`}</span>
                 </div>
               </div>
 
@@ -2036,7 +2086,11 @@ export const DebtList: React.FC<DebtListProps> = ({
                   className="px-3 py-1.5 bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-600 shadow-xs transition cursor-pointer flex items-center gap-1.5"
                 >
                   <CheckSquare className="w-4 h-4 text-indigo-500" />
-                  <span>{paginatedDebts.every(d => selectedDebtIds.includes(d.id)) && paginatedDebts.length > 0 ? "Sayfa Seçimini Kaldır" : "Sayfadaki Tümünü Seç"}</span>
+                  <span>
+                    {paginatedDebts.every(d => selectedDebtIds.includes(d.id)) && paginatedDebts.length > 0
+                      ? (isEn ? "Deselect Page" : "Sayfa Seçimini Kaldır")
+                      : (isEn ? "Select All on Page" : "Sayfadaki Tümünü Seç")}
+                  </span>
                 </button>
                 {selectedDebtIds.length > 0 && (
                   <button
@@ -2045,7 +2099,7 @@ export const DebtList: React.FC<DebtListProps> = ({
                     className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-md shadow-emerald-600/30 transition cursor-pointer flex items-center gap-1.5 active:scale-95"
                   >
                     <CheckCircle2 className="w-4 h-4 text-white" />
-                    <span>Seçilenleri Öde ({selectedDebtIds.length})</span>
+                    <span>{isEn ? `Pay Selected (${selectedDebtIds.length})` : `Seçilenleri Öde (${selectedDebtIds.length})`}</span>
                   </button>
                 )}
               </div>
@@ -2087,11 +2141,11 @@ export const DebtList: React.FC<DebtListProps> = ({
         )}
       </div>
 
-      {/* Borç Durum Paneli - Yerleşim: [Borç Kartları] -> [Borç Durum Paneli] -> [Borç Kapatma Rehberi] */}
+      {/* Borç Durum Paneli */}
       <AnimatedDebtStatusPanel
         debts={debts}
         installmentDebts={installmentDebts}
-        language={language}
+        language={activeLang}
         selectedMonth={selectedMonth}
         selectedYear={selectedYear}
       />
@@ -2102,11 +2156,11 @@ export const DebtList: React.FC<DebtListProps> = ({
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-indigo-500 animate-pulse" />
             <h3 className="text-xs font-black tracking-wider text-indigo-950 dark:text-indigo-200 uppercase">
-              BORÇ KAPAMA REHBERİ VE STRATEJİSİ
+              {isEn ? "DEBT PAYOFF GUIDE & STRATEGY" : "BORÇ KAPAMA REHBERİ VE STRATEJİSİ"}
             </h3>
           </div>
           <span className="px-2.5 py-1 bg-indigo-100 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-400 text-[10px] font-extrabold rounded-full flex items-center gap-1">
-            Genel Borç / Gelir Oranı: {debtToIncomeRatio.toFixed(1)}x
+            {isEn ? "Debt / Income Ratio:" : "Genel Borç / Gelir Oranı:"} {debtToIncomeRatio.toFixed(1)}x
           </span>
         </div>
 
@@ -2114,7 +2168,9 @@ export const DebtList: React.FC<DebtListProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           <div className="p-3 bg-white/90 dark:bg-slate-900/60 rounded-2xl border border-slate-200/60 dark:border-slate-800 shadow-xs">
             <span className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
-              {selectedMonth !== null ? `${MONTH_NAMES[selectedMonthVal]} Kalan Borç` : "Bu Ayki Kalan Borç"}
+              {selectedMonth !== null
+                ? (isEn ? `${MONTH_NAMES[selectedMonthVal]} Remaining` : `${MONTH_NAMES[selectedMonthVal]} Kalan Borç`)
+                : (isEn ? "Remaining This Month" : "Bu Ayki Kalan Borç")}
             </span>
             <span className="text-sm font-black font-mono text-slate-800 dark:text-slate-100 mt-0.5 block">
               {format(thisMonthTotalRemaining)}
@@ -2122,7 +2178,7 @@ export const DebtList: React.FC<DebtListProps> = ({
           </div>
           <div className="p-3 bg-white/90 dark:bg-slate-900/60 rounded-2xl border border-slate-200/60 dark:border-slate-800 shadow-xs">
             <span className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
-              Genel Kalan Anapara
+              {isEn ? "Total Principal Remaining" : "Genel Kalan Anapara"}
             </span>
             <span className="text-sm font-black font-mono text-indigo-600 dark:text-indigo-400 mt-0.5 block">
               {format(overallTotalRemaining)}
@@ -2130,7 +2186,7 @@ export const DebtList: React.FC<DebtListProps> = ({
           </div>
           <div className="p-3 bg-white/90 dark:bg-slate-900/60 rounded-2xl border border-slate-200/60 dark:border-slate-800 shadow-xs col-span-2 sm:col-span-1">
             <span className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
-              Aylık Net Geliriniz
+              {isEn ? "Monthly Net Income" : "Aylık Net Geliriniz"}
             </span>
             <span className="text-sm font-black font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 block">
               {format(incomeVal)}
@@ -2139,16 +2195,33 @@ export const DebtList: React.FC<DebtListProps> = ({
         </div>
 
         <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold leading-relaxed">
-          {selectedMonth !== null ? (
+          {isEn ? (
             <>
-              <strong>{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</strong> ayında ödenmesi gereken borç yükünüz <strong className="text-slate-800 dark:text-slate-100 font-black">{format(thisMonthTotalRemaining)}</strong>, tüm vadelerdeki genel toplam kalan anapara borcunuz <strong className="text-indigo-600 dark:text-indigo-400 font-black">{format(overallTotalRemaining)}</strong> ve aylık net gelir kaynağınız <strong className="text-emerald-600 dark:text-emerald-400 font-black">{format(incomeVal)}</strong>.
+              {selectedMonth !== null ? (
+                <>
+                  In <strong>{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</strong>, your debt due is <strong className="text-slate-800 dark:text-slate-100 font-black">{format(thisMonthTotalRemaining)}</strong>, total remaining principal across all plans is <strong className="text-indigo-600 dark:text-indigo-400 font-black">{format(overallTotalRemaining)}</strong>, and monthly net income is <strong className="text-emerald-600 dark:text-emerald-400 font-black">{format(incomeVal)}</strong>.
+                </>
+              ) : (
+                <>
+                  Your total active debt load is <strong className="text-slate-800 dark:text-slate-100 font-black">{format(overallTotalRemaining)}</strong> and monthly net income is <strong className="text-emerald-600 dark:text-emerald-400 font-black">{format(incomeVal)}</strong>.
+                </>
+              )}
+              {" "}Recommended payoff strategy for your budget: <span className="text-indigo-600 dark:text-indigo-400 font-black bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-lg border border-indigo-100/30 dark:border-indigo-900/30">{recommendedStrategy === "snowball" ? "Snowball Method" : "Avalanche Method"}</span>.
             </>
           ) : (
             <>
-              Toplam aktif borç yükünüz <strong className="text-slate-800 dark:text-slate-100 font-black">{format(overallTotalRemaining)}</strong> ve aylık net gelir kaynağınız <strong className="text-emerald-600 dark:text-emerald-400 font-black">{format(incomeVal)}</strong>.
+              {selectedMonth !== null ? (
+                <>
+                  <strong>{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</strong> ayında ödenmesi gereken borç yükünüz <strong className="text-slate-800 dark:text-slate-100 font-black">{format(thisMonthTotalRemaining)}</strong>, tüm vadelerdeki genel toplam kalan anapara borcunuz <strong className="text-indigo-600 dark:text-indigo-400 font-black">{format(overallTotalRemaining)}</strong> ve aylık net gelir kaynağınız <strong className="text-emerald-600 dark:text-emerald-400 font-black">{format(incomeVal)}</strong>.
+                </>
+              ) : (
+                <>
+                  Toplam aktif borç yükünüz <strong className="text-slate-800 dark:text-slate-100 font-black">{format(overallTotalRemaining)}</strong> ve aylık net gelir kaynağınız <strong className="text-emerald-600 dark:text-emerald-400 font-black">{format(incomeVal)}</strong>.
+                </>
+              )}
+              {" "}Bu finansal verilere göre bütçeniz için en uygun borç kapatma stratejisi: <span className="text-indigo-600 dark:text-indigo-400 font-black bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-lg border border-indigo-100/30 dark:border-indigo-900/30">{recommendedStrategy === "snowball" ? "Kartopu (Snowball) Yöntemi" : "Çığ (Avalanche) Yöntemi"}</span>.
             </>
           )}
-          {" "}Bu finansal verilere göre bütçeniz için en uygun borç kapatma stratejisi: <span className="text-indigo-600 dark:text-indigo-400 font-black bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-lg border border-indigo-100/30 dark:border-indigo-900/30">{recommendedStrategy === "snowball" ? "Kartopu (Snowball) Yöntemi" : "Çığ (Avalanche) Yöntemi"}</span>.
         </p>
 
         {/* Strategy Selection Buttons */}
@@ -2161,7 +2234,7 @@ export const DebtList: React.FC<DebtListProps> = ({
                 : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
-            ❄️ Kartopu Yöntemi
+            {isEn ? "❄️ Snowball Method" : "❄️ Kartopu Yöntemi"}
             {recommendedStrategy === "snowball" && (
               <span className="w-2 h-2 bg-emerald-500 rounded-full animate-ping shrink-0" />
             )}
@@ -2175,7 +2248,7 @@ export const DebtList: React.FC<DebtListProps> = ({
                 : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
-            ⚡ Çığ Yöntemi
+            {isEn ? "⚡ Avalanche Method" : "⚡ Çığ Yöntemi"}
             {recommendedStrategy === "avalanche" && (
               <span className="w-2 h-2 bg-emerald-500 rounded-full animate-ping shrink-0" />
             )}
@@ -2187,39 +2260,47 @@ export const DebtList: React.FC<DebtListProps> = ({
           {currentStrategyView === "snowball" ? (
             <div className="space-y-2">
               <div className="flex items-center gap-1 w-full justify-between">
-                <span className="text-[10px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest block">PSİKOLOJİK MOTİVASYON ODAKLI</span>
-                {recommendedStrategy === "snowball" && <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 text-[8px] font-black rounded-lg">BİZE GÖRE EN UYGUNU</span>}
+                <span className="text-[10px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest block">{isEn ? "MOMENTUM & MOTIVATION FOCUSED" : "PSİKOLOJİK MOTİVASYON ODAKLI"}</span>
+                {recommendedStrategy === "snowball" && <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 text-[8px] font-black rounded-lg">{isEn ? "BEST FIT" : "BİZE GÖRE EN UYGUNU"}</span>}
               </div>
-              <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">❄️ Kartopu (Snowball) Yöntemi Nedir?</h4>
+              <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">{isEn ? "❄️ What is the Snowball Method?" : "❄️ Kartopu (Snowball) Yöntemi Nedir?"}</h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-semibold">
-                Borçlarınızı faizlerinden bağımsız olarak <strong>bu ay ödenecek en küçük tutardan en büyüğe</strong> doğru sıralayıp en küçüğünü hemen kapatma üzerine kurulu psikolojik odaklı yöntemdir. Küçük borçları kapatmak size zafer hissi ve motivasyon kazandırarak büyük borçları öderken dirençli olmanızı sağlar.
+                {isEn
+                  ? <>Pay off debts from the <strong>smallest remaining balance to largest</strong> first. Clearing small balances quickly builds momentum and keeps you motivated as you tackle bigger debts.</>
+                  : <>Borçlarınızı faizlerinden bağımsız olarak <strong>bu ay ödenecek en küçük tutardan en büyüğe</strong> doğru sıralayıp en küçüğünü hemen kapatma üzerine kurulu psikolojik odaklı yöntemdir. Küçük borçları kapatmak size zafer hissi ve motivasyon kazandırarak büyük borçları öderken dirençli olmanızı sağlar.</>}
               </p>
               {smallestDebt ? (
                 <div className="p-3 bg-indigo-500/5 dark:bg-indigo-950/10 border-l-[3px] border-indigo-500 rounded-lg text-[11px] font-medium text-slate-700 dark:text-slate-300 space-y-1">
-                  <span className="font-black text-[10px] text-indigo-600 dark:text-indigo-400 block uppercase tracking-wide">BUGÜNKÜ AKSİYON ADAYINIZ:</span>
-                  En küçük kalan bakiyeye sahip <strong className="text-indigo-600 dark:text-indigo-400 font-bold">"{smallestDebt.name}"</strong> (kalan tutar: {format(smallestDebt.remaining)}) borç kaydını öncelikli kapatıp Kartopu etkisini hemen başlatabilirsiniz!
+                  <span className="font-black text-[10px] text-indigo-600 dark:text-indigo-400 block uppercase tracking-wide">{isEn ? "TOP ACTION TODAY:" : "BUGÜNKÜ AKSİYON ADAYINIZ:"}</span>
+                  {isEn
+                    ? <>Start with <strong className="text-indigo-600 dark:text-indigo-400 font-bold">"{smallestDebt.name}"</strong> ({format(smallestDebt.remaining)} left) to kick off your Snowball momentum!</>
+                    : <>En küçük kalan bakiyeye sahip <strong className="text-indigo-600 dark:text-indigo-400 font-bold">"{smallestDebt.name}"</strong> (kalan tutar: {format(smallestDebt.remaining)}) borç kaydını öncelikli kapatıp Kartopu etkisini hemen başlatabilirsiniz!</>}
                 </div>
               ) : (
-                <p className="text-[10px] text-slate-400 italic">Planlanacak aktif ödenmemiş borç bulunmamaktadır.</p>
+                <p className="text-[10px] text-slate-400 italic">{isEn ? "No active unpaid debts to plan." : "Planlanacak aktif ödenmemiş borç bulunmamaktadır."}</p>
               )}
             </div>
           ) : (
             <div className="space-y-2">
               <div className="flex items-center gap-1 w-full justify-between">
-                <span className="text-[10px] font-black text-amber-500 dark:text-amber-400 uppercase tracking-widest block">MATEMATİKSEL FAİZ OPTİMİZASYONU</span>
-                {recommendedStrategy === "avalanche" && <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 text-[8px] font-black rounded-lg">BİZE GÖRE EN UYGUNU</span>}
+                <span className="text-[10px] font-black text-amber-500 dark:text-amber-400 uppercase tracking-widest block">{isEn ? "COST & INTEREST OPTIMIZATION" : "MATEMATİKSEL FAİZ OPTİMİZASYONU"}</span>
+                {recommendedStrategy === "avalanche" && <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 text-[8px] font-black rounded-lg">{isEn ? "BEST FIT" : "BİZE GÖRE EN UYGUNU"}</span>}
               </div>
-              <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">⚡ Çığ (Avalanche) Yöntemi Nedir?</h4>
+              <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">{isEn ? "⚡ What is the Avalanche Method?" : "⚡ Çığ (Avalanche) Yöntemi Nedir?"}</h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-semibold">
-                Borçlarınızı <strong>bu ay ödenecek en yüksek tutara</strong> sahip olanından başlayarak kapatma üzerine kurulu rasyonel, matematiksel yöntemdir. Bütçe açısından en akılcı ve finansal maliyeti en çok düşüren yoldur.
+                {isEn
+                  ? <>Focus extra cash on your <strong>largest balance due first</strong> to reduce overall financial drag and clear heavy obligations faster.</>
+                  : <>Borçlarınızı <strong>bu ay ödenecek en yüksek tutara</strong> sahip olanından başlayarak kapatma üzerine kurulu rasyonel, matematiksel yöntemdir. Bütçe açısından en akılcı ve finansal maliyeti en çok düşüren yoldur.</>}
               </p>
               {largestDebt ? (
                 <div className="p-3 bg-amber-500/5 dark:bg-amber-950/10 border-l-[3px] border-amber-500 rounded-lg text-[11px] font-medium text-slate-700 dark:text-slate-300 space-y-1">
-                  <span className="font-black text-[10px] text-amber-600 dark:text-amber-400 block uppercase tracking-wide">BUGÜNKÜ AKSİYON ADAYINIZ:</span>
-                  En büyük kalan bakiyeye sahip <strong className="text-amber-600 dark:text-amber-400 font-bold">"{largestDebt.name}"</strong> (kalan tutar: {format(largestDebt.remaining)}) borç kaydına ekstra kaynak katarak Çığ etkisinden yararlanabilirsiniz!
+                  <span className="font-black text-[10px] text-amber-600 dark:text-amber-400 block uppercase tracking-wide">{isEn ? "TOP ACTION TODAY:" : "BUGÜNKÜ AKSİYON ADAYINIZ:"}</span>
+                  {isEn
+                    ? <>Put extra funds toward <strong className="text-amber-600 dark:text-amber-400 font-bold">"{largestDebt.name}"</strong> ({format(largestDebt.remaining)} left) to maximize the Avalanche effect!</>
+                    : <>En büyük kalan bakiyeye sahip <strong className="text-amber-600 dark:text-amber-400 font-bold">"{largestDebt.name}"</strong> (kalan tutar: {format(largestDebt.remaining)}) borç kaydına ekstra kaynak katarak Çığ etkisinden yararlanabilirsiniz!</>}
                 </div>
               ) : (
-                <p className="text-[10px] text-slate-400 italic">Planlanacak aktif ödenmemiş borç bulunmamaktadır.</p>
+                <p className="text-[10px] text-slate-400 italic">{isEn ? "No active unpaid debts to plan." : "Planlanacak aktif ödenmemiş borç bulunmamaktadır."}</p>
               )}
             </div>
           )}
@@ -2240,28 +2321,30 @@ export const DebtList: React.FC<DebtListProps> = ({
           <div className="flex items-center gap-2">
             <Calendar className="w-5 h-5 text-indigo-500" />
             <h3 className="text-xs font-black tracking-wider text-slate-800 dark:text-slate-100 uppercase">
-              📊 Aktif Taksitli Borç Planlarınız (Hızlı Erişim)
+              {isEn ? "📊 Active Installment Plans (Quick Access)" : "📊 Aktif Taksitli Borç Planlarınız (Hızlı Erişim)"}
             </h3>
           </div>
           <span className="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 text-[10px] font-extrabold rounded-full">
-            {installmentDebts.length} Aktif Plan
+            {installmentDebts.length} {isEn ? "Active Plans" : "Aktif Plan"}
           </span>
         </div>
 
         {installmentDebts.length === 0 ? (
           <p className="text-xs text-slate-400 dark:text-slate-500 font-semibold italic text-center py-2">
-            Eklenmiş taksitli borç planı bulunmamaktadır. "Taksitli Borçlar" sekmesinden veya yukarıdaki borç ekleme penceresindeki taksit seçeneğinden yeni planlar oluşturabilirsiniz.
+            {isEn
+              ? 'No installment plans added yet. Add one from the "Installments" tab or toggle the installment option when adding a debt above.'
+              : 'Eklenmiş taksitli borç planı bulunmamaktadır. "Taksitli Borçlar" sekmesinden veya yukarıdaki borç ekleme penceresindeki taksit seçeneğinden yeni planlar oluşturabilirsiniz.'}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-500 dark:text-slate-400 border-collapse">
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-700/50 pb-2 text-[10px] uppercase font-black tracking-wider text-slate-400">
-                  <th className="py-2">Borç Planı</th>
-                  <th className="py-2">Toplam Borç</th>
-                  <th className="py-2">Ödenen Vade</th>
-                  <th className="py-2">Aylık Taksit</th>
-                  <th className="py-2">Kalan Ödeme</th>
+                  <th className="py-2">{isEn ? "Plan" : "Borç Planı"}</th>
+                  <th className="py-2">{isEn ? "Total Debt" : "Toplam Borç"}</th>
+                  <th className="py-2">{isEn ? "Paid" : "Ödenen Vade"}</th>
+                  <th className="py-2">{isEn ? "Monthly" : "Aylık Taksit"}</th>
+                  <th className="py-2">{isEn ? "Remaining" : "Kalan Ödeme"}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50 dark:divide-slate-700/30">
@@ -2277,16 +2360,16 @@ export const DebtList: React.FC<DebtListProps> = ({
                         <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
                         {inst.name}
                         {isCompleted && (
-                          <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 text-[8px] font-black rounded-lg">ÖDENDİ</span>
+                          <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 text-[8px] font-black rounded-lg">{isEn ? "PAID" : "ÖDENDİ"}</span>
                         )}
                       </td>
                       <td className="py-2.5 font-bold text-slate-700 dark:text-slate-300 font-mono">{format(inst.totalAmount)}</td>
                       <td className="py-2.5 font-bold text-slate-600 dark:text-slate-400 font-sans">
-                        {inst.paidInstallmentCount} / {inst.installmentCount} Ay
+                        {inst.paidInstallmentCount} / {inst.installmentCount} {isEn ? "Mo" : "Ay"}
                       </td>
                       <td className="py-2.5 font-bold text-slate-700 dark:text-slate-300 font-mono">{format(monthly)}</td>
                       <td className="py-2.5 font-extrabold text-indigo-600 dark:text-indigo-400 font-mono">
-                        {isCompleted ? "₺0" : format(remainingValue)}
+                        {isCompleted ? format(0) : format(remainingValue)}
                       </td>
                     </tr>
                   );
@@ -2327,44 +2410,44 @@ export const DebtList: React.FC<DebtListProps> = ({
                 onClear={() => setProviderId(undefined)}
                 debtNameHint={name}
                 categoryHint={category}
-                language={language}
+                language={activeLang}
               />
 
               <div>
-                <label className="text-[10px] font-bold text-slate-400 block mb-1">BORÇ TANIMI</label>
+                <label className="text-[10px] font-bold text-slate-400 block mb-1">{isEn ? "DEBT NAME" : "BORÇ TANIMI"}</label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Kredi borcu, fatura vb."
+                  placeholder={isEn ? "Loan, utility bill, credit card..." : "Kredi borcu, fatura vb."}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 block mb-1">TOPLAM TUTAR</label>
+                  <label className="text-[10px] font-bold text-slate-400 block mb-1">{isEn ? "TOTAL AMOUNT" : "TOPLAM TUTAR"}</label>
                   <input
                     type="text"
                     value={amount}
                     onChange={(e) => setAmount(formatNumberWithDots(e.target.value))}
-                    placeholder="₺5.000"
+                    placeholder={isEn ? "5,000" : "₺5.000"}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 block mb-1">ŞİMDİ ÖDENEN (İsteğe bağlı)</label>
+                  <label className="text-[10px] font-bold text-slate-400 block mb-1">{isEn ? "PAID NOW (Optional)" : "ŞİMDİ ÖDENEN (İsteğe bağlı)"}</label>
                   <input
                     type="text"
                     value={paid}
                     onChange={(e) => setPaid(formatNumberWithDots(e.target.value))}
-                    placeholder="₺0"
+                    placeholder="0"
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white font-mono font-bold"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 block mb-1">BORÇ KATEGORİSİ</label>
+                  <label className="text-[10px] font-bold text-slate-400 block mb-1">{isEn ? "CATEGORY" : "BORÇ KATEGORİSİ"}</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
@@ -2372,13 +2455,13 @@ export const DebtList: React.FC<DebtListProps> = ({
                   >
                     {categories.map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {localizeDebtCategory(c)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 block mb-1">VADE DETAYI (SKT)</label>
+                  <label className="text-[10px] font-bold text-slate-400 block mb-1">{isEn ? "DUE DATE" : "VADE DETAYI (SKT)"}</label>
                   <input
                     type="date"
                     value={dueDate}
@@ -2413,7 +2496,7 @@ export const DebtList: React.FC<DebtListProps> = ({
                         {createAlarm && hasDebtsProAccess && <CheckCircle2 className="w-3.5 h-3.5" />}
                       </div>
                       <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                        ÖDEME HATIRLATICI ALARMI KUR ⏰
+                        {isEn ? "SET PAYMENT REMINDER ALARM ⏰" : "ÖDEME HATIRLATICI ALARMI KUR ⏰"}
                       </span>
                     </div>
                     <span className={`px-2 py-0.5 rounded text-[8.5px] font-black uppercase tracking-wider ${
@@ -2426,12 +2509,12 @@ export const DebtList: React.FC<DebtListProps> = ({
                         : "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1"
                     }`}>
                       {isPaidPremium
-                        ? "👑 PRO AKTİF"
+                        ? (isEn ? "👑 PRO ACTIVE" : "👑 PRO AKTİF")
                         : isTrialActive
-                        ? `🎁 ${trialDaysRemaining} GÜN KALDI`
+                        ? (isEn ? `🎁 ${trialDaysRemaining}D LEFT` : `🎁 ${trialDaysRemaining} GÜN KALDI`)
                         : has24HourPass
-                        ? "✅ 1 GÜN KALDI"
-                        : "🎬 REKLAM"}
+                        ? (isEn ? "✅ 1D LEFT" : "✅ 1 GÜN KALDI")
+                        : (isEn ? "🎬 AD" : "🎬 REKLAM")}
                     </span>
                   </div>
                   
@@ -2439,18 +2522,18 @@ export const DebtList: React.FC<DebtListProps> = ({
                     <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${isInstallment ? "bg-indigo-600 border-indigo-600 text-white" : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"}`}>
                       {isInstallment && <CheckCircle2 className="w-3.5 h-3.5" />}
                     </div>
-                    <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">BU BORÇ TAKSİTLİ Mİ? (PLAN OLUŞTUR)</span>
+                    <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">{isEn ? "SPLIT INTO INSTALLMENTS? (CREATE PLAN)" : "BU BORÇ TAKSİTLİ Mİ? (PLAN OLUŞTUR)"}</span>
                   </div>
 
                   {isInstallment && (
                     <div className="space-y-1 animate-fade-in pl-6">
-                      <label className="text-[10px] font-bold text-indigo-500 block mb-1">TAKSİT SAYISI (VADE AYI)</label>
+                      <label className="text-[10px] font-bold text-indigo-500 block mb-1">{isEn ? "INSTALLMENTS (MONTHS)" : "TAKSİT SAYISI (VADE AYI)"}</label>
                       <input
                         type="number"
                         min="1"
                         value={installmentCount}
                         onChange={(e) => setInstallmentCount(e.target.value)}
-                        placeholder="Örn: 12"
+                        placeholder={isEn ? "e.g. 12" : "Örn: 12"}
                         className="w-full px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:text-white font-bold font-mono"
                       />
                     </div>
@@ -2464,14 +2547,14 @@ export const DebtList: React.FC<DebtListProps> = ({
                 onClick={() => setIsModalOpen(false)}
                 className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 rounded-xl font-bold text-xs cursor-pointer transition"
               >
-                İptal
+                {isEn ? "Cancel" : "İptal"}
               </button>
               <button
                 type="button"
                 onClick={handleSave}
                 className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs cursor-pointer transition active:scale-95 shadow-md shadow-indigo-600/20"
               >
-                Kaydet
+                {isEn ? "Save" : "Kaydet"}
               </button>
             </div>
           </motion.div>
@@ -2495,7 +2578,7 @@ export const DebtList: React.FC<DebtListProps> = ({
             <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-950 select-none">
               <div className="flex items-center gap-2">
                 <Printer className="w-5 h-5 text-indigo-500 animate-pulse" />
-                <span className="font-extrabold text-sm text-slate-800 dark:text-slate-100 tracking-tight">RAPOR ÖNİZLEME VE YAZDIRMA MERKEZİ</span>
+                <span className="font-extrabold text-sm text-slate-800 dark:text-slate-100 tracking-tight">{isEn ? "REPORT PREVIEW & PRINT CENTER" : "RAPOR ÖNİZLEME VE YAZDIRMA MERKEZİ"}</span>
               </div>
               <button 
                 onClick={() => setIsPrintModalOpen(false)} 
@@ -2509,10 +2592,11 @@ export const DebtList: React.FC<DebtListProps> = ({
             <div className="p-4 bg-amber-500/10 border-b border-amber-500/15 text-amber-850 dark:text-amber-400 text-xs flex items-start gap-2.5">
               <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
               <div className="space-y-1">
-                <p className="font-bold">Önemli Çerçeve (Iframe) Kısıtlaması:</p>
+                <p className="font-bold">{isEn ? "Important Preview Notice:" : "Önemli Çerçeve (Iframe) Kısıtlaması:"}</p>
                 <p className="font-medium text-[11px] opacity-90 leading-normal">
-                  Bütçem Pro güvenli bir sanal ortamda çalıştığından tarayıcınızın doğrudan yazıcı iletişim penceresi engellenmiş olabilir. 
-                  Bu ortamda en kararlı yöntem <strong>"PDF Raporu İndir"</strong> seçeneğidir. Raporunuzu kusursuz Türkçe karakterlerle PDF olarak indirebilir ve dilediğiniz zaman yazdırabilirsiniz.
+                  {isEn
+                    ? <>In embedded preview mode, the browser print dialog may be blocked. Using <strong>"Download PDF Report"</strong> is the most reliable way to save and print your report.</>
+                    : <>Bütçem Pro güvenli bir sanal ortamda çalıştığından tarayıcınızın doğrudan yazıcı iletişim penceresi engellenmiş olabilir. Bu ortamda en kararlı yöntem <strong>"PDF Raporu İndir"</strong> seçeneğidir. Raporunuzu kusursuz Türkçe karakterlerle PDF olarak indirebilir ve dilediğiniz zaman yazdırabilirsiniz.</>}
                 </p>
               </div>
             </div>
@@ -2523,43 +2607,43 @@ export const DebtList: React.FC<DebtListProps> = ({
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "space-between", borderBottom: "2px solid #e2e8f0", paddingBottom: "12px", marginBottom: "16px" }}>
                   <div>
                     <h2 style={{ color: "#4f46e5", margin: 0, fontSize: "20px", fontWeight: 800 }}>BÜTÇEM PRO</h2>
-                    <p style={{ margin: "3px 0 0 0", fontSize: "10px", color: "#64748b", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>Akıllı Bireysel Bütçe ve Borç Yönetim Sistemi</p>
+                    <p style={{ margin: "3px 0 0 0", fontSize: "10px", color: "#64748b", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>{isEn ? "Smart Personal Budget & Debt Management System" : "Akıllı Bireysel Bütçe ve Borç Yönetim Sistemi"}</p>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <h3 style={{ margin: 0, fontSize: "12px", color: "#0f172a", fontWeight: "bold" }}>Borç Durum Raporu</h3>
-                    <p style={{ margin: "3px 0 0 0", fontSize: "10px", color: "#64748b" }}>Tarih: {new Date().toLocaleDateString("tr-TR")} {new Date().toLocaleTimeString("tr-TR")}</p>
+                    <h3 style={{ margin: 0, fontSize: "12px", color: "#0f172a", fontWeight: "bold" }}>{isEn ? "Debt Status Report" : "Borç Durum Raporu"}</h3>
+                    <p style={{ margin: "3px 0 0 0", fontSize: "10px", color: "#64748b" }}>{isEn ? "Date:" : "Tarih:"} {new Date().toLocaleDateString(locale)} {new Date().toLocaleTimeString(locale)}</p>
                   </div>
                 </div>
 
                 <p style={{ fontSize: "11px", color: "#475569", marginBottom: "12px" }}>
-                  <strong>Rapor Tipi:</strong> {activeTab === "unpaid" ? "Ödenmemiş Borçlar" : activeTab === "paid" ? "Ödenmiş Borçlar" : "Tüm Borçlar"}
+                  <strong>{isEn ? "Report Type:" : "Rapor Tipi:"}</strong> {isEn ? (activeTab === "unpaid" ? "Unpaid Debts" : activeTab === "paid" ? "Paid Debts" : "All Debts") : (activeTab === "unpaid" ? "Ödenmemiş Borçlar" : activeTab === "paid" ? "Ödenmiş Borçlar" : "Tüm Borçlar")}
                 </p>
 
                 <div className="w-full overflow-x-auto">
                   <table style={{ width: "100%", minWidth: "460px", borderCollapse: "collapse", marginTop: "8px" }}>
                     <thead>
                       <tr>
-                        <th style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "left", fontSize: "10px", background: "#f1f5f9", fontWeight: "bold", color: "#334155" }}>Borç Adı</th>
-                        <th style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "left", fontSize: "10px", background: "#f1f5f9", fontWeight: "bold", color: "#334155" }}>Kategori</th>
-                        <th style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "left", fontSize: "10px", background: "#f1f5f9", fontWeight: "bold", color: "#334155" }}>Son Ödeme</th>
-                        <th style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "right", fontSize: "10px", background: "#f1f5f9", fontWeight: "bold", color: "#334155" }}>Toplam Tutar</th>
-                        <th style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "right", fontSize: "10px", background: "#f1f5f9", fontWeight: "bold", color: "#334155" }}>Ödenen Tutar</th>
-                        <th style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "right", fontSize: "10px", background: "#f1f5f9", fontWeight: "bold", color: "#334155" }}>Kalan Tutar</th>
+                        <th style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "left", fontSize: "10px", background: "#f1f5f9", fontWeight: "bold", color: "#334155" }}>{isEn ? "Debt Name" : "Borç Adı"}</th>
+                        <th style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "left", fontSize: "10px", background: "#f1f5f9", fontWeight: "bold", color: "#334155" }}>{isEn ? "Category" : "Kategori"}</th>
+                        <th style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "left", fontSize: "10px", background: "#f1f5f9", fontWeight: "bold", color: "#334155" }}>{isEn ? "Due Date" : "Son Ödeme"}</th>
+                        <th style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "right", fontSize: "10px", background: "#f1f5f9", fontWeight: "bold", color: "#334155" }}>{isEn ? "Total" : "Toplam Tutar"}</th>
+                        <th style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "right", fontSize: "10px", background: "#f1f5f9", fontWeight: "bold", color: "#334155" }}>{isEn ? "Paid" : "Ödenen Tutar"}</th>
+                        <th style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "right", fontSize: "10px", background: "#f1f5f9", fontWeight: "bold", color: "#334155" }}>{isEn ? "Remaining" : "Kalan Tutar"}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredDebts.map((d) => (
                         <tr key={d.id}>
                           <td style={{ border: "1px solid #cbd5e1", padding: "7px 8px", color: "#1e293b" }}>{d.name}</td>
-                          <td style={{ border: "1px solid #cbd5e1", padding: "7px 8px", color: "#475569" }}>{d.category}</td>
-                          <td style={{ border: "1px solid #cbd5e1", padding: "7px 8px", color: "#475569", whiteSpace: "nowrap" }}>{d.dueDate || "Belirtilmemiş"}</td>
+                          <td style={{ border: "1px solid #cbd5e1", padding: "7px 8px", color: "#475569" }}>{localizeDebtCategory(d.category)}</td>
+                          <td style={{ border: "1px solid #cbd5e1", padding: "7px 8px", color: "#475569", whiteSpace: "nowrap" }}>{d.dueDate || (isEn ? "Not set" : "Belirtilmemiş")}</td>
                           <td style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "right", color: "#1e293b", fontWeight: "500", whiteSpace: "nowrap" }}>{format(d.amount)}</td>
                           <td style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "right", color: "#16a34a", fontWeight: "500", whiteSpace: "nowrap" }}>{format(d.paid)}</td>
                           <td style={{ border: "1px solid #cbd5e1", padding: "7px 8px", textAlign: "right", color: d.amount - d.paid > 0 ? '#dc2626' : '#1e293b', fontWeight: "bold", whiteSpace: "nowrap" }}>{format(d.amount - d.paid)}</td>
                         </tr>
                       ))}
                       <tr style={{ fontWeight: "bold", background: "#f8fafc" }}>
-                        <td colSpan={3} style={{ border: "1px solid #cbd5e1", padding: "9px 8px", color: "#0f172a" }}>GENEL TOPLAM</td>
+                        <td colSpan={3} style={{ border: "1px solid #cbd5e1", padding: "9px 8px", color: "#0f172a" }}>{isEn ? "GRAND TOTAL" : "GENEL TOPLAM"}</td>
                         <td style={{ border: "1px solid #cbd5e1", padding: "9px 8px", textAlign: "right", color: "#0f172a", whiteSpace: "nowrap" }}>{format(filteredDebts.reduce((s, d) => s + d.amount, 0))}</td>
                         <td style={{ border: "1px solid #cbd5e1", padding: "9px 8px", textAlign: "right", color: "#16a34a", whiteSpace: "nowrap" }}>{format(filteredDebts.reduce((s, d) => s + d.paid, 0))}</td>
                         <td style={{ border: "1px solid #cbd5e1", padding: "9px 8px", textAlign: "right", color: "#dc2626", fontWeight: "900", whiteSpace: "nowrap" }}>{format(filteredDebts.reduce((s, d) => s + (d.amount - d.paid), 0))}</td>
@@ -2569,7 +2653,7 @@ export const DebtList: React.FC<DebtListProps> = ({
                 </div>
 
                 <div style={{ marginTop: "32px", borderTop: "1px solid #e2e8f0", paddingTop: "14px", textAlign: "center", fontSize: "10px", color: "#94a3b8", fontWeight: "600" }}>
-                  Bütçem Pro Bireysel Finans ve Borç Yönetim Platformu | Güvenli & Şifreli Yerel Defter
+                  {isEn ? "Bütçem Pro Personal Finance & Debt Management Platform | Secure Local Ledger" : "Bütçem Pro Bireysel Finans ve Borç Yönetim Platformu | Güvenli & Şifreli Yerel Defter"}
                 </div>
               </div>
             </div>
@@ -2587,7 +2671,7 @@ export const DebtList: React.FC<DebtListProps> = ({
                 }}
                 className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 active:scale-95 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
               >
-                <FileText className="w-4 h-4" /> {isGeneratingPdf ? "PDF Hazırlanıyor..." : "PDF Raporu Olarak İndir"}
+                <FileText className="w-4 h-4" /> {isGeneratingPdf ? (isEn ? "Preparing PDF..." : "PDF Hazırlanıyor...") : (isEn ? "Download PDF Report" : "PDF Raporu Olarak İndir")}
               </button>
               <button
                 type="button"
@@ -2596,14 +2680,14 @@ export const DebtList: React.FC<DebtListProps> = ({
                 }}
                 className="px-4 py-2.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
               >
-                <Printer className="w-4 h-4" /> Yazdır / Tarayıcı Yazıcısı
+                <Printer className="w-4 h-4" /> {isEn ? "Print / Browser Printer" : "Yazdır / Tarayıcı Yazıcısı"}
               </button>
               <button
                 type="button"
                 onClick={() => setIsPrintModalOpen(false)}
                 className="px-4 py-2.5 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-xl font-bold text-xs transition cursor-pointer"
               >
-                Kapat
+                {isEn ? "Close" : "Kapat"}
               </button>
             </div>
           </div>
@@ -2633,9 +2717,9 @@ export const DebtList: React.FC<DebtListProps> = ({
                   <Save className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Borç Şablonunu Sakla</h3>
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white">{isEn ? "Save Debt Template" : "Borç Şablonunu Sakla"}</h3>
                   <p className="text-xs text-slate-500 font-medium">
-                    Seçili Dönem: <span className="font-bold text-emerald-600 dark:text-emerald-400">{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</span>
+                    {isEn ? "Selected Period:" : "Seçili Dönem:"} <span className="font-bold text-emerald-600 dark:text-emerald-400">{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</span>
                   </p>
                 </div>
               </div>
@@ -2649,14 +2733,14 @@ export const DebtList: React.FC<DebtListProps> = ({
 
             <div className="space-y-1.5">
               <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                ŞABLON ADI
+                {isEn ? "TEMPLATE NAME" : "ŞABLON ADI"}
               </label>
               <div className="relative flex items-center">
                 <input
                   type="text"
                   value={templateNameInput}
                   onChange={(e) => setTemplateNameInput(e.target.value)}
-                  placeholder={`Borc_Sablonu_${MONTH_NAMES[selectedMonthVal]}_${selectedYearVal}`}
+                  placeholder={`${isEn ? "Debt_Template" : "Borc_Sablonu"}_${MONTH_NAMES[selectedMonthVal]}_${selectedYearVal}`}
                   className="w-full pl-3.5 pr-16 py-2.5 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
                   autoFocus
                 />
@@ -2665,13 +2749,15 @@ export const DebtList: React.FC<DebtListProps> = ({
                 </span>
               </div>
               <p className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium">
-                💡 Şablonunuza istediğiniz ismi vererek cihazınızda dilediğiniz klasöre veya uygulama içi hafızaya kaydedebilirsiniz.
+                {isEn
+                  ? "💡 Name your template and save it to your device or in-app memory."
+                  : "💡 Şablonunuza istediğiniz ismi vererek cihazınızda dilediğiniz klasöre veya uygulama içi hafızaya kaydedebilirsiniz."}
               </p>
             </div>
 
             <div className="p-3 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-500/20 rounded-2xl flex items-center justify-between text-xs font-bold text-emerald-800 dark:text-emerald-300">
-              <span>Şablondaki Borç Sayısı:</span>
-              <span className="font-extrabold">{getSourceDebtsForTemplate().length} Adet</span>
+              <span>{isEn ? "Debts in Template:" : "Şablondaki Borç Sayısı:"}</span>
+              <span className="font-extrabold">{getSourceDebtsForTemplate().length} {isEn ? "Items" : "Adet"}</span>
             </div>
 
             <div className="space-y-2 pt-1">
@@ -2683,8 +2769,8 @@ export const DebtList: React.FC<DebtListProps> = ({
                 <div className="flex items-center gap-2.5 text-left">
                   <Folder className="w-4 h-4 text-emerald-200" />
                   <div>
-                    <div className="font-extrabold">📁 Konum Seç / Paylaş (Drive & Dosyalarım)</div>
-                    <div className="text-[10px] text-emerald-200 font-normal">Android Dosyalarım, Google Drive veya klasör seçimi</div>
+                    <div className="font-extrabold">{isEn ? "📁 Choose Location / Share (Drive & Files)" : "📁 Konum Seç / Paylaş (Drive & Dosyalarım)"}</div>
+                    <div className="text-[10px] text-emerald-200 font-normal">{isEn ? "Save to Files, Google Drive, or pick a folder" : "Android Dosyalarım, Google Drive veya klasör seçimi"}</div>
                   </div>
                 </div>
                 <Download className="w-4 h-4 text-emerald-200" />
@@ -2698,8 +2784,8 @@ export const DebtList: React.FC<DebtListProps> = ({
                 <div className="flex items-center gap-2.5 text-left">
                   <FolderInput className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                   <div>
-                    <div className="font-extrabold">💾 Uygulama İçi Şablon Listesine Kaydet</div>
-                    <div className="text-[10px] text-indigo-500 dark:text-indigo-400 font-normal">Dosya indirmeden uygulama hafızasında saklar</div>
+                    <div className="font-extrabold">{isEn ? "💾 Save to In-App Template Library" : "💾 Uygulama İçi Şablon Listesine Kaydet"}</div>
+                    <div className="text-[10px] text-indigo-500 dark:text-indigo-400 font-normal">{isEn ? "Stores inside app memory without downloading" : "Dosya indirmeden uygulama hafızasında saklar"}</div>
                   </div>
                 </div>
                 <Save className="w-4 h-4 text-indigo-500" />
@@ -2711,14 +2797,14 @@ export const DebtList: React.FC<DebtListProps> = ({
                   onClick={() => executeSaveTemplate("download")}
                   className="p-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" /> Hızlı İndir (.json)
+                  <Download className="w-3.5 h-3.5" /> {isEn ? "Quick Download (.json)" : "Hızlı İndir (.json)"}
                 </button>
                 <button
                   type="button"
                   onClick={() => executeSaveTemplate("copy")}
                   className="p-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer"
                 >
-                  <Copy className="w-3.5 h-3.5 text-indigo-500" /> JSON Kopyala
+                  <Copy className="w-3.5 h-3.5 text-indigo-500" /> {isEn ? "Copy JSON" : "JSON Kopyala"}
                 </button>
               </div>
             </div>
@@ -2729,7 +2815,7 @@ export const DebtList: React.FC<DebtListProps> = ({
                 onClick={() => setIsSaveTemplateModalOpen(false)}
                 className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 rounded-xl text-xs font-bold transition cursor-pointer"
               >
-                Vazgeç
+                {isEn ? "Cancel" : "Vazgeç"}
               </button>
             </div>
           </motion.div>
@@ -2751,9 +2837,9 @@ export const DebtList: React.FC<DebtListProps> = ({
                   <FolderInput className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Borç Şablonu Yükle</h3>
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white">{isEn ? "Load Debt Template" : "Borç Şablonu Yükle"}</h3>
                   <p className="text-xs text-slate-500 font-medium">
-                    Hedef Dönem: <span className="font-bold text-indigo-600 dark:text-indigo-400">{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</span>
+                    {isEn ? "Target Period:" : "Hedef Dönem:"} <span className="font-bold text-indigo-600 dark:text-indigo-400">{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</span>
                   </p>
                 </div>
               </div>
@@ -2766,7 +2852,9 @@ export const DebtList: React.FC<DebtListProps> = ({
             </div>
 
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Borç listenizi her ay tek tek girmek yerine kayıtlı şablonlarınızdan veya dosyanızdan <strong>{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</strong> dönemine tek tıkla aktarabilirsiniz.
+              {isEn
+                ? <>Instead of entering monthly debts one by one, load them from a saved template or file into <strong>{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</strong> in one tap.</>
+                : <>Borç listenizi her ay tek tek girmek yerine kayıtlı şablonlarınızdan veya dosyanızdan <strong>{MONTH_NAMES[selectedMonthVal]} {selectedYearVal}</strong> dönemine tek tıkla aktarabilirsiniz.</>}
             </p>
 
             <div className="overflow-y-auto space-y-3 flex-1 pr-1">
@@ -2774,7 +2862,7 @@ export const DebtList: React.FC<DebtListProps> = ({
               {namedTemplates.length > 0 && (
                 <div className="space-y-2">
                   <div className="text-[11px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">
-                    KAYITLI ŞABLONLARINIZ ({namedTemplates.length})
+                    {isEn ? `SAVED TEMPLATES (${namedTemplates.length})` : `KAYITLI ŞABLONLARINIZ (${namedTemplates.length})`}
                   </div>
                   <div className="space-y-2">
                     {namedTemplates.map((t) => (
@@ -2789,11 +2877,10 @@ export const DebtList: React.FC<DebtListProps> = ({
                           <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
                             <span>{t.date}</span>
                             <span>•</span>
-                            <span className="font-bold text-indigo-600 dark:text-indigo-400">{t.count} Borç</span>
+                            <span className="font-bold text-indigo-600 dark:text-indigo-400">{t.count} {isEn ? "Debts" : "Borç"}</span>
                             <span>•</span>
                             <span className="font-bold text-emerald-600 dark:text-emerald-400">{format(t.totalAmount || 0)}</span>
                           </div>
-                          {/* Şablondaki Kurum Logoları Önizlemesi */}
                           {Array.isArray(t.debts) && t.debts.length > 0 && (
                             <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                               {t.debts.slice(0, 6).map((td: any, idx: number) => {
@@ -2820,13 +2907,13 @@ export const DebtList: React.FC<DebtListProps> = ({
                             }}
                             className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition active:scale-95 cursor-pointer shadow-xs"
                           >
-                            Bu Aya Yükle
+                            {isEn ? "Load Here" : "Bu Aya Yükle"}
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteNamedTemplate(t.id, t.name)}
                             className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg transition cursor-pointer"
-                            title="Şablonu Sil"
+                            title={isEn ? "Delete Template" : "Şablonu Sil"}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -2840,7 +2927,7 @@ export const DebtList: React.FC<DebtListProps> = ({
               {/* Source Options */}
               <div className="space-y-2 pt-1">
                 <div className="text-[11px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">
-                  DİĞER YÜKLEME SEÇENEKLERİ
+                  {isEn ? "OTHER IMPORT OPTIONS" : "DİĞER YÜKLEME SEÇENEKLERİ"}
                 </div>
 
                 <button
@@ -2850,8 +2937,8 @@ export const DebtList: React.FC<DebtListProps> = ({
                   <div className="flex items-center gap-2.5 text-left">
                     <FileJson className="w-4 h-4 text-amber-500" />
                     <div>
-                      <div className="font-extrabold">Cihazdan / Klasörden Dosya (.json) Seç</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">Bilgisayarınızdaki veya telefonunuzdaki şablon dosyasını seçin</div>
+                      <div className="font-extrabold">{isEn ? "Pick JSON File from Device" : "Cihazdan / Klasörden Dosya (.json) Seç"}</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">{isEn ? "Choose a template file stored on your device" : "Bilgisayarınızdaki veya telefonunuzdaki şablon dosyasını seçin"}</div>
                     </div>
                   </div>
                   <Upload className="w-4 h-4 text-slate-400" />
@@ -2864,8 +2951,8 @@ export const DebtList: React.FC<DebtListProps> = ({
                   <div className="flex items-center gap-2.5 text-left">
                     <Save className="w-4 h-4 text-indigo-500" />
                     <div>
-                      <div className="font-extrabold">Son Saklanan Varsayılan Hafızadan Yükle</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">Sistemde en son sakladığınız borç listesini yükler</div>
+                      <div className="font-extrabold">{isEn ? "Load from Last Saved Memory" : "Son Saklanan Varsayılan Hafızadan Yükle"}</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">{isEn ? "Restores your most recently saved debt list" : "Sistemde en son sakladığınız borç listesini yükler"}</div>
                     </div>
                   </div>
                   <ArrowRightLeft className="w-4 h-4 text-slate-400" />
@@ -2878,7 +2965,7 @@ export const DebtList: React.FC<DebtListProps> = ({
                 onClick={() => setIsTemplateModalOpen(false)}
                 className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
               >
-                Kapat
+                {isEn ? "Close" : "Kapat"}
               </button>
             </div>
           </motion.div>
@@ -2887,7 +2974,6 @@ export const DebtList: React.FC<DebtListProps> = ({
       )}
 
       {/* Reset Payments Confirmation Modal */}
-      {/* Reset Payments Confirmation Modal - İki Kademeli Onay Sistemi */}
       <AnimatePresence>
         {isResetPaymentsModalOpen && typeof document !== "undefined" && createPortal(
           <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto overscroll-contain animate-fade-in">
@@ -2903,8 +2989,8 @@ export const DebtList: React.FC<DebtListProps> = ({
                     <RotateCcw className="w-5 h-5 animate-spin-reverse" />
                   </div>
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Borç Ödemelerini Sıfırla</h3>
-                    <p className="text-xs text-slate-500 font-medium">Ödeme kayıtlarını güvenle temizleyin</p>
+                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">{isEn ? "Reset Debt Payments" : "Borç Ödemelerini Sıfırla"}</h3>
+                    <p className="text-xs text-slate-500 font-medium">{isEn ? "Safely clear payment records" : "Ödeme kayıtlarını güvenle temizleyin"}</p>
                   </div>
                 </div>
                 <button
@@ -2918,7 +3004,9 @@ export const DebtList: React.FC<DebtListProps> = ({
               <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <p className="text-xs text-amber-900 dark:text-amber-200 font-medium leading-relaxed">
-                  Bu işlem seçtiğiniz kapsamdaki borç ve taksitlerin ödenmiş işaretlerini kaldırarak bakiyeleri yeniden <strong>"Ödenmemiş"</strong> durumuna getirecektir. Lütfen sıfırlamak istediğiniz dönemi seçin ve onaylayın:
+                  {isEn
+                    ? <>This will mark paid debts and installments back to <strong>"Unpaid"</strong>. Choose the period to reset and confirm:</>
+                    : <>Bu işlem seçtiğiniz kapsamdaki borç ve taksitlerin ödenmiş işaretlerini kaldırarak bakiyeleri yeniden <strong>"Ödenmemiş"</strong> durumuna getirecektir. Lütfen sıfırlamak istediğiniz dönemi seçin ve onaylayın:</>}
                 </p>
               </div>
 
@@ -2934,18 +3022,20 @@ export const DebtList: React.FC<DebtListProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-extrabold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                        🗓️ {MONTH_NAMES[selectedMonthVal]} {selectedYearVal} (Seçili Ay)
+                        🗓️ {MONTH_NAMES[selectedMonthVal]} {selectedYearVal} ({isEn ? "Selected Month" : "Seçili Ay"})
                       </span>
                       <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${
                         resetScope === "current_month"
                           ? "bg-amber-500 text-white"
                           : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
                       }`}>
-                        {resetScope === "current_month" ? "SEÇİLDİ" : "Seç"}
+                        {resetScope === "current_month" ? (isEn ? "SELECTED" : "SEÇİLDİ") : (isEn ? "Select" : "Seç")}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-medium">
-                      Yalnızca bu aya ait borçların ödenmişliğini sıfırlar ve bu ayın ödeme dökümünü temizler.
+                      {isEn
+                        ? "Resets paid status only for debts in this month and clears this month's logs."
+                        : "Yalnızca bu aya ait borçların ödenmişliğini sıfırlar ve bu ayın ödeme dökümünü temizler."}
                     </p>
                   </div>
                 )}
@@ -2960,18 +3050,20 @@ export const DebtList: React.FC<DebtListProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-extrabold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                      ⚡ Tüm Dönemler (Genel Sıfırlama)
+                      {isEn ? "⚡ All Periods (Full Reset)" : "⚡ Tüm Dönemler (Genel Sıfırlama)"}
                     </span>
                     <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${
                       resetScope === "all"
                         ? "bg-rose-600 text-white"
                         : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
                     }`}>
-                      {resetScope === "all" ? "SEÇİLDİ" : "Seç"}
+                      {resetScope === "all" ? (isEn ? "SELECTED" : "SEÇİLDİ") : (isEn ? "Select" : "Seç")}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-medium">
-                    Tüm aylardaki borçları, taksit planlarının ödenmiş sayaçlarını ve tüm geçmiş ödemeleri tamamen sıfırlar.
+                    {isEn
+                      ? "Resets all debts, installment paid counters, and payment history across all periods."
+                      : "Tüm aylardaki borçları, taksit planlarının ödenmiş sayaçlarını ve tüm geçmiş ödemeleri tamamen sıfırlar."}
                   </p>
                 </div>
               </div>
@@ -2982,7 +3074,7 @@ export const DebtList: React.FC<DebtListProps> = ({
                   onClick={() => setIsResetPaymentsModalOpen(false)}
                   className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
                 >
-                  Vazgeç
+                  {isEn ? "Cancel" : "Vazgeç"}
                 </button>
                 <button
                   type="button"
@@ -2994,7 +3086,7 @@ export const DebtList: React.FC<DebtListProps> = ({
                   className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white rounded-xl text-xs font-black shadow-md shadow-rose-600/30 transition cursor-pointer flex items-center gap-1.5"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Evet, Ödemeleri Sıfırla</span>
+                  <span>{isEn ? "Yes, Reset Payments" : "Evet, Ödemeleri Sıfırla"}</span>
                 </button>
               </div>
             </motion.div>
