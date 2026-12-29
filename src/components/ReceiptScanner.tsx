@@ -63,17 +63,17 @@ interface ReceiptScannerProps {
  * Downscales images to max 1280px dimension and converts to JPEG quality 0.8.
  * Validates non-empty image dimensions and base64 payload before OCR transmission.
  */
-async function optimizeImageForOcr(fileOrDataUrl: File | string): Promise<{ base64: string; mimeType: string }> {
+async function optimizeImageForOcr(fileOrDataUrl: File | string, isEn = false): Promise<{ base64: string; mimeType: string }> {
   if (!fileOrDataUrl) {
-    throw new Error("Taranacak görsel verisi bulunamadı.");
+    throw new Error(isEn ? "No image data found to scan." : "Taranacak görsel verisi bulunamadı.");
   }
   if (typeof fileOrDataUrl === "string") {
     const trimmed = fileOrDataUrl.trim();
     if (!trimmed || (trimmed.startsWith("data:") && (!trimmed.includes(",") || trimmed.split(",")[1].length < 50))) {
-      throw new Error("Yakalanan görsel verisi boş veya bozuk. Lütfen tekrar çekin.");
+      throw new Error(isEn ? "Captured image data is empty or corrupted. Please retake the photo." : "Yakalanan görsel verisi boş veya bozuk. Lütfen tekrar çekin.");
     }
   } else if (fileOrDataUrl.size === 0) {
-    throw new Error("Seçilen dosya boş (0 bayt). Lütfen geçerli bir görsel seçin.");
+    throw new Error(isEn ? "Selected file is empty (0 bytes). Please choose a valid image." : "Seçilen dosya boş (0 bayt). Lütfen geçerli bir görsel seçin.");
   }
 
   return new Promise((resolve, reject) => {
@@ -85,7 +85,7 @@ async function optimizeImageForOcr(fileOrDataUrl: File | string): Promise<{ base
     img.onload = () => {
       try {
         if (!img.width || !img.height || img.width < 10 || img.height < 10) {
-          reject(new Error("Görsel boyutları çok küçük veya bozuk. Lütfen net bir fotoğraf çekin."));
+          reject(new Error(isEn ? "Image dimensions are too small or corrupted. Please take a clearer photo." : "Görsel boyutları çok küçük veya bozuk. Lütfen net bir fotoğraf çekin."));
           return;
         }
 
@@ -109,7 +109,7 @@ async function optimizeImageForOcr(fileOrDataUrl: File | string): Promise<{ base
         const ctx = canvas.getContext("2d");
 
         if (!ctx) {
-          reject(new Error("Görsel işleme tuvali (canvas) başlatılamadı. Lütfen tekrar deneyin."));
+          reject(new Error(isEn ? "Could not initialize image processing canvas. Please try again." : "Görsel işleme tuvali (canvas) başlatılamadı. Lütfen tekrar deneyin."));
           return;
         }
 
@@ -129,18 +129,18 @@ async function optimizeImageForOcr(fileOrDataUrl: File | string): Promise<{ base
         }
         const commaIdx = compressedDataUrl.indexOf(",");
         if (!compressedDataUrl.startsWith("data:image/") || commaIdx === -1 || compressedDataUrl.slice(commaIdx + 1).length < 100) {
-          reject(new Error("Görsel sıkıştırılırken boş veri üretildi. Lütfen tekrar deneyin."));
+          reject(new Error(isEn ? "Empty data produced while compressing the image. Please try again." : "Görsel sıkıştırılırken boş veri üretildi. Lütfen tekrar deneyin."));
           return;
         }
 
         resolve({ base64: compressedDataUrl, mimeType: "image/jpeg" });
       } catch (e: any) {
-        reject(new Error(e?.message || "Görsel sıkıştırılırken bir hata oluştu."));
+        reject(new Error(e?.message || (isEn ? "An error occurred while compressing the image." : "Görsel sıkıştırılırken bir hata oluştu.")));
       }
     };
 
     img.onerror = () => {
-      reject(new Error("Görsel yüklenemedi veya bozuk. Lütfen geçerli bir resim seçin."));
+      reject(new Error(isEn ? "Image failed to load or is corrupted. Please select a valid image." : "Görsel yüklenemedi veya bozuk. Lütfen geçerli bir resim seçin."));
     };
 
     if (typeof fileOrDataUrl === "string") {
@@ -150,12 +150,12 @@ async function optimizeImageForOcr(fileOrDataUrl: File | string): Promise<{ base
       reader.onload = () => {
         const result = typeof reader.result === "string" ? reader.result : "";
         if (!result) {
-          reject(new Error("Görsel dosyası okunamadı."));
+          reject(new Error(isEn ? "Could not read image file." : "Görsel dosyası okunamadı."));
           return;
         }
         img.src = result;
       };
-      reader.onerror = () => reject(new Error("Görsel dosyası okunurken hata oluştu."));
+      reader.onerror = () => reject(new Error(isEn ? "Error occurred while reading the image file." : "Görsel dosyası okunurken hata oluştu."));
       reader.readAsDataURL(fileOrDataUrl);
     }
   });
@@ -511,7 +511,11 @@ export default function ReceiptScanner({
   const startWebcam = async () => {
     setError(null);
     if (typeof navigator === "undefined" || !navigator?.mediaDevices?.getUserMedia) {
-      setError("Tarayıcınızda canlı web kamerası önizlemesi desteklenmiyor. Lütfen telefon kamerasını açın.");
+      setError(
+        isEn
+          ? "Live webcam preview is not supported in your browser. Please open your phone camera."
+          : "Tarayıcınızda canlı web kamerası önizlemesi desteklenmiyor. Lütfen telefon kamerasını açın."
+      );
       setWebcamActive(false);
       return;
     }
@@ -542,7 +546,11 @@ export default function ReceiptScanner({
       }
     } catch (err: any) {
       console.warn("Webcam access error:", err);
-      setError("Web kamerası başlatılamadı. Cihaz kamerasını açmak için aşağıdaki butona dokunun.");
+      setError(
+        isEn
+          ? "Could not start the webcam. Tap the button below to open your device camera."
+          : "Web kamerası başlatılamadı. Cihaz kamerasını açmak için aşağıdaki butona dokunun."
+      );
       setWebcamActive(false);
     }
   };
@@ -560,14 +568,22 @@ export default function ReceiptScanner({
 
   const captureFromWebcam = () => {
     if (!videoRef.current || !webcamActive) {
-      setError("Web kamerası aktif değil. Lütfen kamerayı başlatıp tekrar deneyin.");
+      setError(
+        isEn
+          ? "Webcam is not active. Please start the camera and try again."
+          : "Web kamerası aktif değil. Lütfen kamerayı başlatıp tekrar deneyin."
+      );
       return;
     }
 
     try {
       const video = videoRef.current;
       if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
-        setError("Web kamerası görüntüsü henüz hazır değil. Lütfen 1-2 saniye bekleyip tekrar deneyin.");
+        setError(
+          isEn
+            ? "Webcam feed is not ready yet. Please wait 1-2 seconds and try again."
+            : "Web kamerası görüntüsü henüz hazır değil. Lütfen 1-2 saniye bekleyip tekrar deneyin."
+        );
         return;
       }
 
@@ -589,7 +605,11 @@ export default function ReceiptScanner({
       canvas.height = targetH;
       const ctx = canvas.getContext("2d");
       if (!ctx) {
-        setError("Kamera görüntüsü işlenemedi (canvas hatası). Lütfen tekrar deneyin.");
+        setError(
+          isEn
+            ? "Could not process camera image (canvas error). Please try again."
+            : "Kamera görüntüsü işlenemedi (canvas hatası). Lütfen tekrar deneyin."
+        );
         return;
       }
 
@@ -602,7 +622,11 @@ export default function ReceiptScanner({
       const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
       const commaIdx = dataUrl.indexOf(",");
       if (!dataUrl.startsWith("data:image/jpeg;base64,") || commaIdx === -1 || dataUrl.slice(commaIdx + 1).length < 500) {
-        setError("Kameradan alınan görüntü boş veya bozuk. Kameranın kapalı/engelli olmadığından emin olun.");
+        setError(
+          isEn
+            ? "Captured image is empty or corrupted. Make sure your camera is not covered or blocked."
+            : "Kameradan alınan görüntü boş veya bozuk. Kameranın kapalı/engelli olmadığından emin olun."
+        );
         return;
       }
 
@@ -611,7 +635,11 @@ export default function ReceiptScanner({
       handleProcessImage(dataUrl);
     } catch (e) {
       console.error("Frame capture error:", e);
-      setError("Kameradan fotoğraf alınamadı. Lütfen tekrar deneyin.");
+      setError(
+        isEn
+          ? "Could not capture photo from camera. Please try again."
+          : "Kameradan fotoğraf alınamadı. Lütfen tekrar deneyin."
+      );
     }
   };
 
@@ -650,7 +678,11 @@ export default function ReceiptScanner({
           (photo?.base64String ? `data:image/${photo.format || "jpeg"};base64,${photo.base64String}` : "");
 
         if (!capturedDataUrl || !capturedDataUrl.includes(",") || capturedDataUrl.split(",")[1].length < 100) {
-          setError("Kameradan alınan fotoğraf verisi boş veya okunamadı. Lütfen tekrar çekin.");
+          setError(
+            isEn
+              ? "Photo data from camera is empty or unreadable. Please retake the photo."
+              : "Kameradan alınan fotoğraf verisi boş veya okunamadı. Lütfen tekrar çekin."
+          );
           return;
         }
 
@@ -662,15 +694,27 @@ export default function ReceiptScanner({
           return;
         }
         if (code === "OS-PLUG-CAMR-0003" || /permission|izin|denied/i.test(msg)) {
-          setError("Kamera izni gerekli. Lütfen uygulama izinlerinden kamera erişimini onaylayın.");
+          setError(
+            isEn
+              ? "Camera permission is required. Please allow camera access in app permissions."
+              : "Kamera izni gerekli. Lütfen uygulama izinlerinden kamera erişimini onaylayın."
+          );
           return;
         }
         if (code === "OS-PLUG-CAMR-0007" || /no camera/i.test(msg)) {
-          setError("Cihazda kullanılabilir kamera bulunamadı.");
+          setError(isEn ? "No usable camera found on this device." : "Cihazda kullanılabilir kamera bulunamadı.");
           return;
         }
         console.warn("Capacitor Camera error:", err);
-        setError(msg ? `Kamera açılamadı: ${msg}` : "Telefon kamerası açılamadı. Lütfen tekrar deneyin.");
+        setError(
+          msg
+            ? isEn
+              ? `Could not open camera: ${msg}`
+              : `Kamera açılamadı: ${msg}`
+            : isEn
+            ? "Could not open phone camera. Please try again."
+            : "Telefon kamerası açılamadı. Lütfen tekrar deneyin."
+        );
       }
       return;
     }
@@ -696,7 +740,11 @@ export default function ReceiptScanner({
     if (!file) return;
 
     if (!file.type.startsWith("image/") && !file.name.match(/\.(png|jpe?g|webp|heic)$/i)) {
-      setError("Lütfen geçerli bir görsel dosyası seçin (PNG, JPG, JPEG, WEBP).");
+      setError(
+        isEn
+          ? "Please select a valid image file (PNG, JPG, JPEG, WEBP)."
+          : "Lütfen geçerli bir görsel dosyası seçin (PNG, JPG, JPEG, WEBP)."
+      );
       return;
     }
 
@@ -710,7 +758,11 @@ export default function ReceiptScanner({
     if (!file) return;
 
     if (!file.type.startsWith("image/") && !file.name.match(/\.(png|jpe?g|webp|heic)$/i)) {
-      setError("Lütfen geçerli bir görsel dosyası seçin (PNG, JPG, JPEG, WEBP).");
+      setError(
+        isEn
+          ? "Please select a valid image file (PNG, JPG, JPEG, WEBP)."
+          : "Lütfen geçerli bir görsel dosyası seçin (PNG, JPG, JPEG, WEBP)."
+      );
       return;
     }
 
@@ -729,7 +781,7 @@ export default function ReceiptScanner({
     let preparedMime = "image/jpeg";
 
     try {
-      const optimized = await optimizeImageForOcr(fileOrDataUrl);
+      const optimized = await optimizeImageForOcr(fileOrDataUrl, isEn);
       preparedBase64 = optimized.base64;
       preparedMime = optimized.mimeType;
       if (!preparedBase64 || !preparedBase64.includes(",") || preparedBase64.split(",")[1].length < 100) {
@@ -868,9 +920,13 @@ export default function ReceiptScanner({
             if (parsedJson?.error && typeof parsedJson.error === "string") {
               diagnosticError = parsedJson.error;
             } else if (attemptRes.status === 404 || attemptRes.status === 405 || !parsedJson) {
-              diagnosticError = "Fatura okuma servisine ulaşılamadı.";
+              diagnosticError = isEn
+                ? "Could not reach the receipt scanning service."
+                : "Fatura okuma servisine ulaşılamadı.";
             } else {
-              diagnosticError = `Fatura okuma servisi hata döndürdü (HTTP ${attemptRes.status}).`;
+              diagnosticError = isEn
+                ? `Receipt scanning service returned an error (HTTP ${attemptRes.status}).`
+                : `Fatura okuma servisi hata döndürdü (HTTP ${attemptRes.status}).`;
             }
             return false;
           }
@@ -880,12 +936,13 @@ export default function ReceiptScanner({
           const normalizedDate = normalizeOcrDate(parsedJson.date);
 
           if (!cleanTitle && parsedAmount <= 0) {
-            diagnosticError =
-              "Gemini yanıtı boş döndü: Fişten firma/kurum adı ve toplam tutar çıkarılamadı. Lütfen daha net ve aydınlık bir fotoğrafla tekrar deneyin.";
+            diagnosticError = isEn
+              ? "Gemini returned empty data: Could not extract merchant name or total amount. Please try again with a clearer, brighter photo."
+              : "Gemini yanıtı boş döndü: Fişten firma/kurum adı ve toplam tutar çıkarılamadı. Lütfen daha net ve aydınlık bir fotoğrafla tekrar deneyin.";
             return false;
           }
 
-          setLoadingStep("Bilgiler ayrıştırıldı!");
+          setLoadingStep(tr("ocr_step_done"));
           const result: ScannedReceiptResult = {
             title: cleanTitle,
             amount: Number.isFinite(parsedAmount) && parsedAmount >= 0 ? parsedAmount : 0,
@@ -894,8 +951,8 @@ export default function ReceiptScanner({
               typeof parsedJson.categorySuggestion === "string" && parsedJson.categorySuggestion.trim()
                 ? parsedJson.categorySuggestion.trim()
                 : defaultType === "debt"
-                  ? "Fatura"
-                  : "Gıda / Market",
+                  ? (isEn ? "Bill" : "Fatura")
+                  : (isEn ? "Food / Grocery" : "Gıda / Market"),
             type: parsedJson.type === "debt" ? "debt" : parsedJson.type === "expense" ? "expense" : defaultType,
           };
 
@@ -903,11 +960,11 @@ export default function ReceiptScanner({
             setScanWarning(parsedJson.warning.trim());
           } else {
             const missing: string[] = [];
-            if (!result.title) missing.push("Firma / kurum adı");
-            if (result.amount <= 0) missing.push("Toplam tutar");
-            if (!result.date) missing.push("Vade / belge tarihi");
+            if (!result.title) missing.push(tr("ocr_missing_merchant"));
+            if (result.amount <= 0) missing.push(tr("ocr_missing_amount"));
+            if (!result.date) missing.push(isEn ? "Due / document date" : "Vade / belge tarihi");
             if (missing.length > 0) {
-              setScanWarning(`Görselden şu alan(lar) okunamadı ve boş döndü: ${missing.join(", ")}. Lütfen kontrol edip manuel olarak tamamlayın.`);
+              setScanWarning(tr("ocr_warning_missing_fields", { fields: missing.join(", ") }));
             }
           }
 
@@ -915,9 +972,9 @@ export default function ReceiptScanner({
           return true;
         } catch (err: any) {
           if (err?.name === "AbortError") {
-            diagnosticError = "Fatura analiz isteği zaman aşımına uğradı. Lütfen tekrar deneyin.";
+            diagnosticError = tr("ocr_err_timeout");
           } else {
-            diagnosticError = "Fatura analiz servisine bağlanılamadı. İnternet bağlantınızı kontrol edin.";
+            diagnosticError = tr("ocr_err_network");
           }
           return false;
         } finally {

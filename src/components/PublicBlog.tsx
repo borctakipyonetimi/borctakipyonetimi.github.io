@@ -4,6 +4,7 @@ import {
   BookOpen, Search, ArrowLeft, Calendar, User, ChevronRight, 
   ThumbsUp, Clock, Share2, Sparkles, Home, Play, ArrowRight, DollarSign 
 } from "lucide-react";
+import { useLanguage } from "../context/LanguageContext";
 
 export interface BlogPost {
   id: string;
@@ -177,25 +178,184 @@ export const blogPosts: BlogPost[] = [
   }
 ];
 
+export const blogPostsEn: BlogPost[] = [
+  {
+    id: "snowball-avalanche",
+    category: "Debt Strategy",
+    title: "Snowball vs Avalanche: Which Debt Payoff Method Is Right for You?",
+    readTime: "5 min read",
+    introduction: "Paying off debt is not only mathematical—it is also a test of endurance and motivation. We compare the two most trusted debt payoff models in personal finance to help you pick the right strategy.",
+    icon: "🎯",
+    tagColor: "text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/30",
+    bgColor: "bg-indigo-500/[0.02] dark:bg-indigo-500/[0.01]",
+    borderColor: "border-indigo-200/50 dark:border-indigo-900/40",
+    tips: [
+      {
+        title: "What Is the Snowball Method?",
+        desc: "List all debts from smallest balance to largest regardless of interest rate. Put extra money toward the smallest debt while paying minimums on the rest. Once it is gone, roll that payment into the next smallest debt for quick psychological wins."
+      },
+      {
+        title: "What Is the Avalanche Method?",
+        desc: "Order your debts from highest interest rate to lowest. Focus all extra payments on the highest-rate debt while making minimums on the others. Mathematically, this minimizes total interest paid and saves the most money."
+      },
+      {
+        title: "Strategic Comparison",
+        desc: "If you thrive on quick momentum to stay motivated, choose Snowball. If you are patient and want the lowest total cost, Avalanche is the optimal mathematical route."
+      }
+    ],
+    conclusion: "Whichever method you pick, consistency matters most. Use the Bütçem Pro debt details panel to track every due date and payment in real time."
+  },
+  {
+    id: "budgeting-rules",
+    category: "Personal Budget",
+    title: "How to Balance Income and Expenses with the 50/30/20 Rule",
+    readTime: "4 min read",
+    introduction: "Not knowing where your money goes is the root cause of debt spirals. The widely recommended 50/30/20 formula lets you manage your budget rationally without complex spreadsheets.",
+    icon: "📊",
+    tagColor: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/30",
+    bgColor: "bg-emerald-500/[0.02] dark:bg-emerald-500/[0.01]",
+    borderColor: "border-emerald-200/50 dark:border-emerald-900/40",
+    tips: [
+      {
+        title: "50% Needs",
+        desc: "Half of your spending should cover essential living costs: rent, utilities, groceries, healthcare, and transit. If this share exceeds 50%, review housing or recurring subscriptions."
+      },
+      {
+        title: "30% Wants",
+        desc: "This slice covers enjoyable but non-essential expenses: dining out, entertainment, gym memberships, travel, and hobbies. Temporarily trimming this category can cut debt payoff time in half."
+      },
+      {
+        title: "20% Savings & Debt Reduction",
+        desc: "This vital share secures your future. Use it to build an emergency fund, invest, and pay more than minimums to clear debts faster."
+      }
+    ],
+    conclusion: "Use the budget analysis engine on the Bütçem Pro dashboard to check how your spending aligns with these ratios at the end of every month."
+  },
+  {
+    id: "credit-score",
+    category: "Credit Management",
+    title: "What Is a Credit Score? How to Boost It Quickly",
+    readTime: "6 min read",
+    introduction: "Your credit score is your financial reliability report card in the eyes of banks and lenders. Keeping it high is essential for favorable loan rates and flexible limits.",
+    icon: "📈",
+    tagColor: "text-amber-600 bg-amber-50 dark:bg-amber-950/40 border border-amber-105 dark:border-amber-900/30",
+    bgColor: "bg-amber-500/[0.02] dark:bg-amber-500/[0.01]",
+    borderColor: "border-amber-200/50 dark:border-amber-900/40",
+    tips: [
+      {
+        title: "Core Drivers Behind Your Credit Score",
+        desc: "Payment habits (bills, installments, minimums) count for ~35%, current debt utilization ~35%, new applications ~10%, and credit mix/history ~20%."
+      },
+      {
+        title: "Quick Win 1: Eliminate Late Payments",
+        desc: "Paying even 1 day late hurts your score. Enable the Bütçem Pro Alarms module and automatic payments so you never miss a due date."
+      },
+      {
+        title: "Quick Win 2: The 25% Utilization Rule",
+        desc: "Avoid maxing out your cards. Keeping credit card utilization around 25%–30% signals disciplined spending and lifts your score quickly."
+      }
+    ],
+    conclusion: "Treat credit limits as short-term liquidity tools rather than free debt, and aim to pay off your full statement every cycle."
+  },
+  {
+    id: "inflation-defense",
+    category: "Economic Strategy",
+    title: "Smart Borrowing and Shopping in High-Inflation Environments",
+    readTime: "5 min read",
+    introduction: "When purchasing power shifts rapidly, deciding when to borrow or hold cash is critical. Learn how to navigate installments and protect your cash flow against inflation.",
+    icon: "💸",
+    tagColor: "text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/30",
+    bgColor: "bg-rose-500/[0.02] dark:bg-rose-500/[0.01]",
+    borderColor: "border-rose-200/50 dark:border-rose-900/40",
+    tips: [
+      {
+        title: "The Power of Fixed-Rate Installments",
+        desc: "Fixed-rate or 0% installments below inflation can work in your favor as long as payments remain affordable, since the real burden shrinks over time."
+      },
+      {
+        title: "Watch Out for the Minimum Payment Trap",
+        desc: "During high inflation, card interest rates spike. Paying only the minimum triggers compounding interest that multiplies your balance rapidly."
+      },
+      {
+        title: "Separate Productive vs Discretionary Debt",
+        desc: "Equipment, education, or tools that grow your earning power are 'good debt'. Impulse consumption debt widens your monthly cash gap."
+      }
+    ],
+    conclusion: "Avoid unnecessary borrowing and track upcoming installment commitments month by month in Bütçem Pro's Installments tab."
+  },
+  {
+    id: "ai-finance",
+    category: "Future of Finance",
+    title: "How AI Is Transforming Personal Finance and Budgeting",
+    readTime: "4 min read",
+    introduction: "Artificial intelligence is reshaping everything from institutional banking to personal budgets—becoming a smart financial director right in your pocket.",
+    icon: "🧠",
+    tagColor: "text-violet-600 bg-violet-50 dark:bg-violet-950/40 border border-violet-100 dark:border-violet-900/30",
+    bgColor: "bg-violet-500/[0.02] dark:bg-violet-500/[0.01]",
+    borderColor: "border-violet-200/50 dark:border-violet-900/40",
+    tips: [
+      {
+        title: "Predictive Spending Analysis",
+        desc: "Traditional budgeting looks backward at last month's expenses. AI models spot patterns to warn you where you might overspend before the month ends."
+      },
+      {
+        title: "Financial Decision Support",
+        desc: "Before making a major purchase or investment, test how it affects your cash reserves and 12-month payoff horizon with your AI coach."
+      }
+    ],
+    conclusion: "Send a one-tap prompt to the Bütçem Pro AI assistant to generate personalized weekly savings plans in seconds."
+  },
+  {
+    id: "budget-leak",
+    category: "Savings Science",
+    title: "The Art of Detecting and Plugging Budget Leaks",
+    readTime: "5 min read",
+    introduction: "Small daily purchases feel harmless, yet daily coffees or forgotten subscriptions add up to massive annual cash leaks.",
+    icon: "💧",
+    tagColor: "text-sky-600 bg-sky-50 dark:bg-sky-950/40 border border-sky-100 dark:border-sky-900/30",
+    bgColor: "bg-sky-500/[0.02] dark:bg-sky-500/[0.01]",
+    borderColor: "border-sky-200/50 dark:border-sky-900/40",
+    tips: [
+      {
+        title: "Audit Passive Subscriptions",
+        desc: "List every recurring charge—streaming, music, apps, memberships. Cancel at least one you have not used in the past 30 days."
+      },
+      {
+        title: "Calculate the True Cost of Micro-Routines",
+        desc: "Ordering takeout three times a week adds up fast over a year. Trimming just 15% from small habits seeds your emergency fund."
+      }
+    ],
+    conclusion: "Log expenses by category in Bütçem Pro's Expenses tab to reveal your exact spending leak map."
+  }
+];
+
 export const PublicBlog: React.FC<PublicBlogProps> = ({
   selectedPostId,
   onSelectPost,
   onStartApp,
   onBackToLanding
 }) => {
+  const { isEn } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [hasShared, setHasShared] = useState(false);
 
+  const activePosts = isEn ? blogPostsEn : blogPosts;
+
+  // Reset category filter if language switches
+  useEffect(() => {
+    setSelectedCategory(null);
+  }, [isEn]);
+
   // Filter posts
-  const filteredPosts = blogPosts.filter((post) => {
+  const filteredPosts = activePosts.filter((post) => {
     const matchesSearch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           post.introduction.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCat = selectedCategory ? post.category === selectedCategory : true;
     return matchesSearch && matchesCat;
   });
 
-  const categories = Array.from(new Set(blogPosts.map((p) => p.category)));
+  const categories = Array.from(new Set(activePosts.map((p) => p.category)));
 
   const handleShare = (title: string) => {
     if (navigator.clipboard) {
@@ -205,7 +365,7 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
     }
   };
 
-  const currentPost = blogPosts.find((p) => p.id === selectedPostId);
+  const currentPost = activePosts.find((p) => p.id === selectedPostId);
 
   // Jump to top of page on change
   useEffect(() => {
@@ -221,14 +381,14 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
           <button
             onClick={onBackToLanding}
             className="p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 rounded-xl transition cursor-pointer flex items-center justify-center"
-            title="Ana Sayfaya Dön"
+            title={isEn ? "Back to Home" : "Ana Sayfaya Dön"}
           >
             <Home className="w-4 h-4 text-indigo-500" />
           </button>
           <div className="text-left">
             <div className="text-sm sm:text-base font-black tracking-widest uppercase text-slate-900 dark:text-white flex items-center gap-1.5">
               <span>BÜTÇEM PRO</span>
-              <span className="text-[9px] px-1.5 py-0.5 bg-indigo-100 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 rounded-md font-bold uppercase tracking-widest border border-indigo-200/20">FİNANS BLOGU</span>
+              <span className="text-[9px] px-1.5 py-0.5 bg-indigo-100 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 rounded-md font-bold uppercase tracking-widest border border-indigo-200/20">{isEn ? "FINANCE BLOG" : "FİNANS BLOGU"}</span>
             </div>
           </div>
         </div>
@@ -237,7 +397,7 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
           onClick={onStartApp}
           className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl text-[10.5px] font-black uppercase tracking-wider transition hover:shadow-md cursor-pointer select-none active:scale-97 flex items-center gap-1 shrink-0"
         >
-          <span>Uygulamaya Git</span>
+          <span>{isEn ? "Open App" : "Uygulamaya Git"}</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </header>
@@ -256,11 +416,13 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
               <div className="text-center space-y-3">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-450 text-[10px] font-black uppercase tracking-widest rounded-full border border-emerald-100/40">
                   <BookOpen className="w-3.5 h-3.5" />
-                  <span>Kişisel Mali Bilgi Kütüphanesi</span>
+                  <span>{isEn ? "Personal Finance Knowledge Library" : "Kişisel Mali Bilgi Kütüphanesi"}</span>
                 </div>
-                <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">Finansal Bağımsızlık Kılavuzu</h2>
+                <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">{isEn ? "Financial Independence Guide" : "Finansal Bağımsızlık Kılavuzu"}</h2>
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-semibold max-w-sm sm:max-w-md mx-auto leading-relaxed">
-                  Bütçeleme stratejileri, borç kapama taktikleri ve akıllı tasarruf planları hakkında rasyonel makaleler.
+                  {isEn
+                    ? "Rational articles on budgeting strategies, debt payoff tactics, and smart savings plans."
+                    : "Bütçeleme stratejileri, borç kapama taktikleri ve akıllı tasarruf planları hakkında rasyonel makaleler."}
                 </p>
               </div>
 
@@ -275,7 +437,7 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Makalelerde ara..."
+                    placeholder={isEn ? "Search articles..." : "Makalelerde ara..."}
                     className="w-full pl-9 pr-4 py-2 text-xs font-semibold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-hidden focus:border-indigo-500 text-slate-800 dark:text-white font-sans"
                   />
                 </div>
@@ -290,7 +452,7 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
                         : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-350 hover:bg-slate-200 dark:hover:bg-slate-750"
                     }`}
                   >
-                    HEPSİ
+                    {isEn ? "ALL" : "HEPSİ"}
                   </button>
                   {categories.map((cat) => (
                     <button
@@ -311,7 +473,7 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
               {/* Grid block of posts */}
               {filteredPosts.length === 0 ? (
                 <div className="p-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-400">
-                  <p className="text-xs font-bold uppercase tracking-wider">Arama kriterlerinize uyan hiçbir makale bulunamadı.</p>
+                  <p className="text-xs font-bold uppercase tracking-wider">{isEn ? "No articles matched your search criteria." : "Arama kriterlerinize uyan hiçbir makale bulunamadı."}</p>
                 </div>
               ) : (
                 <div className="grid gap-6 sm:grid-cols-2">
@@ -340,10 +502,10 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
 
                       <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-800/50 flex items-center justify-between text-slate-400 text-[10.5px] font-bold">
                         <span className="flex items-center gap-1 font-mono text-[9px]">
-                          👤 Bütçem Pro Akademi
+                          👤 {isEn ? "Bütçem Pro Academy" : "Bütçem Pro Akademi"}
                         </span>
                         <span className="text-indigo-600 font-black tracking-wider uppercase flex items-center gap-0.5 group">
-                          Okumaya Başla <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition" />
+                          {isEn ? "Read Article" : "Okumaya Başla"} <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition" />
                         </span>
                       </div>
                     </div>
@@ -365,7 +527,7 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-805 hover:bg-slate-200 dark:hover:bg-slate-750 rounded-xl text-xs font-black text-slate-700 dark:text-slate-350 transition cursor-pointer select-none active:scale-95"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span>Kılavuz Listesine Dön</span>
+                <span>{isEn ? "Back to Guides" : "Kılavuz Listesine Dön"}</span>
               </button>
 
               {currentPost && (
@@ -380,7 +542,7 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
                         <Clock className="w-3.5 h-3.5 text-indigo-500" /> {currentPost.readTime}
                       </span>
                       <span className="text-xs text-slate-400 font-extrabold flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-emerald-500" /> Haziran 2026
+                        <Calendar className="w-3.5 h-3.5 text-emerald-500" /> {isEn ? "June 2026" : "Haziran 2026"}
                       </span>
                     </div>
 
@@ -396,7 +558,7 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
 
                   {/* Tip cards / Subtitle Sections */}
                   <div className="space-y-5 pt-2">
-                    <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">AKADEMİK EYLEM PLANLARI</h3>
+                    <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">{isEn ? "ACTION PLAN STEPS" : "AKADEMİK EYLEM PLANLARI"}</h3>
                     {currentPost.tips.map((tip, index) => (
                       <div 
                         key={index}
@@ -416,7 +578,7 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
                   {/* Conclusion */}
                   <div className="p-5 bg-gradient-to-tr from-emerald-500/[0.03] to-indigo-500/[0.03] dark:from-emerald-950/10 dark:to-transparent rounded-2xl border border-dashed border-emerald-500/20 dark:border-emerald-500/30 space-y-2">
                     <h4 className="font-extrabold text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 uppercase tracking-wider">
-                      <Sparkles className="w-4 h-4 animate-pulse" /> ÖZET VE EYLEM PLANI REHBERİ
+                      <Sparkles className="w-4 h-4 animate-pulse" /> {isEn ? "SUMMARY & ACTION GUIDE" : "ÖZET VE EYLEM PLANI REHBERİ"}
                     </h4>
                     <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-semibold">
                       {currentPost.conclusion}
@@ -430,14 +592,14 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
                       className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-350 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer select-none active:scale-95"
                     >
                       <Share2 className="w-4 h-4 text-emerald-500" />
-                      <span>{hasShared ? "Bağlantı Kopyalandı! ✓" : "Sayfa Linkini Paylaş"}</span>
+                      <span>{hasShared ? (isEn ? "Link Copied! ✓" : "Bağlantı Kopyalandı! ✓") : (isEn ? "Share Article Link" : "Sayfa Linkini Paylaş")}</span>
                     </button>
 
                     <button
                       onClick={onStartApp}
                       className="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-widest shadow-lg shadow-indigo-500/20 transition cursor-pointer select-none active:scale-97 flex items-center justify-center gap-1.5"
                     >
-                      <span>Bütçemi Yönetmeye Başla ➔</span>
+                      <span>{isEn ? "Start Managing My Budget ➔" : "Bütçemi Yönetmeye Başla ➔"}</span>
                     </button>
                   </div>
                 </article>
@@ -450,11 +612,11 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
         <footer className="mt-16 pt-8 border-t border-slate-200 dark:border-slate-800 pb-6 text-center text-xs space-y-4">
           <div className="flex flex-wrap justify-center items-center gap-x-6 gap-y-2 text-[10px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
             <a href="/privacy-policy.html" target="_blank" rel="noopener noreferrer" className="hover:text-indigo-500 transition underline">
-              Gizlilik Politikası (Privacy Policy)
+              {isEn ? "Privacy Policy" : "Gizlilik Politikası (Privacy Policy)"}
             </a>
             <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
             <a href="mailto:info.borcodemetakip@gmail.com" className="hover:text-indigo-500 transition underline">
-              İletişim / Destek
+              {isEn ? "Contact / Support" : "İletişim / Destek"}
             </a>
             <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
             <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="hover:text-indigo-500 transition underline">
@@ -462,7 +624,7 @@ export const PublicBlog: React.FC<PublicBlogProps> = ({
             </a>
           </div>
           <p className="text-[10px] text-slate-400 dark:text-slate-600 font-medium">
-            © 2026 BÜTÇEM PRO • Yapay Zeka Destekli Finans ve Borç Yönetim Platformu
+            {isEn ? "© 2026 BÜTÇEM PRO • AI-Powered Finance and Debt Management Platform" : "© 2026 BÜTÇEM PRO • Yapay Zeka Destekli Finans ve Borç Yönetim Platformu"}
           </p>
         </footer>
       </div>

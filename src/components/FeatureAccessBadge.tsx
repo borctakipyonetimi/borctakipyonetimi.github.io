@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 import {
   isPassActive,
   isTemporaryPassActive,
@@ -71,6 +72,8 @@ export const FeatureAccessBadge: React.FC<FeatureAccessBadgeProps> = ({
   hideWhenPaid = false,
   className = ""
 }) => {
+  const { language } = useLanguage();
+  const isEn = language === "en";
   const {
     isPaidPremium,
     isTrialActive,
@@ -95,17 +98,18 @@ export const FeatureAccessBadge: React.FC<FeatureAccessBadgeProps> = ({
       <span
         className={`ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[8px] font-black font-mono uppercase tracking-tight bg-indigo-600 text-white shrink-0 ${className}`}
       >
-        {trialDaysRemaining} GÜN KALDI
+        {isEn ? `${trialDaysRemaining}D LEFT` : `${trialDaysRemaining} GÜN KALDI`}
       </span>
     );
   }
 
   if (has24HourPass) {
+    const days = Math.max(1, passDaysRemaining);
     return (
       <span
         className={`ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[8px] font-black font-mono uppercase tracking-tight bg-emerald-500 text-white shrink-0 ${className}`}
       >
-        {Math.max(1, passDaysRemaining)} GÜN KALDI
+        {isEn ? `${days}D LEFT` : `${days} GÜN KALDI`}
       </span>
     );
   }
@@ -114,7 +118,7 @@ export const FeatureAccessBadge: React.FC<FeatureAccessBadgeProps> = ({
     <span
       className={`ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[8px] font-black font-mono uppercase tracking-tight bg-amber-500 text-slate-950 shrink-0 ${className}`}
     >
-      {compact ? "REKLAM" : "🎬 REKLAM"}
+      {compact ? (isEn ? "AD" : "REKLAM") : (isEn ? "🎬 AD" : "🎬 REKLAM")}
     </span>
   );
 };

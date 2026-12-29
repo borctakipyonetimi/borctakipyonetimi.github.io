@@ -19,6 +19,7 @@ import {
   REMINDER_NOTIFICATION_SOUND,
   scheduleAndroidDebtAlarm
 } from "./androidAlarmBridge";
+import { getStoredAppLanguage } from "./i18nFormat";
 
 export interface SpecialDayDateRef {
   month: number; // 1 - 12
@@ -248,16 +249,92 @@ export const SPECIAL_DAYS: SpecialDay[] = [
  * Verilen SpecialDay nesnesinin başlık ve mesaj metinlerini hedef yıla göre dinamik olarak çözümler.
  * Sabit yıl (ör. 103. yıl) yerine hedef yıla göre doğru yıl dönümü sayısını hesaplar.
  */
+const SPECIAL_DAYS_EN: Record<string, { name: string; title: string; message: string }> = {
+  "cumhuriyet-bayrami": {
+    name: "October 29 Republic Day",
+    title: "Happy Republic Day! 🇹🇷",
+    message: "As the Budget Pro family, we honor Gazi Mustafa Kemal Atatürk and his comrades. Happy {yearCount}th anniversary of the Republic!"
+  },
+  "ataturku-anma": {
+    name: "November 10 Atatürk Remembrance Day",
+    title: "November 10: Remembered with Love, Respect & Longing 🇹🇷",
+    message: "We remember Gazi Mustafa Kemal Atatürk, founder of the Republic, with respect, gratitude, and eternal longing."
+  },
+  "ogretmenler-gunu": {
+    name: "November 24 Teachers' Day",
+    title: "Happy Teachers' Day! 💐",
+    message: "We sincerely celebrate all teachers who shape our future with love, dedication, and knowledge."
+  },
+  "zafer-bayrami": {
+    name: "August 30 Victory Day",
+    title: "Happy August 30 Victory Day! 🇹🇷",
+    message: "On the anniversary of the Great Victory, we remember Gazi Mustafa Kemal Atatürk and all heroes with gratitude."
+  },
+  "ulusal-egemenlik": {
+    name: "April 23 National Sovereignty & Children's Day",
+    title: "Happy National Sovereignty & Children's Day! 🇹🇷",
+    message: "Celebrating all children, the promise of our future, on April 23 National Sovereignty and Children's Day."
+  },
+  "genclik-spor": {
+    name: "May 19 Youth & Sports Day",
+    title: "Happy May 19 Youth & Sports Day! 🇹🇷",
+    message: "Celebrating all youth on this meaningful day as we honor Gazi Mustafa Kemal Atatürk with respect."
+  },
+  "demokrasi-birlik": {
+    name: "July 15 Democracy & National Unity Day",
+    title: "July 15 Democracy & National Unity Day 🇹🇷",
+    message: "We remember all martyrs with mercy and our veterans with gratitude on Democracy and National Unity Day."
+  },
+  "canakkale-zaferi": {
+    name: "March 18 Çanakkale Victory & Martyrs' Day",
+    title: "March 18 Çanakkale Victory & Martyrs' Day 🇹🇷",
+    message: "We honor the heroes of Çanakkale and Gazi Mustafa Kemal Atatürk with respect, mercy, and gratitude."
+  },
+  "kadinlar-gunu": {
+    name: "March 8 International Women's Day",
+    title: "Happy International Women's Day! 🌷",
+    message: "Celebrating all women who add value, strength, and grace to every part of life."
+  },
+  "yilbasi": {
+    name: "January 1 New Year's Day",
+    title: "Happy New Year! Wishing You Health, Peace & Prosperity 🎊",
+    message: "May the new year bring health, happiness, and financial success to you and your loved ones. You're one step closer to your goals with Budget Pro!"
+  },
+  "emek-dayanisma": {
+    name: "May 1 Labor & Solidarity Day",
+    title: "Happy May 1 Labor & Solidarity Day! 🛠️",
+    message: "Celebrating all workers who create value and build our future through hard work and dedication."
+  },
+  "ramazan-bayrami": {
+    name: "Eid al-Fitr",
+    title: "Happy Eid al-Fitr! 🍬",
+    message: "As the Budget Pro family, we wish you and your loved ones a healthy, peaceful, and joyful Eid al-Fitr."
+  },
+  "kurban-bayrami": {
+    name: "Eid al-Adha",
+    title: "Happy Eid al-Adha! 🐑",
+    message: "Wishing you a blessed Eid al-Adha filled with sharing, kindness, and togetherness."
+  }
+};
+
 export function resolveSpecialDayForYear(specialDay: SpecialDay, year: number, bayramDayNumber?: number): SpecialDay {
+  const isEn = getStoredAppLanguage() === "en";
+  const enEntry = isEn ? SPECIAL_DAYS_EN[specialDay.id] : undefined;
   const republicYearCount = Math.max(1, year - 1923);
-  let resolvedMessage = specialDay.message.replace(/\{yearCount\}/g, String(republicYearCount));
+  const name = enEntry?.name || specialDay.name;
+  const title = enEntry?.title || specialDay.title;
+  let resolvedMessage = (enEntry?.message || specialDay.message).replace(/\{yearCount\}/g, String(republicYearCount));
 
   if (bayramDayNumber && bayramDayNumber > 1 && specialDay.durationDays && specialDay.durationDays > 1) {
-    resolvedMessage = `${specialDay.name} (${bayramDayNumber}. Gün): ${resolvedMessage}`;
+    resolvedMessage = isEn
+      ? `${name} (Day ${bayramDayNumber}): ${resolvedMessage}`
+      : `${name} (${bayramDayNumber}. Gün): ${resolvedMessage}`;
   }
 
   return {
     ...specialDay,
+    name,
+    title,
     message: resolvedMessage
   };
 }

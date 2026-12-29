@@ -8,6 +8,7 @@
  */
 
 import { LocalNotifications } from "@capacitor/local-notifications";
+import { getStoredAppLanguage } from "./i18nFormat";
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
@@ -194,8 +195,10 @@ export async function initCapacitorNotificationChannel(): Promise<void> {
     if (typeof (LocalNotifications as any)?.createChannel === "function") {
       await LocalNotifications.createChannel({
         id: REMINDER_NOTIFICATION_CHANNEL_ID,
-        name: "Borç ve Ödeme Hatırlatıcıları",
-        description: "Vadesi gelen borçlar ve taksitler için sistem bildirimleri ve hatırlatıcıları",
+        name: getStoredAppLanguage() === "en" ? "Debt and Payment Reminders" : "Borç ve Ödeme Hatırlatıcıları",
+        description: getStoredAppLanguage() === "en"
+          ? "System notifications and reminders for upcoming debts and installments"
+          : "Vadesi gelen borçlar ve taksitler için sistem bildirimleri ve hatırlatıcıları",
         importance: 5,
         visibility: 1,
         sound: REMINDER_NOTIFICATION_SOUND,
@@ -305,26 +308,34 @@ export async function scheduleCapacitorAlarm(
     // Android bildirim kanalını hazırla
     await initCapacitorNotificationChannel().catch(() => {});
 
+    const isEn = getStoredAppLanguage() === "en";
     const safeId = Math.abs(Number(id)) || Math.floor(Math.random() * 100000);
-    const safeTitle = title.trim() || "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
+    const safeTitle = title.trim() || (isEn ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!");
 
     // Zengin ve Açıklayıcı Format (Alt alta düzenli satırlar ve emojiler)
     let safeMessage = message?.trim() || "";
     if (!safeMessage || (!safeMessage.includes("💰") && !safeMessage.includes("📅"))) {
-      const borcAdi = extraDetails?.borcAdi || safeTitle.replace(/[🚨⏰🔔]/g, "").trim() || "Ödeme / Borç";
+      const borcAdi = extraDetails?.borcAdi || safeTitle.replace(/[🚨⏰🔔]/g, "").trim() || (isEn ? "Payment / Debt" : "Ödeme / Borç");
       const miktar = extraDetails?.miktar ? `${extraDetails.miktar}` : "";
-      const tarih = extraDetails?.tarih || new Date(triggerAtMillis).toLocaleDateString("tr-TR");
-      const durum = extraDetails?.durum || "Gecikmemesi için lütfen kontrol edin!";
+      const tarih = extraDetails?.tarih || new Date(triggerAtMillis).toLocaleDateString(isEn ? "en-US" : "tr-TR");
+      const durum = extraDetails?.durum || (isEn ? "Please check to avoid late fees!" : "Gecikmemesi için lütfen kontrol edin!");
 
-      safeMessage = [
-        `💰 Borç: ${borcAdi}`,
-        miktar ? `💵 Miktar: ${miktar.includes("TL") || miktar.includes("₺") ? miktar : `${miktar} TL`}` : "",
-        `📅 Son Tarih: ${tarih}`,
-        `⚠️ Durum: ${durum}`
-      ].filter(Boolean).join("\n");
+      safeMessage = isEn
+        ? [
+            `💰 Debt: ${borcAdi}`,
+            miktar ? `💵 Amount: ${miktar.includes("TL") || miktar.includes("₺") || miktar.includes("TRY") ? miktar : `${miktar} TRY`}` : "",
+            `📅 Due Date: ${tarih}`,
+            `⚠️ Status: ${durum}`
+          ].filter(Boolean).join("\n")
+        : [
+            `💰 Borç: ${borcAdi}`,
+            miktar ? `💵 Miktar: ${miktar.includes("TL") || miktar.includes("₺") ? miktar : `${miktar} TL`}` : "",
+            `📅 Son Tarih: ${tarih}`,
+            `⚠️ Durum: ${durum}`
+          ].filter(Boolean).join("\n");
     }
 
-    const summaryText = "Ödeme detaylarınızı kontrol etmeyi unutmayın.";
+    const summaryText = isEn ? "Don't forget to review your payment details." : "Ödeme detaylarınızı kontrol etmeyi unutmayın.";
 
     // Sessiz izin durumu denetimi (arka planda diyalog patlatarak çökme oluşturmaz)
     try {
@@ -431,19 +442,21 @@ export async function sendInstantCapacitorNotification(
   try {
     await initCapacitorNotificationChannel().catch(() => {});
     const safeId = id !== undefined && id !== null && !isNaN(Number(id)) ? Math.abs(Number(id)) : (Math.floor(Math.random() * 900000) + 100000);
-    const safeTitle = title.trim() || "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
-    const safeMessage = message.trim() || "Planlanmış ödeme veya borç hatırlatması.";
+    const isEn = getStoredAppLanguage() === "en";
+    const safeTitle = title.trim() || (isEn ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!");
+    const safeMessage = message.trim() || (isEn ? "Scheduled payment or debt reminder." : "Planlanmış ödeme veya borç hatırlatması.");
 
     try {
       await LocalNotifications.cancel({ notifications: [{ id: safeId }] }).catch(() => {});
     } catch {}
 
+    const summary = isEn ? "Don't forget to review your payment details." : "Ödeme detaylarınızı kontrol etmeyi unutmayın.";
     const notifPayload = {
       id: safeId,
       title: safeTitle,
       body: safeMessage,
       largeBody: safeMessage,
-      summaryText: "Ödeme detaylarınızı kontrol etmeyi unutmayın.",
+      summaryText: summary,
       channelId: REMINDER_NOTIFICATION_CHANNEL_ID,
       sound: REMINDER_NOTIFICATION_SOUND,
       autoCancel: true,
@@ -451,7 +464,7 @@ export async function sendInstantCapacitorNotification(
       largeIcon: "ic_stat_notify_large",
       iconColor: "#10B981",
       android: {
-        summaryText: "Ödeme detaylarınızı kontrol etmeyi unutmayın.",
+        summaryText: summary,
         priority: "max",
         visibility: "public"
       },
@@ -708,25 +721,32 @@ export function syncAllAlarmsToAndroid(
     const triggerMillis = parseAlarmDateToMillis(alarm.date, alarm.timestamp);
 
     if (triggerMillis && triggerMillis > now) {
-      const alarmTitle = alarm.title || "Ödeme Hatırlatması";
-      const tarih = alarm.date ? new Date(alarm.date).toLocaleString("tr-TR") : "Belirtilen Zaman";
-      const richBody = `💰 Borç: ${alarmTitle}\n📅 Son Tarih: ${tarih}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
+      const isEn = getStoredAppLanguage() === "en";
+      const alarmTitle = alarm.title || (isEn ? "Payment Reminder" : "Ödeme Hatırlatması");
+      const tarih = alarm.date
+        ? new Date(alarm.date).toLocaleString(isEn ? "en-US" : "tr-TR")
+        : (isEn ? "Scheduled Time" : "Belirtilen Zaman");
+      const statusTxt = isEn ? "Please check to avoid late fees!" : "Gecikmemesi için lütfen kontrol edin!";
+      const richBody = isEn
+        ? `💰 Debt: ${alarmTitle}\n📅 Due Date: ${tarih}\n⚠️ Status: ${statusTxt}`
+        : `💰 Borç: ${alarmTitle}\n📅 Son Tarih: ${tarih}\n⚠️ Durum: ${statusTxt}`;
+      const headerTitle = isEn ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
 
       scheduleCapacitorAlarm(
         alarm.id,
-        "🚨 Bütçem Pro: Ödeme Hatırlatıcı!",
+        headerTitle,
         triggerMillis,
         richBody,
         {
           borcAdi: alarmTitle,
           tarih,
-          durum: "Gecikmemesi için lütfen kontrol edin!"
+          durum: statusTxt
         }
       ).catch(() => {});
 
       scheduleAndroidDebtAlarm(
         alarm.id,
-        "🚨 Bütçem Pro: Ödeme Hatırlatıcı!",
+        headerTitle,
         triggerMillis,
         richBody
       );
@@ -749,8 +769,11 @@ export function testAndroidBackgroundAlarm(delaySeconds: number = 5): boolean {
       return true;
     }
     const trigger = Date.now() + (delaySeconds * 1000);
-    const testBody = `💰 Borç: Örnek Kira Ödemesi\n💵 Miktar: 15.000 TL\n📅 Son Tarih: Bugün\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
-    return scheduleAndroidDebtAlarm(777777, "🚨 Bütçem Pro: Ödeme Hatırlatıcı!", trigger, testBody);
+    const isEn = getStoredAppLanguage() === "en";
+    const testBody = isEn
+      ? `💰 Debt: Sample Rent Payment\n💵 Amount: 15,000 TRY\n📅 Due Date: Today\n⚠️ Status: Please check to avoid late fees!`
+      : `💰 Borç: Örnek Kira Ödemesi\n💵 Miktar: 15.000 TL\n📅 Son Tarih: Bugün\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
+    return scheduleAndroidDebtAlarm(777777, isEn ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!", trigger, testBody);
   } catch (e) {
     console.warn("[AndroidAlarmBridge] testAndroidBackgroundAlarm hatası:", e);
     return false;
@@ -815,7 +838,7 @@ export function saveAndroidNativeFile(fileName: string, content: string, mimeTyp
           await Share.share({
             title: fileName,
             url: cacheRes.uri,
-            dialogTitle: "Dosyayı Kaydet veya Paylaş"
+            dialogTitle: getStoredAppLanguage() === "en" ? "Save or Share File" : "Dosyayı Kaydet veya Paylaş"
           }).catch(() => {});
         }
       } catch (err) {
@@ -873,7 +896,7 @@ export function saveAndroidNativeImageToGallery(fileName: string, base64Data: st
           await Share.share({
             title: fileName,
             url: cacheRes.uri,
-            dialogTitle: "Görseli Kaydet veya Paylaş"
+            dialogTitle: getStoredAppLanguage() === "en" ? "Save or Share Image" : "Görseli Kaydet veya Paylaş"
           }).catch(() => {});
         }
       } catch (err) {
@@ -893,7 +916,7 @@ export function shareAndroidNativeBackupFile(fileName: string, jsonContent: stri
   const bridge = getActiveBridge();
   if (bridge && typeof bridge.shareBackupFile === "function") {
     try {
-      bridge.shareBackupFile(fileName, jsonContent, title || "Bütçem Veri Yedeği");
+      bridge.shareBackupFile(fileName, jsonContent, title || (getStoredAppLanguage() === "en" ? "Budget Pro Data Backup" : "Bütçem Veri Yedeği"));
       return true;
     } catch (e) {
       console.warn("[AndroidAlarmBridge] shareBackupFile hatası:", e);
@@ -925,10 +948,10 @@ export function shareAndroidNativeBackupFile(fileName: string, jsonContent: stri
         } catch {}
 
         await Share.share({
-          title: title || "Bütçem Veri Yedeği",
-          text: `Bütçem Pro Veri Yedeği: ${fileName}`,
+          title: title || (getStoredAppLanguage() === "en" ? "Budget Pro Data Backup" : "Bütçem Veri Yedeği"),
+          text: getStoredAppLanguage() === "en" ? `Budget Pro Data Backup: ${fileName}` : `Bütçem Pro Veri Yedeği: ${fileName}`,
           url: cacheRes.uri,
-          dialogTitle: title || "Yedeği Paylaş veya Kaydet"
+          dialogTitle: title || (getStoredAppLanguage() === "en" ? "Share or Save Backup" : "Yedeği Paylaş veya Kaydet")
         });
       } catch (shareErr: any) {
         if (shareErr?.name !== "AbortError") {

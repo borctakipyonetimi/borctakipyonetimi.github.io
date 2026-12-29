@@ -1,6 +1,7 @@
 import { auth, db, firestore, doc, setDoc, ref, set, get, update } from "./firebase";
 import { saveUserSessionToFirestore, getDeviceUuid } from "./deviceSessionService";
 import { scheduleSubscriptionExpiryNotifications } from "./notificationScheduler";
+import { getStoredAppLanguage, type SupportedLanguage } from "./i18nFormat";
 
 // Product configuration requested by user
 export interface ProductInfo {
@@ -84,6 +85,79 @@ export const PLAY_PRODUCTS: Record<string, ProductInfo> = {
   }
 };
 
+export const PLAY_PRODUCTS_EN: Record<string, ProductInfo> = {
+  butcempro_monthly: {
+    identifier: "butcempro_monthly",
+    price: 39.99,
+    priceString: "₺39.99 / Mo",
+    title: "Monthly Premium",
+    description: "Full premium access renewing automatically every month.",
+    subscriptionPeriod: "P1M",
+    saving: "Renews Monthly",
+    badge: "FLEXIBLE PLAN",
+    planType: "monthly"
+  },
+  butcempro_yearly: {
+    identifier: "butcempro_yearly",
+    price: 329.99,
+    priceString: "₺329.99 / Yr",
+    title: "Yearly Premium (Most Popular)",
+    description: "Save 31% with annual billing instead of ₺479.88/year monthly.",
+    subscriptionPeriod: "P1Y",
+    saving: "31% Off",
+    badge: "MOST POPULAR",
+    planType: "yearly"
+  },
+  butcempro_lifetime: {
+    identifier: "butcempro_lifetime",
+    price: 499.99,
+    priceString: "₺499.99",
+    title: "Lifetime Unlimited License",
+    description: "One-time payment with 48% off for lifetime access to all Pro features.",
+    subscriptionPeriod: "LIFETIME",
+    saving: "48% Off",
+    badge: "LIFETIME LICENSE",
+    planType: "lifetime"
+  },
+  butcem_pro_aylik: {
+    identifier: "butcempro_monthly",
+    price: 39.99,
+    priceString: "₺39.99 / Mo",
+    title: "Monthly Premium",
+    description: "Full premium access renewing automatically every month.",
+    subscriptionPeriod: "P1M",
+    saving: "Renews Monthly",
+    badge: "FLEXIBLE PLAN",
+    planType: "monthly"
+  },
+  butcem_pro_yillik: {
+    identifier: "butcempro_yearly",
+    price: 329.99,
+    priceString: "₺329.99 / Yr",
+    title: "Yearly Premium (Most Popular)",
+    description: "Save 31% with annual billing instead of ₺479.88/year monthly.",
+    subscriptionPeriod: "P1Y",
+    saving: "31% Off",
+    badge: "MOST POPULAR",
+    planType: "yearly"
+  },
+  butcem_pro_sinirsiz: {
+    identifier: "butcempro_lifetime",
+    price: 499.99,
+    priceString: "₺499.99",
+    title: "Lifetime Unlimited License",
+    description: "One-time payment with 48% off for lifetime access to all Pro features.",
+    subscriptionPeriod: "LIFETIME",
+    saving: "48% Off",
+    badge: "LIFETIME LICENSE",
+    planType: "lifetime"
+  }
+};
+
+export function getLocalizedPlayProducts(lang?: SupportedLanguage): Record<string, ProductInfo> {
+  return (lang || getStoredAppLanguage()) === "en" ? PLAY_PRODUCTS_EN : PLAY_PRODUCTS;
+}
+
 /**
  * Pakete göre premiumType ve premiumExpiryDate hesaplar:
  * - Aylık seçildiyse: "premiumType": "monthly" ve "premiumExpiryDate" bugünden 1 ay sonrası ISO string
@@ -151,15 +225,16 @@ class RevenueCatService {
   }> {
     await new Promise((resolve) => setTimeout(resolve, 400));
 
+    const products = getLocalizedPlayProducts();
     return {
       current: {
-        monthly: { product: PLAY_PRODUCTS.butcempro_monthly },
-        annual: { product: PLAY_PRODUCTS.butcempro_yearly },
-        lifetime: { product: PLAY_PRODUCTS.butcempro_lifetime },
+        monthly: { product: products.butcempro_monthly },
+        annual: { product: products.butcempro_yearly },
+        lifetime: { product: products.butcempro_lifetime },
         all: [
-          { product: PLAY_PRODUCTS.butcempro_monthly },
-          { product: PLAY_PRODUCTS.butcempro_yearly },
-          { product: PLAY_PRODUCTS.butcempro_lifetime }
+          { product: products.butcempro_monthly },
+          { product: products.butcempro_yearly },
+          { product: products.butcempro_lifetime }
         ]
       }
     };

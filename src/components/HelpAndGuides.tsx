@@ -13,6 +13,7 @@ import {
   CloudSun, FileSpreadsheet, Search, Check, ChevronDown, ChevronUp, ExternalLink,
   Info, Compass, Smartphone, RefreshCw
 } from "lucide-react";
+import { useLanguage } from "../context/LanguageContext";
 
 interface HelpAndGuidesProps {
   activeTab: string;
@@ -50,6 +51,7 @@ interface BlogPost {
 }
 
 export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavigate, onOpenOnboarding }) => {
+  const { isEn } = useLanguage();
   // Search & Filter state for Guide section
   const [guideSearchQuery, setGuideSearchQuery] = useState("");
   const [selectedGuideCategory, setSelectedGuideCategory] = useState<string>("all");
@@ -71,7 +73,12 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
   const [selectedFaqCategory, setSelectedFaqCategory] = useState<string>("all");
   const [expandedFaqId, setExpandedFaqId] = useState<string | null>("faq-offline");
 
-  const feedbackCategories = [
+  const feedbackCategories = isEn ? [
+    { id: "general", label: "💬 General Feedback", color: "border-slate-200 text-slate-700 bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700" },
+    { id: "suggestion", label: "💡 Feature Request", color: "border-indigo-100 text-indigo-700 bg-indigo-50/50 dark:bg-indigo-950/20 dark:text-indigo-400 dark:border-indigo-900/30" },
+    { id: "bug", label: "🐛 Bug Report", color: "border-rose-100 text-rose-700 bg-rose-50/50 dark:bg-rose-950/20 dark:text-rose-400 dark:border-rose-900/30" },
+    { id: "cooperation", label: "🤝 Partnership", color: "border-emerald-100 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900/30" }
+  ] : [
     { id: "general", label: "💬 Genel Görüş", color: "border-slate-200 text-slate-700 bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700" },
     { id: "suggestion", label: "💡 İstek & Öneri", color: "border-indigo-100 text-indigo-700 bg-indigo-50/50 dark:bg-indigo-950/20 dark:text-indigo-400 dark:border-indigo-900/30" },
     { id: "bug", label: "🐛 Hata Bildirimi", color: "border-rose-100 text-rose-700 bg-rose-50/50 dark:bg-rose-950/20 dark:text-rose-400 dark:border-rose-900/30" },
@@ -85,9 +92,11 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
 
     const currentUrl = window.location.href;
     const catLabel = feedbackCategories.find(c => c.id === feedbackCategory)?.label || feedbackCategory;
-    const ratingStars = feedbackRating > 0 ? "⭐".repeat(feedbackRating) : "Derecelendirme yok";
+    const ratingStars = feedbackRating > 0 ? "⭐".repeat(feedbackRating) : (isEn ? "No rating" : "Derecelendirme yok");
     
-    const mailtoUrl = `mailto:info.borcodemetakip@gmail.com?subject=Bütçem Pro Geri Bildirim&body=Gönderen: ${encodeURIComponent(contactName || "Anonim Kullanıcı")}%0D%0AKategori: ${encodeURIComponent(catLabel)}%0D%0ADerecelendirme: ${encodeURIComponent(ratingStars)}%0D%0AMesaj: ${encodeURIComponent(contactMsg)}%0D%0ACihaz Adresi: ${encodeURIComponent(currentUrl)}`;
+    const mailtoUrl = isEn
+      ? `mailto:info.borcodemetakip@gmail.com?subject=Bütçem Pro Feedback&body=Sender: ${encodeURIComponent(contactName || "Anonymous User")}%0D%0ACategory: ${encodeURIComponent(catLabel)}%0D%0ARating: ${encodeURIComponent(ratingStars)}%0D%0AMessage: ${encodeURIComponent(contactMsg)}%0D%0ADevice URL: ${encodeURIComponent(currentUrl)}`
+      : `mailto:info.borcodemetakip@gmail.com?subject=Bütçem Pro Geri Bildirim&body=Gönderen: ${encodeURIComponent(contactName || "Anonim Kullanıcı")}%0D%0AKategori: ${encodeURIComponent(catLabel)}%0D%0ADerecelendirme: ${encodeURIComponent(ratingStars)}%0D%0AMesaj: ${encodeURIComponent(contactMsg)}%0D%0ACihaz Adresi: ${encodeURIComponent(currentUrl)}`;
     
     window.location.href = mailtoUrl;
     setIsSuccessSubmitted(true);
@@ -501,7 +510,76 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
     });
   }, [guideItems, selectedGuideCategory, guideSearchQuery]);
 
-  const blogPosts: BlogPost[] = [
+  const blogPosts: BlogPost[] = isEn ? [
+    {
+      id: "snowball-avalanche",
+      category: "Debt Strategy",
+      title: "Snowball vs Avalanche: Which Method Is Right for You?",
+      readTime: "5 min read",
+      introduction: "Paying off debt is both mathematical and motivational. We compare the two most proven payoff strategies to help you pick the best fit.",
+      icon: "🎯",
+      tagColor: "text-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 border-indigo-100 dark:border-indigo-900/30",
+      bgColor: "bg-indigo-500/[0.02] dark:bg-indigo-500/[0.01]",
+      borderColor: "border-indigo-200/50 dark:border-indigo-900/40",
+      tips: [
+        { title: "Snowball Method", desc: "Pay off smallest balances first while paying minimums on the rest to build rapid psychological momentum." },
+        { title: "Avalanche Method", desc: "Pay off highest-interest debt first to mathematically minimize total interest costs." },
+        { title: "How to Choose", desc: "Choose Snowball for fast motivation; choose Avalanche for maximum long-term savings." }
+      ],
+      conclusion: "Consistency matters most—log every due date and payment inside the Bütçem Pro Debt panel."
+    },
+    {
+      id: "budgeting-rules",
+      category: "Personal Budget",
+      title: "How to Manage Your Budget with the 50/30/20 Rule",
+      readTime: "4 min read",
+      introduction: "The 50/30/20 framework keeps income and expenses balanced without complex spreadsheets.",
+      icon: "📊",
+      tagColor: "text-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-100 dark:border-emerald-900/30",
+      bgColor: "bg-emerald-500/[0.02] dark:bg-emerald-500/[0.01]",
+      borderColor: "border-emerald-200/50 dark:border-emerald-900/40",
+      tips: [
+        { title: "50% Needs", desc: "Rent, utilities, groceries, healthcare, and transit." },
+        { title: "30% Wants", desc: "Dining out, entertainment, hobbies, and non-essential subscriptions." },
+        { title: "20% Savings & Debt", desc: "Emergency fund, investments, and paying down debt faster than minimums." }
+      ],
+      conclusion: "Check your monthly ratios regularly on the Bütçem Pro dashboard."
+    },
+    {
+      id: "credit-score",
+      category: "Credit Management",
+      title: "What Is a Credit Score & How to Boost It?",
+      readTime: "6 min read",
+      introduction: "Your credit score reflects your reliability to banks and unlocks better loan terms.",
+      icon: "📈",
+      tagColor: "text-amber-500 bg-amber-50 dark:bg-amber-950/40 border-amber-100 dark:border-amber-900/30",
+      bgColor: "bg-amber-500/[0.02] dark:bg-amber-500/[0.01]",
+      borderColor: "border-amber-200/50 dark:border-amber-900/40",
+      tips: [
+        { title: "Core Score Drivers", desc: "Payment history (~35%), credit utilization (~35%), credit mix (~20%), and inquiries (~10%)." },
+        { title: "Eliminate Late Payments", desc: "Use Bütçem Pro Alarms to pay every bill before its due date." },
+        { title: "The 25% Limit Rule", desc: "Keep card balances below 25%–30% of your total limit for faster score gains." }
+      ],
+      conclusion: "Treat credit limits as short-term liquidity and pay statements in full whenever possible."
+    },
+    {
+      id: "inflation-tips",
+      category: "Economic Strategy",
+      title: "Smart Borrowing & Shopping Under High Inflation",
+      readTime: "5 min read",
+      introduction: "Navigating shifting prices requires disciplined installment planning and cash flow protection.",
+      icon: "💸",
+      tagColor: "text-rose-500 bg-rose-50 dark:bg-rose-950/40 border-rose-100 dark:border-rose-900/30",
+      bgColor: "bg-rose-500/[0.02] dark:bg-rose-500/[0.01]",
+      borderColor: "border-rose-200/50 dark:border-rose-900/40",
+      tips: [
+        { title: "Fixed-Rate Installments", desc: "Affordable fixed or 0% installments shrink in real burden as prices rise." },
+        { title: "Minimum Payment Trap", desc: "Paying only card minimums compounds high interest rapidly." },
+        { title: "Productive Debt Only", desc: "Reserve borrowing for assets, education, or tools that grow earning power." }
+      ],
+      conclusion: "Track upcoming commitments in Bütçem Pro's Installments tab so every month stays reserved."
+    }
+  ] : [
     {
       id: "snowball-avalanche",
       category: "Borç Stratejisi",
@@ -889,7 +967,7 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
             transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
             className="text-2xl sm:text-3xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
           >
-            <BookOpen className="w-7 h-7 text-indigo-500 animate-pulse" /> AKADEMİK FİNANS KÜTÜPHANESİ
+            <BookOpen className="w-7 h-7 text-indigo-500 animate-pulse" /> {isEn ? "FINANCIAL KNOWLEDGE LIBRARY" : "AKADEMİK FİNANS KÜTÜPHANESİ"}
           </motion.h2>
           <div className="w-16 h-1 bg-indigo-500 rounded-full mt-2 opacity-80" />
         </div>
@@ -897,7 +975,7 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
         {/* Modern Blog Header Banner */}
         <div className="flex flex-col items-center justify-center text-center p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 rounded-2xl">
           <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold max-w-xl">
-            Mali geleceğinizi planlamak ve borç sarmalından bilimsel metotlarla kurtulmak için hazırlanan finans içerikleri.
+            {isEn ? "Finance guides prepared to help you plan your future and escape debt with proven methods." : "Mali geleceğinizi planlamak ve borç sarmalından bilimsel metotlarla kurtulmak için hazırlanan finans içerikleri."}
           </p>
         </div>
 
@@ -945,7 +1023,7 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                         className="space-y-4 pt-4 border-t border-slate-200/60 dark:border-slate-700/60 mt-4 overflow-hidden"
                       >
                         <div className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest mb-1">
-                          🛠️ STRATEJİK EYLEM ADIMLARI
+                          {isEn ? "🛠️ STRATEGIC ACTION STEPS" : "🛠️ STRATEJİK EYLEM ADIMLARI"}
                         </div>
                         
                         <div className="grid gap-3 sm:grid-cols-3">
@@ -967,7 +1045,7 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                         <div className="p-3 bg-emerald-500/5 border border-emerald-500/20 rounded-2xl flex items-start gap-3 mt-4">
                           <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                           <p className="text-[11px] text-emerald-600 dark:text-emerald-400 leading-relaxed font-semibold">
-                            <strong>Özet Öneri:</strong> {post.conclusion}
+                            <strong>{isEn ? "Summary:" : "Özet Öneri:"}</strong> {post.conclusion}
                           </p>
                         </div>
                       </motion.div>
@@ -981,10 +1059,10 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                     className="px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all active:scale-95"
                   >
                     {isExpanded ? (
-                      <span>📖 OKUMAYI KAPAT</span>
+                      <span>{isEn ? "📖 CLOSE ARTICLE" : "📖 OKUMAYI KAPAT"}</span>
                     ) : (
                       <span className="flex items-center gap-1 border-b border-transparent hover:border-slate-300 dark:hover:border-slate-600">
-                        İŞLEMLERİ İNCELE <ArrowUpRight className="w-3.5 h-3.5" />
+                        {isEn ? "READ GUIDE" : "İŞLEMLERİ İNCELE"} <ArrowUpRight className="w-3.5 h-3.5" />
                       </span>
                     )}
                   </button>
@@ -1003,10 +1081,10 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
       <div className="space-y-6 animate-fade-in w-full max-w-5xl mx-auto">
         <div className="border-b border-slate-200/60 dark:border-slate-700/60 pb-3">
           <h2 className="text-lg font-black flex items-center gap-2 text-slate-800 dark:text-slate-100 uppercase tracking-tight">
-            <Mail className="w-5 h-5 text-rose-500" /> BİZE ULAŞIN & GERİ BİLDİRİM
+            <Mail className="w-5 h-5 text-rose-500" /> {isEn ? "CONTACT & FEEDBACK" : "BİZE ULAŞIN & GERİ BİLDİRİM"}
           </h2>
           <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 font-semibold">
-            Bütçem Pro uygulamasını en kusursuz ve profesyonel hale getirmek için fikirleriniz bizim için hazinedir.
+            {isEn ? "Your feedback helps us make Bütçem Pro better every day." : "Bütçem Pro uygulamasını en kusursuz ve profesyonel hale getirmek için fikirleriniz bizim için hazinedir."}
           </p>
         </div>
 
@@ -1021,32 +1099,32 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                 <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-500 rounded-full flex items-center justify-center mx-auto animate-bounce">
                   <CheckCircle2 className="w-7 h-7" />
                 </div>
-                <h4 className="text-base font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight">GERİ BİLDİRİM HAZIRLANDI</h4>
+                <h4 className="text-base font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight">{isEn ? "FEEDBACK READY" : "GERİ BİLDİRİM HAZIRLANDI"}</h4>
                 <p className="text-[11.5px] text-slate-500 dark:text-slate-400 font-semibold max-w-xs mx-auto leading-relaxed">
-                  Posta istemciniz mailto şablonuyla tetiklendi. Gönderdiğiniz fikirler için canı gönülden teşekkür ederiz!
+                  {isEn ? "Your mail client was opened with the draft. Thank you for sharing your ideas!" : "Posta istemciniz mailto şablonuyla tetiklendi. Gönderdiğiniz fikirler için canı gönülden teşekkür ederiz!"}
                 </p>
                 <span className="inline-block text-[10px] text-slate-400 bg-slate-50 dark:bg-slate-900 px-3 py-1 rounded-lg">
-                  Form verileri 4 saniye içinde sıfırlanacaktır...
+                  {isEn ? "Form will reset in 4 seconds..." : "Form verileri 4 saniye içinde sıfırlanacaktır..."}
                 </span>
               </motion.div>
             ) : (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 block">ADINIZ SOYADINIZ (İSTEĞE BAĞLI)</label>
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 block">{isEn ? "FULL NAME (OPTIONAL)" : "ADINIZ SOYADINIZ (İSTEĞE BAĞLI)"}</label>
                   <div className="relative">
                     <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
                       type="text"
                       value={contactName}
                       onChange={(e) => setContactName(e.target.value)}
-                      placeholder="Örn. Ahmet Yılmaz"
+                      placeholder={isEn ? "e.g. Alex Smith" : "Örn. Ahmet Yılmaz"}
                       className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 focus:bg-white dark:focus:bg-slate-950 dark:text-white border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 block">GERİ BİLDİRİM TÜRÜ</label>
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 block">{isEn ? "FEEDBACK TYPE" : "GERİ BİLDİRİM TÜRÜ"}</label>
                   <div className="grid grid-cols-2 gap-2">
                     {feedbackCategories.map((cat) => (
                       <button
@@ -1062,7 +1140,7 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 block">UYGULAMA PUANINIZ</label>
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 block">{isEn ? "APP RATING" : "UYGULAMA PUANINIZ"}</label>
                   <div className="flex items-center gap-1.5 bg-gradient-to-r from-slate-50 to-transparent dark:from-slate-900 px-3 py-2 rounded-xl border border-slate-100 dark:border-slate-800">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
@@ -1081,20 +1159,20 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                       </button>
                     ))}
                     <span className="text-[10px] font-black uppercase text-slate-400 ml-2">
-                      {feedbackRating > 0 ? `${feedbackRating} / 5 Yıldız` : "Seçim Yapın"}
+                      {feedbackRating > 0 ? (isEn ? `${feedbackRating} / 5 Stars` : `${feedbackRating} / 5 Yıldız`) : (isEn ? "Select Rating" : "Seçim Yapın")}
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 block">MESAJINIZ / ÖNERİNİZ</label>
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 block">{isEn ? "YOUR MESSAGE / SUGGESTION" : "MESAJINIZ / ÖNERİNİZ"}</label>
                   <div className="relative">
                     <PenSquare className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
                     <textarea
                       value={contactMsg}
                       onChange={(e) => setContactMsg(e.target.value)}
                       rows={4}
-                      placeholder="Kullanıcı deneyimini güçlendirmek için her türlü fikre, geliştirilmesini istediğiniz ek modül önerilerine açığız..."
+                      placeholder={isEn ? "Share any idea, bug report, or feature request to help improve the app..." : "Kullanıcı deneyimini güçlendirmek için her türlü fikre, geliştirilmesini istediğiniz ek modül önerilerine açığız..."}
                       className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 focus:bg-white dark:focus:bg-slate-950 dark:text-white border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold focus:outline-none focus:ring-1 focus:ring-rose-500 transition-all leading-relaxed"
                     />
                   </div>
@@ -1105,7 +1183,7 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                   onClick={handleSendMessage}
                   className="w-full py-3 bg-gradient-to-r from-rose-500 via-pink-600 to-rose-600 text-white font-extrabold text-xs rounded-2xl shadow-md hover:shadow-lg disabled:opacity-40 select-none transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <Send className="w-3.5 h-3.5" /> E-POSTA İLE GERİ BİLDİRİM GÖNDER
+                  <Send className="w-3.5 h-3.5" /> {isEn ? "SEND FEEDBACK VIA EMAIL" : "E-POSTA İLE GERİ BİLDİRİM GÖNDER"}
                 </button>
               </div>
             )}
@@ -1117,25 +1195,25 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                 <ShieldCheck className="w-5 h-5 animate-pulse" />
               </span>
               <div>
-                <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-widest mb-1">DESTEK POLİTİKASI</h4>
+                <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-widest mb-1">{isEn ? "SUPPORT POLICY" : "DESTEK POLİTİKASI"}</h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-semibold">
-                  Tüm geri bildirimler geliştirici ekibimiz tarafından titizlikle tasnif edilmekte ve haftalık güncelleme bülteninde projeye zemin hazırlamaktadır.
+                  {isEn ? "Every submission is reviewed carefully by our team to shape weekly improvements." : "Tüm geri bildirimler geliştirici ekibimiz tarafından titizlikle tasnif edilmekte ve haftalık güncelleme bülteninde projeye zemin hazırlamaktadır."}
                 </p>
               </div>
               
               <div className="p-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800/80 space-y-1 text-[11px]">
-                <p className="text-slate-400 font-bold uppercase tracking-wide text-[9px] block">İnceleme Süresi</p>
-                <p className="text-slate-700 dark:text-slate-300 font-black">24 Saat içerisinde yanıt garantisi</p>
+                <p className="text-slate-400 font-bold uppercase tracking-wide text-[9px] block">{isEn ? "Response Time" : "İnceleme Süresi"}</p>
+                <p className="text-slate-700 dark:text-slate-300 font-black">{isEn ? "Reply within 24 hours" : "24 Saat içerisinde yanıt garantisi"}</p>
                 <p className="text-slate-500 dark:text-slate-400 leading-normal font-semibold">
-                  Proje açık kaynaklı olup, Serkan Sağlam mentörlüğünde geliştirilmektedir.
+                  {isEn ? "Open-source project guided by Serkan Sağlam." : "Proje açık kaynaklı olup, Serkan Sağlam mentörlüğünde geliştirilmektedir."}
                 </p>
               </div>
             </div>
 
             <div className="p-4 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800/60 rounded-3xl space-y-2">
-              <span className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest block leading-none">DOĞRUDAN İRTİBAT HATTI</span>
+              <span className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest block leading-none">{isEn ? "DIRECT CONTACT" : "DOĞRUDAN İRTİBAT HATTI"}</span>
               <div className="flex flex-col gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                <p className="font-semibold text-slate-500">📧 E-posta:</p>
+                <p className="font-semibold text-slate-500">{isEn ? "📧 Email:" : "📧 E-posta:"}</p>
                 <a 
                   href="mailto:info.borcodemetakip@gmail.com" 
                   className="font-black underline text-indigo-500 dark:text-indigo-400 hover:text-indigo-600 tracking-wide break-all"
@@ -1160,58 +1238,69 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
             transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
             className="text-2xl sm:text-3xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
           >
-            <Shield className="w-7 h-7 text-indigo-500 animate-pulse" /> GİZLİLİK POLİTİKASI
+            <Shield className="w-7 h-7 text-indigo-500 animate-pulse" /> {isEn ? "PRIVACY POLICY" : "GİZLİLİK POLİTİKASI"}
           </motion.h2>
           <div className="w-16 h-1 bg-indigo-500 rounded-full mt-2 opacity-80" />
         </div>
 
         <div className="space-y-4 text-xs md:text-sm text-slate-600 dark:text-slate-400 leading-relaxed pr-2 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
-          <p className="font-semibold text-slate-700 dark:text-slate-300">Son Güncelleme: 2 Haziran 2026</p>
+          <p className="font-semibold text-slate-700 dark:text-slate-300">{isEn ? "Last Updated: June 2, 2026" : "Son Güncelleme: 2 Haziran 2026"}</p>
           
           <p>
-            <strong>Bütçem Pro</strong> bireysel finans yönetimi, borç ve taksit takip platformu olarak, kullanıcı gizliliğini ve veri egemenliğini en üst öncelik olarak kabul eder. Uygulamamızı kullanırken mali verilerinizin gizliliği ve güvenliği hakkında bilmeniz gereken tüm detaylar aşağıda açıklanmıştır:
+            {isEn
+              ? <><strong>Bütçem Pro</strong> puts user privacy and data ownership first. Below are the details on how your financial data is kept safe and private:</>
+              : <><strong>Bütçem Pro</strong> bireysel finans yönetimi, borç ve taksit takip platformu olarak, kullanıcı gizliliğini ve veri egemenliğini en üst öncelik olarak kabul eder. Uygulamamızı kullanırken mali verilerinizin gizliliği ve güvenliği hakkında bilmeniz gereken tüm detaylar aşağıda açıklanmıştır:</>}
           </p>
 
           <div className="space-y-2">
             <h3 className="font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-tight text-xs">
-              1. Verilerin Tamamen Yerel Depolanması & Güvenli Bulut Opsiyonu
+              {isEn ? "1. Local-First Storage & Optional Cloud Sync" : "1. Verilerin Tamamen Yerel Depolanması & Güvenli Bulut Opsiyonu"}
             </h3>
             <p>
-              Girdiğiniz hassas finansal veriler (maaş, ek gelir, borç, taksit tutarı, harcama kayıtları) varsayılan olarak cihazınızın tarayıcısında çalışan güvenli yerel depolama biriminde (<strong>Local Storage / IndexedDB</strong>) barındırılır. E-posta hesabınızla giriş yaptığınızda ise verileriniz Firebase Firestore bulut altyapısında şifreli olarak korunur.
+              {isEn
+                ? <>Financial records (income, debts, installments, expenses) are stored locally in your device storage (<strong>Local Storage / IndexedDB</strong>) by default. When you sign in with email, data is synced securely via Firebase Firestore.</>
+                : <>Girdiğiniz hassas finansal veriler (maaş, ek gelir, borç, taksit tutarı, harcama kayıtları) varsayılan olarak cihazınızın tarayıcısında çalışan güvenli yerel depolama biriminde (<strong>Local Storage / IndexedDB</strong>) barındırılır. E-posta hesabınızla giriş yaptığınızda ise verileriniz Firebase Firestore bulut altyapısında şifreli olarak korunur.</>}
             </p>
           </div>
 
           <div className="space-y-2">
             <h3 className="font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-tight text-xs">
-              2. Fiş Tarayıcı (OCR) ve Kamera İzinleri Çalışma Mantığı
+              {isEn ? "2. Receipt Scanner (OCR) & Camera Permissions" : "2. Fiş Tarayıcı (OCR) ve Kamera İzinleri Çalışma Mantığı"}
             </h3>
             <p>
-              Uygulamadaki Fiş/Fatura Tarayıcı özelliğini kullandığınızda kamera erişimi veya dosya yükleme izni istenir. 
-              <strong> Bu görsel dosyalar veri okuma işleminin hemen ardından bellekten anında kalıcı olarak silinir;</strong> sunucu disklerinde hiçbir şekilde yedeklenmez ve depolanmaz.
+              {isEn
+                ? <>Camera or file access is used only when scanning a receipt. <strong>Images are discarded immediately after extraction</strong> and are never stored on our servers.</>
+                : <>Uygulamadaki Fiş/Fatura Tarayıcı özelliğini kullandığınızda kamera erişimi veya dosya yükleme izni istenir. <strong> Bu görsel dosyalar veri okuma işleminin hemen ardından bellekten anında kalıcı olarak silinir;</strong> sunucu disklerinde hiçbir şekilde yedeklenmez ve depolanmaz.</>}
             </p>
           </div>
 
           <div className="space-y-2">
             <h3 className="font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-tight text-xs">
-              3. Yapay Zeka Finans Asistanı ve API Anahtarları
+              {isEn ? "3. AI Finance Assistant & API Keys" : "3. Yapay Zeka Finans Asistanı ve API Anahtarları"}
             </h3>
             <p>
-              Bütçem Pro yerleşik yapay zeka asistanı (Gemini AI), finansal verilerinizi rasyonel şekilde analiz etmek üzere tasarlanmıştır. Kullanıcılar kendi Gemini API anahtarlarını girmek isterlerse, bu anahtar sadece cihazlarında yerel olarak saklanır.
+              {isEn
+                ? "If you enter your own Gemini API key for the built-in AI assistant, it is stored locally on your device."
+                : "Bütçem Pro yerleşik yapay zeka asistanı (Gemini AI), finansal verilerinizi rasyonel şekilde analiz etmek üzere tasarlanmıştır. Kullanıcılar kendi Gemini API anahtarlarını girmek isterlerse, bu anahtar sadece cihazlarında yerel olarak saklanır."}
             </p>
           </div>
 
           <div className="space-y-2">
             <h3 className="font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-tight text-xs">
-              4. Çerezler ve Üçüncü Taraf Reklam Servisleri (AdMob / AdSense)
+              {isEn ? "4. Cookies & Third-Party Ads (AdMob / AdSense)" : "4. Çerezler ve Üçüncü Taraf Reklam Servisleri (AdMob / AdSense)"}
             </h3>
             <p>
-              Uygulamanın ücretsiz sürümünde yer alan reklam alanları için Google AdMob/AdSense kullanılmaktadır. Reklam tanımlayıcıları mevzuata uygun şekilde yönetilir.
+              {isEn
+                ? "The free tier uses Google AdMob/AdSense for ad slots. Advertising identifiers are managed in accordance with applicable regulations."
+                : "Uygulamanın ücretsiz sürümünde yer alan reklam alanları için Google AdMob/AdSense kullanılmaktadır. Reklam tanımlayıcıları mevzuata uygun şekilde yönetilir."}
             </p>
           </div>
 
           <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
             <p>
-              Gizlilik sözleşmemiz veya veri güvenliği politikamızla ilgili merak ettiğiniz tüm sorular için <a href="mailto:info.borcodemetakip@gmail.com" className="underline font-bold text-indigo-500 hover:text-indigo-600 transition">info.borcodemetakip@gmail.com</a> adresinden bizimle iletişime geçebilirsiniz.
+              {isEn
+                ? <>For any privacy or data security questions, reach us at <a href="mailto:info.borcodemetakip@gmail.com" className="underline font-bold text-indigo-500 hover:text-indigo-600 transition">info.borcodemetakip@gmail.com</a>.</>
+                : <>Gizlilik sözleşmemiz veya veri güvenliği politikamızla ilgili merak ettiğiniz tüm sorular için <a href="mailto:info.borcodemetakip@gmail.com" className="underline font-bold text-indigo-500 hover:text-indigo-600 transition">info.borcodemetakip@gmail.com</a> adresinden bizimle iletişime geçebilirsiniz.</>}
             </p>
           </div>
         </div>
@@ -1220,7 +1309,16 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
   }
 
   // 5. SIK SORULAN SORULAR (activeTab === "faq")
-  const faqCategories = [
+  const faqCategories = isEn ? [
+    { id: "all", label: "All", icon: "✨" },
+    { id: "architecture", label: "⚙️ Architecture & Cloud", icon: "⚙️" },
+    { id: "debts", label: "💳 Debt & Installments", icon: "💳" },
+    { id: "notifications", label: "⏰ Smart Notifications", icon: "⏰" },
+    { id: "contacts", label: "👥 Contacts Ledger", icon: "👥" },
+    { id: "security", label: "🔒 Security & PIN", icon: "🔒" },
+    { id: "ai_market", label: "🤖 AI & Live Rates", icon: "🤖" },
+    { id: "subscription", label: "💎 PRO & Trial", icon: "💎" }
+  ] : [
     { id: "all", label: "Tümü", icon: "✨" },
     { id: "architecture", label: "⚙️ Çalışma Prensibi & Bulut", icon: "⚙️" },
     { id: "debts", label: "💳 Borç & Taksit Hesaplama", icon: "💳" },
@@ -1243,7 +1341,206 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
     targetTabLabel?: string;
   }
 
-  const allFaqItems: AppFAQItem[] = [
+  const allFaqItems: AppFAQItem[] = isEn ? [
+    {
+      id: "faq-offline",
+      category: "architecture",
+      categoryLabel: "Architecture",
+      badgeColor: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/30",
+      question: "Does Bütçem Pro work offline? Where is my data stored?",
+      answer: "Yes. Bütçem Pro is offline-first. Your debts, installments, income, expenses, and contacts are stored locally in your device storage (LocalStorage). When signed in online, records sync automatically with Firebase.",
+      keyPoints: ["Full offline usability", "Safe local storage on your device", "Automatic cloud sync when signed in"],
+      targetTab: "settings",
+      targetTabLabel: "Security & Backup Panel"
+    },
+    {
+      id: "faq-sync",
+      category: "architecture",
+      categoryLabel: "Cloud Sync",
+      badgeColor: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/30",
+      question: "How does cloud sync work if I switch phones?",
+      answer: "Sign in with Google or email to back up your data to Firebase. On a new device, signing in with the same account restores your full history and plans in seconds.",
+      keyPoints: ["One-tap Google & email sign-in", "Instant restore on new devices", "Encrypted two-way sync"],
+      targetTab: "settings",
+      targetTabLabel: "Account & Sync"
+    },
+    {
+      id: "faq-debt-vs-inst",
+      category: "debts",
+      categoryLabel: "Debt & Installments",
+      badgeColor: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30",
+      question: "What is the difference between one-time debts and installments?",
+      answer: "One-time debts have a single balance and due date. Installments split the total across months; each time you mark a payment, remaining count and balance update and the next due date shifts forward.",
+      keyPoints: ["Single due date tracking", "Auto-calculated monthly installment", "Auto-advancing next due date"],
+      targetTab: "installments",
+      targetTabLabel: "Installments Panel"
+    },
+    {
+      id: "faq-partial-payment",
+      category: "debts",
+      categoryLabel: "Payments",
+      badgeColor: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30",
+      question: "Can I record partial payments toward a debt?",
+      answer: "Yes. Enter any amount in the Pay dialog. Your remaining balance updates immediately and every payment is logged with date and time.",
+      keyPoints: ["Flexible partial amounts", "Instant remaining balance update", "Timestamped payment history"],
+      targetTab: "debts",
+      targetTabLabel: "Debts & Payments"
+    },
+    {
+      id: "faq-debt-completion",
+      category: "debts",
+      categoryLabel: "Auto-Close",
+      badgeColor: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30",
+      question: "What happens when a debt or installment is paid off?",
+      answer: "When remaining balance reaches 0, it is marked Paid, reflected in Overview totals, and any linked reminders or alarms are automatically cleared.",
+      keyPoints: ["Automatic Paid badge at 0 balance", "Overview totals updated immediately", "Linked alarms removed automatically"],
+      targetTab: "overview",
+      targetTabLabel: "Overview Dashboard"
+    },
+    {
+      id: "faq-notification-engine",
+      category: "notifications",
+      categoryLabel: "Smart Notifications",
+      badgeColor: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30",
+      question: "When and how do due-date reminders trigger?",
+      answer: "The smart notification engine runs between 09:00 and 21:00. A daily summary arrives at 09:00, and periodic alerts run at your chosen frequency for upcoming, due-today, and overdue debts.",
+      keyPoints: ["Daily summary every morning at 09:00", "Custom frequency from 09:00 to 21:00", "Alerts for upcoming and overdue items"],
+      targetTab: "notifications",
+      targetTabLabel: "Notification Settings"
+    },
+    {
+      id: "faq-quiet-hours",
+      category: "notifications",
+      categoryLabel: "Quiet Hours",
+      badgeColor: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30",
+      question: "Will I receive alerts at night?",
+      answer: "No. Do Not Disturb keeps notifications completely silent from 21:00 to 09:00. At 09:00 you get one consolidated morning status summary.",
+      keyPoints: ["Full quiet hours 21:00–09:00", "Single morning summary at 09:00", "Covers all active debts & installments"],
+      targetTab: "notifications",
+      targetTabLabel: "Notification Preferences"
+    },
+    {
+      id: "faq-contacts-ledger",
+      category: "contacts",
+      categoryLabel: "Contacts Ledger",
+      badgeColor: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/30",
+      question: "How does the Contacts payable/receivable ledger work?",
+      answer: "Create cards for friends or partners, log both money lent and borrowed, and see the automatic net balance. Send a WhatsApp reminder or statement in one tap.",
+      keyPoints: ["Per-contact debt & receivable tracking", "Automatic net balance offset", "One-tap WhatsApp reminder templates"],
+      targetTab: "contacts",
+      targetTabLabel: "Contacts Ledger"
+    },
+    {
+      id: "faq-security-lock",
+      category: "security",
+      categoryLabel: "Security & PIN",
+      badgeColor: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
+      question: "Can I protect the app with a PIN lock?",
+      answer: "Yes. Enable a 4-digit PIN in Settings. You can reset it with your recovery question, and 5 failed attempts trigger a 30-second cooldown.",
+      keyPoints: ["4-digit PIN lock", "Recovery question reset", "30-second cooldown after 5 wrong tries"],
+      targetTab: "settings",
+      targetTabLabel: "Security Settings"
+    },
+    {
+      id: "faq-marquee-banner",
+      category: "architecture",
+      categoryLabel: "Due Ticker",
+      badgeColor: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30",
+      question: "How do I turn off or adjust the scrolling due-date ticker?",
+      answer: "Toggle the ticker on or off in Settings or via its settings icon, and customize scrolling speed (20s–240s) or pause it anytime.",
+      keyPoints: ["One-tap toggle on/off", "Custom speed slider (20s–240s)", "Pause/play controls"],
+      targetTab: "settings",
+      targetTabLabel: "Settings Panel"
+    },
+    {
+      id: "faq-quick-add-fab",
+      category: "architecture",
+      categoryLabel: "Quick Add",
+      badgeColor: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/30",
+      question: "What is the floating Quick Add button?",
+      answer: "The bottom-right purple button lets you add income, expense, or debt from any screen. Pro users can toggle it in Settings.",
+      keyPoints: ["Instant income, expense & debt entry", "Toggleable in Settings", "Available across all screens"],
+      targetTab: "settings",
+      targetTabLabel: "Settings & FAB"
+    },
+    {
+      id: "faq-financial-modeling",
+      category: "debts",
+      categoryLabel: "Financial Modeling",
+      badgeColor: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30",
+      question: "How are Emergency Fund and Net Worth calculated?",
+      answer: "They pull directly from your real income, mandatory expenses, active installments, assets, and remaining debt principals—no mock numbers.",
+      keyPoints: ["Real expense & installment buffer", "Assets minus remaining debt principal", "Zero mock data"],
+      targetTab: "financialTools",
+      targetTabLabel: "Financial Tools"
+    },
+    {
+      id: "faq-backups",
+      category: "security",
+      categoryLabel: "Backup & CSV",
+      badgeColor: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
+      question: "How do I back up my data or export to Excel?",
+      answer: "Use Download Backup (.JSON) in Settings to save or restore everything, or Download Financial Report (.CSV) for Excel and Google Sheets.",
+      keyPoints: ["One-tap JSON backup & restore", "Excel/Sheets-ready CSV export", "Fast cross-device migration"],
+      targetTab: "settings",
+      targetTabLabel: "Backup Area"
+    },
+    {
+      id: "faq-ai-assistant",
+      category: "ai_market",
+      categoryLabel: "AI Assistant",
+      badgeColor: "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30",
+      question: "How does the AI Finance Assistant analyze my budget?",
+      answer: "It inspects your active month cash flow, spending categories, and debt load, simulating Snowball and Avalanche plans to maximize savings.",
+      keyPoints: ["Personalized budget analysis", "Snowball & Avalanche simulations", "Category-level saving tips"],
+      targetTab: "aiStrategy",
+      targetTabLabel: "AI Assistant"
+    },
+    {
+      id: "faq-currency-rates",
+      category: "ai_market",
+      categoryLabel: "Live Rates",
+      badgeColor: "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30",
+      question: "Where do exchange rates come from?",
+      answer: "Live USD, EUR, GBP, gold, and crypto rates update automatically in the background. Switching your currency symbol converts all figures instantly.",
+      keyPoints: ["Live FX, gold & crypto feeds", "Instant ₺, $, €, £ switching", "Real-time converted balances"],
+      targetTab: "financialTools",
+      targetTabLabel: "Tools & Rates"
+    },
+    {
+      id: "faq-single-session",
+      category: "security",
+      categoryLabel: "Session Security",
+      badgeColor: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
+      question: "What is single-device session protection?",
+      answer: "For your security, your Pro session stays active on one device at a time. Signing in elsewhere automatically ends the previous session.",
+      keyPoints: ["Prevents unauthorized sharing", "Auto sign-out on previous device", "Maximum account security"],
+      targetTab: "settings",
+      targetTabLabel: "Security Panel"
+    },
+    {
+      id: "faq-trial-policy",
+      category: "subscription",
+      categoryLabel: "PRO & Trial",
+      badgeColor: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30",
+      question: "How does the 7-day free trial work?",
+      answer: "New users enjoy 7 days of full Pro access without a card. When the trial ends, none of your data is deleted—upgrade anytime or keep core tracking.",
+      keyPoints: ["7 days full access, no card required", "Zero data loss when trial ends", "Monthly, yearly & lifetime plans"],
+      targetTab: "gplay_enhancements",
+      targetTabLabel: "PRO Features & Plans"
+    },
+    {
+      id: "faq-reset-data",
+      category: "architecture",
+      categoryLabel: "Reset Data",
+      badgeColor: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/30",
+      question: "How can I completely reset all app data?",
+      answer: "Use RESET ALL DATA at the bottom of the sidebar and confirm the safety prompt to clear all records and return to a clean state.",
+      keyPoints: ["One-click full wipe", "Two-step confirmation safety", "Fresh factory reset"],
+      targetTab: "overview",
+      targetTabLabel: "Home Dashboard"
+    }
+  ] : [
     {
       id: "faq-offline",
       category: "architecture",
@@ -1538,13 +1835,15 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
             <div className="space-y-2 text-center md:text-left">
               <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-500/20 border border-indigo-400/30 rounded-full text-indigo-300 text-[11px] font-bold tracking-wide uppercase">
                 <HelpCircle className="w-3.5 h-3.5 text-amber-300" />
-                <span>Bütçem Pro Çalışma Prensipleri</span>
+                <span>{isEn ? "Bütçem Pro Principles" : "Bütçem Pro Çalışma Prensipleri"}</span>
               </div>
               <h2 className="text-xl sm:text-3xl font-black tracking-tight text-white flex items-center justify-center md:justify-start gap-2.5">
-                <span>SIK SORULAN SORULAR</span>
+                <span>{isEn ? "FREQUENTLY ASKED QUESTIONS" : "SIK SORULAN SORULAR"}</span>
               </h2>
               <p className="text-xs sm:text-sm text-slate-300 max-w-2xl font-medium leading-relaxed">
-                Uygulamanın çevrimdışı çalışma mantığı, akıllı borç/taksit hesaplama motoru, bildirim sistemi ve güvenlik protokolleri hakkında merak ettiğiniz tüm soruların cevapları.
+                {isEn
+                  ? "Answers to all your questions about the app's offline architecture, smart debt/installment engine, notification system, and security protocols."
+                  : "Uygulamanın çevrimdışı çalışma mantığı, akıllı borç/taksit hesaplama motoru, bildirim sistemi ve güvenlik protokolleri hakkında merak ettiğiniz tüm soruların cevapları."}
               </p>
             </div>
 
@@ -1553,13 +1852,13 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                 onClick={() => onNavigate("overview")}
                 className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-md transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
               >
-                <Compass className="w-4 h-4" /> Ana Sayfa
+                <Compass className="w-4 h-4" /> {isEn ? "Home" : "Ana Sayfa"}
               </button>
               <button
                 onClick={() => onNavigate("feedback")}
                 className="px-4 py-2.5 bg-white/10 hover:bg-white/15 text-white font-bold text-xs rounded-xl border border-white/15 transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
               >
-                <MessageSquare className="w-4 h-4" /> Soru Sor / İletişim
+                <MessageSquare className="w-4 h-4" /> {isEn ? "Ask a Question / Contact" : "Soru Sor / İletişim"}
               </button>
             </div>
           </div>
@@ -1573,7 +1872,7 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
               type="text"
               value={faqSearchQuery}
               onChange={(e) => setFaqSearchQuery(e.target.value)}
-              placeholder="Soru veya konu arayın (Örn: Çevrimdışı, Taksit, Bildirim, PIN, WhatsApp, Yedekleme, AI)..."
+              placeholder={isEn ? "Search a question or topic (e.g. Offline, Installment, Notification, PIN, WhatsApp, Backup, AI)..." : "Soru veya konu arayın (Örn: Çevrimdışı, Taksit, Bildirim, PIN, WhatsApp, Yedekleme, AI)..."}
               className="w-full pl-10 pr-10 py-3 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-white border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
             />
             {faqSearchQuery && (
@@ -1581,7 +1880,7 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                 onClick={() => setFaqSearchQuery("")}
                 className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >
-                Temizle
+                {isEn ? "Clear" : "Temizle"}
               </button>
             )}
           </div>
@@ -1613,10 +1912,10 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
             <div className="text-center py-12 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 space-y-3">
               <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto" />
               <p className="font-bold text-sm text-slate-700 dark:text-slate-300">
-                Aradığınız kriterlere uygun soru bulunamadı.
+                {isEn ? "No questions found matching your criteria." : "Aradığınız kriterlere uygun soru bulunamadı."}
               </p>
               <p className="text-xs text-slate-500">
-                Lütfen farklı anahtar kelimeler deneyin veya kategori filtresini sıfırlayın.
+                {isEn ? "Please try different keywords or reset the category filter." : "Lütfen farklı anahtar kelimeler deneyin veya kategori filtresini sıfırlayın."}
               </p>
               <button
                 onClick={() => {
@@ -1625,7 +1924,7 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                 }}
                 className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold"
               >
-                Tüm Soruları Göster
+                {isEn ? "Show All Questions" : "Tüm Soruları Göster"}
               </button>
             </div>
           ) : (
@@ -1683,7 +1982,7 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                             <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/70 dark:border-slate-700/60 space-y-2">
                               <p className="text-[11px] font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                                <span>Önemli Prensipler & Özellikler:</span>
+                                <span>{isEn ? "Key Principles & Features:" : "Önemli Prensipler & Özellikler:"}</span>
                               </p>
                               <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400 font-medium">
                                 {faq.keyPoints.map((kp, kpIdx) => (
@@ -1702,7 +2001,7 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
                                 onClick={() => onNavigate(faq.targetTab!)}
                                 className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-black text-xs rounded-xl border border-indigo-200 dark:border-indigo-800 transition flex items-center gap-1.5 cursor-pointer active:scale-95"
                               >
-                                <span>{faq.targetTabLabel || "İlgili Sayfayı Aç"}</span>
+                                <span>{faq.targetTabLabel || (isEn ? "Open Related Page" : "İlgili Sayfayı Aç")}</span>
                                 <ArrowRight className="w-3.5 h-3.5" />
                               </button>
                             </div>
@@ -1722,17 +2021,19 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
           <div className="space-y-1">
             <h4 className="font-bold text-sm text-slate-900 dark:text-white flex items-center justify-center sm:justify-start gap-2">
               <Mail className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>Başka Bir Sorunuz mu Var?</span>
+              <span>{isEn ? "Have Another Question?" : "Başka Bir Sorunuz mu Var?"}</span>
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Uygulama geliştiricisine doğrudan geri bildirim gönderebilir veya önerilerinizi paylaşabilirsiniz.
+              {isEn
+                ? "You can send feedback directly to the developer or share your suggestions."
+                : "Uygulama geliştiricisine doğrudan geri bildirim gönderebilir veya önerilerinizi paylaşabilirsiniz."}
             </p>
           </div>
           <button
             onClick={() => onNavigate("feedback")}
             className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-black text-xs rounded-xl shadow-md flex items-center gap-1.5 shrink-0 cursor-pointer transition active:scale-95"
           >
-            <Send className="w-4 h-4" /> Bize Ulaşın
+            <Send className="w-4 h-4" /> {isEn ? "Contact Us" : "Bize Ulaşın"}
           </button>
         </div>
       </div>
@@ -1748,7 +2049,7 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
           transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
           className="text-2xl sm:text-3xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
         >
-          <BookOpen className="w-7 h-7 text-indigo-500 animate-pulse" /> HAKKIMIZDA
+          <BookOpen className="w-7 h-7 text-indigo-500 animate-pulse" /> {isEn ? "ABOUT US" : "HAKKIMIZDA"}
         </motion.h2>
         <div className="w-16 h-1 bg-indigo-500 rounded-full mt-2 opacity-80" />
       </div>
@@ -1759,21 +2060,23 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
         </div>
         <div className="flex items-center gap-2.5">
           <span className="px-2.5 py-1 bg-indigo-500/40 border border-indigo-400/40 text-[10px] font-black tracking-widest uppercase rounded-lg">
-            Sürüm v1.0
+            {isEn ? "Version v1.0" : "Sürüm v1.0"}
           </span>
           <span className="w-2 h-2 bg-emerald-400 rounded-full animate-ping" />
         </div>
         <h3 className="text-xl font-black tracking-tight leading-none">
-          BÜTÇEM PRO & BORÇ TAKİP SİSTEMİ
+          {isEn ? "BÜTÇEM PRO & DEBT TRACKING SYSTEM" : "BÜTÇEM PRO & BORÇ TAKİP SİSTEMİ"}
         </h3>
         <p className="text-xs text-indigo-100 font-medium leading-relaxed max-w-xl">
-          Bireysel ve hanehalkı bütçe akışınızı planlamak, borç yükünüzü optimize etmek ve yapay zeka entegrasyonuyla finansal riskleri erkenden saptamak üzere geliştirilmiş üstün asistanlık yazılımı.
+          {isEn
+            ? "An advanced assistant software built to plan personal and household cash flow, optimize your debt burden, and detect financial risks early with AI integration."
+            : "Bireysel ve hanehalkı bütçe akışınızı planlamak, borç yükünüzü optimize etmek ve yapay zeka entegrasyonuyla finansal riskleri erkenden saptamak üzere geliştirilmiş üstün asistanlık yazılımı."}
         </p>
       </div>
 
       <div className="space-y-3">
         <h4 className="text-xs font-black tracking-wider text-slate-400 dark:text-slate-500 uppercase">
-          SİSTEM ENTEGRASYONLARI VE YETENEKLERİ
+          {isEn ? "SYSTEM INTEGRATIONS & CAPABILITIES" : "SİSTEM ENTEGRASYONLARI VE YETENEKLERİ"}
         </h4>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -1782,9 +2085,11 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
               <Layers className="w-4 h-4" />
             </div>
             <div className="space-y-1">
-              <h5 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">Dinamik Borç Takibi</h5>
+              <h5 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">{isEn ? "Dynamic Debt Tracking" : "Dinamik Borç Takibi"}</h5>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-normal font-semibold">
-                Tek seferlik ve taksitli borçların her birini faiz, vade (SKT) ve ödeme durumları ile kayıt altına alan altyapı.
+                {isEn
+                  ? "Infrastructure that records every one-time and installment debt with interest, due date, and payment status."
+                  : "Tek seferlik ve taksitli borçların her birini faiz, vade (SKT) ve ödeme durumları ile kayıt altına alan altyapı."}
               </p>
             </div>
           </div>
@@ -1794,9 +2099,11 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
               <Zap className="w-4 h-4" />
             </div>
             <div className="space-y-1">
-              <h5 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">Gemini 3.7 Flash Danışmanı</h5>
+              <h5 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">{isEn ? "Gemini 3.7 Flash Advisor" : "Gemini 3.7 Flash Danışmanı"}</h5>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-normal font-semibold">
-                Google Search ve akıllı finans motoruyla desteklenen, gelir ve harcama profilinize analiz yapan akıllı bütçe asistanı.
+                {isEn
+                  ? "Smart budget assistant powered by Google Search and the financial engine to analyze your income and spending profile."
+                  : "Google Search ve akıllı finans motoruyla desteklenen, gelir ve harcama profilinize analiz yapan akıllı bütçe asistanı."}
               </p>
             </div>
           </div>
@@ -1806,9 +2113,11 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
               <BarChart3 className="w-4 h-4" />
             </div>
             <div className="space-y-1">
-              <h5 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">Görsel İstatistikler</h5>
+              <h5 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">{isEn ? "Visual Analytics" : "Görsel İstatistikler"}</h5>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-normal font-semibold">
-                Bütçe dağılımlarını, ödeme ilerleme durumlarını ve borç-gelir oranını pürüzsüz interaktif SVG grafiklerle sunan ekranlar.
+                {isEn
+                  ? "Screens presenting budget distributions, payment progress, and debt-to-income ratios with smooth interactive SVG charts."
+                  : "Bütçe dağılımlarını, ödeme ilerleme durumlarını ve borç-gelir oranını pürüzsüz interaktif SVG grafiklerle sunan ekranlar."}
               </p>
             </div>
           </div>
@@ -1818,9 +2127,11 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
               <Lock className="w-4 h-4" />
             </div>
             <div className="space-y-1">
-              <h5 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">Yüzde Yüz Veri Güvenliği</h5>
+              <h5 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">{isEn ? "100% Data Security" : "Yüzde Yüz Veri Güvenliği"}</h5>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-normal font-semibold">
-                Mali bilgileriniz şifreli yerel depolamada ve güvenli Firestore bulutunda tam gizlilikle barındırılır.
+                {isEn
+                  ? "Your financial information is stored with full privacy in encrypted local storage and secure Firestore cloud."
+                  : "Mali bilgileriniz şifreli yerel depolamada ve güvenli Firestore bulutunda tam gizlilikle barındırılır."}
               </p>
             </div>
           </div>
@@ -1833,8 +2144,8 @@ export const HelpAndGuides: React.FC<HelpAndGuidesProps> = ({ activeTab, onNavig
             <User className="w-4 h-4" />
           </div>
           <div>
-            <p className="text-[11px] font-black text-slate-700 dark:text-slate-200 uppercase leading-none">GELİŞTİRİCİ SİSTEM BİLGİSİ</p>
-            <p className="text-[10px] text-slate-400 mt-0.5 font-bold">Serkan SAĞLAM tarafından MIT Açık Kaynak ile tasarlanmıştır.</p>
+            <p className="text-[11px] font-black text-slate-700 dark:text-slate-200 uppercase leading-none">{isEn ? "DEVELOPER SYSTEM INFO" : "GELİŞTİRİCİ SİSTEM BİLGİSİ"}</p>
+            <p className="text-[10px] text-slate-400 mt-0.5 font-bold">{isEn ? "Designed with MIT Open Source by Serkan SAĞLAM." : "Serkan SAĞLAM tarafından MIT Açık Kaynak ile tasarlanmıştır."}</p>
           </div>
         </div>
         <span className="self-start sm:self-center px-2 py-1 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-100/50 dark:border-indigo-900/30 text-[10px] font-extrabold rounded-lg">

@@ -7,6 +7,7 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import * as d3 from "d3";
 import { useCurrency } from "../utils/CurrencyContext";
+import { useLanguage } from "../context/LanguageContext";
 import { InstallmentDebt } from "../types";
 import { Sparkles, TrendingUp, ShieldCheck, Activity, Zap } from "lucide-react";
 
@@ -36,6 +37,8 @@ interface DoughnutChartProps {
 
 export const DoughnutChart: React.FC<DoughnutChartProps> = ({ data, type = "expense" }) => {
   const { format } = useCurrency();
+  const { language } = useLanguage();
+  const isEn = language === "en";
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   const total = data.reduce((sum, item) => sum + item.value, 0);
@@ -43,7 +46,7 @@ export const DoughnutChart: React.FC<DoughnutChartProps> = ({ data, type = "expe
     return (
       <div className="flex flex-col h-56 items-center justify-center text-xs font-bold text-slate-400 dark:text-slate-500 bg-slate-50/50 dark:bg-slate-900/30 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 p-6 space-y-2">
         <Activity className="w-8 h-8 text-slate-300 dark:text-slate-600 animate-pulse" />
-        <span>Gösterilecek finansal veri bulunmuyor</span>
+        <span>{isEn ? "No financial data to display" : "Gösterilecek finansal veri bulunmuyor"}</span>
       </div>
     );
   }
@@ -225,7 +228,8 @@ export const DoughnutChart: React.FC<DoughnutChartProps> = ({ data, type = "expe
                   {format(activeItem.value)}
                 </span>
                 <span className="text-[10px] font-black text-slate-700 dark:text-slate-200 block leading-none flex items-center justify-center gap-1">
-                  <Zap className="w-2.5 h-2.5 text-amber-500 animate-pulse inline" /> %{activePercent} pay
+                  <Zap className="w-2.5 h-2.5 text-amber-500 animate-pulse inline" />{" "}
+                  {isEn ? `${activePercent}% share` : `%${activePercent} pay`}
                 </span>
               </motion.div>
             ) : (
@@ -237,13 +241,18 @@ export const DoughnutChart: React.FC<DoughnutChartProps> = ({ data, type = "expe
                 className="space-y-0.5"
               >
                 <span className="text-[9px] text-slate-500 dark:text-slate-400 font-black uppercase tracking-widest block">
-                  {type === "income" ? "TOPLAM GELİR" : "TOPLAM GİDER"}
+                  {type === "income"
+                    ? isEn ? "TOTAL INCOME" : "TOPLAM GELİR"
+                    : isEn ? "TOTAL EXPENSE" : "TOPLAM GİDER"}
                 </span>
                 <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-mono block leading-none tracking-tight">
                   {format(total)}
                 </span>
                 <span className="text-[9.5px] font-bold text-slate-500 dark:text-slate-400 block">
-                  {data.length} {type === "income" ? "Gelir Kalemi" : "Kategori Dağılımı"}
+                  {data.length}{" "}
+                  {type === "income"
+                    ? isEn ? "Income Items" : "Gelir Kalemi"
+                    : isEn ? "Categories" : "Kategori Dağılımı"}
                 </span>
               </motion.div>
             )}
@@ -322,9 +331,9 @@ export const DoughnutChart: React.FC<DoughnutChartProps> = ({ data, type = "expe
               </div>
 
               <div className="flex items-center justify-between mt-1 text-[8.5px] font-black text-slate-500 dark:text-slate-400 font-mono">
-                <span>PAY ORANI</span>
+                <span>{isEn ? "SHARE" : "PAY ORANI"}</span>
                 <span className="font-extrabold px-1.5 py-0.2 rounded-md" style={{ color: item.color, backgroundColor: `${item.color}15` }}>
-                  %{displayPercentage}
+                  {isEn ? `${displayPercentage}%` : `%${displayPercentage}`}
                 </span>
               </div>
             </motion.div>
@@ -408,6 +417,8 @@ interface LineChartProps {
 
 export const LineChart: React.FC<LineChartProps> = ({ labels, values, lineColor }) => {
   const { format } = useCurrency();
+  const { language } = useLanguage();
+  const isEn = language === "en";
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   const maxVal = Math.max(...values, 100);
@@ -456,7 +467,7 @@ export const LineChart: React.FC<LineChartProps> = ({ labels, values, lineColor 
       <div className="flex items-center justify-between mb-2 px-1">
         <div className="flex items-center gap-1.5 text-[10px] font-black uppercase text-indigo-500 tracking-wider">
           <Activity className="w-3.5 h-3.5 animate-pulse" />
-          <span>TREND AKIŞ GRAFİĞİ</span>
+          <span>{isEn ? "TREND FLOW CHART" : "TREND AKIŞ GRAFİĞİ"}</span>
         </div>
         {hoveredIndex !== null && points[hoveredIndex] && (
           <motion.div
@@ -613,6 +624,8 @@ interface InstallmentsPortalChartProps {
 
 export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = ({ installmentDebts }) => {
   const { format } = useCurrency();
+  const { language, locale } = useLanguage();
+  const isEn = language === "en";
   const [hoveredRingIndex, setHoveredRingIndex] = useState<number | null>(null);
   const [selectedMonthOffset, setSelectedMonthOffset] = useState<number>(0);
   const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(null);
@@ -620,7 +633,9 @@ export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = (
   if (!installmentDebts || installmentDebts.length === 0) {
     return (
       <div className="p-8 text-center text-xs text-slate-400 dark:text-slate-500 font-bold bg-slate-50/20 dark:bg-slate-800/20 rounded-3xl border border-dashed border-slate-200 dark:border-slate-700">
-        📈 Grafik ve Zaman Projeksiyonu için yukarıdaki "Taksit Planı Ekle" butonuyla yeni bir plan kaydedebilirsiniz.
+        {isEn
+          ? '📈 Add a plan with the "Add Installment Plan" button above to view charts and timeline projections.'
+          : '📈 Grafik ve Zaman Projeksiyonu için yukarıdaki "Taksit Planı Ekle" butonuyla yeni bir plan kaydedebilirsiniz.'}
       </div>
     );
   }
@@ -644,13 +659,13 @@ export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = (
   const getFutureMonthLabel = (offset: number) => {
     const d = new Date();
     d.setMonth(d.getMonth() + offset);
-    return d.toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
+    return d.toLocaleDateString(locale, { month: "long", year: "numeric" });
   };
 
   const getFutureMonthShort = (offset: number) => {
     const d = new Date();
     d.setMonth(d.getMonth() + offset);
-    return d.toLocaleDateString("tr-TR", { month: "short" });
+    return d.toLocaleDateString(locale, { month: "short" });
   };
 
   const getSimulatedRemainingTotal = (offset: number) => {
@@ -727,10 +742,12 @@ export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = (
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-800/80 pb-3 relative z-10">
         <div>
           <h3 className="text-xs sm:text-sm font-black uppercase text-indigo-400 tracking-widest flex items-center gap-2 leading-none">
-            <Zap className="w-4 h-4 text-amber-400 animate-pulse" /> TAKSİT ZAMAN MAKİNESİ
+            <Zap className="w-4 h-4 text-amber-400 animate-pulse" /> {isEn ? "INSTALLMENT TIME MACHINE" : "TAKSİT ZAMAN MAKİNESİ"}
           </h3>
           <p className="text-[10px] sm:text-[11px] text-slate-300 mt-1 font-medium">
-            Gelecekteki taksit ödemelerinizi ve borç erime sürecinizi interaktif olarak simüle edin
+            {isEn
+              ? "Interactively simulate your future installment payments and payoff progress"
+              : "Gelecekteki taksit ödemelerinizi ve borç erime sürecinizi interaktif olarak simüle edin"}
           </p>
         </div>
 
@@ -746,7 +763,7 @@ export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = (
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              {m === 0 ? "Şimdi" : `+${m} Ay`}
+              {m === 0 ? (isEn ? "Now" : "Şimdi") : isEn ? `+${m} Mo` : `+${m} Ay`}
             </button>
           ))}
         </div>
@@ -760,7 +777,7 @@ export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = (
         >
           <div className="space-y-1">
             <span className="text-[9.5px] sm:text-[10px] text-indigo-100 font-bold uppercase tracking-wide block leading-none">
-              TOPLAM TAKSİTLİ BORÇ
+              {isEn ? "TOTAL INSTALLMENT DEBT" : "TOPLAM TAKSİTLİ BORÇ"}
             </span>
             <span className="text-base sm:text-lg font-black font-mono tracking-tight text-white block">
               {format(totalOriginalDebt)}
@@ -775,7 +792,7 @@ export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = (
         >
           <div className="space-y-1">
             <span className="text-[9.5px] sm:text-[10px] text-rose-100 font-bold uppercase tracking-wide block leading-none">
-              KALAN TAKSİTLİ BORÇ
+              {isEn ? "REMAINING INSTALLMENT DEBT" : "KALAN TAKSİTLİ BORÇ"}
             </span>
             <span className="text-base sm:text-lg font-black font-mono tracking-tight text-white block">
               {format(simulatedRemainingTotal)}
@@ -876,7 +893,7 @@ export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = (
               {activeHoveredDebt ? (
                 <div className="animate-fade-in space-y-0.5">
                   <span className="text-[9px] font-black uppercase text-slate-300 block tracking-wider leading-none">
-                    SEÇİLEN
+                    {isEn ? "SELECTED" : "SEÇİLEN"}
                   </span>
                   <span 
                     className="text-[11px] font-black truncate max-w-[110px] block"
@@ -885,10 +902,10 @@ export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = (
                     {activeHoveredDebt.name}
                   </span>
                   <span className="text-[12px] font-black font-mono block leading-none text-white pt-0.5">
-                    {format(activeHoveredDebt.totalAmount / activeHoveredDebt.installmentCount)}/ay
+                    {format(activeHoveredDebt.totalAmount / activeHoveredDebt.installmentCount)}/{isEn ? "mo" : "ay"}
                   </span>
                   <span className="text-[9px] font-extrabold text-slate-300 block leading-none">
-                    {Math.min(activeHoveredDebt.installmentCount, activeHoveredDebt.paidInstallmentCount + selectedMonthOffset)}/{activeHoveredDebt.installmentCount} Ay
+                    {Math.min(activeHoveredDebt.installmentCount, activeHoveredDebt.paidInstallmentCount + selectedMonthOffset)}/{activeHoveredDebt.installmentCount} {isEn ? "Mo" : "Ay"}
                   </span>
                 </div>
               ) : (
@@ -896,25 +913,28 @@ export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = (
                   {selectedMonthOffset > 0 ? (
                     <>
                       <span className="text-[9px] font-black text-rose-400 block tracking-wider uppercase leading-none">
-                        +{selectedMonthOffset} AY SONRA
+                        {isEn ? `IN +${selectedMonthOffset} MO` : `+${selectedMonthOffset} AY SONRA`}
                       </span>
                       <span className="text-xs sm:text-sm text-rose-400 font-black font-mono block animate-pulse">
                         {format(simulatedRemainingTotal)}
                       </span>
                       <span className="text-[8.5px] font-extrabold text-slate-300 block leading-none">
-                        Azalma: %{currentRemainingTotal > 0 ? (((currentRemainingTotal - simulatedRemainingTotal) / currentRemainingTotal) * 100).toFixed(0) : 0}
+                        {isEn ? "Reduction:" : "Azalma:"}{" "}
+                        {isEn
+                          ? `${currentRemainingTotal > 0 ? (((currentRemainingTotal - simulatedRemainingTotal) / currentRemainingTotal) * 100).toFixed(0) : 0}%`
+                          : `%${currentRemainingTotal > 0 ? (((currentRemainingTotal - simulatedRemainingTotal) / currentRemainingTotal) * 100).toFixed(0) : 0}`}
                       </span>
                     </>
                   ) : (
                     <>
                       <span className="text-[9px] font-black text-indigo-400 block tracking-wider uppercase leading-none">
-                        ŞİMDİKİ DURUM
+                        {isEn ? "CURRENT STATUS" : "ŞİMDİKİ DURUM"}
                       </span>
                       <span className="text-xs sm:text-sm text-indigo-200 font-black font-mono block">
                         {format(currentRemainingTotal)}
                       </span>
                       <span className="text-[8.5px] font-extrabold text-slate-300 block leading-none">
-                        Kalan Toplam
+                        {isEn ? "Total Remaining" : "Kalan Toplam"}
                       </span>
                     </>
                   )}
@@ -924,7 +944,8 @@ export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = (
           </div>
 
           <div className="text-[9.5px] text-slate-300 font-bold tracking-wide mt-2 flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-indigo-400 animate-spin" /> İnteraktif halkalara dokunun
+            <Sparkles className="w-3 h-3 text-indigo-400 animate-spin" />{" "}
+            {isEn ? "Tap the interactive rings" : "İnteraktif halkalara dokunun"}
           </div>
         </div>
 
@@ -932,15 +953,19 @@ export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = (
         <div className="md:col-span-7 space-y-4">
           <div className="p-3 bg-slate-800/80 border border-slate-700/80 rounded-2xl flex items-center justify-between gap-2 shadow-md">
             <div className="space-y-0.5">
-              <span className="text-[9px] text-indigo-400 uppercase font-black block">Projeksiyon Zamanı</span>
+              <span className="text-[9px] text-indigo-400 uppercase font-black block">
+                {isEn ? "Projection Time" : "Projeksiyon Zamanı"}
+              </span>
               <span className="text-xs font-black text-white block">
-                🚀 {getFutureMonthLabel(selectedMonthOffset)} Gelecek Hedefi
+                🚀 {isEn ? `${getFutureMonthLabel(selectedMonthOffset)} Target` : `${getFutureMonthLabel(selectedMonthOffset)} Gelecek Hedefi`}
               </span>
             </div>
             <div className="text-right">
-              <span className="text-[9px] text-emerald-400 uppercase font-black block leading-none">Simüle Edilen Ödeme</span>
+              <span className="text-[9px] text-emerald-400 uppercase font-black block leading-none">
+                {isEn ? "Simulated Payment" : "Simüle Edilen Ödeme"}
+              </span>
               <span className="text-xs font-bold text-emerald-400 font-mono block mt-0.5">
-                + {format(currentRemainingTotal - simulatedRemainingTotal)} Ödenecek
+                + {format(currentRemainingTotal - simulatedRemainingTotal)} {isEn ? "Paid" : "Ödenecek"}
               </span>
             </div>
           </div>
@@ -948,7 +973,7 @@ export const InstallmentsPortalChart: React.FC<InstallmentsPortalChartProps> = (
           {/* D3 Styled Repayment Wave Chart */}
           <div className="relative p-3 bg-slate-950/80 border border-slate-800/90 rounded-2xl shadow-inner">
             <div className="flex items-center justify-between text-[10px] font-black text-indigo-400 uppercase pb-2 px-1">
-              <span>📉 Taksit Borç Erime Eğrisi (12 Ay)</span>
+              <span>{isEn ? "📉 Installment Payoff Curve (12 Mo)" : "📉 Taksit Borç Erime Eğrisi (12 Ay)"}</span>
               {hoveredPointIndex !== null && (
                 <span className="text-emerald-400 normal-case font-bold animate-fade-in font-mono">
                   {curvePoints[hoveredPointIndex].label}: {format(curvePoints[hoveredPointIndex].value)}

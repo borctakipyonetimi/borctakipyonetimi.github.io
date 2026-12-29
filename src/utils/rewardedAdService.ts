@@ -14,6 +14,7 @@ import {
   NativeAdFeed,
   NativeAdTemplate
 } from "@capacitor-community/admob";
+import { getStoredAppLanguage } from "./i18nFormat";
 
 export interface InlineAdMobPluginInterface {
   beginSession(options: { sessionId: string }): Promise<void>;
@@ -171,10 +172,13 @@ export function getTemporaryPassTimeRemaining(feature: RewardedFeatureType | str
   const hours = Math.floor(diff / (1000 * 60 * 60));
   const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
 
+  const isEn = getStoredAppLanguage() === "en";
   if (hours > 0) {
-    return `${hours} saat ${minutes > 0 ? `${minutes} dk ` : ""}kaldı`;
+    return isEn
+      ? `${hours}h ${minutes > 0 ? `${minutes}m ` : ""}left`
+      : `${hours} saat ${minutes > 0 ? `${minutes} dk ` : ""}kaldı`;
   }
-  return `${minutes} dakika kaldı`;
+  return isEn ? `${minutes} min left` : `${minutes} dakika kaldı`;
 }
 
 /**
@@ -199,7 +203,9 @@ export function getTemporaryPassDurationLabel(feature: RewardedFeatureType | str
   const days = getTemporaryPassDaysRemaining(feature);
   if (days <= 0) return null;
   const detail = getTemporaryPassTimeRemaining(feature);
-  return detail ? `${days} Gün Kaldı (${detail})` : `${days} Gün Kaldı`;
+  const isEn = getStoredAppLanguage() === "en";
+  const dayLabel = isEn ? `${days} ${days === 1 ? "Day" : "Days"} Left` : `${days} Gün Kaldı`;
+  return detail ? `${dayLabel} (${detail})` : dayLabel;
 }
 
 /**
@@ -227,7 +233,8 @@ export function isPassActive(feature: RewardedFeatureType | string = "any"): boo
  */
 export function getRemainingPassTimeFormatted(feature: RewardedFeatureType | string = "any"): string | null {
   if (typeof window === "undefined") return null;
-  if (isUserAdFree()) return "Sınırsız (Pro)";
+  const isEn = getStoredAppLanguage() === "en";
+  if (isUserAdFree()) return isEn ? "Unlimited (Pro)" : "Sınırsız (Pro)";
 
   const cleanFeature = (feature || "any").toLowerCase().trim();
   const key = getFeaturePassKey(cleanFeature);
@@ -239,9 +246,11 @@ export function getRemainingPassTimeFormatted(feature: RewardedFeatureType | str
   const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
 
   if (hours > 0) {
-    return `${hours} saat ${minutes > 0 ? `${minutes} dk ` : ""}kaldı`;
+    return isEn
+      ? `${hours}h ${minutes > 0 ? `${minutes}m ` : ""}left`
+      : `${hours} saat ${minutes > 0 ? `${minutes} dk ` : ""}kaldı`;
   }
-  return `${minutes} dakika kaldı`;
+  return isEn ? `${minutes} min left` : `${minutes} dakika kaldı`;
 }
 
 /**
@@ -653,7 +662,10 @@ export async function showNativeInterstitialAd(options?: {
 }): Promise<{ success: boolean; error?: string }> {
   if (!Capacitor.isNativePlatform()) {
     console.info("[AdMob Interstitial] Native platform not active (Web environment).");
-    return { success: false, error: "Web ortamında geçiş reklamı desteklenmiyor." };
+    return {
+      success: false,
+      error: getStoredAppLanguage() === "en" ? "Interstitial ads are not supported on web." : "Web ortamında geçiş reklamı desteklenmiyor."
+    };
   }
 
   if (isUserAdFree()) {
@@ -711,7 +723,7 @@ export async function showNativeInterstitialAd(options?: {
     await cleanup();
     return {
       success: false,
-      error: err?.message || "Geçiş reklamı yüklenirken bir hata oluştu."
+      error: err?.message || (getStoredAppLanguage() === "en" ? "An error occurred while loading the interstitial ad." : "Geçiş reklamı yüklenirken bir hata oluştu.")
     };
   }
 }
@@ -892,7 +904,7 @@ export async function showNativeRewardedAd(callbacks: {
     }
     return {
       success: false,
-      error: err?.message || "Ödüllü reklam yüklenemedi."
+      error: err?.message || (getStoredAppLanguage() === "en" ? "Could not load rewarded video ad." : "Ödüllü reklam yüklenemedi.")
     };
   }
 }

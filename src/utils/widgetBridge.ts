@@ -4,6 +4,7 @@
  */
 
 import type { Debt, Expense, InstallmentDebt } from "../types";
+import { getStoredAppLanguage } from "./i18nFormat";
 
 export type HomeWidgetType = "expense_summary" | "monthly_summary" | "upcoming_debts";
 
@@ -99,6 +100,16 @@ const MONTH_SHORT_TR = [
   "Ara"
 ];
 
+const MONTH_NAMES_EN = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December"
+];
+
+const MONTH_SHORT_EN = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+];
+
 export function formatTRYCompact(value: number): string {
   const safe = Math.max(0, Math.round(Number.isFinite(value) ? value : 0));
   return `${safe.toLocaleString("tr-TR")} ₺`;
@@ -157,28 +168,31 @@ function parseDateValue(raw?: string): Date | null {
 }
 
 function formatDueBadge(dueDt: Date, todayStartMs: number): { label: string; isOverdue: boolean; isSoon: boolean } {
+  const isEn = getStoredAppLanguage() === "en";
   const dueStartMs = new Date(dueDt.getFullYear(), dueDt.getMonth(), dueDt.getDate()).getTime();
   const diffDays = Math.round((dueStartMs - todayStartMs) / (24 * 60 * 60 * 1000));
 
   if (diffDays < 0) {
     const late = Math.abs(diffDays);
     return {
-      label: late === 1 ? "1 gün gecikti" : `${late} gün gecikti`,
+      label: isEn
+        ? (late === 1 ? "1 day overdue" : `${late} days overdue`)
+        : (late === 1 ? "1 gün gecikti" : `${late} gün gecikti`),
       isOverdue: true,
       isSoon: false
     };
   }
   if (diffDays === 0) {
-    return { label: "Bugün", isOverdue: false, isSoon: true };
+    return { label: isEn ? "Today" : "Bugün", isOverdue: false, isSoon: true };
   }
   if (diffDays === 1) {
-    return { label: "Yarın", isOverdue: false, isSoon: true };
+    return { label: isEn ? "Tomorrow" : "Yarın", isOverdue: false, isSoon: true };
   }
   if (diffDays <= 7) {
-    return { label: `${diffDays} gün kaldı`, isOverdue: false, isSoon: true };
+    return { label: isEn ? `${diffDays} days left` : `${diffDays} gün kaldı`, isOverdue: false, isSoon: true };
   }
   return {
-    label: `${dueDt.getDate()} ${MONTH_SHORT_TR[dueDt.getMonth()]}`,
+    label: `${dueDt.getDate()} ${isEn ? MONTH_SHORT_EN[dueDt.getMonth()] : MONTH_SHORT_TR[dueDt.getMonth()]}`,
     isOverdue: false,
     isSoon: false
   };
@@ -193,11 +207,12 @@ function computeSingleMonthSnapshot(
   now: Date,
   useSampleWhenEmpty: boolean
 ): WidgetMonthSnapshot {
+  const isEn = getStoredAppLanguage() === "en";
   const curMonthDate = new Date(targetYear, targetMonth, 1);
   const year = curMonthDate.getFullYear();
   const monthIndex = curMonthDate.getMonth();
   const monthKey = buildMonthKey(year, monthIndex);
-  const monthName = MONTH_NAMES_TR[monthIndex];
+  const monthName = isEn ? MONTH_NAMES_EN[monthIndex] : MONTH_NAMES_TR[monthIndex];
   const monthLabel = `${monthName} ${year}`;
 
   const isCurrentMonth = year === now.getFullYear() && monthIndex === now.getMonth();
@@ -284,7 +299,7 @@ function computeSingleMonthSnapshot(
       const badge = formatDueBadge(dueDt, todayStartMs);
       candidateRows.push({
         id: `debt_${debt.id}`,
-        title: (debt?.name || debt?.category || "Borç").trim(),
+        title: (debt?.name || debt?.category || (isEn ? "Debt" : "Borç")).trim(),
         amount: rem,
         amountFormatted: formatTRYCompact(rem),
         dueDateIso: toLocalDateKey(dueDt),
@@ -330,7 +345,7 @@ function computeSingleMonthSnapshot(
         const badge = formatDueBadge(dueDt, todayStartMs);
         candidateRows.push({
           id: `inst_${inst.id}_${k}`,
-          title: `${(inst?.name || "Taksit").trim()} (${k + 1}/${totalCount})`,
+          title: `${(inst?.name || (isEn ? "Installment" : "Taksit")).trim()} (${k + 1}/${totalCount})`,
           amount: perInst,
           amountFormatted: formatTRYCompact(perInst),
           dueDateIso: toLocalDateKey(dueDt),
@@ -372,52 +387,52 @@ function computeSingleMonthSnapshot(
       lastMonthExpense: 13565,
       todayExpense: 340,
       todayExpenseFormatted: formatTRYCompact(340),
-      chartLabel: isCurrentMonth ? "Son 7 gün" : `${monthName} dağılımı`,
+      chartLabel: isCurrentMonth ? (isEn ? "Last 7 days" : "Son 7 gün") : (isEn ? `${monthName} breakdown` : `${monthName} dağılımı`),
       secondaryLabel: isCurrentMonth
-        ? `Bugün ${formatTRYCompact(340)}`
-        : `${monthName} borç ${formatTRYCompact(sampleMonthDebt)}`,
+        ? `${isEn ? "Today" : "Bugün"} ${formatTRYCompact(340)}`
+        : `${monthName} ${isEn ? "debt" : "borç"} ${formatTRYCompact(sampleMonthDebt)}`,
       diffPercent: 8,
       diffDirection: "down",
-      diffLabel: "↓ Geçen aydan %8 az",
+      diffLabel: isEn ? "↓ 8% less than last month" : "↓ Geçen aydan %8 az",
       last7Days: [1450, 2100, 920, 2680, 1780, 180, 340],
       remainingDebt: 24750,
       remainingDebtFormatted: formatTRYCompact(24750),
       monthDebtTotal: sampleMonthDebt,
       monthDebtTotalFormatted: formatTRYCompact(sampleMonthDebt),
-      debtsHeadlineLabel: `${monthName} ödenecek`,
+      debtsHeadlineLabel: isEn ? `Due in ${monthName}` : `${monthName} ödenecek`,
       debtsHeadlineAmount: formatTRYCompact(sampleMonthDebt),
       upcomingDebtCount: 3,
       overdueDebtCount: 1,
       upcomingDebts: [
         {
           id: "sample_1",
-          title: "Kredi Kartı",
+          title: isEn ? "Credit Card" : "Kredi Kartı",
           amount: 4250,
           amountFormatted: formatTRYCompact(4250),
           dueDateIso: toLocalDateKey(now),
-          dueLabel: "2 gün gecikti",
+          dueLabel: isEn ? "2 days overdue" : "2 gün gecikti",
           isOverdue: true,
           isSoon: false,
           kind: "debt"
         },
         {
           id: "sample_2",
-          title: "Telefon Taksiti (4/12)",
+          title: isEn ? "Phone Installment (4/12)" : "Telefon Taksiti (4/12)",
           amount: 2190,
           amountFormatted: formatTRYCompact(2190),
           dueDateIso: toLocalDateKey(now),
-          dueLabel: "Bugün",
+          dueLabel: isEn ? "Today" : "Bugün",
           isOverdue: false,
           isSoon: true,
           kind: "installment"
         },
         {
           id: "sample_3",
-          title: "Ev Kirası",
+          title: isEn ? "Home Rent" : "Ev Kirası",
           amount: 4500,
           amountFormatted: formatTRYCompact(4500),
           dueDateIso: toLocalDateKey(now),
-          dueLabel: "4 gün kaldı",
+          dueLabel: isEn ? "4 days left" : "4 gün kaldı",
           isOverdue: false,
           isSoon: true,
           kind: "debt"
@@ -429,35 +444,37 @@ function computeSingleMonthSnapshot(
 
   let diffPercent = 0;
   let diffDirection: "down" | "up" | "same" | "none" = "none";
-  let diffLabel = "Bu ayki özet";
+  let diffLabel = isEn ? "This month's summary" : "Bu ayki özet";
 
   if (lastMonthExpense > 0 && monthlyExpense === 0) {
     diffPercent = 100;
     diffDirection = "none";
-    diffLabel = "Bu ay harcama yok";
+    diffLabel = isEn ? "No spending this month" : "Bu ay harcama yok";
   } else if (lastMonthExpense > 0) {
     const rawDiff = ((monthlyExpense - lastMonthExpense) / lastMonthExpense) * 100;
     diffPercent = Math.round(Math.abs(rawDiff));
     if (rawDiff < -0.5) {
       diffDirection = "down";
-      diffLabel = `↓ Geçen aydan %${diffPercent} az`;
+      diffLabel = isEn ? `↓ ${diffPercent}% less than last month` : `↓ Geçen aydan %${diffPercent} az`;
     } else if (rawDiff > 0.5) {
       diffDirection = "up";
-      diffLabel = `↑ Geçen aydan %${diffPercent} fazla`;
+      diffLabel = isEn ? `↑ ${diffPercent}% more than last month` : `↑ Geçen aydan %${diffPercent} fazla`;
     } else {
       diffDirection = "same";
-      diffLabel = "• Geçen ayla aynı";
+      diffLabel = isEn ? "• Same as last month" : "• Geçen ayla aynı";
     }
   } else if (monthlyExpense > 0) {
     diffDirection = "none";
-    diffLabel = isCurrentMonth ? "Bu ayki harcama" : `${monthName} özeti`;
+    diffLabel = isCurrentMonth ? (isEn ? "This month's spending" : "Bu ayki harcama") : (isEn ? `${monthName} summary` : `${monthName} özeti`);
   } else {
     diffDirection = "none";
-    diffLabel = "Bu ay harcama yok";
+    diffLabel = isEn ? "No spending this month" : "Bu ay harcama yok";
   }
 
   const debtsHeadlineLabel =
-    monthDebtTotal > 0 ? `${monthName} borç · Toplam ${formatTRYCompact(remainingDebt)}` : "Kalan toplam borç";
+    monthDebtTotal > 0
+      ? (isEn ? `${monthName} debt · Total ${formatTRYCompact(remainingDebt)}` : `${monthName} borç · Toplam ${formatTRYCompact(remainingDebt)}`)
+      : (isEn ? "Total remaining debt" : "Kalan toplam borç");
   const debtsHeadlineAmount =
     monthDebtTotal > 0 ? formatTRYCompact(monthDebtTotal) : formatTRYCompact(remainingDebt);
 
@@ -473,12 +490,12 @@ function computeSingleMonthSnapshot(
     lastMonthExpense,
     todayExpense,
     todayExpenseFormatted: formatTRYCompact(todayExpense),
-    chartLabel: isCurrentMonth ? "Son 7 gün" : `${monthName} dağılımı`,
+    chartLabel: isCurrentMonth ? (isEn ? "Last 7 days" : "Son 7 gün") : (isEn ? `${monthName} breakdown` : `${monthName} dağılımı`),
     secondaryLabel: isCurrentMonth
-      ? `Bugün ${formatTRYCompact(todayExpense)}`
+      ? `${isEn ? "Today" : "Bugün"} ${formatTRYCompact(todayExpense)}`
       : monthDebtTotal > 0
-        ? `Borç ${formatTRYCompact(monthDebtTotal)}`
-        : `Toplam ${formatTRYCompact(monthlyExpense)}`,
+        ? `${isEn ? "Debt" : "Borç"} ${formatTRYCompact(monthDebtTotal)}`
+        : `${isEn ? "Total" : "Toplam"} ${formatTRYCompact(monthlyExpense)}`,
     diffPercent,
     diffDirection,
     diffLabel,

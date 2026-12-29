@@ -8,6 +8,7 @@ import {
   saveAndroidNativeImageToGallery 
 } from "./androidAlarmBridge";
 import { getApiUrl } from "./api";
+import { getStoredAppLanguage } from "./i18nFormat";
 
 export interface DownloadFileOptions {
   fileName: string;
@@ -119,8 +120,8 @@ export async function downloadFileWithCustomName(options: DownloadFileOptions): 
             text: `Bütçem Pro • ${safeFileName}`,
             url: cacheRes.uri,
             dialogTitle: mimeType.includes("pdf")
-              ? "PDF Raporunu Aç / Kaydet / Yazdır"
-              : "Dosyayı Kaydet veya Paylaş"
+              ? (getStoredAppLanguage() === "en" ? "Open / Save / Print PDF Report" : "PDF Raporunu Aç / Kaydet / Yazdır")
+              : (getStoredAppLanguage() === "en" ? "Save or Share File" : "Dosyayı Kaydet veya Paylaş")
           });
         } catch (shareErr: any) {
           const msg = String(shareErr?.message || "").toLowerCase();
@@ -252,7 +253,7 @@ export async function downloadFileWithCustomName(options: DownloadFileOptions): 
     if (onError) onError(err);
   }
 
-  if (onError) onError(new Error("Dosya indirilemedi"));
+  if (onError) onError(new Error(getStoredAppLanguage() === "en" ? "File could not be downloaded" : "Dosya indirilemedi"));
   return false;
 }
 
@@ -286,7 +287,7 @@ export async function saveImageToGalleryWithCustomName(options: SaveImageOptions
         await Share.share({
           title: fileName,
           url: cacheRes.uri,
-          dialogTitle: "Görseli Kaydet veya Paylaş"
+          dialogTitle: getStoredAppLanguage() === "en" ? "Save or Share Image" : "Görseli Kaydet veya Paylaş"
         });
       } catch {}
 
@@ -466,7 +467,12 @@ export async function printHtmlReport(options: PrintHtmlOptions): Promise<boolea
     if (androidPrint && typeof androidPrint.printHtml === "function") {
       try {
         androidPrint.printHtml(fullHtml, safeTitle);
-        onStatus?.("success", "Yazdırma penceresi açıldı. Yazıcı seçebilir veya 'PDF olarak kaydet' yapabilirsiniz.");
+        onStatus?.(
+          "success",
+          getStoredAppLanguage() === "en"
+            ? "Print dialog opened. Choose a printer or select 'Save as PDF'."
+            : "Yazdırma penceresi açıldı. Yazıcı seçebilir veya 'PDF olarak kaydet' yapabilirsiniz."
+        );
         return true;
       } catch (nativePrintErr) {
         console.warn("[printHtmlReport] AndroidPrint.printHtml error:", nativePrintErr);
@@ -477,14 +483,29 @@ export async function printHtmlReport(options: PrintHtmlOptions): Promise<boolea
   // If Capacitor Native lacks AndroidPrint (e.g. iOS or older wrapper), export PDF directly so Print never silently fails
   if (Capacitor.isNativePlatform()) {
     if (pdfFallback) {
-      onStatus?.("info", "Mobil yazdırma için PDF dosyası hazırlanıyor...");
+      onStatus?.(
+        "info",
+        getStoredAppLanguage() === "en"
+          ? "Preparing PDF file for mobile printing..."
+          : "Mobil yazdırma için PDF dosyası hazırlanıyor..."
+      );
       const pdfOk = await pdfFallback();
       if (pdfOk) {
-        onStatus?.("success", "PDF raporu açıldı — paylaşım menüsünden Yazdır veya Kaydet seçebilirsiniz.");
+        onStatus?.(
+          "success",
+          getStoredAppLanguage() === "en"
+            ? "PDF report opened — choose Print or Save from the share menu."
+            : "PDF raporu açıldı — paylaşım menüsünden Yazdır veya Kaydet seçebilirsiniz."
+        );
         return true;
       }
     }
-    onStatus?.("error", "Doğrudan yazdırma başlatılamadı. Lütfen 'PDF Al' butonunu kullanın.");
+    onStatus?.(
+      "error",
+      getStoredAppLanguage() === "en"
+        ? "Direct printing could not start. Please use the 'Export PDF' button."
+        : "Doğrudan yazdırma başlatılamadı. Lütfen 'PDF Al' butonunu kullanın."
+    );
     return false;
   }
 
@@ -566,20 +587,30 @@ export async function printHtmlReport(options: PrintHtmlOptions): Promise<boolea
 
         const inIframe = isRunningInIframe();
         if (printEventFired || elapsed > 120 || !inIframe) {
-          onStatus?.("success", "Yazdırma penceresi açıldı.");
+          onStatus?.("success", getStoredAppLanguage() === "en" ? "Print dialog opened." : "Yazdırma penceresi açıldı.");
           resolve(true);
           return;
         }
 
         // Sandboxed iframe silently ignored window.print()
         if (pdfFallback) {
-          onStatus?.("info", "Bu pencerede tarayıcı yazıcısı kısıtlı olduğu için raporunuz PDF olarak indiriliyor...");
+          onStatus?.(
+            "info",
+            getStoredAppLanguage() === "en"
+              ? "Browser printing is restricted here; downloading your report as PDF..."
+              : "Bu pencerede tarayıcı yazıcısı kısıtlı olduğu için raporunuz PDF olarak indiriliyor..."
+          );
           const pdfOk = await pdfFallback();
           resolve(Boolean(pdfOk));
           return;
         }
 
-        onStatus?.("error", "Tarayıcı doğrudan yazdırmayı bu pencerede kısıtlıyor. Lütfen 'PDF Al' butonunu kullanın.");
+        onStatus?.(
+          "error",
+          getStoredAppLanguage() === "en"
+            ? "Browser restricts direct printing in this view. Please use the 'Export PDF' button."
+            : "Tarayıcı doğrudan yazdırmayı bu pencerede kısıtlıyor. Lütfen 'PDF Al' butonunu kullanın."
+        );
         resolve(false);
       } catch (err) {
         window.removeEventListener("beforeprint", onBeforePrint);
@@ -587,13 +618,23 @@ export async function printHtmlReport(options: PrintHtmlOptions): Promise<boolea
         console.warn("[printHtmlReport] window.print failed:", err);
 
         if (pdfFallback) {
-          onStatus?.("info", "Doğrudan yazdırma açılamadı; raporunuz PDF olarak indiriliyor...");
+          onStatus?.(
+            "info",
+            getStoredAppLanguage() === "en"
+              ? "Could not open print dialog; downloading your report as PDF..."
+              : "Doğrudan yazdırma açılamadı; raporunuz PDF olarak indiriliyor..."
+          );
           const pdfOk = await pdfFallback();
           resolve(Boolean(pdfOk));
           return;
         }
 
-        onStatus?.("error", "Yazdırma başlatılamadı. Lütfen 'PDF Al' butonunu kullanın.");
+        onStatus?.(
+          "error",
+          getStoredAppLanguage() === "en"
+            ? "Printing could not start. Please use the 'Export PDF' button."
+            : "Yazdırma başlatılamadı. Lütfen 'PDF Al' butonunu kullanın."
+        );
         resolve(false);
       }
     }, 120);

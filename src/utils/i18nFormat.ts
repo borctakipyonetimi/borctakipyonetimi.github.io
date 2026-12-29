@@ -64,6 +64,17 @@ export function getLanguageLocale(lang: SupportedLanguage | string): string {
   return getLanguageMeta(lang).locale;
 }
 
+export function getStoredAppLanguage(): SupportedLanguage {
+  if (typeof window === "undefined") return DEFAULT_LANGUAGE;
+  try {
+    const val = localStorage.getItem("app_language") || localStorage.getItem("language");
+    if (isSupportedLanguage(val)) return normalizeLanguage(val);
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_LANGUAGE;
+}
+
 function toSafeDate(value: Date | string | number | null | undefined): Date | null {
   if (value === null || value === undefined || value === "") return null;
   if (value instanceof Date) {

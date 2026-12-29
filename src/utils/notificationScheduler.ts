@@ -19,6 +19,7 @@
 
 import { Debt, InstallmentDebt } from "../types";
 import { parseDateParts } from "./dateUtils";
+import { getStoredAppLanguage } from "./i18nFormat";
 import {
   initCapacitorNotificationChannel,
   scheduleAndroidDebtAlarm,
@@ -130,6 +131,52 @@ function getStorageKey(debtId: number | string): string {
  * Dinamik bildirim metinlerini ve başlıklarını üretir.
  */
 function getReminderCopy(debtName: string, remainingFormatted: string, dateFormatted: string, dayOffset: number, isOverdueDebt = false) {
+  const isEn = getStoredAppLanguage() === "en";
+  if (isEn) {
+    let title = "🚨 Budget Pro: Payment Reminder!";
+    let statusText = "Please check to avoid late fees!";
+
+    if (isOverdueDebt) {
+      if (dayOffset === 1) {
+        title = `⚠️ Budget Pro: ${debtName} - 1 Day Overdue!`;
+        statusText = "1 day past due! Please check to avoid extra late fees and interest.";
+      } else if (dayOffset === 2) {
+        title = `⚠️ Budget Pro: ${debtName} - 2 Days Overdue!`;
+        statusText = "2 days past due! Please complete your payment to avoid late interest.";
+      } else if (dayOffset >= 3) {
+        title = `🚨 Budget Pro: ${debtName} - ${dayOffset} Days Overdue!`;
+        statusText = `${dayOffset} days past due! Please pay soon to protect your credit score.`;
+      } else {
+        title = `⚠️ Budget Pro: ${debtName} - Overdue Payment Alert!`;
+        statusText = "Past due! Please check to avoid late fees and penalties.";
+      }
+    } else if (dayOffset === -3) {
+      title = `🚨 Budget Pro: ${debtName} - 3 Days Left!`;
+      statusText = "3 days left until the due date! Don't forget to plan your payment.";
+    } else if (dayOffset === -2) {
+      title = `🚨 Budget Pro: ${debtName} - 2 Days Left!`;
+      statusText = "2 days left until the due date! Please check your payment status.";
+    } else if (dayOffset === -1) {
+      title = `⏰ Budget Pro: ${debtName} - Due Tomorrow!`;
+      statusText = "Due tomorrow! Prepare your payment to avoid late fees.";
+    } else if (dayOffset === 0) {
+      title = `🔥 Budget Pro: ${debtName} - Due Today!`;
+      statusText = "Today is the due date! Please complete your payment before end of day.";
+    } else if (dayOffset === 1) {
+      title = `⚠️ Budget Pro: ${debtName} - 1 Day Overdue!`;
+      statusText = "1 day past due! Please pay now to avoid extra fees or interest.";
+    } else if (dayOffset === 2) {
+      title = `⚠️ Budget Pro: ${debtName} - 2 Days Overdue!`;
+      statusText = "2 days past due! Please check to avoid late interest.";
+    } else if (dayOffset >= 3) {
+      title = `🚨 Budget Pro: ${debtName} - ${dayOffset} Days Overdue!`;
+      statusText = `${dayOffset} days past due! Please settle this debt to protect your credit score.`;
+    }
+
+    const message = `💰 Debt: ${debtName}\n💵 Amount: ${remainingFormatted} TRY\n📅 Due Date: ${dateFormatted}\n⚠️ Status: ${statusText}`;
+    return { title, message, statusText };
+  }
+
   let title = "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
   let statusText = "Gecikmemesi için lütfen kontrol edin!";
 
@@ -208,13 +255,15 @@ export function buildDebtNotificationItems(
   const dateParts = parseDateParts(debt.dueDate);
   if (!dateParts) return [];
 
+  const isEn = getStoredAppLanguage() === "en";
+  const locale = isEn ? "en-US" : "tr-TR";
   const debtId = debt.id || 1;
-  const debtName = debt.name?.trim() || "Ödeme";
+  const debtName = debt.name?.trim() || (isEn ? "Payment" : "Ödeme");
   const remaining = Math.max(0, Number(debt.amount || 0) - Number(debt.paid || 0));
   if (remaining <= 0) return [];
 
-  const remainingFormatted = remaining.toLocaleString("tr-TR");
-  const dueDateFormatted = new Date(dateParts.year, dateParts.month, dateParts.day).toLocaleDateString("tr-TR");
+  const remainingFormatted = remaining.toLocaleString(locale);
+  const dueDateFormatted = new Date(dateParts.year, dateParts.month, dateParts.day).toLocaleDateString(locale);
 
   const hours = options?.customHours || getNotificationHours(options?.frequency);
   const allowedDays = getNotificationDays(options?.allowedDays);
@@ -256,7 +305,7 @@ export function buildDebtNotificationItems(
           title,
           body: message,
           largeBody: message,
-          summaryText: "Ödeme detaylarınızı kontrol etmeyi unutmayın.",
+          summaryText: isEn ? "Don't forget to review your payment details." : "Ödeme detaylarınızı kontrol etmeyi unutmayın.",
           schedule: {
             at: targetDate,
             allowWhileIdle: true,
@@ -312,7 +361,7 @@ export function buildDebtNotificationItems(
           title,
           body: message,
           largeBody: message,
-          summaryText: "Ödeme detaylarınızı kontrol etmeyi unutmayın.",
+          summaryText: isEn ? "Don't forget to review your payment details." : "Ödeme detaylarınızı kontrol etmeyi unutmayın.",
           schedule: {
             at: targetDate,
             allowWhileIdle: true,
@@ -429,7 +478,7 @@ export function buildWeekdayMorningReportItems(
       if (!dateParts) return;
       const dueDate = new Date(dateParts.year, dateParts.month, dateParts.day, 0, 0, 0, 0);
       activeItems.push({
-        name: d.name || "Borç",
+        name: d.name || (getStoredAppLanguage() === "en" ? "Debt" : "Borç"),
         amount: remaining,
         dueDate
       });
@@ -455,7 +504,10 @@ export function buildWeekdayMorningReportItems(
       nextDue.setMonth(nextDue.getMonth() + paid);
 
       const perAmount = (Number(inst.totalAmount) || 0) / count;
-      const instTitle = `${inst.name || "Taksit"} (${paid + 1}/${count}. Taksit)`;
+      const isEn = getStoredAppLanguage() === "en";
+      const instTitle = isEn
+        ? `${inst.name || "Installment"} (Installment ${paid + 1}/${count})`
+        : `${inst.name || "Taksit"} (${paid + 1}/${count}. Taksit)`;
       activeItems.push({
         name: instTitle,
         amount: perAmount,
@@ -468,9 +520,10 @@ export function buildWeekdayMorningReportItems(
   // Aktif borç yoksa alarm üretmeye gerek yok
   if (activeItems.length === 0) return [];
 
+  const isEnMorning = getStoredAppLanguage() === "en";
   const rawUserName = options?.userName?.trim()
     || (typeof window !== "undefined" ? localStorage.getItem("user_profile_name") : "")?.trim()
-    || "DEĞERLİ KULLANICIMIZ";
+    || (isEnMorning ? "VALUED USER" : "DEĞERLİ KULLANICIMIZ");
   const safeUser = rawUserName.toUpperCase();
 
   const allowedDays = getNotificationDays(options?.allowedDays);
@@ -515,39 +568,59 @@ export function buildWeekdayMorningReportItems(
       }
     });
 
+    const morningLocale = isEnMorning ? "en-US" : "tr-TR";
     const totalRemainingAll = activeItems.reduce((acc, cur) => acc + (Number(cur.amount) || 0), 0);
-    const totalFormatted = Math.round(totalRemainingAll).toLocaleString("tr-TR");
+    const totalFormatted = Math.round(totalRemainingAll).toLocaleString(morningLocale);
 
     let morningStatusText = "";
     if (overdueMorning.length > 0) {
-      const overdueTotal = Math.round(overdueMorning.reduce((a, c) => a + c.amount, 0)).toLocaleString("tr-TR");
-      morningStatusText += `🚨 Vadesi Geciken: ${overdueMorning.length} adet (${overdueTotal} TL)\n`;
+      const overdueTotal = Math.round(overdueMorning.reduce((a, c) => a + c.amount, 0)).toLocaleString(morningLocale);
+      morningStatusText += isEnMorning
+        ? `🚨 Overdue: ${overdueMorning.length} item(s) (${overdueTotal} TRY)\n`
+        : `🚨 Vadesi Geciken: ${overdueMorning.length} adet (${overdueTotal} TL)\n`;
     }
     if (dueTodayMorning.length > 0) {
-      const dueTodayTotal = Math.round(dueTodayMorning.reduce((a, c) => a + c.amount, 0)).toLocaleString("tr-TR");
-      morningStatusText += `⚠️ Bugün Ödenecek: ${dueTodayMorning.length} adet (${dueTodayTotal} TL)\n`;
+      const dueTodayTotal = Math.round(dueTodayMorning.reduce((a, c) => a + c.amount, 0)).toLocaleString(morningLocale);
+      morningStatusText += isEnMorning
+        ? `⚠️ Due Today: ${dueTodayMorning.length} item(s) (${dueTodayTotal} TRY)\n`
+        : `⚠️ Bugün Ödenecek: ${dueTodayMorning.length} adet (${dueTodayTotal} TL)\n`;
     }
     if (upcomingMorning.length > 0) {
-      const upcomingTotal = Math.round(upcomingMorning.reduce((a, c) => a + c.amount, 0)).toLocaleString("tr-TR");
-      morningStatusText += `⏳ 3 Gün İçinde Yaklaşan: ${upcomingMorning.length} adet (${upcomingTotal} TL)\n`;
+      const upcomingTotal = Math.round(upcomingMorning.reduce((a, c) => a + c.amount, 0)).toLocaleString(morningLocale);
+      morningStatusText += isEnMorning
+        ? `⏳ Due Within 3 Days: ${upcomingMorning.length} item(s) (${upcomingTotal} TRY)\n`
+        : `⏳ 3 Gün İçinde Yaklaşan: ${upcomingMorning.length} adet (${upcomingTotal} TL)\n`;
     }
     if (overdueMorning.length === 0 && dueTodayMorning.length === 0 && upcomingMorning.length === 0) {
       if (futureEnYakin) {
-        morningStatusText += `✨ Bugün acil bir ödemeniz bulunmamaktadır.\n🗓️ Sıradaki en yakın ödemeniz: ${(futureEnYakin as any).name} (${(futureEnYakin as any).daysLeft} gün sonra - ${Math.round((futureEnYakin as any).amount).toLocaleString("tr-TR")} TL)\n`;
+        morningStatusText += isEnMorning
+          ? `✨ No urgent payments due today.\n🗓️ Next upcoming payment: ${(futureEnYakin as any).name} (in ${(futureEnYakin as any).daysLeft} days - ${Math.round((futureEnYakin as any).amount).toLocaleString(morningLocale)} TRY)\n`
+          : `✨ Bugün acil bir ödemeniz bulunmamaktadır.\n🗓️ Sıradaki en yakın ödemeniz: ${(futureEnYakin as any).name} (${(futureEnYakin as any).daysLeft} gün sonra - ${Math.round((futureEnYakin as any).amount).toLocaleString(morningLocale)} TL)\n`;
       } else {
-        morningStatusText += `✨ Tüm borçlarınız güncel ve kontrol altındadır.\n`;
+        morningStatusText += isEnMorning
+          ? `✨ All your debts are up to date and under control.\n`
+          : `✨ Tüm borçlarınız güncel ve kontrol altındadır.\n`;
       }
     }
 
-    const title = "📊 Bütçem Pro: Günlük Sabah Borç Raporu 🌅";
-    const body =
-      `👤 SN. ${safeUser}\n` +
-      `📅 Rapor Tarihi: ${dateFormatted} (Sabah 09:00 Özeti)\n\n` +
-      `📌 GENEL BORÇ & TAKSİT DURUMU:\n` +
-      `• Toplam Aktif Borç/Taksit: ${activeItems.length} adet\n` +
-      `• Toplam Kalan Borç Bakiyesi: ${totalFormatted} TL\n\n` +
-      `${morningStatusText}\n` +
-      `💡 Mali durumunuzu erkenden planlamanız için iyi günler dileriz. Bütçem Pro`;
+    const title = isEnMorning
+      ? "📊 Budget Pro: Daily Morning Debt Report 🌅"
+      : "📊 Bütçem Pro: Günlük Sabah Borç Raporu 🌅";
+    const body = isEnMorning
+      ? `👤 DEAR ${safeUser}\n` +
+        `📅 Report Date: ${dateFormatted} (09:00 AM Summary)\n\n` +
+        `📌 OVERALL DEBT & INSTALLMENT STATUS:\n` +
+        `• Total Active Debts/Installments: ${activeItems.length}\n` +
+        `• Total Remaining Balance: ${totalFormatted} TRY\n\n` +
+        `${morningStatusText}\n` +
+        `💡 Have a great day planning your finances early. Budget Pro`
+      : `👤 SN. ${safeUser}\n` +
+        `📅 Rapor Tarihi: ${dateFormatted} (Sabah 09:00 Özeti)\n\n` +
+        `📌 GENEL BORÇ & TAKSİT DURUMU:\n` +
+        `• Toplam Aktif Borç/Taksit: ${activeItems.length} adet\n` +
+        `• Toplam Kalan Borç Bakiyesi: ${totalFormatted} TL\n\n` +
+        `${morningStatusText}\n` +
+        `💡 Mali durumunuzu erkenden planlamanız için iyi günler dileriz. Bütçem Pro`;
 
     const notifId = 888000 + (targetDate.getMonth() * 32) + targetDate.getDate();
 
@@ -556,7 +629,7 @@ export function buildWeekdayMorningReportItems(
       title,
       body,
       largeBody: body,
-      summaryText: "Günlük Sabah Borç Raporu (09:00)",
+      summaryText: isEnMorning ? "Daily Morning Debt Report (09:00 AM)" : "Günlük Sabah Borç Raporu (09:00)",
       schedule: {
         at: targetDate,
         allowWhileIdle: true,
@@ -1177,8 +1250,13 @@ export async function scheduleSubscriptionExpiryNotifications(expiryDateStr?: st
       }
 
       const notifId = 990000 + dayBefore;
-      const title = `🚨 Bütçem Pro: Aboneliğinizin Bitmesine ${dayBefore} Gün Kaldı!`;
-      const message = `Premium aboneliğiniz ${new Date(expiryTime).toLocaleDateString("tr-TR")} tarihinde sona erecektir. Kesintisiz kullanım ve ayrıcalıklarınızdan ödün vermemek için lütfen aboneliğinizi yenileyin!`;
+      const isEnSub = getStoredAppLanguage() === "en";
+      const title = isEnSub
+        ? `🚨 Budget Pro: Your Subscription Expires in ${dayBefore} ${dayBefore === 1 ? "Day" : "Days"}!`
+        : `🚨 Bütçem Pro: Aboneliğinizin Bitmesine ${dayBefore} Gün Kaldı!`;
+      const message = isEnSub
+        ? `Your Premium subscription expires on ${new Date(expiryTime).toLocaleDateString("en-US")}. Please renew to keep uninterrupted access to all Pro features!`
+        : `Premium aboneliğiniz ${new Date(expiryTime).toLocaleDateString("tr-TR")} tarihinde sona erecektir. Kesintisiz kullanım ve ayrıcalıklarınızdan ödün vermemek için lütfen aboneliğinizi yenileyin!`;
 
       try {
         if (typeof (LocalNotifications as any)?.schedule === "function") {

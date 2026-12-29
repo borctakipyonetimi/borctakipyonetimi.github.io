@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState, useMemo } from "react";
 import * as d3 from "d3";
 import { Debt, InstallmentDebt } from "../types";
 import { useCurrency } from "../utils/CurrencyContext";
+import { useLanguage } from "../context/LanguageContext";
 
 interface DebtTimelineChartProps {
   debts: Debt[];
@@ -22,6 +23,8 @@ const DebtTimelineChartComponent: React.FC<DebtTimelineChartProps> = ({
   totalIncome,
 }) => {
   const { format } = useCurrency();
+  const { language } = useLanguage();
+  const isEn = language === "en";
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoveredPoint, setHoveredPoint] = useState<{
@@ -202,7 +205,7 @@ const DebtTimelineChartComponent: React.FC<DebtTimelineChartProps> = ({
         d3
           .axisBottom(xScale)
           .ticks(Math.min(10, simulationData.length))
-          .tickFormat((d) => `${d}. Ay`)
+          .tickFormat((d) => (isEn ? `Mo ${d}` : `${d}. Ay`))
       )
       .selectAll(".domain, .tick line")
       .attr("stroke", "currentColor")
@@ -399,7 +402,7 @@ const DebtTimelineChartComponent: React.FC<DebtTimelineChartProps> = ({
     return () => {
       resizeObserver.disconnect();
     };
-  }, [debts, installmentDebts, strategy, totalIncome, simulationData.length]);
+  }, [debts, installmentDebts, strategy, totalIncome, simulationData.length, isEn]);
 
   return (
     <div
@@ -413,9 +416,12 @@ const DebtTimelineChartComponent: React.FC<DebtTimelineChartProps> = ({
       className="space-y-3"
     >
       <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-        <span>📉 BORÇ AZALIM ZAMAN ÇİZGİSİ PROJEKSİYONU</span>
+        <span>{isEn ? "📉 DEBT PAYOFF TIMELINE PROJECTION" : "📉 BORÇ AZALIM ZAMAN ÇİZGİSİ PROJEKSİYONU"}</span>
         <span className="text-right text-[10px] text-slate-500 font-semibold lowercase">
-          {strategy === "snowball" ? "küçük borç başlar" : "büyük borç başlar"} • kapasite: {format(monthlyPaymentCapacity)}/ay
+          {strategy === "snowball"
+            ? isEn ? "smallest debt first" : "küçük borç başlar"
+            : isEn ? "largest debt first" : "büyük borç başlar"}{" "}
+          • {isEn ? "capacity" : "kapasite"}: {format(monthlyPaymentCapacity)}/{isEn ? "mo" : "ay"}
         </span>
       </div>
 
@@ -432,17 +438,21 @@ const DebtTimelineChartComponent: React.FC<DebtTimelineChartProps> = ({
             }}
           >
             <span className="font-semibold text-slate-300">
-              {hoveredPoint.month === 0 ? "Başlangıç" : `${hoveredPoint.month}. Ay Sonu`}
+              {hoveredPoint.month === 0
+                ? isEn ? "Start" : "Başlangıç"
+                : isEn ? `End of Month ${hoveredPoint.month}` : `${hoveredPoint.month}. Ay Sonu`}
             </span>
             <span className="font-extrabold text-indigo-300 font-mono text-xs">
-              Kalan: {format(hoveredPoint.remaining)}
+              {isEn ? "Remaining" : "Kalan"}: {format(hoveredPoint.remaining)}
             </span>
           </div>
         )}
       </div>
 
       <span className="text-[9px] text-slate-400 dark:text-slate-500 block text-center font-bold">
-        💡 Bu simülasyon, aylık asgari borç ödemelerinden sonra kalan bütçenin seçtiğiniz stratejiye göre en üstteki borca yatırılması prensibiyle hesaplanmıştır.
+        {isEn
+          ? "💡 This simulation assumes any budget remaining after minimum monthly debt payments is applied to the top-priority debt under your chosen strategy."
+          : "💡 Bu simülasyon, aylık asgari borç ödemelerinden sonra kalan bütçenin seçtiğiniz stratejiye göre en üstteki borca yatırılması prensibiyle hesaplanmıştır."}
       </span>
     </div>
   );

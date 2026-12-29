@@ -154,7 +154,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
   const [syncStatusStep, setSyncStatusStep] = useState<string>("");
   const [syncProgress, setSyncProgress] = useState<number>(0);
   const [lastSyncTime, setLastSyncTime] = useState<string>(() => {
-    return localStorage.getItem("last_cloud_sync_timestamp") || "Henüz eşitlenmedi";
+    return localStorage.getItem("last_cloud_sync_timestamp") || (isEn ? "Not synced yet" : "Henüz eşitlenmedi");
   });
   const [isAutoSyncActive, setIsAutoSyncActive] = useState<boolean>(() => {
     return localStorage.getItem("auto_cloud_sync_active") !== "false";
@@ -214,19 +214,19 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
 
   const handleRunCloudSyncNow = async () => {
     if (!isPremium) {
-      onSuccessToast("⭐ Anlık Bulut Senkronizasyonu Bütçem PRO özelliğidir.");
-      if (onOpenUpgradeModal) onOpenUpgradeModal("Anlık Bulut Senkronizasyonu (Firebase)");
+      onSuccessToast(isEn ? "⭐ Real-time Cloud Sync is a Bütçem PRO feature." : "⭐ Anlık Bulut Senkronizasyonu Bütçem PRO özelliğidir.");
+      if (onOpenUpgradeModal) onOpenUpgradeModal(isEn ? "Real-time Cloud Sync (Firebase)" : "Anlık Bulut Senkronizasyonu (Firebase)");
       return;
     }
     if (isCloudSyncing) return;
     setIsCloudSyncing(true);
     setSyncProgress(25);
-    setSyncStatusStep("1/3 Yerel veritabanı taranıyor ve kayıtlar paketleniyor...");
+    setSyncStatusStep(isEn ? "1/3 Scanning local database and packaging records..." : "1/3 Yerel veritabanı taranıyor ve kayıtlar paketleniyor...");
 
     try {
       await new Promise((resolve) => setTimeout(resolve, 400));
       setSyncProgress(65);
-      setSyncStatusStep("2/3 Firebase Firestore 256-Bit SSL/TLS şifreli bulut tüneline aktarılıyor...");
+      setSyncStatusStep(isEn ? "2/3 Uploading via Firebase Firestore 256-bit SSL/TLS..." : "2/3 Firebase Firestore 256-Bit SSL/TLS şifreli bulut tüneline aktarılıyor...");
 
       if (onManualSyncAll) {
         // Maksimum 7.5 saniye bekle; ağ takılmasında %65'te kilitlenmeyi kesin olarak engelle
@@ -234,7 +234,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           onManualSyncAll(),
           new Promise((_, reject) =>
             setTimeout(
-              () => reject(new Error("Zaman aşımı: Bulut sunucusuna erişim çok uzun sürdü veya ağ bağlantısı zayıf.")),
+              () => reject(new Error(isEn ? "Timeout: Cloud server took too long or network is weak." : "Zaman aşımı: Bulut sunucusuna erişim çok uzun sürdü veya ağ bağlantısı zayıf.")),
               7500
             )
           )
@@ -243,14 +243,15 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
 
       await new Promise((resolve) => setTimeout(resolve, 500));
       setSyncProgress(100);
-      setSyncStatusStep("3/3 Senkronizasyon başarıyla tamamlandı!");
+      setSyncStatusStep(isEn ? "3/3 Sync completed successfully!" : "3/3 Senkronizasyon başarıyla tamamlandı!");
 
       const now = new Date();
-      const timeStr = `${now.toLocaleDateString("tr-TR")} ${now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+      const loc = isEn ? "en-US" : "tr-TR";
+      const timeStr = `${now.toLocaleDateString(loc)} ${now.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
       setLastSyncTime(timeStr);
       localStorage.setItem("last_cloud_sync_timestamp", timeStr);
 
-      onSuccessToast("☁️ Tüm verileriniz Firebase Firestore bulutuna başarıyla senkronize edildi!");
+      onSuccessToast(isEn ? "☁️ All your data has been synced to Firebase Firestore cloud!" : "☁️ Tüm verileriniz Firebase Firestore bulutuna başarıyla senkronize edildi!");
     } catch (err: any) {
       console.error("Bulut Senkronizasyon Hatası:", err);
       const isTimeout =
@@ -259,10 +260,14 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
         String(err).toLowerCase().includes("timeout");
 
       const message = isTimeout
-        ? "⚠️ Bulut senkronizasyonu zaman aşımına uğradı (Ağ gecikmesi). Verileriniz cihazınızda güvendedir."
-        : `⚠️ Bulut eşitleme uyarısı: ${err?.message || "Bağlantı kurulamadı"}. Verileriniz yerelde korundu.`;
+        ? (isEn
+            ? "⚠️ Cloud sync timed out (network latency). Your data is safe on this device."
+            : "⚠️ Bulut senkronizasyonu zaman aşımına uğradı (Ağ gecikmesi). Verileriniz cihazınızda güvendedir.")
+        : (isEn
+            ? `⚠️ Cloud sync warning: ${err?.message || "Connection failed"}. Your local data is safe.`
+            : `⚠️ Bulut eşitleme uyarısı: ${err?.message || "Bağlantı kurulamadı"}. Verileriniz yerelde korundu.`);
 
-      setSyncStatusStep("⚠️ Eşitleme gecikmesi: Yerel kayıtlar korundu.");
+      setSyncStatusStep(isEn ? "⚠️ Sync delayed: Local records preserved." : "⚠️ Eşitleme gecikmesi: Yerel kayıtlar korundu.");
       onSuccessToast(message);
     } finally {
       setTimeout(() => {
@@ -275,8 +280,8 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
 
   const handleToggleAutoSync = () => {
     if (!isPremium) {
-      onSuccessToast("⭐ Otomatik Bulut Senkronizasyonu Bütçem PRO özelliğidir.");
-      if (onOpenUpgradeModal) onOpenUpgradeModal("Otomatik Bulut Senkronizasyonu");
+      onSuccessToast(isEn ? "⭐ Auto Cloud Sync is a Bütçem PRO feature." : "⭐ Otomatik Bulut Senkronizasyonu Bütçem PRO özelliğidir.");
+      if (onOpenUpgradeModal) onOpenUpgradeModal(isEn ? "Auto Cloud Sync" : "Otomatik Bulut Senkronizasyonu");
       return;
     }
     const next = !isAutoSyncActive;
@@ -284,8 +289,8 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     localStorage.setItem("auto_cloud_sync_active", String(next));
     onSuccessToast(
       next
-        ? "Otomatik Arka Plan Bulut Senkronizasyonu Aktif Edildi 🔄"
-        : "Otomatik Bulut Senkronizasyonu Duraklatıldı ⏸️"
+        ? (isEn ? "Auto Background Cloud Sync Enabled 🔄" : "Otomatik Arka Plan Bulut Senkronizasyonu Aktif Edildi 🔄")
+        : (isEn ? "Auto Cloud Sync Paused ⏸️" : "Otomatik Bulut Senkronizasyonu Duraklatıldı ⏸️")
     );
   };
 
@@ -297,7 +302,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
         return;
       }
       if (onOpenUpgradeModal) {
-        onOpenUpgradeModal("Bulut Yedekleme & Google Drive Entegrasyonu");
+        onOpenUpgradeModal(isEn ? "Cloud Backup & Google Drive Sync" : "Bulut Yedekleme & Google Drive Entegrasyonu");
       }
       return;
     }
@@ -305,7 +310,8 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     if (onExecuteExportBackup) {
       onExecuteExportBackup(customBackupName, action);
       const now = new Date();
-      const timeStr = `${now.toLocaleDateString("tr-TR")} ${now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+      const loc = isEn ? "en-US" : "tr-TR";
+      const timeStr = `${now.toLocaleDateString(loc)} ${now.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
       setLastSyncTime(timeStr);
       localStorage.setItem("last_cloud_sync_timestamp", timeStr);
       return;
@@ -333,15 +339,15 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
         mimeType: "application/json;charset=utf-8",
         openShareSheet: action !== "download",
         onSuccess: () => {
-          onSuccessToast(`📁 '${finalFileName}' başarıyla dışa aktarıldı!`);
+          onSuccessToast(isEn ? `📁 '${finalFileName}' exported successfully!` : `📁 '${finalFileName}' başarıyla dışa aktarıldı!`);
         },
         onError: () => {
-          onSuccessToast("Dosya indirme sırasında bir hata oluştu.");
+          onSuccessToast(isEn ? "An error occurred while downloading the file." : "Dosya indirme sırasında bir hata oluştu.");
         }
       });
     } catch (err) {
       console.error(err);
-      onSuccessToast("Dosya indirme sırasında bir hata oluştu.");
+      onSuccessToast(isEn ? "An error occurred while downloading the file." : "Dosya indirme sırasında bir hata oluştu.");
     }
   };
 
@@ -351,8 +357,8 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
       if (onOpenRewardedModal) {
         onOpenRewardedModal("import", () => fileInputRef.current?.click());
       } else {
-        onSuccessToast("⭐ Yedek Dosyası Geri Yükleme Bütçem PRO özelliğidir.");
-        if (onOpenUpgradeModal) onOpenUpgradeModal("Yedek Dosyası Geri Yükleme");
+        onSuccessToast(isEn ? "⭐ Backup Restore is a Bütçem PRO feature." : "⭐ Yedek Dosyası Geri Yükleme Bütçem PRO özelliğidir.");
+        if (onOpenUpgradeModal) onOpenUpgradeModal(isEn ? "Backup Restore" : "Yedek Dosyası Geri Yükleme");
       }
       if (e.target) e.target.value = "";
       return;
@@ -372,10 +378,10 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           await onRestoreBackup(parsed);
         }
       }
-      onSuccessToast("🎉 Yedek dosyanız başarıyla geri yüklendi ve sisteme işlendi!");
+      onSuccessToast(isEn ? "🎉 Backup file restored and applied successfully!" : "🎉 Yedek dosyanız başarıyla geri yüklendi ve sisteme işlendi!");
     } catch (err) {
       console.error(err);
-      onSuccessToast("⚠️ Yedek dosyası okunurken hata oluştu. Lütfen geçerli bir JSON yedeği seçin.");
+      onSuccessToast(isEn ? "⚠️ Failed to read backup file. Please choose a valid JSON backup." : "⚠️ Yedek dosyası okunurken hata oluştu. Lütfen geçerli bir JSON yedeği seçin.");
     } finally {
       setIsRestoring(false);
       if (e.target) e.target.value = "";
@@ -409,7 +415,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     setLocalMarqueeEnabled(next);
     if (propSetMarqueeEnabled) propSetMarqueeEnabled(next);
     localStorage.setItem("marqueeEnabled", String(next));
-    onSuccessToast(next ? "⏰ Vade uyarı bandı açıldı" : "🚫 Vade uyarı bandı kapatıldı");
+    onSuccessToast(next ? (isEn ? "⏰ Due-date ticker enabled" : "⏰ Vade uyarı bandı açıldı") : (isEn ? "🚫 Due-date ticker hidden" : "🚫 Vade uyarı bandı kapatıldı"));
   };
 
   const handleUpdateMarqueeSpeed = (val: number, labelText?: string) => {
@@ -417,7 +423,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     if (propSetMarqueeSpeed) propSetMarqueeSpeed(val);
     localStorage.setItem("marqueeSpeed", val.toString());
     if (labelText) {
-      onSuccessToast(`Vade uyarıları akış hızı: ${labelText} (${val}s) olarak ayarlandı ⏱️`);
+      onSuccessToast(isEn ? `Ticker scroll speed set to ${labelText} (${val}s) ⏱️` : `Vade uyarıları akış hızı: ${labelText} (${val}s) olarak ayarlandı ⏱️`);
     }
   };
 
@@ -425,7 +431,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     const next = !currentMarqueePaused;
     setLocalMarqueePaused(next);
     if (propSetMarqueePaused) propSetMarqueePaused(next);
-    onSuccessToast(next ? "Vade bandı akışı duraklatıldı ⏸️" : "Vade bandı akışı başlatıldı ▶️");
+    onSuccessToast(next ? (isEn ? "Ticker paused ⏸️" : "Vade bandı akışı duraklatıldı ⏸️") : (isEn ? "Ticker resumed ▶️" : "Vade bandı akışı başlatıldı ▶️"));
   };
 
   const [biometricLock, setBiometricLock] = useState<boolean>(() => {
@@ -438,7 +444,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
 
   const handleToggleBiometricLock = () => {
     onSuccessToast(
-      language === "tr"
+      !isEn
         ? "🔒 Biyometrik Giriş (Parmak İzi / Yüz Tanıma) özelliği şimdilik kapalıdır. Çok yakında yeni güncelleme ile aktif edilecektir! ✨"
         : "🔒 Biometric Login (Fingerprint / Face ID) is temporarily disabled. Coming very soon in the next update! ✨"
     );
@@ -484,7 +490,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
         recoveryAnswer: "",
       };
       saveSettings(next);
-      onSuccessToast("Ekran Kilidi Güvenliği Devre Dışı Bırakıldı! 🔓");
+      onSuccessToast(isEn ? "Screen Lock Security Disabled! 🔓" : "Ekran Kilidi Güvenliği Devre Dışı Bırakıldı! 🔓");
     } else {
       startSetupFlow();
     }
@@ -504,7 +510,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     setValidationError("");
 
     if (pinTemp.length !== 4 || isNaN(Number(pinTemp))) {
-      setValidationError("Şifre 4 haneli sayısal bir kod olmalıdır.");
+      setValidationError(isEn ? "Passcode must be a 4-digit numeric code." : "Şifre 4 haneli sayısal bir kod olmalıdır.");
       return;
     }
 
@@ -516,7 +522,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     setValidationError("");
 
     if (pinTemp !== pinConfirm) {
-      setValidationError("Girdiğiniz PIN kodları uyuşmuyor. Lütfen tekrar deneyin.");
+      setValidationError(isEn ? "Entered PIN codes do not match. Please try again." : "Girdiğiniz PIN kodları uyuşmuyor. Lütfen tekrar deneyin.");
       setPinConfirm("");
       return;
     }
@@ -529,7 +535,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     setValidationError("");
 
     if (!recoveryAnswer.trim()) {
-      setValidationError("Lütfen şifre kurtarma sorusu için geçerli bir cevap girin.");
+      setValidationError(isEn ? "Please enter a valid answer for the recovery question." : "Lütfen şifre kurtarma sorusu için geçerli bir cevap girin.");
       return;
     }
 
@@ -544,7 +550,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     };
     saveSettings(next);
     setSetupMode("idle");
-    onSuccessToast("4 Haneli Güvenlik PIN Kodu ve Kurtarma Şifresi Başarıyla Etkinleştirildi! 🔒🛡️");
+    onSuccessToast(isEn ? "4-Digit Security PIN & Recovery Question Enabled! 🔒🛡️" : "4 Haneli Güvenlik PIN Kodu ve Kurtarma Şifresi Başarıyla Etkinleştirildi! 🔒🛡️");
   };
 
   const activeCompanionMeta =
@@ -563,8 +569,8 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
         onOpenRewardedModal("import", () => fileInputRef.current?.click());
         return;
       }
-      onSuccessToast("⭐ Yedek Dosyası Geri Yükleme Bütçem PRO özelliğidir.");
-      if (onOpenUpgradeModal) onOpenUpgradeModal("Yedek Dosyası Geri Yükleme");
+      onSuccessToast(isEn ? "⭐ Backup Restore is a Bütçem PRO feature." : "⭐ Yedek Dosyası Geri Yükleme Bütçem PRO özelliğidir.");
+      if (onOpenUpgradeModal) onOpenUpgradeModal(isEn ? "Backup Restore" : "Yedek Dosyası Geri Yükleme");
       return;
     }
     fileInputRef.current?.click();
@@ -706,7 +712,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           {!isPremium && onOpenUpgradeModal && (
             <button
               type="button"
-              onClick={() => onOpenUpgradeModal("Bütçem PRO Tüm Özellikler")}
+              onClick={() => onOpenUpgradeModal(isEn ? "Bütçem PRO All Features" : "Bütçem PRO Tüm Özellikler")}
               className="w-full p-4 rounded-3xl bg-gradient-to-r from-amber-500/15 via-indigo-500/10 to-sky-500/15 border border-amber-400/40 dark:border-amber-500/30 flex items-center justify-between gap-3 text-left transition hover:brightness-105 active:scale-[0.99] cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -776,9 +782,9 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                       const next = !showAssistantRobot;
                       setShowAssistantRobot(next);
                       localStorage.setItem("show_assistant_robot", next ? "1" : "0");
-                      onSuccessToast(next ? "✨ Asistan arkadaşı gösteriliyor" : "✨ Asistan arkadaşı gizlendi");
+                      onSuccessToast(next ? (isEn ? "✨ Assistant companion shown" : "✨ Asistan arkadaşı gösteriliyor") : (isEn ? "✨ Assistant companion hidden" : "✨ Asistan arkadaşı gizlendi"));
                     },
-                    "Hareketli Asistan Arkadaşını Göster/Gizle",
+                    isEn ? "Show/Hide Animated Assistant Companion" : "Hareketli Asistan Arkadaşını Göster/Gizle",
                     "bg-emerald-500"
                   )}
                 </div>
@@ -801,7 +807,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="text-sm font-bold text-slate-500 dark:text-slate-300">
-                      {activeCompanionMeta.name}
+                      {isEn ? activeCompanionMeta.nameEn : activeCompanionMeta.name}
                     </span>
                     <ChevronRight className="w-4 h-4 text-slate-400" />
                   </div>
@@ -1081,7 +1087,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                     <span className="text-xs font-bold text-slate-500 dark:text-slate-400 max-w-[110px] truncate">
                       {isCloudSyncing
                         ? (isEn ? "Syncing..." : "Eşitleniyor...")
-                        : lastSyncTime === "Henüz eşitlenmedi"
+                        : (lastSyncTime === "Henüz eşitlenmedi" || lastSyncTime === "Not synced yet")
                         ? (isEn ? "Not synced" : "Eşitlenmedi")
                         : (isEn ? "Synced" : "Eşitlendi")}
                     </span>
@@ -1279,6 +1285,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {ASSISTANT_COMPANIONS.map((item) => {
               const isSelected = item.id === assistantCompanionId;
+              const displayName = isEn ? item.nameEn : item.name;
               return (
                 <button
                   key={item.id}
@@ -1289,7 +1296,11 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                       setShowAssistantRobot(true);
                       localStorage.setItem("show_assistant_robot", "1");
                     }
-                    onSuccessToast(`✨ Asistan karakteri "${item.name}" olarak değiştirildi!`);
+                    onSuccessToast(
+                      isEn
+                        ? `✨ Assistant companion changed to "${displayName}"!`
+                        : `✨ Asistan karakteri "${displayName}" olarak değiştirildi!`
+                    );
                   }}
                   className={`relative p-4 rounded-2xl border flex flex-col items-center justify-center gap-2 transition cursor-pointer active:scale-98 ${
                     isSelected
@@ -1304,14 +1315,16 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                   )}
                   <CompanionAvatar id={item.id} className="w-14 h-16" />
                   <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
-                    {item.name}
+                    {displayName}
                   </span>
                 </button>
               );
             })}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 font-medium text-center">
-            Tek tıkta farklı hareketler, ard arda tıkta kalp ve sersemleme tepkileri! Uzun basarak Asistanı açabilirsin.
+            {isEn
+              ? "Tap once for fun moves, tap repeatedly for hearts and dizzy reactions! Long-press to open the Assistant."
+              : "Tek tıkta farklı hareketler, ard arda tıkta kalp ve sersemleme tepkileri! Uzun basarak Asistanı açabilirsin."}
           </p>
         </div>
       )}
@@ -1324,27 +1337,27 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           {[
             {
               mode: "light" as const,
-              title: "Gündüz Modu",
-              desc: "Yumuşak krem (#F4F6F9) aydınlık arayüz",
+              title: isEn ? "Light Mode" : "Gündüz Modu",
+              desc: isEn ? "Clean soft light (#F4F6F9) interface" : "Yumuşak krem (#F4F6F9) aydınlık arayüz",
               icon: <Sun className="w-5 h-5" />,
               iconCls: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-              toast: "☀️ Gündüz Modu Etkinleştirildi!",
+              toast: isEn ? "☀️ Light Mode Enabled!" : "☀️ Gündüz Modu Etkinleştirildi!",
             },
             {
               mode: "dark" as const,
-              title: "Gece Modu",
-              desc: "Derin antrasit (#0F172A) karanlık arayüz",
+              title: isEn ? "Dark Mode" : "Gece Modu",
+              desc: isEn ? "Deep charcoal (#0F172A) dark interface" : "Derin antrasit (#0F172A) karanlık arayüz",
               icon: <Moon className="w-5 h-5" />,
               iconCls: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
-              toast: "🌙 Gece Modu Etkinleştirildi!",
+              toast: isEn ? "🌙 Dark Mode Enabled!" : "🌙 Gece Modu Etkinleştirildi!",
             },
             {
               mode: "auto" as const,
-              title: "Sistemle Senkron",
-              desc: "Telefonun tema ayarına göre otomatik değişir",
+              title: isEn ? "Sync with System" : "Sistemle Senkron",
+              desc: isEn ? "Automatically matches your device theme" : "Telefonun tema ayarına göre otomatik değişir",
               icon: <Smartphone className="w-5 h-5" />,
               iconCls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-              toast: "📱 Telefona Uyumlu Otomatik Mod Etkinleştirildi!",
+              toast: isEn ? "📱 System Auto Theme Mode Enabled!" : "📱 Telefona Uyumlu Otomatik Mod Etkinleştirildi!",
             },
           ].map((opt) => {
             const selected = themeMode === opt.mode;
@@ -1390,10 +1403,12 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
               </div>
               <div>
                 <div className="text-sm font-black text-slate-800 dark:text-slate-100">
-                  {currentMarqueePaused ? "Akış Duraklatıldı" : "Akış Oynatılıyor"}
+                  {currentMarqueePaused ? (isEn ? "Ticker Paused" : "Akış Duraklatıldı") : (isEn ? "Ticker Playing" : "Akış Oynatılıyor")}
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  {currentMarqueePaused ? "Bant şu anda sabit duruyor" : "Uyarılar belirlenen hızda kayıyor"}
+                  {currentMarqueePaused
+                    ? (isEn ? "Ticker is currently stopped" : "Bant şu anda sabit duruyor")
+                    : (isEn ? "Alerts scroll at the selected speed" : "Uyarılar belirlenen hızda kayıyor")}
                 </div>
               </div>
             </div>
@@ -1406,35 +1421,37 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                   : "bg-rose-600 hover:bg-rose-700 text-white"
               }`}
             >
-              {currentMarqueePaused ? "Başlat" : "Duraklat"}
+              {currentMarqueePaused ? (isEn ? "Resume" : "Başlat") : (isEn ? "Pause" : "Duraklat")}
             </button>
           </div>
 
           <div className="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 flex items-center justify-between">
             <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Akış Süresi</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                {isEn ? "Scroll Duration" : "Akış Süresi"}
+              </span>
               <span className="text-2xl font-black text-amber-600 dark:text-amber-400 font-mono">
-                {currentMarqueeSpeed} <span className="text-xs font-bold text-slate-500">sn/tur</span>
+                {currentMarqueeSpeed} <span className="text-xs font-bold text-slate-500">{isEn ? "sec/loop" : "sn/tur"}</span>
               </span>
             </div>
             <span className="text-xs font-black px-3 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
               {currentMarqueeSpeed <= 30
-                ? "Çok Hızlı"
+                ? (isEn ? "Very Fast" : "Çok Hızlı")
                 : currentMarqueeSpeed <= 45
-                ? "Hızlı"
+                ? (isEn ? "Fast" : "Hızlı")
                 : currentMarqueeSpeed <= 70
-                ? "Dengeli"
+                ? (isEn ? "Balanced" : "Dengeli")
                 : currentMarqueeSpeed <= 100
-                ? "Sakin"
-                : "Çok Yavaş"}
+                ? (isEn ? "Calm" : "Sakin")
+                : (isEn ? "Very Slow" : "Çok Yavaş")}
             </span>
           </div>
 
           <div className="space-y-1.5">
             <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase">
-              <span>Hızlı (20s)</span>
-              <span>Standart (55s)</span>
-              <span>Yavaş (240s)</span>
+              <span>{isEn ? "Fast (20s)" : "Hızlı (20s)"}</span>
+              <span>{isEn ? "Standard (55s)" : "Standart (55s)"}</span>
+              <span>{isEn ? "Slow (240s)" : "Yavaş (240s)"}</span>
             </div>
             <input
               type="range"
@@ -1449,10 +1466,10 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
 
           <div className="grid grid-cols-2 gap-2">
             {[
-              { val: 25, label: "Çok Hızlı (25s)" },
-              { val: 40, label: "Hızlı (40s)" },
-              { val: 55, label: "Dengeli (55s)" },
-              { val: 80, label: "Sakin (80s)" },
+              { val: 25, label: isEn ? "Very Fast (25s)" : "Çok Hızlı (25s)" },
+              { val: 40, label: isEn ? "Fast (40s)" : "Hızlı (40s)" },
+              { val: 55, label: isEn ? "Balanced (55s)" : "Dengeli (55s)" },
+              { val: 80, label: isEn ? "Calm (80s)" : "Sakin (80s)" },
             ].map((p) => (
               <button
                 key={p.val}
@@ -1488,17 +1505,19 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                 </div>
                 <div>
                   <div className="text-sm font-black text-slate-900 dark:text-white">
-                    4 Haneli PIN Koruması
+                    {isEn ? "4-Digit PIN Protection" : "4 Haneli PIN Koruması"}
                   </div>
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {settings.isEnabled ? "Şifre kilidi şu anda aktif" : "Şifresiz doğrudan erişim açık"}
+                    {settings.isEnabled
+                      ? (isEn ? "Passcode lock is currently active" : "Şifre kilidi şu anda aktif")
+                      : (isEn ? "Direct access without passcode" : "Şifresiz doğrudan erişim açık")}
                   </div>
                 </div>
               </div>
               {renderToggle(
                 settings.isEnabled,
                 handleToggleSecurity,
-                settings.isEnabled ? "PIN Kilidini Kapat" : "PIN Kilidini Aç",
+                settings.isEnabled ? (isEn ? "Disable PIN Lock" : "PIN Kilidini Kapat") : (isEn ? "Enable PIN Lock" : "PIN Kilidini Aç"),
                 "bg-emerald-500"
               )}
             </div>
@@ -1510,7 +1529,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                 className="w-full py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-black flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Key className="w-4 h-4 text-indigo-500" />
-                <span>Şifreyi ve Kurtarma Sorusunu Değiştir</span>
+                <span>{isEn ? "Change PIN & Recovery Question" : "Şifreyi ve Kurtarma Sorusunu Değiştir"}</span>
               </button>
             )}
 
@@ -1524,10 +1543,14 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-slate-800 dark:text-slate-100">
-                      {step === 1 ? "Yeni PIN Kodunu Belirle" : step === 2 ? "PIN Kodunu Doğrula" : "Kurtarma Sorusu"}
+                      {step === 1
+                        ? (isEn ? "Set New PIN Code" : "Yeni PIN Kodunu Belirle")
+                        : step === 2
+                        ? (isEn ? "Confirm PIN Code" : "PIN Kodunu Doğrula")
+                        : (isEn ? "Recovery Question" : "Kurtarma Sorusu")}
                     </span>
                     <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">
-                      Adım {step} / 3
+                      {isEn ? `Step ${step} / 3` : `Adım ${step} / 3`}
                     </span>
                   </div>
 
@@ -1554,14 +1577,14 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                           onClick={() => setSetupMode("idle")}
                           className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-xl cursor-pointer"
                         >
-                          İptal
+                          {isEn ? "Cancel" : "İptal"}
                         </button>
                         <button
                           type="submit"
                           disabled={pinTemp.length !== 4}
                           className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl disabled:opacity-50 cursor-pointer"
                         >
-                          Devam Et
+                          {isEn ? "Continue" : "Devam Et"}
                         </button>
                       </div>
                     </form>
@@ -1590,14 +1613,14 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                           onClick={() => setStep(1)}
                           className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-xl cursor-pointer"
                         >
-                          Geri
+                          {isEn ? "Back" : "Geri"}
                         </button>
                         <button
                           type="submit"
                           disabled={pinConfirm.length !== 4}
                           className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl disabled:opacity-50 cursor-pointer"
                         >
-                          Kurtarma Sorusu
+                          {isEn ? "Recovery Question" : "Kurtarma Sorusu"}
                         </button>
                       </div>
                     </form>
@@ -1610,17 +1633,25 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                         onChange={(e) => setRecoveryQuestion(e.target.value)}
                         className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-2xl py-2.5 px-3.5 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
                       >
-                        <option value="İlkokul öğretmeninizin adı nedir?">İlkokul öğretmeninizin adı nedir?</option>
-                        <option value="En sevdiğiniz evcil hayvanın adı nedir?">En sevdiğiniz evcil hayvanın adı nedir?</option>
-                        <option value="Doğduğunuz şehir hangisidir?">Doğduğunuz şehir hangisidir?</option>
-                        <option value="İlk arabanızın markası nedir?">İlk arabanızın markası nedir?</option>
+                        <option value="İlkokul öğretmeninizin adı nedir?">
+                          {isEn ? "What is your elementary school teacher's name?" : "İlkokul öğretmeninizin adı nedir?"}
+                        </option>
+                        <option value="En sevdiğiniz evcil hayvanın adı nedir?">
+                          {isEn ? "What is your favorite pet's name?" : "En sevdiğiniz evcil hayvanın adı nedir?"}
+                        </option>
+                        <option value="Doğduğunuz şehir hangisidir?">
+                          {isEn ? "What city were you born in?" : "Doğduğunuz şehir hangisidir?"}
+                        </option>
+                        <option value="İlk arabanızın markası nedir?">
+                          {isEn ? "What was the make of your first car?" : "İlk arabanızın markası nedir?"}
+                        </option>
                       </select>
                       <input
                         type="text"
                         maxLength={40}
                         value={recoveryAnswer}
                         onChange={(e) => setRecoveryAnswer(e.target.value)}
-                        placeholder="Gizli yanıtınız..."
+                        placeholder={isEn ? "Your secret answer..." : "Gizli yanıtınız..."}
                         className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-2xl py-2.5 px-3.5 text-xs font-bold text-slate-800 dark:text-slate-100"
                       />
                       {validationError && (
@@ -1635,14 +1666,14 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                           onClick={() => setStep(2)}
                           className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-xl cursor-pointer"
                         >
-                          Geri
+                          {isEn ? "Back" : "Geri"}
                         </button>
                         <button
                           type="submit"
                           disabled={!recoveryAnswer.trim()}
                           className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl disabled:opacity-50 cursor-pointer"
                         >
-                          Kaydet &amp; Başlat
+                          {isEn ? "Save & Enable" : "Kaydet & Başlat"}
                         </button>
                       </div>
                     </form>
@@ -1655,7 +1686,9 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           <div className="p-4 bg-slate-50 dark:bg-slate-900/80 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex gap-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
             <HelpCircle className="w-4 h-4 mt-0.5 shrink-0 text-indigo-500" />
             <span>
-              Şifre 5 kez yanlış girildiğinde sistem 30 saniye beklemeye geçer. Unutursan kurtarma sorusuyla kilidi sıfırlayabilirsin.
+              {isEn
+                ? "After 5 wrong attempts the lock pauses for 30 seconds. If you forget your PIN, you can reset it using your recovery question."
+                : "Şifre 5 kez yanlış girildiğinde sistem 30 saniye beklemeye geçer. Unutursan kurtarma sorusuyla kilidi sıfırlayabilirsin."}
             </span>
           </div>
         </div>
@@ -1671,9 +1704,11 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
               <Zap className="w-3.5 h-3.5" />
               FIREBASE FIRESTORE
             </span>
-            <h3 className="text-lg font-black">Anlık Bulut Senkronizasyonu</h3>
+            <h3 className="text-lg font-black">{isEn ? "Real-time Cloud Sync" : "Anlık Bulut Senkronizasyonu"}</h3>
             <p className="text-xs text-sky-100/90 font-medium leading-relaxed">
-              Borç, gelir, harcama ve taksit planların 256-bit şifreli buluta tek dokunuşla aktarılır.
+              {isEn
+                ? "Your debts, income, expenses, and installment plans are backed up to the 256-bit encrypted cloud in one tap."
+                : "Borç, gelir, harcama ve taksit planların 256-bit şifreli buluta tek dokunuşla aktarılır."}
             </p>
           </div>
 
@@ -1690,12 +1725,12 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
             {!isPremium ? (
               <>
                 <Lock className="w-4 h-4 text-slate-950" />
-                <span>PRO&apos;ya Yükselt &amp; Eşitle</span>
+                <span>{isEn ? "Upgrade to PRO & Sync" : "PRO'ya Yükselt & Eşitle"}</span>
               </>
             ) : (
               <>
                 <RefreshCw className={`w-4 h-4 ${isCloudSyncing ? "animate-spin" : ""}`} />
-                <span>{isCloudSyncing ? "Senkronize Ediliyor..." : "Şimdi Buluta Eşitle"}</span>
+                <span>{isCloudSyncing ? (isEn ? "Syncing..." : "Senkronize Ediliyor...") : (isEn ? "Sync to Cloud Now" : "Şimdi Buluta Eşitle")}</span>
               </>
             )}
           </button>
@@ -1704,7 +1739,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
             <div className="p-3.5 bg-black/25 rounded-2xl space-y-2 border border-white/10">
               <div className="flex items-center justify-between text-xs font-bold">
                 <span className="truncate">{syncStatusStep}</span>
-                <span>%{syncProgress}</span>
+                <span>{syncProgress}%</span>
               </div>
               <div className="w-full h-2 bg-white/20 rounded-full overflow-hidden">
                 <div className="h-full bg-emerald-400 transition-all duration-300 rounded-full" style={{ width: `${syncProgress}%` }} />
@@ -1713,7 +1748,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           )}
 
           <div className="flex items-center justify-between text-xs text-sky-100/85 pt-3 border-t border-white/15">
-            <span>Son: <strong className="text-white">{lastSyncTime}</strong></span>
+            <span>{isEn ? "Last:" : "Son:"} <strong className="text-white">{lastSyncTime}</strong></span>
             <span className="flex items-center gap-1 font-bold">
               <ShieldCheck className="w-4 h-4 text-emerald-300" />
               SSL/TLS
@@ -1729,14 +1764,14 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-xs">
           <div className="space-y-2">
             <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-              Dosya Adı (.json)
+              {isEn ? "File Name (.json)" : "Dosya Adı (.json)"}
             </label>
             <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={customBackupName}
                 onChange={(e) => setCustomBackupName(e.target.value)}
-                placeholder="butcem_pro_yedek"
+                placeholder={isEn ? "butcem_pro_backup" : "butcem_pro_yedek"}
                 className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
               />
               <span className="text-xs font-mono font-black text-slate-400 shrink-0">.json</span>
@@ -1746,24 +1781,26 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setCustomBackupName(`butcem_yedek_${new Date().toISOString().slice(0, 10)}`)}
+              onClick={() => setCustomBackupName(`${isEn ? "butcem_backup" : "butcem_yedek"}_${new Date().toISOString().slice(0, 10)}`)}
               className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
             >
-              <Calendar className="w-3.5 h-3.5 text-sky-500" /> Bugünün Tarihi
+              <Calendar className="w-3.5 h-3.5 text-sky-500" /> {isEn ? "Today's Date" : "Bugünün Tarihi"}
             </button>
             <button
               type="button"
-              onClick={() => setCustomBackupName("butcem_pro_tam_yedek")}
+              onClick={() => setCustomBackupName(isEn ? "butcem_pro_full_backup" : "butcem_pro_tam_yedek")}
               className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
             >
-              Bütçem Pro Tam Yedek
+              {isEn ? "Bütçem Pro Full Backup" : "Bütçem Pro Tam Yedek"}
             </button>
           </div>
 
           <div className="p-3.5 bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 rounded-2xl flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <p className="text-xs text-amber-800 dark:text-amber-300 font-medium leading-relaxed">
-              Geri yükleme mevcut verilerin üzerine yazar. Öncesinde güncel yedeğini almanı öneririz.
+              {isEn
+                ? "Restoring overwrites your current data. We recommend exporting a fresh backup first."
+                : "Geri yükleme mevcut verilerin üzerine yazar. Öncesinde güncel yedeğini almanı öneririz."}
             </p>
           </div>
         </div>
@@ -1779,10 +1816,22 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
             
             <div className="space-y-2">
               <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                Hesabınızı ve Verilerinizi Silmek İstiyor Musunuz?
+                {isEn ? "Delete Your Account & All Data?" : "Hesabınızı ve Verilerinizi Silmek İstiyor Musunuz?"}
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-                Bu işlem <strong className="text-rose-600 dark:text-rose-400 font-black">GERİ ALINAMAZ</strong>. Firebase RTDB üzerindeki <code className="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded text-[11px] font-mono text-rose-500">kullanicilar/{currentUser || "userId"}</code> verileriniz, Firebase Auth kullanıcı kaydınız, tüm borç, gelir, gider, taksit ve ayar kayıtlarınız kalıcı olarak silinecektir.
+                {isEn ? (
+                  <>
+                    This action is <strong className="text-rose-600 dark:text-rose-400 font-black">IRREVERSIBLE</strong>. Your cloud data under{" "}
+                    <code className="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded text-[11px] font-mono text-rose-500">kullanicilar/{currentUser || "userId"}</code>,{" "}
+                    your Firebase Auth account, and all debts, income, expenses, installments, and settings will be permanently deleted.
+                  </>
+                ) : (
+                  <>
+                    Bu işlem <strong className="text-rose-600 dark:text-rose-400 font-black">GERİ ALINAMAZ</strong>. Firebase RTDB üzerindeki{" "}
+                    <code className="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded text-[11px] font-mono text-rose-500">kullanicilar/{currentUser || "userId"}</code>{" "}
+                    verileriniz, Firebase Auth kullanıcı kaydınız, tüm borç, gelir, gider, taksit ve ayar kayıtlarınız kalıcı olarak silinecektir.
+                  </>
+                )}
               </p>
             </div>
 
@@ -1793,7 +1842,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                 onClick={() => setIsDeleteModalOpen(false)}
                 className="w-full py-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl text-xs font-black transition active:scale-95 cursor-pointer disabled:opacity-50"
               >
-                Vazgeç
+                {isEn ? "Cancel" : "Vazgeç"}
               </button>
               
               <button
@@ -1808,7 +1857,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                     setIsDeleteModalOpen(false);
                   } catch (err: any) {
                     console.error("Hesap silme hatası:", err);
-                    onSuccessToast(`Hata: ${err?.message || "Hesap silinemedi."}`);
+                    onSuccessToast(isEn ? `Error: ${err?.message || "Could not delete account."}` : `Hata: ${err?.message || "Hesap silinemedi."}`);
                   } finally {
                     setIsDeletingAccount(false);
                   }
@@ -1818,12 +1867,12 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                 {isDeletingAccount ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Siliniyor...</span>
+                    <span>{isEn ? "Deleting..." : "Siliniyor..."}</span>
                   </>
                 ) : (
                   <>
                     <Trash2 className="w-4 h-4" />
-                    <span>Evet, Kalıcı Olarak Sil</span>
+                    <span>{isEn ? "Yes, Delete Permanently" : "Evet, Kalıcı Olarak Sil"}</span>
                   </>
                 )}
               </button>

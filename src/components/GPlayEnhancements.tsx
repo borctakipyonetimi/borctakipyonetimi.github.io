@@ -188,28 +188,52 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
     }
   });
 
+  const isEn = language === "en";
+
   const handleToggleAutoSync = () => {
     const nextVal = !isAutoSyncActive;
     setIsAutoSyncActive(nextVal);
     localStorage.setItem("auto_cloud_sync_enabled", nextVal ? "true" : "false");
-    triggerToast(nextVal ? "✅ Otomatik Arka Plan Senkronizasyonu Açıldı" : "⏸️ Otomatik Senkronizasyon Duraklatıldı");
+    triggerToast(
+      isEn
+        ? nextVal
+          ? "✅ Automatic Background Sync Enabled"
+          : "⏸️ Automatic Sync Paused"
+        : nextVal
+          ? "✅ Otomatik Arka Plan Senkronizasyonu Açıldı"
+          : "⏸️ Otomatik Senkronizasyon Duraklatıldı"
+    );
   };
 
   const handleRunCloudSyncNow = async () => {
     setIsCloudSyncing(true);
-    setSyncStatusLog("1/3 Yerel veritabanı taranıyor ve paketleniyor...");
+    setSyncStatusLog(
+      isEn
+        ? "1/3 Scanning and packaging local database..."
+        : "1/3 Yerel veritabanı taranıyor ve paketleniyor..."
+    );
     
     await new Promise((r) => setTimeout(r, 400));
-    setSyncStatusLog("2/3 Firebase Firestore 256-Bit SSL/TLS şifreli bulut tüneline aktarılıyor...");
+    setSyncStatusLog(
+      isEn
+        ? "2/3 Uploading over encrypted 256-Bit SSL/TLS tunnel to Firebase Firestore..."
+        : "2/3 Firebase Firestore 256-Bit SSL/TLS şifreli bulut tüneline aktarılıyor..."
+    );
 
     try {
       if (onManualSyncAll) {
-        // Maksimum 7.5 saniye bekle; ağ gecikmesinde %65'te kilitlenmeyi kesin olarak engelle
         await Promise.race([
           onManualSyncAll(),
           new Promise((_, reject) =>
             setTimeout(
-              () => reject(new Error("Zaman aşımı: Bulut sunucusuna erişim çok uzun sürdü veya ağ bağlantısı zayıf.")),
+              () =>
+                reject(
+                  new Error(
+                    isEn
+                      ? "Timeout: Cloud server took too long to respond or network connection is weak."
+                      : "Zaman aşımı: Bulut sunucusuna erişim çok uzun sürdü veya ağ bağlantısı zayıf."
+                  )
+                ),
               7500
             )
           )
@@ -220,9 +244,17 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
       const nowStr = `${new Date().toLocaleDateString(locale)} ${new Date().toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
       setLastSyncTime(nowStr);
       localStorage.setItem("last_cloud_sync_timestamp", nowStr);
-      setSyncStatusLog("3/3 Bulut veritabanı senkronizasyonu başarıyla tamamlandı! %100 Güncel.");
+      setSyncStatusLog(
+        isEn
+          ? "3/3 Cloud database synchronization completed successfully! 100% Up to Date."
+          : "3/3 Bulut veritabanı senkronizasyonu başarıyla tamamlandı! %100 Güncel."
+      );
       
-      triggerToast("☁️ Bulut Senkronizasyonu Başarıyla Tamamlandı! Verileriniz Güvende.");
+      triggerToast(
+        isEn
+          ? "☁️ Cloud Sync Completed Successfully! Your data is safe."
+          : "☁️ Bulut Senkronizasyonu Başarıyla Tamamlandı! Verileriniz Güvende."
+      );
     } catch (err: any) {
       console.error("Cloud sync error:", err);
       const isTimeout =
@@ -230,11 +262,19 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
         err?.message?.toLowerCase().includes("timeout") ||
         String(err).toLowerCase().includes("timeout");
 
-      const errorMsg = isTimeout
-        ? "⚠️ Bulut senkronizasyonu zaman aşımına uğradı (Ağ gecikmesi). Verileriniz cihazınızda güvendedir."
-        : `⚠️ Bulut eşitleme uyarısı: ${err?.message || "Bağlantı kurulamadı"}. Verileriniz yerelde korundu.`;
+      const errorMsg = isEn
+        ? isTimeout
+          ? "⚠️ Cloud sync timed out (network latency). Your data is safe on your device."
+          : `⚠️ Cloud sync warning: ${err?.message || "Could not connect"}. Your data is kept locally.`
+        : isTimeout
+          ? "⚠️ Bulut senkronizasyonu zaman aşımına uğradı (Ağ gecikmesi). Verileriniz cihazınızda güvendedir."
+          : `⚠️ Bulut eşitleme uyarısı: ${err?.message || "Bağlantı kurulamadı"}. Verileriniz yerelde korundu.`;
 
-      setSyncStatusLog("⚠️ Senkronizasyon gecikmesi. Çevrimdışı yerel depolama korundu.");
+      setSyncStatusLog(
+        isEn
+          ? "⚠️ Sync delayed. Offline local storage preserved."
+          : "⚠️ Senkronizasyon gecikmesi. Çevrimdışı yerel depolama korundu."
+      );
       triggerToast(errorMsg);
     } finally {
       setTimeout(() => {
@@ -247,7 +287,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
     if (onExecuteExportBackup) {
       await onExecuteExportBackup(customBackupName, action as any);
     } else {
-      triggerToast("Yedekleme motoru hazırlanıyor...");
+      triggerToast(isEn ? "Preparing backup engine..." : "Yedekleme motoru hazırlanıyor...");
     }
   };
 
@@ -260,7 +300,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
     reader.onload = (event) => {
       try {
         const content = event.target?.result as string;
-        if (!content) throw new Error("Dosya içeriği okunamadı.");
+        if (!content) throw new Error(isEn ? "Could not read file contents." : "Dosya içeriği okunamadı.");
         
         let success = false;
         if (onProcessBackupJSON) {
@@ -272,10 +312,10 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
         }
 
         if (success) {
-          triggerToast("🎉 Yedek dosyası başarıyla geri yüklendi!");
+          triggerToast(isEn ? "🎉 Backup file restored successfully!" : "🎉 Yedek dosyası başarıyla geri yüklendi!");
         }
       } catch (err: any) {
-        alert("Geçersiz yedek dosyası: " + err.message);
+        triggerToast((isEn ? "Invalid backup file: " : "Geçersiz yedek dosyası: ") + err.message);
       } finally {
         setIsRestoringData(false);
       }
@@ -286,7 +326,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
 
   const handlePasteRestoreSubmit = () => {
     if (!pasteJSONInput.trim()) {
-      triggerToast("Lütfen geçerli bir JSON yedek metni yapıştırın.");
+      triggerToast(isEn ? "Please paste a valid JSON backup string." : "Lütfen geçerli bir JSON yedek metni yapıştırın.");
       return;
     }
 
@@ -304,17 +344,180 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
       if (success) {
         setIsPasteModalOpen(false);
         setPasteJSONInput("");
-        triggerToast("🎉 Yapıştırılan yedek başarıyla içe aktarıldı!");
+        triggerToast(isEn ? "🎉 Pasted backup imported successfully!" : "🎉 Yapıştırılan yedek başarıyla içe aktarıldı!");
       }
     } catch (err: any) {
-      alert("JSON çözümleme hatası: " + err.message);
+      triggerToast((isEn ? "JSON parse error: " : "JSON çözümleme hatası: ") + err.message);
     } finally {
       setIsRestoringData(false);
     }
   };
 
   // 8 Pro Features Data Catalog
-  const proFeaturesList: ProFeatureItem[] = [
+  const proFeaturesList: ProFeatureItem[] = isEn
+    ? [
+        {
+          id: "ai_advisor",
+          icon: Sparkles,
+          title: "1. AI Smart Financial Advisor",
+          subtitle: "Budget Analysis & Savings Strategies",
+          description:
+            "Smart financial intelligence that analyzes your income and spending patterns and generates personalized savings and debt-payoff strategies.",
+          category: "ai",
+          highlights: [
+            "Personalized savings and investment tips",
+            "Monthly cash flow & shortfall forecasting",
+            "Smart Avalanche / Snowball debt payoff plans"
+          ],
+          actionText: "Open Smart Assistant",
+          actionTab: "aiStrategy",
+          badge: "AI",
+          badgeColor: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30",
+          iconBg: "bg-indigo-500/10 dark:bg-indigo-500/20",
+          iconColor: "text-indigo-500"
+        },
+        {
+          id: "smart_ocr",
+          icon: Scan,
+          title: "2. Smart Receipt & Bill Scanner (OCR)",
+          subtitle: "Camera Receipt & Invoice Reading",
+          description:
+            "Snap or upload a photo of receipts or bills to automatically extract amounts, dates, and merchants.",
+          category: "ai",
+          highlights: [
+            "AI-powered document & receipt analysis",
+            "Automatic amount and date extraction in seconds",
+            "Direct transfer to bill due-date reminders"
+          ],
+          actionText: "Scan Receipt / Bill",
+          actionTab: "debts",
+          badge: "AI OCR",
+          badgeColor: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30",
+          iconBg: "bg-purple-500/10 dark:bg-purple-500/20",
+          iconColor: "text-purple-500"
+        },
+        {
+          id: "security_lock",
+          icon: Shield,
+          title: "3. PIN & Biometric Security Lock",
+          subtitle: "Fingerprint, Face ID & 4-Digit PIN Protection",
+          description:
+            "Your financial data is strictly private. Protect access with fingerprint, Face ID, or a 4-digit PIN whenever you open the app.",
+          category: "security",
+          highlights: [
+            "Device biometrics (Fingerprint & Face ID)",
+            "Custom 4-digit security PIN code",
+            "Auto-lock when returning from background"
+          ],
+          actionText: "Open Security Settings",
+          actionTab: "security_settings",
+          badge: "FULL SECURITY",
+          badgeColor: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+          iconBg: "bg-emerald-500/10 dark:bg-emerald-500/20",
+          iconColor: "text-emerald-500"
+        },
+        {
+          id: "lockscreen_alerts",
+          icon: BellRing,
+          title: "4. Lock Screen & Critical Due Alerts",
+          subtitle: "Unmissable Alarms for Upcoming Payments",
+          description:
+            "Receive sound and visual reminders on your lock screen before card due dates and installments arrive. Avoid late fees completely.",
+          category: "security",
+          highlights: [
+            "Advanced due-date and early warning alerts",
+            "Direct payment summary on lock screen",
+            "Customizable notification times and sounds"
+          ],
+          actionText: "Open Notification Settings",
+          actionTab: "notifications",
+          badge: "DUE ALARMS",
+          badgeColor: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30",
+          iconBg: "bg-amber-500/10 dark:bg-amber-500/20",
+          iconColor: "text-amber-500"
+        },
+        {
+          id: "cloud_sync",
+          icon: Cloud,
+          title: "5. Cloud Backup & Google Drive / Firebase Sync",
+          subtitle: "Your Data Stays Safe Even If You Reset Your Phone",
+          description:
+            "Never lose your records when changing or resetting phones. Back up securely with your Google account and restore anytime.",
+          category: "tools",
+          highlights: [
+            "Encrypted cloud storage with Google & Firebase",
+            "Instant cross-device auto synchronization",
+            "Unlimited restores & 100% data safety"
+          ],
+          actionText: "Open Cloud Sync",
+          actionTab: "cloud_sync",
+          badge: "CLOUD SHIELD",
+          badgeColor: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/30",
+          iconBg: "bg-sky-500/10 dark:bg-sky-500/20",
+          iconColor: "text-sky-500"
+        },
+        {
+          id: "financial_reports",
+          icon: BarChart3,
+          title: "6. Advanced Reports & PDF/Excel Export",
+          subtitle: "Interactive Charts & Detailed Statements",
+          description:
+            "Explore spending with colorful charts, compare monthly income vs expenses, and export everything as PDF, Excel (.xlsx), or JSON.",
+          category: "tools",
+          highlights: [
+            "Interactive category breakdown charts",
+            "One-tap PDF budget & statement reports",
+            "Flexible Excel (.xlsx) and JSON exports"
+          ],
+          actionText: "Open Financial Tools",
+          actionTab: "financialTools",
+          badge: "REPORTING",
+          badgeColor: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/30",
+          iconBg: "bg-teal-500/10 dark:bg-teal-500/20",
+          iconColor: "text-teal-500"
+        },
+        {
+          id: "contacts_messaging",
+          icon: Users,
+          title: "7. Contacts Debt Ledger & WhatsApp Reminders",
+          subtitle: "Personal Accounts & Polite Message Templates",
+          description:
+            "Track IOUs with friends or clients from your contacts. See exact remaining balances and send polite WhatsApp/SMS reminders in one tap.",
+          category: "tools",
+          highlights: [
+            "Direct phone contacts integration",
+            "One-tap polite WhatsApp reminder templates",
+            "Per-contact balance summary & history"
+          ],
+          actionText: "Go to Contacts Ledger",
+          actionTab: "contacts",
+          badge: "CONTACTS",
+          badgeColor: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30",
+          iconBg: "bg-blue-500/10 dark:bg-blue-500/20",
+          iconColor: "text-blue-500"
+        },
+        {
+          id: "unlimited_adfree",
+          icon: Zap,
+          title: "8. 100% Ad-Free Experience & Unlimited Records",
+          subtitle: "Uninterrupted Speed, Custom Icons & Full Freedom",
+          description:
+            "Remove all ads permanently. Create unlimited custom categories, personalize colors and icons, and manage your budget without interruptions.",
+          category: "tools",
+          highlights: [
+            "Removes all banner, interstitial, and video ads",
+            "Unlimited custom income & expense categories",
+            "Priority support & VIP financial assistant"
+          ],
+          actionText: "Upgrade to Pro",
+          actionTab: "overview",
+          badge: "UNLIMITED",
+          badgeColor: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30",
+          iconBg: "bg-amber-500/10 dark:bg-amber-500/20",
+          iconColor: "text-amber-500"
+        }
+      ]
+    : [
     {
       id: "ai_advisor",
       icon: Sparkles,
@@ -484,7 +687,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
           transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
           className="text-2xl sm:text-3xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
         >
-          <Crown className="w-7 h-7 text-amber-500 animate-pulse" /> BÜTÇEM PRO ÖZELLİKLERİ
+          <Crown className="w-7 h-7 text-amber-500 animate-pulse" /> {isEn ? "BÜTÇEM PRO FEATURES" : "BÜTÇEM PRO ÖZELLİKLERİ"}
         </motion.h2>
         <div className="w-20 h-1 bg-gradient-to-r from-amber-500 to-indigo-500 rounded-full mt-2 opacity-90" />
       </div>
@@ -495,13 +698,15 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
         
         <div className="relative z-10 space-y-2 max-w-2xl">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-black bg-amber-500/10 text-amber-400 border border-amber-500/30 uppercase tracking-widest leading-none">
-            👑 BÜTÇEM PRO PREMİUM SÜRÜM KATALOĞU
+            {isEn ? "👑 BÜTÇEM PRO PREMIUM CATALOG" : "👑 BÜTÇEM PRO PREMİUM SÜRÜM KATALOĞU"}
           </span>
           <h3 className="text-lg sm:text-xl font-black tracking-tight text-white">
-            Finansal Özgürlüğünüz İçin Tasarlanmış 8 Güçlü Pro Özellik
+            {isEn ? "8 Powerful Pro Features Built for Your Financial Freedom" : "Finansal Özgürlüğünüz İçin Tasarlanmış 8 Güçlü Pro Özellik"}
           </h3>
           <p className="text-xs text-slate-300 font-medium leading-relaxed">
-            Yapay zeka finansal danışmanı, kamera ile fiş tarama, biyometrik güvenlik kilidi, kilit ekranı bildirimleri ve bulut yedekleme & Google Drive senkronizasyonu ile tüm bütçeniz kontrol altında.
+            {isEn
+              ? "AI financial advisor, camera receipt scanner, biometric security lock, lock screen due alerts, and cloud backup with Google Drive sync keep your entire budget under control."
+              : "Yapay zeka finansal danışmanı, kamera ile fiş tarama, biyometrik güvenlik kilidi, kilit ekranı bildirimleri ve bulut yedekleme & Google Drive senkronizasyonu ile tüm bütçeniz kontrol altında."}
           </p>
         </div>
       </div>
@@ -513,15 +718,15 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
             <span className="text-xl">👑</span>
             <div>
               <p className="text-xs font-black text-emerald-700 dark:text-emerald-300 uppercase tracking-wide">
-                Bütçem Pro Premium Lisansınız Aktiftir
+                {isEn ? "Your Bütçem Pro Premium License Is Active" : "Bütçem Pro Premium Lisansınız Aktiftir"}
               </p>
               <p className="text-[10.5px] text-slate-600 dark:text-slate-300 font-medium">
-                Tüm PRO özellikler sınırsız ve kesintisiz olarak kullanımınıza açıktır.
+                {isEn ? "All PRO features are unlocked without limits." : "Tüm PRO özellikler sınırsız ve kesintisiz olarak kullanımınıza açıktır."}
               </p>
             </div>
           </div>
           <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[9px] font-black rounded-lg uppercase whitespace-nowrap">
-            Aktif Lisans
+            {isEn ? "Active License" : "Aktif Lisans"}
           </span>
         </div>
       )}
@@ -532,23 +737,25 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
             <span className="text-xl shrink-0">🎁</span>
             <div>
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs font-black text-slate-800 dark:text-slate-100">7 Günlük Deneme Sürümü</span>
+                <span className="text-xs font-black text-slate-800 dark:text-slate-100">{isEn ? "7-Day Trial Version" : "7 Günlük Deneme Sürümü"}</span>
                 <span className="bg-amber-400 text-slate-950 font-black text-[9px] px-2 py-0.5 rounded-full uppercase shadow-xs font-mono">
-                  {trialDaysRemaining} Gün Kaldı
+                  {isEn ? `${trialDaysRemaining} Days Left` : `${trialDaysRemaining} Gün Kaldı`}
                 </span>
               </div>
               <p className="text-[10.5px] text-slate-600 dark:text-slate-400 font-medium">
-                Tüm PRO özellikler 7 gün boyunca ücretsizdir. Süreniz bitmeden avantajlı paket seçebilirsiniz.
+                {isEn
+                  ? "All PRO features are free for 7 days. Pick a plan anytime before it ends."
+                  : "Tüm PRO özellikler 7 gün boyunca ücretsizdir. Süreniz bitmeden avantajlı paket seçebilirsiniz."}
               </p>
             </div>
           </div>
           {onOpenUpgradeModal && (
             <button
               type="button"
-              onClick={() => onOpenUpgradeModal("Pro Paket Seçimi")}
+              onClick={() => onOpenUpgradeModal(isEn ? "Pro Plan Selection" : "Pro Paket Seçimi")}
               className="px-3 py-1 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-[10px] rounded-lg uppercase tracking-wider transition cursor-pointer shadow-sm active:scale-95 shrink-0"
             >
-              👑 Paket Seç
+              {isEn ? "👑 Choose Plan" : "👑 Paket Seç"}
             </button>
           )}
         </div>
@@ -560,20 +767,22 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
             <span className="text-xl shrink-0">⚠️</span>
             <div>
               <p className="text-xs font-black text-rose-600 dark:text-rose-400 uppercase tracking-wide">
-                7 Günlük Süreniz Bitmiştir!
+                {isEn ? "Your 7-Day Trial Has Ended!" : "7 Günlük Süreniz Bitmiştir!"}
               </p>
               <p className="text-[10.5px] text-slate-700 dark:text-slate-300 font-bold">
-                Paket seçerek devam edin lütfen. Deneme süreniz dolduğu için paket seçimi zorunludur.
+                {isEn
+                  ? "Please select a plan to continue. A plan is required after the trial ends."
+                  : "Paket seçerek devam edin lütfen. Deneme süreniz dolduğu için paket seçimi zorunludur."}
               </p>
             </div>
           </div>
           {onOpenUpgradeModal && (
             <button
               type="button"
-              onClick={() => onOpenUpgradeModal("Zorunlu Paket Seçimi")}
+              onClick={() => onOpenUpgradeModal(isEn ? "Choose a Plan" : "Zorunlu Paket Seçimi")}
               className="px-3.5 py-1.5 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white font-black text-[10.5px] rounded-lg uppercase tracking-wider transition cursor-pointer shadow-sm active:scale-95 shrink-0"
             >
-              👑 Hemen Paket Seç
+              {isEn ? "👑 Choose Plan Now" : "👑 Hemen Paket Seç"}
             </button>
           )}
         </div>
@@ -590,7 +799,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
           }`}
         >
-          Tüm Pro Özellikler (8)
+          {isEn ? "All Pro Features (8)" : "Tüm Pro Özellikler (8)"}
         </button>
         <button
           type="button"
@@ -601,7 +810,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
           }`}
         >
-          <Sparkles className="w-3.5 h-3.5 text-indigo-400" /> Yapay Zeka & Ses
+          <Sparkles className="w-3.5 h-3.5 text-indigo-400" /> {isEn ? "AI & Voice" : "Yapay Zeka & Ses"}
         </button>
         <button
           type="button"
@@ -612,7 +821,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
           }`}
         >
-          <Shield className="w-3.5 h-3.5 text-emerald-400" /> Güvenlik & Bildirim
+          <Shield className="w-3.5 h-3.5 text-emerald-400" /> {isEn ? "Security & Alerts" : "Güvenlik & Bildirim"}
         </button>
         <button
           type="button"
@@ -623,7 +832,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
           }`}
         >
-          <BarChart3 className="w-3.5 h-3.5 text-sky-400" /> Raporlar & Bulut
+          <BarChart3 className="w-3.5 h-3.5 text-sky-400" /> {isEn ? "Reports & Cloud" : "Raporlar & Bulut"}
         </button>
       </div>
 
@@ -666,7 +875,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                 {/* Highlights List */}
                 <div className="p-3 bg-slate-50 dark:bg-slate-900/70 rounded-2xl border border-slate-150 dark:border-slate-800 space-y-2">
                   <span className="text-[9.5px] font-black uppercase text-slate-400 block tracking-wider">
-                    ÖNE ÇIKAN YETENEKLER
+                    {isEn ? "KEY CAPABILITIES" : "ÖNE ÇIKAN YETENEKLER"}
                   </span>
                   <ul className="space-y-1.5">
                     {item.highlights.map((hl, i) => (
@@ -723,11 +932,13 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                 <Cloud className="w-5 h-5" />
               </div>
               <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
-                ☁️ Bulut Yedekleme & Google Drive / Firebase Senkronizasyonu
+                {isEn ? "☁️ Cloud Backup & Google Drive / Firebase Sync" : "☁️ Bulut Yedekleme & Google Drive / Firebase Senkronizasyonu"}
               </h3>
             </div>
             <p className="text-[10.5px] text-slate-400 font-bold uppercase tracking-wider">
-              256-BİT SSL/TLS GÜVENLİ BULUT VERİTABANI VE GOOGLE DRIVE YEDEKLEME MERKEZİ
+              {isEn
+                ? "256-BIT SSL/TLS SECURE CLOUD DATABASE AND GOOGLE DRIVE BACKUP CENTER"
+                : "256-BİT SSL/TLS GÜVENLİ BULUT VERİTABANI VE GOOGLE DRIVE YEDEKLEME MERKEZİ"}
             </p>
           </div>
 
@@ -735,12 +946,12 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-black">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>{currentUser ? "Bulut Bağlantısı Aktif" : "Yerel Depolama (Aktif)"}</span>
+              <span>{currentUser ? (isEn ? "Cloud Connected" : "Bulut Bağlantısı Aktif") : (isEn ? "Local Storage (Active)" : "Yerel Depolama (Aktif)")}</span>
             </div>
           </div>
         </div>
 
-        {/* Sync Sub-Tabs: 3 Düzenli ve Butonlu Navigasyon */}
+        {/* Sync Sub-Tabs */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-2 bg-slate-100/90 dark:bg-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 relative z-10 mb-4">
           <button
             type="button"
@@ -758,9 +969,9 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                 <Cloud className="w-4 h-4" />
               </div>
               <div className="text-left">
-                <div className="text-xs font-black leading-tight">1. Bulut Eşitleme</div>
+                <div className="text-xs font-black leading-tight">{isEn ? "1. Cloud Sync" : "1. Bulut Eşitleme"}</div>
                 <div className={`text-[10px] font-semibold leading-tight mt-0.5 ${cloudActiveTab === "sync" ? "text-sky-100" : "text-slate-400 dark:text-slate-500"}`}>
-                  Firebase Canlı Senkron
+                  {isEn ? "Firebase Live Sync" : "Firebase Canlı Senkron"}
                 </div>
               </div>
             </div>
@@ -787,7 +998,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               <div className="text-left">
                 <div className="text-xs font-black leading-tight">2. Google Drive</div>
                 <div className={`text-[10px] font-semibold leading-tight mt-0.5 ${cloudActiveTab === "drive" ? "text-sky-100" : "text-slate-400 dark:text-slate-500"}`}>
-                  Dışa Aktar & Paylaş
+                  {isEn ? "Export & Share" : "Dışa Aktar & Paylaş"}
                 </div>
               </div>
             </div>
@@ -812,9 +1023,9 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                 <Upload className="w-4 h-4" />
               </div>
               <div className="text-left">
-                <div className="text-xs font-black leading-tight">3. Yedeği Geri Yükle</div>
+                <div className="text-xs font-black leading-tight">{isEn ? "3. Restore Backup" : "3. Yedeği Geri Yükle"}</div>
                 <div className={`text-[10px] font-semibold leading-tight mt-0.5 ${cloudActiveTab === "restore" ? "text-sky-100" : "text-slate-400 dark:text-slate-500"}`}>
-                  JSON Dosyası Yükle
+                  {isEn ? "Upload JSON File" : "JSON Dosyası Yükle"}
                 </div>
               </div>
             </div>
@@ -835,7 +1046,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               {/* Account / Session Info Card */}
               <div className="p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl space-y-2">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
-                  BULUT HESAP DURUMU
+                  {isEn ? "CLOUD ACCOUNT STATUS" : "BULUT HESAP DURUMU"}
                 </span>
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-sky-500/10 flex items-center justify-center text-sky-500 font-black text-xs">
@@ -843,10 +1054,10 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-black text-slate-800 dark:text-slate-100 truncate">
-                      {currentUser || "Misafir Oturumu"}
+                      {currentUser || (isEn ? "Guest Session" : "Misafir Oturumu")}
                     </p>
                     <p className="text-[10px] text-slate-400 font-medium">
-                      {currentUser ? "Google/Firebase Bulut Bağlı" : "Yerel Depolama Modu"}
+                      {currentUser ? (isEn ? "Google/Firebase Cloud Linked" : "Google/Firebase Bulut Bağlı") : (isEn ? "Local Storage Mode" : "Yerel Depolama Modu")}
                     </p>
                   </div>
                 </div>
@@ -859,10 +1070,10 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                     className="w-full mt-2 py-2 px-3 bg-gradient-to-r from-amber-500/10 via-amber-500/20 to-amber-500/10 hover:from-amber-500/20 hover:to-amber-500/30 border border-amber-500/30 text-amber-700 dark:text-amber-300 rounded-xl text-[11px] font-extrabold transition-all flex items-center justify-between cursor-pointer shadow-xs"
                   >
                     <span className="flex items-center gap-1.5">
-                      <span>✉️ E-posta ile Giriş Yap</span>
+                      <span>{isEn ? "✉️ Sign in with Email" : "✉️ E-posta ile Giriş Yap"}</span>
                     </span>
                     <span className="text-[9px] bg-amber-500 text-slate-950 font-black px-1.5 py-0.5 rounded shadow-xs">
-                      👑 PREMİUM
+                      👑 PREMIUM
                     </span>
                   </button>
                 )}
@@ -871,7 +1082,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               {/* Last Sync Timestamp Card */}
               <div className="p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl space-y-2">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
-                  SON BULUT SENKRONİZASYONU
+                  {isEn ? "LAST CLOUD SYNC" : "SON BULUT SENKRONİZASYONU"}
                 </span>
                 <div className="flex items-center gap-2">
                   <Clock className="w-5 h-5 text-indigo-500 shrink-0" />
@@ -880,7 +1091,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                       {lastSyncTime}
                     </p>
                     <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-                      ✓ Tüm verileriniz senkronize
+                      {isEn ? "✓ All your data is synced" : "✓ Tüm verileriniz senkronize"}
                     </p>
                   </div>
                 </div>
@@ -889,16 +1100,16 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               {/* Security & Encryption Protocol */}
               <div className="p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl space-y-2">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
-                  ŞİFRELEME VE GÜVENLİK
+                  {isEn ? "ENCRYPTION & SECURITY" : "ŞİFRELEME VE GÜVENLİK"}
                 </span>
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0" />
                   <div>
                     <p className="text-xs font-black text-slate-800 dark:text-slate-100">
-                      256-Bit SSL/TLS Şifreli
+                      {isEn ? "256-Bit SSL/TLS Encrypted" : "256-Bit SSL/TLS Şifreli"}
                     </p>
                     <p className="text-[10px] text-slate-400 font-medium">
-                      Firestore Güvenlik Kuralları ile Korumalı
+                      {isEn ? "Protected by Firestore Security Rules" : "Firestore Güvenlik Kuralları ile Korumalı"}
                     </p>
                   </div>
                 </div>
@@ -922,10 +1133,12 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               <div className="space-y-1 text-center sm:text-left">
                 <h4 className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center justify-center sm:justify-start gap-2">
                   <CloudUpload className="w-4 h-4 text-sky-500" />
-                  Anlık Bulut Senkronizasyonunu Başlat
+                  {isEn ? "Start Instant Cloud Sync" : "Anlık Bulut Senkronizasyonunu Başlat"}
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                  Tüm gelirleriniz, harcamalarınız, borçlarınız ve taksitleriniz anında şifrelenerek buluta aktarılır.
+                  {isEn
+                    ? "All your income, expenses, debts, and installments are encrypted and uploaded to the cloud."
+                    : "Tüm gelirleriniz, harcamalarınız, borçlarınız ve taksitleriniz anında şifrelenerek buluta aktarılır."}
                 </p>
               </div>
 
@@ -937,7 +1150,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                   className="w-full sm:w-auto px-5 py-2.5 bg-sky-600 hover:bg-sky-500 active:scale-95 text-white rounded-xl text-xs font-black shadow-lg shadow-sky-600/30 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw className={`w-4 h-4 ${isCloudSyncing ? "animate-spin" : ""}`} />
-                  <span>{isCloudSyncing ? "Senkronize Ediliyor..." : "Şimdi Buluta Senkronize Et"}</span>
+                  <span>{isCloudSyncing ? (isEn ? "Syncing..." : "Senkronize Ediliyor...") : (isEn ? "Sync to Cloud Now" : "Şimdi Buluta Senkronize Et")}</span>
                 </button>
               </div>
             </div>
@@ -946,10 +1159,12 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
             <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
               <div className="space-y-0.5">
                 <p className="text-xs font-black text-slate-800 dark:text-slate-200">
-                  Otomatik Arka Plan Senkronizasyonu
+                  {isEn ? "Automatic Background Sync" : "Otomatik Arka Plan Senkronizasyonu"}
                 </p>
                 <p className="text-[11px] text-slate-400 font-medium">
-                  Her yeni borç, harcama veya ödeme kaydı eklediğinizde veriler arka planda otomatik senkronize edilir.
+                  {isEn
+                    ? "Every new debt, expense, or payment you add is synced automatically in the background."
+                    : "Her yeni borç, harcama veya ödeme kaydı eklediğinizde veriler arka planda otomatik senkronize edilir."}
                 </p>
               </div>
 
@@ -981,7 +1196,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               <div className="space-y-2">
                 <label className="text-xs font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <FileCode className="w-4 h-4 text-sky-500" />
-                  Yedek Dosyası Adı (Özelleştirilebilir)
+                  {isEn ? "Backup File Name (Customizable)" : "Yedek Dosyası Adı (Özelleştirilebilir)"}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -1001,7 +1216,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                     onClick={() => setCustomBackupName(`butcem_yedek_${new Date().toISOString().slice(0, 10)}`)}
                     className="px-2.5 py-1 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer shadow-xs"
                   >
-                    <Calendar className="w-3 h-3 text-sky-500" /> Bugünün Tarihi
+                    <Calendar className="w-3 h-3 text-sky-500" /> {isEn ? "Today's Date" : "Bugünün Tarihi"}
                   </button>
                   <button
                     type="button"
@@ -1015,14 +1230,14 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                     onClick={() => setCustomBackupName("finansal_dokum_raporu")}
                     className="px-2.5 py-1 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer shadow-xs"
                   >
-                    📊 Finans Raporu
+                    {isEn ? "📊 Finance Report" : "📊 Finans Raporu"}
                   </button>
                 </div>
               </div>
 
               {/* 4 Action Cards Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                {/* 1. WhatsApp ile Paylaş */}
+                {/* 1. WhatsApp Share */}
                 <button
                   type="button"
                   onClick={() => handleTriggerDriveExport("whatsapp")}
@@ -1033,20 +1248,22 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                       <Send className="w-5 h-5" />
                     </div>
                     <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20">
-                      WHATSAPP PAYLAŞ
+                      {isEn ? "WHATSAPP SHARE" : "WHATSAPP PAYLAŞ"}
                     </span>
                   </div>
                   <div>
                     <h5 className="text-xs font-black text-white">
-                      🟢 WhatsApp ile Paylaş & Gönder
+                      {isEn ? "🟢 Share & Send via WhatsApp" : "🟢 WhatsApp ile Paylaş & Gönder"}
                     </h5>
                     <p className="text-[10.5px] text-emerald-100 font-medium leading-snug mt-0.5">
-                      Yedek dosyanızı ve finansal özetinizi doğrudan WhatsApp sohbetine veya kendinize iletin.
+                      {isEn
+                        ? "Send your backup file and financial summary directly to WhatsApp or yourself."
+                        : "Yedek dosyanızı ve finansal özetinizi doğrudan WhatsApp sohbetine veya kendinize iletin."}
                     </p>
                   </div>
                 </button>
 
-                {/* 2. Google Drive'a Kaydet */}
+                {/* 2. Google Drive */}
                 <button
                   type="button"
                   onClick={() => handleTriggerDriveExport("drive")}
@@ -1062,15 +1279,17 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                   </div>
                   <div>
                     <h5 className="text-xs font-black text-white">
-                      📁 Google Drive'a Kaydet & Yükle
+                      {isEn ? "📁 Save & Upload to Google Drive" : "📁 Google Drive'a Kaydet & Yükle"}
                     </h5>
                     <p className="text-[10.5px] text-sky-100 font-medium leading-snug mt-0.5">
-                      Dosyayı indirin ve mobil menüden veya Google Drive Web sayfasından buluta kaydedin.
+                      {isEn
+                        ? "Download the file and save it to the cloud via mobile share or Google Drive web."
+                        : "Dosyayı indirin ve mobil menüden veya Google Drive Web sayfasından buluta kaydedin."}
                     </p>
                   </div>
                 </button>
 
-                {/* 3. Cihaz Paylaşım Menüsü */}
+                {/* 3. Device Share */}
                 <button
                   type="button"
                   onClick={() => handleTriggerDriveExport("share")}
@@ -1081,20 +1300,22 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                       <Share2 className="w-5 h-5" />
                     </div>
                     <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                      SİSTEM PAYLAŞIMI
+                      {isEn ? "SYSTEM SHARE" : "SİSTEM PAYLAŞIMI"}
                     </span>
                   </div>
                   <div>
                     <h5 className="text-xs font-black text-slate-800 dark:text-slate-100">
-                      📲 Cihaz Menüsüyle Paylaş
+                      {isEn ? "📲 Share via Device Menu" : "📲 Cihaz Menüsüyle Paylaş"}
                     </h5>
                     <p className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium leading-snug mt-0.5">
-                      Telegram, Gmail, Bluetooth, Quick Share veya Android Dosyalarım ile paylaşın.
+                      {isEn
+                        ? "Share via Telegram, Gmail, Bluetooth, Quick Share, or Files."
+                        : "Telegram, Gmail, Bluetooth, Quick Share veya Android Dosyalarım ile paylaşın."}
                     </p>
                   </div>
                 </button>
 
-                {/* 4. Doğrudan İndir */}
+                {/* 4. Direct Download */}
                 <button
                   type="button"
                   onClick={() => handleTriggerDriveExport("download")}
@@ -1105,15 +1326,17 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                       <Download className="w-5 h-5" />
                     </div>
                     <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                      DOĞRUDAN İNDİR
+                      {isEn ? "DIRECT DOWNLOAD" : "DOĞRUDAN İNDİR"}
                     </span>
                   </div>
                   <div>
                     <h5 className="text-xs font-black text-slate-800 dark:text-slate-100">
-                      💾 JSON Dosyası İndir (.json)
+                      {isEn ? "💾 Download JSON File (.json)" : "💾 JSON Dosyası İndir (.json)"}
                     </h5>
                     <p className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium leading-snug mt-0.5">
-                      Belirlediğiniz özel dosya adıyla doğrudan cihazınızın İndirilenler klasörüne kaydedin.
+                      {isEn
+                        ? "Save directly to your device's Downloads folder with your custom name."
+                        : "Belirlediğiniz özel dosya adıyla doğrudan cihazınızın İndirilenler klasörüne kaydedin."}
                     </p>
                   </div>
                 </button>
@@ -1123,7 +1346,11 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
             <div className="p-4 bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-800/70 rounded-2xl flex items-start gap-3">
               <CheckCircle2 className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
               <div className="text-[11.5px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                <strong>Google Drive & WhatsApp İpucu:</strong> WhatsApp butonuna bastığınızda özet metin ve indirme bağlantısıyla birlikte WhatsApp sohbeti açılır. Google Drive butonuna bastığınızda dosyanız adlandırılmış olarak indirilir ve Drive bulut klasörünüz açılır.
+                {isEn ? (
+                  <><strong>Google Drive & WhatsApp Tip:</strong> Tapping WhatsApp opens a chat with your summary text and link. Tapping Google Drive downloads your named file and opens your Drive cloud folder.</>
+                ) : (
+                  <><strong>Google Drive & WhatsApp İpucu:</strong> WhatsApp butonuna bastığınızda özet metin ve indirme bağlantısıyla birlikte WhatsApp sohbeti açılır. Google Drive butonuna bastığınızda dosyanız adlandırılmış olarak indirilir ve Drive bulut klasörünüz açılır.</>
+                )}
               </div>
             </div>
           </motion.div>
@@ -1141,20 +1368,22 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               <div className="p-5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col justify-between space-y-4">
                 <div className="space-y-1">
                   <span className="text-[10px] font-black uppercase tracking-wider text-sky-500 block">
-                    YÖNTEM 1: DOSYA SEÇİMİ
+                    {isEn ? "METHOD 1: SELECT FILE" : "YÖNTEM 1: DOSYA SEÇİMİ"}
                   </span>
                   <h4 className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                     <FolderUp className="w-4 h-4 text-sky-500" />
-                    Cihazdan veya Drive'dan Dosya Seç
+                    {isEn ? "Choose File from Device or Drive" : "Cihazdan veya Drive'dan Dosya Seç"}
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                    Önceden indirdiğiniz veya Google Drive'da sakladığınız <strong>.json</strong> uzantılı yedek dosyasını yükleyin.
+                    {isEn
+                      ? <>Upload a previously downloaded or Drive-stored <strong>.json</strong> backup file.</>
+                      : <>Önceden indirdiğiniz veya Google Drive'da sakladığınız <strong>.json</strong> uzantılı yedek dosyasını yükleyin.</>}
                   </p>
                 </div>
 
                 <label className="w-full py-3 px-4 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-sky-600/20 active:scale-95 text-center">
                   <Upload className="w-4 h-4" />
-                  <span>{isRestoringData ? "Yükleniyor..." : "Yedek Dosyası Seç (.json)"}</span>
+                  <span>{isRestoringData ? (isEn ? "Loading..." : "Yükleniyor...") : (isEn ? "Choose Backup File (.json)" : "Yedek Dosyası Seç (.json)")}</span>
                   <input
                     type="file"
                     accept=".json,application/json"
@@ -1169,14 +1398,16 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
               <div className="p-5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col justify-between space-y-4">
                 <div className="space-y-1">
                   <span className="text-[10px] font-black uppercase tracking-wider text-indigo-500 block">
-                    YÖNTEM 2: METİN KOPYALA / YAPIŞTIR
+                    {isEn ? "METHOD 2: COPY / PASTE TEXT" : "YÖNTEM 2: METİN KOPYALA / YAPIŞTIR"}
                   </span>
                   <h4 className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                     <FileCode className="w-4 h-4 text-indigo-500" />
-                    JSON Kodunu Yapıştırarak Geri Yükle
+                    {isEn ? "Restore by Pasting JSON Code" : "JSON Kodunu Yapıştırarak Geri Yükle"}
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                    WhatsApp, e-posta veya notlarınızdaki ham JSON yedek metnini yapıştırarak anında içe aktarın.
+                    {isEn
+                      ? "Import instantly by pasting raw JSON backup text from WhatsApp, email, or notes."
+                      : "WhatsApp, e-posta veya notlarınızdaki ham JSON yedek metnini yapıştırarak anında içe aktarın."}
                   </p>
                 </div>
 
@@ -1186,7 +1417,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                   className="w-full py-3 px-4 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-95 text-center"
                 >
                   <Copy className="w-4 h-4 text-indigo-500" />
-                  <span>Metin Yapıştırma Penceresini Aç</span>
+                  <span>{isEn ? "Open Text Paste Dialog" : "Metin Yapıştırma Penceresini Aç"}</span>
                 </button>
               </div>
             </div>
@@ -1201,14 +1432,14 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
                     <FileCode className="w-4 h-4 text-indigo-500" />
-                    Ham JSON Yedek Metnini Yapıştırın
+                    {isEn ? "Paste Raw JSON Backup Text" : "Ham JSON Yedek Metnini Yapıştırın"}
                   </h4>
                   <button
                     type="button"
                     onClick={() => setIsPasteModalOpen(false)}
                     className="text-xs font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                   >
-                    ✕ Kapat
+                    {isEn ? "✕ Close" : "✕ Kapat"}
                   </button>
                 </div>
 
@@ -1226,7 +1457,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                     onClick={() => setIsPasteModalOpen(false)}
                     className="px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold"
                   >
-                    Vazgeç
+                    {isEn ? "Cancel" : "Vazgeç"}
                   </button>
                   <button
                     type="button"
@@ -1234,7 +1465,7 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
                     disabled={isRestoringData || !pasteJSONInput.trim()}
                     className="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-black shadow-md shadow-indigo-600/30 disabled:opacity-50"
                   >
-                    {isRestoringData ? "Çözümleniyor..." : "Verileri Şimdi Geri Yükle"}
+                    {isRestoringData ? (isEn ? "Parsing..." : "Çözümleniyor...") : (isEn ? "Restore Data Now" : "Verileri Şimdi Geri Yükle")}
                   </button>
                 </div>
               </motion.div>
@@ -1247,33 +1478,33 @@ export const GPlayEnhancements: React.FC<GPlayEnhancementsProps> = ({
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
               <Database className="w-3.5 h-3.5 text-sky-500" />
-              YEDEKLENEN CANLI VERİ PAKETİ ÖZETİ
+              {isEn ? "BACKED-UP LIVE DATA SUMMARY" : "YEDEKLENEN CANLI VERİ PAKETİ ÖZETİ"}
             </span>
             <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 font-mono">
-              256-Bit SSL / Google Firestore Uyumlu
+              {isEn ? "256-Bit SSL / Google Firestore Ready" : "256-Bit SSL / Google Firestore Uyumlu"}
             </span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
             <div className="p-2.5 bg-white dark:bg-slate-800 rounded-xl border border-slate-200/60 dark:border-slate-700 flex flex-col items-center justify-center text-center">
               <span className="text-xs font-black text-rose-500">{debts.length}</span>
-              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Borç Kaydı</span>
+              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">{isEn ? "Debts" : "Borç Kaydı"}</span>
             </div>
             <div className="p-2.5 bg-white dark:bg-slate-800 rounded-xl border border-slate-200/60 dark:border-slate-700 flex flex-col items-center justify-center text-center">
               <span className="text-xs font-black text-emerald-500">{incomes.length}</span>
-              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Gelir Kaydı</span>
+              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">{isEn ? "Incomes" : "Gelir Kaydı"}</span>
             </div>
             <div className="p-2.5 bg-white dark:bg-slate-800 rounded-xl border border-slate-200/60 dark:border-slate-700 flex flex-col items-center justify-center text-center">
               <span className="text-xs font-black text-indigo-500">{expenses.length}</span>
-              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Harcama Kaydı</span>
+              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">{isEn ? "Expenses" : "Harcama Kaydı"}</span>
             </div>
             <div className="p-2.5 bg-white dark:bg-slate-800 rounded-xl border border-slate-200/60 dark:border-slate-700 flex flex-col items-center justify-center text-center">
               <span className="text-xs font-black text-amber-500">{installmentDebts.length}</span>
-              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Taksitli Borç</span>
+              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">{isEn ? "Installments" : "Taksitli Borç"}</span>
             </div>
             <div className="p-2.5 bg-white dark:bg-slate-800 rounded-xl border border-slate-200/60 dark:border-slate-700 flex flex-col items-center justify-center text-center col-span-2 sm:col-span-1">
-              <span className="text-xs font-black text-blue-500">{contactsCount} Kişi ({contactTxsCount} Cari)</span>
-              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Rehber Kayıtları</span>
+              <span className="text-xs font-black text-blue-500">{isEn ? `${contactsCount} People (${contactTxsCount} Entries)` : `${contactsCount} Kişi (${contactTxsCount} Cari)`}</span>
+              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">{isEn ? "Contacts Ledger" : "Rehber Kayıtları"}</span>
             </div>
           </div>
         </div>

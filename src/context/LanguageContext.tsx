@@ -71,6 +71,7 @@ function writeStoredLanguage(lang: SupportedLanguage, email?: string | null, uid
 
 export interface LanguageContextValue {
   language: SupportedLanguage;
+  isEn: boolean;
   locale: string;
   meta: LanguageMetadata;
   availableLanguages: LanguageMetadata[];
@@ -209,6 +210,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const contextValue = useMemo<LanguageContextValue>(
     () => ({
       language,
+      isEn: language === "en",
       locale,
       meta,
       availableLanguages: LANGUAGE_REGISTRY,

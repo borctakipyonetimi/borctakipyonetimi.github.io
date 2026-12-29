@@ -16,12 +16,15 @@ import {
   Fingerprint
 } from "lucide-react";
 import { BiyometrikDogrulamaYap } from "../utils/biometricAuth";
+import { useLanguage } from "../context/LanguageContext";
 
 interface SecurityLockOverlayProps {
   onUnlockSuccess: () => void;
 }
 
 export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlockSuccess }) => {
+  const { language } = useLanguage();
+  const isEn = language === "en";
   const [settings, setSettings] = useState(() => {
     try {
       const saved = localStorage.getItem("security_settings");
@@ -34,7 +37,7 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
       type: "pin",
       pinCode: "",
       biometricsEnabled: true,
-      recoveryQuestion: "İlkokul öğretmeninizin adı nedir?",
+      recoveryQuestion: isEn ? "What is your elementary school teacher's name?" : "İlkokul öğretmeninizin adı nedir?",
       recoveryAnswer: "",
     };
   });
@@ -70,7 +73,11 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
   }, []);
 
   const triggerBiometricUnlock = async () => {
-    setErrorMsg("Biyometrik giriş (Parmak İzi / Yüz Tanıma) çok yakında aktif olacaktır. Lütfen PIN kodunuzu giriniz.");
+    setErrorMsg(
+      isEn
+        ? "Biometric unlock (Fingerprint / Face ID) is coming soon. Please enter your PIN code."
+        : "Biyometrik giriş (Parmak İzi / Yüz Tanıma) çok yakında aktif olacaktır. Lütfen PIN kodunuzu giriniz."
+    );
     safeSetTimeout(() => setErrorMsg(""), 3500);
   };
 
@@ -133,7 +140,7 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
 
     if (nextPin.length === 4) {
       if (nextPin === settings.pinCode) {
-        setSuccessMsg("Kilit açıldı! 🔓");
+        setSuccessMsg(isEn ? "Unlocked! 🔓" : "Kilit açıldı! 🔓");
         safeSetTimeout(() => {
           onUnlockSuccess();
         }, 500);
@@ -150,9 +157,13 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
     setAttempts(nextAttempts);
     if (nextAttempts >= 5) {
       setLockoutTime(30);
-      setErrorMsg("Çok fazla hatalı deneme! Lütfen 30 saniye bekleyin.");
+      setErrorMsg(isEn ? "Too many failed attempts! Please wait 30 seconds." : "Çok fazla hatalı deneme! Lütfen 30 saniye bekleyin.");
     } else {
-      setErrorMsg(`Hatalı şifre girişi yapıldı! Kalan Deneme Hakkı: ${5 - nextAttempts}`);
+      setErrorMsg(
+        isEn
+          ? `Incorrect PIN! Attempts remaining: ${5 - nextAttempts}`
+          : `Hatalı şifre girişi yapıldı! Kalan Deneme Hakkı: ${5 - nextAttempts}`
+      );
     }
   };
 
@@ -161,7 +172,7 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
     setRecoveryError("");
 
     if (!recoveryAnswerInput.trim()) {
-      setRecoveryError("Lütfen güvenlik sorusunun yanıtını yazın.");
+      setRecoveryError(isEn ? "Please enter your answer to the security question." : "Lütfen güvenlik sorusunun yanıtını yazın.");
       return;
     }
 
@@ -170,7 +181,7 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
 
     if (savedAnswer && providedAnswer === savedAnswer) {
       // Successful verification
-      setSuccessMsg("Yanıt Doğrulandı! Güvenlik Kilidi Aşılıyor... 🔓");
+      setSuccessMsg(isEn ? "Answer Verified! Unlocking... 🔓" : "Yanıt Doğrulandı! Güvenlik Kilidi Aşılıyor... 🔓");
       safeSetTimeout(() => {
         setIsRecovering(false);
         setAttempts(0);
@@ -179,18 +190,18 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
     } else if (!settings.recoveryAnswer) {
       // Default questions fallback for older versions
       const backupAnswer = "bütçem";
-      if (providedAnswer === backupAnswer) {
-        setSuccessMsg("Doğrulandı! Güvenlik Kilidi Aşılıyor... 🔓");
+      if (providedAnswer === backupAnswer || providedAnswer === "budget") {
+        setSuccessMsg(isEn ? "Verified! Unlocking... 🔓" : "Doğrulandı! Güvenlik Kilidi Aşılıyor... 🔓");
         safeSetTimeout(() => {
           setIsRecovering(false);
           setAttempts(0);
           onUnlockSuccess();
         }, 1500);
       } else {
-        setRecoveryError("Hatalı cevap girdiniz. Lütfen tekrar deneyin.");
+        setRecoveryError(isEn ? "Incorrect answer. Please try again." : "Hatalı cevap girdiniz. Lütfen tekrar deneyin.");
       }
     } else {
-      setRecoveryError("Hatalı yanıt girdiniz. Lütfen tekrar deneyin.");
+      setRecoveryError(isEn ? "Incorrect answer. Please try again." : "Hatalı yanıt girdiniz. Lütfen tekrar deneyin.");
     }
   };
 
@@ -213,11 +224,11 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
             <div className="absolute -top-1 -right-1 w-3 h-3 bg-indigo-500 rounded-full animate-ping" />
           </div>
 
-          <h2 className="text-base font-black text-white tracking-widest uppercase mt-4">Güvenlik Kilidi</h2>
+          <h2 className="text-base font-black text-white tracking-widest uppercase mt-4">{isEn ? "Security Lock" : "Güvenlik Kilidi"}</h2>
           <p className="text-[11px] text-slate-400 max-w-xs mx-auto leading-relaxed font-semibold">
-            {isRecovering 
-              ? "Şifrenizi sıfırlamak için güvenlik sorusunun cevabını doğrulayın."
-              : "Finansal kayıtlarınızı korumak amacıyla 4 haneli PIN şifresini girin."
+            {isRecovering
+              ? (isEn ? "Verify your security question answer to reset your PIN." : "Şifrenizi sıfırlamak için güvenlik sorusunun cevabını doğrulayın.")
+              : (isEn ? "Enter your 4-digit PIN code to protect your financial records." : "Finansal kayıtlarınızı korumak amacıyla 4 haneli PIN şifresini girin.")
             }
           </p>
         </div>
@@ -227,10 +238,10 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
           <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-2xl text-center space-y-2 animate-pulse">
             <ShieldAlert className="w-5 h-5 text-rose-500 mx-auto" />
             <p className="text-[11px] font-bold text-rose-400 leading-tight">
-              Sistem Geçici Olarak Kilitlendi
+              {isEn ? "System Temporarily Locked" : "Sistem Geçici Olarak Kilitlendi"}
             </p>
             <p className="text-[12px] font-mono font-black text-rose-300">
-              Lütfen {lockoutTime} saniye bekleyin...
+              {isEn ? `Please wait ${lockoutTime} seconds...` : `Lütfen ${lockoutTime} saniye bekleyin...`}
             </p>
           </div>
         )}
@@ -284,7 +295,7 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
                   type="button"
                   onClick={triggerBiometricUnlock}
                   disabled={lockoutTime > 0}
-                  title="Parmak İzi / Biyometrik Giriş"
+                  title={isEn ? "Fingerprint / Biometric Unlock" : "Parmak İzi / Biyometrik Giriş"}
                   className="w-14 h-14 rounded-full bg-indigo-550/20 hover:bg-indigo-500/30 border border-indigo-500/30 text-indigo-400 hover:scale-105 transition active:scale-95 cursor-pointer flex items-center justify-center shadow-lg shadow-indigo-500/10"
                 >
                   <Fingerprint className="w-6 h-6 animate-pulse" />
@@ -324,7 +335,7 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
                 }}
                 className="text-[11px] font-bold text-indigo-400 hover:text-indigo-300 hover:underline transition cursor-pointer"
               >
-                Şifremi Unuttum ❓
+                {isEn ? "Forgot PIN ❓" : "Şifremi Unuttum ❓"}
               </button>
             </div>
           </div>
@@ -335,21 +346,21 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
           <form onSubmit={handleRecoverySubmit} className="space-y-4 text-left">
             <div className="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-xl space-y-1">
               <p className="text-[10px] font-black uppercase text-indigo-400 tracking-wider flex items-center gap-1">
-                <HelpCircle className="w-3.5 h-3.5" /> GÜVENLİK SORUSU
+                <HelpCircle className="w-3.5 h-3.5" /> {isEn ? "SECURITY QUESTION" : "GÜVENLİK SORUSU"}
               </p>
               <p className="text-[11px] text-white font-bold leading-relaxed">
-                {settings.recoveryQuestion || "İlkokul öğretmeninizin adı nedir?"}
+                {settings.recoveryQuestion || (isEn ? "What is your elementary school teacher's name?" : "İlkokul öğretmeninizin adı nedir?")}
               </p>
             </div>
 
             <div className="space-y-1.5 focus-within:text-indigo-400">
-              <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider block">Yayıtınız</label>
+              <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider block">{isEn ? "Your Answer" : "Yanıtınız"}</label>
               <input
                 type="text"
                 maxLength={40}
                 value={recoveryAnswerInput}
                 onChange={(e) => setRecoveryAnswerInput(e.target.value)}
-                placeholder="Cevabınızı buraya yazınız..."
+                placeholder={isEn ? "Type your answer here..." : "Cevabınızı buraya yazınız..."}
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl py-2 px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/60 text-white placeholder:text-slate-500"
                 autoFocus
               />
@@ -378,21 +389,21 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({ onUnlo
                 }}
                 className="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-extrabold uppercase tracking-wider rounded-xl cursor-pointer"
               >
-                Şifre Denemeye Dön
+                {isEn ? "Back to PIN" : "Şifre Denemeye Dön"}
               </button>
               <button
                 type="submit"
                 disabled={!recoveryAnswerInput.trim()}
                 className="flex-[1.2] py-2 bg-gradient-to-r from-indigo-550 to-purple-600 hover:opacity-90 disabled:opacity-50 text-white text-[11px] font-extrabold uppercase tracking-wider rounded-xl cursor-pointer shadow-lg shadow-indigo-600/20"
               >
-                Cevabı Doğrula
+                {isEn ? "Verify Answer" : "Cevabı Doğrula"}
               </button>
             </div>
           </form>
         )}
 
         <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono flex items-center justify-center gap-1 mt-1">
-          <span>🔒 Güvenli Veri Kalkanı 256-bit</span>
+          <span>{isEn ? "🔒 Secure Data Shield 256-bit" : "🔒 Güvenli Veri Kalkanı 256-bit"}</span>
         </div>
       </motion.div>
     </div>

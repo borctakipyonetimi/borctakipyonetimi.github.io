@@ -27,6 +27,7 @@ import {
 import { auth } from "../utils/firebase";
 import { saveUserSessionToFirestore, getDeviceUuid } from "../utils/deviceSessionService";
 import { sendWelcomeEmail } from "../utils/newsletterService";
+import { useLanguage } from "../context/LanguageContext";
 
 interface GuestCheckoutAuthModalProps {
   isOpen: boolean;
@@ -45,6 +46,8 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
   onClose,
   onSuccess
 }) => {
+  const { language } = useLanguage();
+  const isEn = language === "en";
   const [authMode, setAuthMode] = useState<"register" | "login">("register");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -76,29 +79,33 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
 
     const targetEmail = email.trim().toLowerCase();
     if (!targetEmail || !targetEmail.includes("@")) {
-      setErrorMessage("Lütfen geçerli bir e-posta adresi girin.");
+      setErrorMessage(isEn ? "Please enter a valid email address." : "Lütfen geçerli bir e-posta adresi girin.");
       return;
     }
 
     if (!password || password.length < 6) {
-      setErrorMessage("Şifreniz en az 6 karakter uzunluğunda olmalıdır.");
+      setErrorMessage(isEn ? "Your password must be at least 6 characters long." : "Şifreniz en az 6 karakter uzunluğunda olmalıdır.");
       return;
     }
 
     if (authMode === "register" && password !== confirmPassword) {
-      setErrorMessage("Girdiğiniz şifreler eşleşmiyor. Lütfen her iki alana da aynı şifreyi yazın.");
+      setErrorMessage(
+        isEn
+          ? "The passwords you entered do not match. Please enter the same password in both fields."
+          : "Girdiğiniz şifreler eşleşmiyor. Lütfen her iki alana da aynı şifreyi yazın."
+      );
       return;
     }
 
     setIsLoading(true);
-    setStatusStep("Güvenlik protokolü başlatılıyor...");
+    setStatusStep(isEn ? "Starting security protocol..." : "Güvenlik protokolü başlatılıyor...");
 
     try {
       let finalUserEmail = targetEmail;
       let userUid = "";
 
       if (authMode === "register") {
-        setStatusStep("Firebase hesabı oluşturuluyor ve bağlanıyor...");
+        setStatusStep(isEn ? "Creating and linking Firebase account..." : "Firebase hesabı oluşturuluyor ve bağlanıyor...");
 
         // Anonim oturum varsa linkWithCredential ile gerçek hesaba dönüştür
         if (auth.currentUser && auth.currentUser.isAnonymous) {
@@ -113,7 +120,7 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
               linkErr.code === "auth/email-already-in-use"
             ) {
               // E-posta zaten kayıtlıysa giriş yapmayı dene
-              setStatusStep("Kayıtlı hesap tespit edildi, giriş yapılıyor...");
+              setStatusStep(isEn ? "Existing account found, signing in..." : "Kayıtlı hesap tespit edildi, giriş yapılıyor...");
               const signCred = await signInWithEmailAndPassword(auth, targetEmail, password);
               userUid = signCred.user.uid;
               finalUserEmail = (signCred.user.email || targetEmail).toLowerCase();
@@ -132,7 +139,11 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
             finalUserEmail = (createCred.user.email || targetEmail).toLowerCase();
           } catch (createErr: any) {
             if (createErr.code === "auth/email-already-in-use") {
-              setErrorMessage("Bu e-posta adresi zaten kayıtlı. 'Zaten Hesabım Var' seçeneğiyle giriş yapabilirsiniz.");
+              setErrorMessage(
+                isEn
+                  ? "This email address is already registered. Please sign in using 'I Already Have an Account'."
+                  : "Bu e-posta adresi zaten kayıtlı. 'Zaten Hesabım Var' seçeneğiyle giriş yapabilirsiniz."
+              );
               setIsLoading(false);
               return;
             }
@@ -141,13 +152,13 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
         }
       } else {
         // Mevcut hesap ile giriş modu
-        setStatusStep("Hesabınıza giriş yapılıyor...");
+        setStatusStep(isEn ? "Signing in to your account..." : "Hesabınıza giriş yapılıyor...");
         const signCred = await signInWithEmailAndPassword(auth, targetEmail, password);
         userUid = signCred.user.uid;
         finalUserEmail = (signCred.user.email || targetEmail).toLowerCase();
       }
 
-      setStatusStep("Kullanıcı lisans kaydı doğrulanıyor...");
+      setStatusStep(isEn ? "Verifying user license record..." : "Kullanıcı lisans kaydı doğrulanıyor...");
 
       // Cihaz UUID
       const deviceUuid = await Promise.race([
@@ -188,7 +199,11 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
         }
       }
 
-      setStatusStep("✅ Hesap hazır! Kartla güvenli ödeme adımına aktarılıyorsunuz...");
+      setStatusStep(
+        isEn
+          ? "✅ Account ready! Redirecting to secure card checkout..."
+          : "✅ Hesap hazır! Kartla güvenli ödeme adımına aktarılıyorsunuz..."
+      );
 
       setTimeout(() => {
         setIsLoading(false);
@@ -203,23 +218,29 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
 
       switch (err.code) {
         case "auth/invalid-email":
-          setErrorMessage("Geçersiz e-posta adresi biçimi.");
+          setErrorMessage(isEn ? "Invalid email address format." : "Geçersiz e-posta adresi biçimi.");
           break;
         case "auth/email-already-in-use":
-          setErrorMessage("Bu e-posta adresi zaten kayıtlı. Lütfen 'Zaten Hesabım Var' seçeneğiyle giriş yapın.");
+          setErrorMessage(
+            isEn
+              ? "This email address is already registered. Please sign in using 'I Already Have an Account'."
+              : "Bu e-posta adresi zaten kayıtlı. Lütfen 'Zaten Hesabım Var' seçeneğiyle giriş yapın."
+          );
           break;
         case "auth/weak-password":
-          setErrorMessage("Şifreniz çok zayıf. En az 6 karakter kullanın.");
+          setErrorMessage(isEn ? "Your password is too weak. Use at least 6 characters." : "Şifreniz çok zayıf. En az 6 karakter kullanın.");
           break;
         case "auth/wrong-password":
         case "auth/invalid-credential":
-          setErrorMessage("Hatalı e-posta veya şifre girdiniz.");
+          setErrorMessage(isEn ? "Incorrect email or password." : "Hatalı e-posta veya şifre girdiniz.");
           break;
         case "auth/user-not-found":
-          setErrorMessage("Bu e-posta ile kayıtlı bir hesap bulunamadı.");
+          setErrorMessage(isEn ? "No account found with this email address." : "Bu e-posta ile kayıtlı bir hesap bulunamadı.");
           break;
         default:
-          setErrorMessage(err.message || "İşlem sırasında bir hata oluştu. Lütfen tekrar deneyin.");
+          setErrorMessage(
+            err.message || (isEn ? "An error occurred during the operation. Please try again." : "İşlem sırasında bir hata oluştu. Lütfen tekrar deneyin.")
+          );
           break;
       }
     }
@@ -249,10 +270,12 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
               </div>
               <div>
                 <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 block">
-                  Güvenli Satın Alma Adımı
+                  {isEn ? "Secure Checkout Step" : "Güvenli Satın Alma Adımı"}
                 </span>
                 <h3 className="text-base font-black text-slate-900 dark:text-slate-100">
-                  {authMode === "register" ? "Önce Hesabınızı Oluşturun" : "Hesabınıza Giriş Yapın"}
+                  {authMode === "register"
+                    ? isEn ? "Create Your Account First" : "Önce Hesabınızı Oluşturun"
+                    : isEn ? "Sign In to Your Account" : "Hesabınıza Giriş Yapın"}
                 </h3>
               </div>
             </div>
@@ -272,10 +295,12 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
                 <SparklesIcon className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <div className="min-w-0">
                   <p className="text-[11px] font-black text-amber-800 dark:text-amber-200 truncate">
-                    Seçilen Paket: {planTitle}
+                    {isEn ? `Selected Plan: ${planTitle}` : `Seçilen Paket: ${planTitle}`}
                   </p>
                   <p className="text-[9px] text-amber-700/80 dark:text-amber-300/80 font-medium">
-                    Satın alım sonrası lisansınız bu hesaba kalıcı olarak tanımlanacaktır.
+                    {isEn
+                      ? "After purchase, your license will be permanently linked to this account."
+                      : "Satın alım sonrası lisansınız bu hesaba kalıcı olarak tanımlanacaktır."}
                   </p>
                 </div>
               </div>
@@ -288,7 +313,9 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
 
             {/* Explanatory security note */}
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-              Misafir modundayken satın alım yaptığınızda lisansınızı başka telefonlarda veya cihazlarda da şifrenizle kullanabilmeniz için lütfen gerçek bir e-posta ve şifre belirleyin. Kayıt tamamlandığı an otomatik olarak kart ödeme adımına aktarılacaksınız.
+              {isEn
+                ? "Since you are purchasing in guest mode, please set a real email and password so you can use your license on other phones or devices. Once registered, you will be transferred to card checkout automatically."
+                : "Misafir modundayken satın alım yaptığınızda lisansınızı başka telefonlarda veya cihazlarda da şifrenizle kullanabilmeniz için lütfen gerçek bir e-posta ve şifre belirleyin. Kayıt tamamlandığı an otomatik olarak kart ödeme adımına aktarılacaksınız."}
             </p>
 
             {/* Mode switcher tabs */}
@@ -306,7 +333,7 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
                 }`}
               >
                 <UserCheckIcon className="w-3.5 h-3.5" />
-                <span>Yeni Hesap Oluştur</span>
+                <span>{isEn ? "Create Account" : "Yeni Hesap Oluştur"}</span>
               </button>
               <button
                 type="button"
@@ -321,7 +348,7 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
                 }`}
               >
                 <LockIcon className="w-3.5 h-3.5" />
-                <span>Zaten Hesabım Var</span>
+                <span>{isEn ? "Already Have Account" : "Zaten Hesabım Var"}</span>
               </button>
             </div>
 
@@ -346,7 +373,7 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
               {/* Email */}
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                  E-Posta Adresi
+                  {isEn ? "Email Address" : "E-Posta Adresi"}
                 </label>
                 <div className="relative">
                   <input
@@ -354,7 +381,7 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="ornek@gmail.com"
+                    placeholder={isEn ? "name@example.com" : "ornek@gmail.com"}
                     className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-600 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
                   />
                   <div className="absolute left-3.5 top-3 text-slate-400">
@@ -366,7 +393,7 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
               {/* Password */}
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                  Şifre
+                  {isEn ? "Password" : "Şifre"}
                 </label>
                 <div className="relative">
                   <input
@@ -374,7 +401,7 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="En az 6 karakter"
+                    placeholder={isEn ? "At least 6 characters" : "En az 6 karakter"}
                     className="w-full pl-10 pr-10 py-2.5 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-600 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
                   />
                   <div className="absolute left-3.5 top-3 text-slate-400">
@@ -394,7 +421,7 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
               {authMode === "register" && (
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                    Şifre Tekrar
+                    {isEn ? "Confirm Password" : "Şifre Tekrar"}
                   </label>
                   <div className="relative">
                     <input
@@ -402,7 +429,7 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
                       required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Şifrenizi tekrar girin"
+                      placeholder={isEn ? "Re-enter your password" : "Şifrenizi tekrar girin"}
                       className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-600 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
                     />
                     <div className="absolute left-3.5 top-3 text-slate-400">
@@ -419,10 +446,14 @@ export const GuestCheckoutAuthModal: React.FC<GuestCheckoutAuthModalProps> = ({
                 className="w-full mt-2 py-3 bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs uppercase tracking-wider rounded-xl shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-50"
               >
                 {isLoading ? (
-                  <span>İşlem Yapılıyor...</span>
+                  <span>{isEn ? "Processing..." : "İşlem Yapılıyor..."}</span>
                 ) : (
                   <>
-                    <span>{authMode === "register" ? "Kaydol ve Ödemeye Geç" : "Giriş Yap ve Ödemeye Geç"}</span>
+                    <span>
+                      {authMode === "register"
+                        ? isEn ? "Sign Up & Continue to Checkout" : "Kaydol ve Ödemeye Geç"
+                        : isEn ? "Sign In & Continue to Checkout" : "Giriş Yap ve Ödemeye Geç"}
+                    </span>
                     <ArrowRightIcon className="w-4 h-4" />
                   </>
                 )}

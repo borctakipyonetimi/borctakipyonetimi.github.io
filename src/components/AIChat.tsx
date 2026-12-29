@@ -729,7 +729,7 @@ export const AIChat: React.FC<AIChatProps> = ({
     if (activeSessionIdRef.current === sessionId) {
       selectActiveSession(remaining[0]?.id ?? null, targetScope);
     }
-    notify("Konuşma silindi.");
+    notify(isEn ? "Conversation deleted." : "Konuşma silindi.");
   };
 
   const handleDeleteAllSessions = () => {
@@ -738,7 +738,7 @@ export const AIChat: React.FC<AIChatProps> = ({
     selectActiveSession(null, targetScope);
     setConfirmClearAll(false);
     setConfirmDeleteSessionId(null);
-    notify("Tüm konuşmalar silindi.");
+    notify(isEn ? "All conversations deleted." : "Tüm konuşmalar silindi.");
   };
 
   const handleSend = async (customText?: string, displayText?: string) => {
@@ -1020,12 +1020,14 @@ export const AIChat: React.FC<AIChatProps> = ({
     availableCategories.forEach((c) => {
       const amt = categoryMap[c.id] || 0;
       if (amt > 0) {
-        categoryDetailsStr += `- ${c.name}: ₺${Math.round(amt).toLocaleString("tr-TR")}\n`;
+        categoryDetailsStr += `- ${c.name}: ₺${Math.round(amt).toLocaleString(activeLocale)}\n`;
       }
     });
 
     if (!categoryDetailsStr) {
-      categoryDetailsStr = "- Bu ay için henüz kategori bazlı bir harcama kaydedilmemiş.\n";
+      categoryDetailsStr = isEn
+        ? "- No category-based expenses recorded for this month yet.\n"
+        : "- Bu ay için henüz kategori bazlı bir harcama kaydedilmemiş.\n";
     }
 
     const calculatedMonthlyExpense = monthlyExpenses.reduce((sum, e) => sum + e.amount, 0);
@@ -1077,14 +1079,20 @@ export const AIChat: React.FC<AIChatProps> = ({
     let debtsDetailsStr = "";
     if (sortedActiveDebts.length > 0) {
       sortedActiveDebts.forEach((d, idx) => {
-        debtsDetailsStr += `${idx + 1}. ${d.name} (${d.category}): Kalan ₺${Math.round(d.remaining).toLocaleString("tr-TR")} (Toplam: ₺${Math.round(d.totalAmount).toLocaleString("tr-TR")}, Ödenen: ₺${Math.round(d.totalPaid).toLocaleString("tr-TR")})\n`;
+        debtsDetailsStr += isEn
+          ? `${idx + 1}. ${d.name} (${d.category}): Remaining ₺${Math.round(d.remaining).toLocaleString(activeLocale)} (Total: ₺${Math.round(d.totalAmount).toLocaleString(activeLocale)}, Paid: ₺${Math.round(d.totalPaid).toLocaleString(activeLocale)})\n`
+          : `${idx + 1}. ${d.name} (${d.category}): Kalan ₺${Math.round(d.remaining).toLocaleString("tr-TR")} (Toplam: ₺${Math.round(d.totalAmount).toLocaleString("tr-TR")}, Ödenen: ₺${Math.round(d.totalPaid).toLocaleString("tr-TR")})\n`;
       });
     } else {
-      debtsDetailsStr = "- Şu an ödenecek aktif standart borç bulunmuyor.\n";
+      debtsDetailsStr = isEn
+        ? "- No active standard debts due at the moment.\n"
+        : "- Şu an ödenecek aktif standart borç bulunmuyor.\n";
     }
 
     if (paidDebtsCount > 0) {
-      debtsDetailsStr += `• Tamamen Kapatılmış/Ödenmiş Borçlar: ${paidDebtsCount} adet borç tamamen sıfırlandı (Toplam Kapatılan: ₺${Math.round(paidDebtsTotal).toLocaleString("tr-TR")})\n`;
+      debtsDetailsStr += isEn
+        ? `• Paid-off Debts: ${paidDebtsCount} debt(s) completely settled (Total Paid: ₺${Math.round(paidDebtsTotal).toLocaleString(activeLocale)})\n`
+        : `• Tamamen Kapatılmış/Ödenmiş Borçlar: ${paidDebtsCount} adet borç tamamen sıfırlandı (Toplam Kapatılan: ₺${Math.round(paidDebtsTotal).toLocaleString("tr-TR")})\n`;
     }
 
     // --- TEKİLLEŞTİRİLMİŞ TAKSİTLİ BORÇLAR ---
@@ -1128,14 +1136,20 @@ export const AIChat: React.FC<AIChatProps> = ({
     const sortedActiveInsts = Array.from(activeInstMap.values()).sort((a, b) => b.remAmount - a.remAmount);
     if (sortedActiveInsts.length > 0) {
       sortedActiveInsts.forEach((inst, idx) => {
-        installmentDetailsStr += `${idx + 1}. ${inst.name}: Aylık Taksit ₺${Math.round(inst.perInst).toLocaleString("tr-TR")} (${inst.remCount}/${inst.totalCount} ay taksit kaldı, Toplam Kalan: ₺${Math.round(inst.remAmount).toLocaleString("tr-TR")})\n`;
+        installmentDetailsStr += isEn
+          ? `${idx + 1}. ${inst.name}: Monthly Installment ₺${Math.round(inst.perInst).toLocaleString(activeLocale)} (${inst.remCount}/${inst.totalCount} months left, Total Remaining: ₺${Math.round(inst.remAmount).toLocaleString(activeLocale)})\n`
+          : `${idx + 1}. ${inst.name}: Aylık Taksit ₺${Math.round(inst.perInst).toLocaleString("tr-TR")} (${inst.remCount}/${inst.totalCount} ay taksit kaldı, Toplam Kalan: ₺${Math.round(inst.remAmount).toLocaleString("tr-TR")})\n`;
       });
     } else {
-      installmentDetailsStr = "- Kayıtlı aktif taksitli borç planı bulunmuyor.\n";
+      installmentDetailsStr = isEn
+        ? "- No active installment debt plans recorded.\n"
+        : "- Kayıtlı aktif taksitli borç planı bulunmuyor.\n";
     }
 
     if (paidInstCount > 0) {
-      installmentDetailsStr += `• Tamamen Kapatılmış Taksitler: ${paidInstCount} adet taksitli borç tamamen ödendi.\n`;
+      installmentDetailsStr += isEn
+        ? `• Paid-off Installments: ${paidInstCount} installment plan(s) completely paid off.\n`
+        : `• Tamamen Kapatılmış Taksitler: ${paidInstCount} adet taksitli borç tamamen ödendi.\n`;
     }
 
     const localizedMonthName = getLocalizedMonthNames(activeLang)[Math.max(0, Math.min(11, mNum))] || monthName;

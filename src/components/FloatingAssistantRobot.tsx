@@ -18,6 +18,7 @@ import {
   MASCOT_PERCH_EVENT,
   type MascotPerchDetail
 } from "../utils/mascotPerch";
+import { useLanguage } from "../context/LanguageContext";
 
 interface RobotPosition {
   x: number;
@@ -48,10 +49,22 @@ const HEART_MESSAGES = [
   "Sen harikasın! 💖"
 ];
 
+const HEART_MESSAGES_EN = [
+  "Aww, that made me so happy! 💕",
+  "You really cheered me up! ❤️",
+  "You're awesome! 💖"
+];
+
 const DIZZY_MESSAGES = [
   "Başım döndüüü! 😵‍💫",
   "Dur biraz, dünya dönüyor! 💫",
   "Oy oy sersemledim! 🌀"
+];
+
+const DIZZY_MESSAGES_EN = [
+  "Whoa, I'm so dizzy! 😵‍💫",
+  "Hold on, the world is spinning! 💫",
+  "Ooh, my head is spinning! 🌀"
 ];
 
 const TAP_SEQUENCE: CompanionMood[] = ["wave", "jump", "wink", "spin", "bubble", "heart"];
@@ -75,7 +88,13 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
   const lastPerchIdRef = useRef<string | null>(null);
   const returnTimerRef = useRef<number | null>(null);
 
+  const { language } = useLanguage();
+  const isEn = language === "en";
   const companion = getCompanionById(companionId);
+  const companionName = isEn ? companion.nameEn : companion.name;
+  const companionNotes = isEn ? companion.notesEn : companion.notes;
+  const heartMessages = isEn ? HEART_MESSAGES_EN : HEART_MESSAGES;
+  const dizzyMessages = isEn ? DIZZY_MESSAGES_EN : DIZZY_MESSAGES;
 
   const actionStepRef = useRef<number>(0);
   const noteIndexRef = useRef<number>(0);
@@ -258,7 +277,7 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
         if (bubbleOverride) {
           setNoteText(bubbleOverride);
         } else if (mood === "bubble") {
-          const msg = companion.notes[noteIndexRef.current % companion.notes.length];
+          const msg = companionNotes[noteIndexRef.current % companionNotes.length];
           noteIndexRef.current += 1;
           setNoteText(msg);
         } else {
@@ -283,7 +302,7 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
         }, hold);
       });
     },
-    [companion.notes]
+    [companionNotes]
   );
 
   const handleShortTap = useCallback(() => {
@@ -295,7 +314,7 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
     // Rapid tap combo reactions!
     if (recent.length >= 5) {
       // 5+ consecutive rapid taps → Dizzy!
-      const msg = DIZZY_MESSAGES[Math.floor(Math.random() * DIZZY_MESSAGES.length)];
+      const msg = dizzyMessages[Math.floor(Math.random() * dizzyMessages.length)];
       tapTimesRef.current = []; // reset so next tap starts fresh
       try {
         if (navigator.vibrate) navigator.vibrate([20, 35, 20]);
@@ -306,7 +325,7 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
 
     if (recent.length >= 3) {
       // 3–4 consecutive rapid taps → Heart burst!
-      const msg = HEART_MESSAGES[Math.floor(Math.random() * HEART_MESSAGES.length)];
+      const msg = heartMessages[Math.floor(Math.random() * heartMessages.length)];
       playMood("heart", msg, 1850);
       return;
     }
@@ -315,11 +334,11 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
     const nextAction = TAP_SEQUENCE[actionStepRef.current % TAP_SEQUENCE.length];
     actionStepRef.current += 1;
     if (nextAction === "heart") {
-      playMood("heart", HEART_MESSAGES[0], 1750);
+      playMood("heart", heartMessages[0], 1750);
     } else {
       playMood(nextAction);
     }
-  }, [playMood]);
+  }, [playMood, dizzyMessages, heartMessages]);
 
   // Listen for open add/edit modals so the mascot automatically perches on top of them
   useEffect(() => {
@@ -597,12 +616,12 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
         >
           <div className="flex items-center justify-between px-1.5 pb-1 border-b border-slate-100 dark:border-slate-800">
             <span className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-cyan-400">
-              {companion.name} Asistan
+              {isEn ? `${companionName} Assistant` : `${companionName} Asistan`}
             </span>
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
-              aria-label="Menüyü kapat"
+              aria-label={isEn ? "Close menu" : "Menüyü kapat"}
               className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded-md cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
@@ -619,7 +638,7 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
               className="w-full px-3 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 hover:from-sky-600 hover:to-teal-600 text-white text-xs font-extrabold flex items-center gap-2 shadow-xs transition cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>Asistanı Aç</span>
+              <span>{isEn ? "Open Assistant" : "Asistanı Aç"}</span>
             </button>
 
             <button
@@ -628,12 +647,12 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
                 setMenuOpen(false);
                 const nextAction = TAP_SEQUENCE[actionStepRef.current % TAP_SEQUENCE.length];
                 actionStepRef.current += 1;
-                playMood(nextAction, nextAction === "heart" ? HEART_MESSAGES[0] : undefined);
+                playMood(nextAction, nextAction === "heart" ? heartMessages[0] : undefined);
               }}
               className="w-full px-3 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-slate-800 text-xs font-bold flex items-center gap-2 transition cursor-pointer"
             >
               <Hand className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-              <span>Hareket Yap</span>
+              <span>{isEn ? "Do a Move" : "Hareket Yap"}</span>
             </button>
           </div>
 
@@ -641,11 +660,12 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
           {onSelectCompanion && (
             <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
               <p className="text-[9.5px] font-black uppercase tracking-wider text-slate-400 px-1">
-                Karakter Seç
+                {isEn ? "Choose Character" : "Karakter Seç"}
               </p>
               <div className="grid grid-cols-3 gap-1.5">
                 {ASSISTANT_COMPANIONS.map((item) => {
                   const selected = item.id === companionId;
+                  const itemName = isEn ? item.nameEn : item.name;
                   return (
                     <button
                       key={item.id}
@@ -653,9 +673,9 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
                       onClick={() => {
                         onSelectCompanion(item.id);
                         setMenuOpen(false);
-                        playMood("jump", `${item.name} hazır! ✨`, 1800);
+                        playMood("jump", isEn ? `${itemName} is ready! ✨` : `${itemName} hazır! ✨`, 1800);
                       }}
-                      title={item.name}
+                      title={itemName}
                       className={`p-1 rounded-xl border flex flex-col items-center justify-center transition cursor-pointer ${
                         selected
                           ? "bg-sky-50 dark:bg-sky-950/60 border-sky-400 ring-1 ring-sky-400/40"
@@ -664,7 +684,7 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
                     >
                       <CompanionAvatar id={item.id} className="w-8 h-9" />
                       <span className="text-[8.5px] font-bold text-slate-600 dark:text-slate-300 leading-none mt-0.5 truncate max-w-full">
-                        {item.name}
+                        {itemName}
                       </span>
                     </button>
                   );
@@ -682,7 +702,7 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
             className="w-full px-3 py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-bold flex items-center gap-2 transition cursor-pointer border-t border-slate-100 dark:border-slate-800 pt-2"
           >
             <EyeOff className="w-3.5 h-3.5 shrink-0" />
-            <span>Gizle</span>
+            <span>{isEn ? "Hide" : "Gizle"}</span>
           </button>
         </div>
       )}
@@ -695,8 +715,16 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
         onContextMenu={handleContextMenu}
-        aria-label={`${companion.name} asistan (tıkla: hareket, hızlı tıkla: kalp/sersemle, uzun bas: menü, sürükle: taşı)`}
-        title="Tıkla: Hareket • Ard arda tıkla: Kalp/Sersem • Uzun bas: Menü • Sürükle: Taşı"
+        aria-label={
+          isEn
+            ? `${companionName} assistant (tap: move, rapid tap: hearts/dizzy, long press: menu, drag: move)`
+            : `${companionName} asistan (tıkla: hareket, hızlı tıkla: kalp/sersemle, uzun bas: menü, sürükle: taşı)`
+        }
+        title={
+          isEn
+            ? "Tap: Move • Rapid tap: Hearts/Dizzy • Long press: Menu • Drag: Reposition"
+            : "Tıkla: Hareket • Ard arda tıkla: Kalp/Sersem • Uzun bas: Menü • Sürükle: Taşı"
+        }
         className={`relative w-full h-full flex items-center justify-center bg-transparent border-0 p-0 focus:outline-none cursor-grab active:cursor-grabbing ${
           isDragging ? "scale-105" : ""
         }`}

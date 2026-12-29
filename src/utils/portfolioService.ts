@@ -14,6 +14,13 @@ import {
 export const MARKET_DISCLAIMER_TEXT =
   "Bu bölümde gerçek alım-satım işlemi yapılmaz. Gösterilen fiyatlar ve kâr/zarar hesaplamaları yalnızca kişisel takip ve bilgi amaçlıdır; yatırım tavsiyesi niteliği taşımaz.";
 
+export const MARKET_DISCLAIMER_TEXT_EN =
+  "No real trading takes place in this section. Displayed prices and profit/loss calculations are for personal tracking and informational purposes only and do not constitute investment advice.";
+
+export function getLocalizedMarketDisclaimer(lang: "tr" | "en"): string {
+  return lang === "en" ? MARKET_DISCLAIMER_TEXT_EN : MARKET_DISCLAIMER_TEXT;
+}
+
 export type MarketTabId = "forex" | "gold" | "bist" | "crypto";
 export type InvestmentSide = "buy" | "sell";
 
@@ -355,6 +362,74 @@ export const MARKET_TIPS: MarketTipItem[] = [
     tag: "Risk"
   }
 ];
+
+export const MARKET_TIPS_EN: MarketTipItem[] = [
+  {
+    id: "spread",
+    title: "Watch the Buy-Sell Spread",
+    body: "When buying forex or gold, tracking the bid-ask spread—not just the selling price—gives a clearer picture of your real cost.",
+    tag: "Cost"
+  },
+  {
+    id: "dca",
+    title: "Staged Buying & Average Cost",
+    body: "Recording purchases with dates automatically calculates your average cost, helping you manage the risk of buying all at once at a peak.",
+    tag: "Discipline"
+  },
+  {
+    id: "emergency",
+    title: "Emergency Fund & Debt Balance First",
+    body: "Keeping a separate reserve for essentials and balancing savings while paying off high-interest debt reduces financial stress.",
+    tag: "Budget"
+  },
+  {
+    id: "diversify",
+    title: "Don't Rely on a Single Asset",
+    body: "Monitoring forex, gold, stocks, and crypto on one screen helps you regularly review your overall allocation and exposure.",
+    tag: "Risk"
+  }
+];
+
+export function getLocalizedMarketTips(lang: "tr" | "en"): MarketTipItem[] {
+  return lang === "en" ? MARKET_TIPS_EN : MARKET_TIPS;
+}
+
+const ASSET_NAME_EN_MAP: Record<string, string> = {
+  USD: "US Dollar",
+  EUR: "Euro",
+  GBP: "British Pound",
+  CHF: "Swiss Franc",
+  CAD: "Canadian Dollar",
+  AUD: "Australian Dollar",
+  GOLD_GRAM: "Gram Gold (24K)",
+  GOLD_HAS: "Pure Gram Gold",
+  GOLD_CEYREK: "Quarter Gold Coin",
+  GOLD_YARIM: "Half Gold Coin",
+  GOLD_TAM: "Full Gold Coin",
+  GOLD_CUMHURIYET: "Republic Gold Coin",
+  GOLD_ONS: "Gold Ounce (Spot)",
+  SILVER_GRAM: "Gram Silver",
+  "BIST:THYAO": "Turkish Airlines",
+  "BIST:BIMAS": "BIM Stores",
+  "BIST:EREGL": "Eregli Iron & Steel"
+};
+
+const UNIT_LABEL_EN_MAP: Record<string, string> = {
+  "1 Gram": "1 Gram",
+  "1 Adet": "1 Unit",
+  "1 Ons": "1 Oz",
+  "1 Pay": "1 Share"
+};
+
+export function localizeAssetName(asset: { id: string; name: string }, lang: "tr" | "en"): string {
+  if (lang !== "en") return asset.name;
+  return ASSET_NAME_EN_MAP[asset.id] || asset.name;
+}
+
+export function localizeUnitLabel(unitLabel: string, lang: "tr" | "en"): string {
+  if (lang !== "en") return unitLabel;
+  return UNIT_LABEL_EN_MAP[unitLabel] || unitLabel;
+}
 
 const NEWS_CACHE_KEY = "butcem_market_news_cache_v1";
 

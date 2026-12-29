@@ -32,7 +32,7 @@ import {
 } from "./utils/firebase";
 import { recordCrash } from "./utils/crashLogger";
 import { compressAndResizeImage } from "./utils/imageUtils";
-import { Purchases, PLAY_PRODUCTS, calculatePlanExpiry } from "./utils/purchases";
+import { Purchases, PLAY_PRODUCTS, getLocalizedPlayProducts, calculatePlanExpiry } from "./utils/purchases";
 import { parseDateParts, isSameMonthYear, isDateWithinRange, getNotificationPeriodMs, formatToLocalYMD, getReportPresetDates } from "./utils/dateUtils";
 import { subscribeToNewsletter } from "./utils/newsletterService";
 import appLogo from "./assets/logo.png";
@@ -139,6 +139,7 @@ import {
 import { useCurrency, CurrencyType } from "./utils/CurrencyContext";
 import { useAuth } from "./context/AuthContext";
 import { useLanguage } from "./context/LanguageContext";
+import { getStoredAppLanguage } from "./utils/i18nFormat";
 import { getThemeById, applyThemeToDom } from "./utils/themeContext";
 import { ColorThemeDropdown } from "./components/ColorThemeDropdown";
 import { DashboardOverview } from "./components/DashboardOverview";
@@ -179,6 +180,7 @@ import { getProviderById, detectProviderFromName } from "./data/providers";
 import { getApiUrl, safeFetchJson } from "./utils/api";
 import {
   DEFAULT_PAYMENT_METHODS,
+  localizePaymentMethod,
   PaymentMethodOption,
   detectCardBrand,
   isValidCardLuhn,
@@ -518,13 +520,13 @@ export default function App() {
           await set(ref(db, `users/${fbUser.uid}/profil/isim`), cleanName);
         } catch (_) {}
 
-        triggerToast(cleanName ? `Profil isminiz kaydedildi: ${cleanName} ✨` : "Profil ismi güncellendi ✨");
+        triggerToast(cleanName ? (language === "en" ? `Profile name saved: ${cleanName} ✨` : `Profil isminiz kaydedildi: ${cleanName} ✨`) : (language === "en" ? "Profile name updated ✨" : "Profil ismi güncellendi ✨"));
       } catch (err: any) {
         console.error("Profil ismi kayıt hatası:", err);
-        triggerToast(`Profil ismi kaydedilemedi: ${err?.message || err}`, 4000);
+        triggerToast(language === "en" ? `Could not save profile name: ${err?.message || err}` : `Profil ismi kaydedilemedi: ${err?.message || err}`, 4000);
       }
     } else {
-      triggerToast(cleanName ? `İsminiz kaydedildi: ${cleanName} ✨` : "İsim kaydedildi ✨");
+      triggerToast(cleanName ? (language === "en" ? `Name saved: ${cleanName} ✨` : `İsminiz kaydedildi: ${cleanName} ✨`) : (language === "en" ? "Name saved ✨" : "İsim kaydedildi ✨"));
     }
   };
 
@@ -551,13 +553,13 @@ export default function App() {
           await set(ref(db, `users/${fbUser.uid}/profil/resim`), compressedBase64);
         } catch (_) {}
 
-        triggerToast("Profil resminiz başarıyla kaydedildi! 📸");
+        triggerToast(language === "en" ? "Profile photo saved successfully! 📸" : "Profil resminiz başarıyla kaydedildi! 📸");
       } else {
-        triggerToast("Profil resmi güncellendi! 📸");
+        triggerToast(language === "en" ? "Profile photo updated! 📸" : "Profil resmi güncellendi! 📸");
       }
     } catch (err: any) {
       console.error("Profil resmi işleme hatası:", err);
-      triggerToast("Görsel işlenirken bir sorun oluştu! ⚠️", 3000);
+      triggerToast(language === "en" ? "An error occurred while processing the image! ⚠️" : "Görsel işlenirken bir sorun oluştu! ⚠️", 3000);
     }
   };
 
@@ -579,7 +581,7 @@ export default function App() {
         console.warn("Avatar silme uyarısı:", err);
       }
     }
-    triggerToast("Profil resmi kaldırıldı");
+    triggerToast(language === "en" ? "Profile photo removed" : "Profil resmi kaldırıldı");
   };
 
   const handleOpenEditProfileModal = () => {
@@ -1171,7 +1173,7 @@ export default function App() {
       const cleanEmail = (currentUser || auth.currentUser?.email || localStorage.getItem("currentUser") || "").toLowerCase().trim();
       const isGuestSession = localStorage.getItem("is_guest") === "true" || !cleanEmail || !cleanEmail.includes("@") || cleanEmail === "misafir@butcempro.app";
       if (isGuestSession) {
-        triggerToast("⚠️ 7 günlük reklamsız deneme için önce e-posta ile kayıt olup giriş yapmalısınız.");
+        triggerToast(language === "en" ? "⚠️ Please register and sign in with email first to start the 7-day ad-free trial." : "⚠️ 7 günlük reklamsız deneme için önce e-posta ile kayıt olup giriş yapmalısınız.");
         return;
       }
 
@@ -1213,9 +1215,9 @@ export default function App() {
         window.dispatchEvent(new CustomEvent("premium_status_changed"));
 
         if (trialInfo.isActive) {
-          triggerToast(`🎉 Tebrikler! 7 günlük reklamsız ve sınırsız Bütçem PRO denemeniz başlatıldı (${trialInfo.daysRemaining} gün kaldı)!`);
+          triggerToast(language === "en" ? `🎉 Congrats! Your 7-day ad-free unlimited Bütçem PRO trial has started (${trialInfo.daysRemaining} days left)!` : `🎉 Tebrikler! 7 günlük reklamsız ve sınırsız Bütçem PRO denemeniz başlatıldı (${trialInfo.daysRemaining} gün kaldı)!`);
         } else {
-          triggerToast("⚠️ Bu hesap için 7 günlük ücretsiz deneme hakkı daha önce tamamlanmıştır.");
+          triggerToast(language === "en" ? "⚠️ The 7-day free trial for this account has already been completed." : "⚠️ Bu hesap için 7 günlük ücretsiz deneme hakkı daha önce tamamlanmıştır.");
         }
       } catch (err) {
         console.warn("activate7DayTrialAfterVideo fallback:", err);
@@ -1236,7 +1238,7 @@ export default function App() {
         hideNativeBannerAd().catch(() => {});
         window.dispatchEvent(new CustomEvent("trial_status_changed"));
         window.dispatchEvent(new CustomEvent("premium_status_changed"));
-        triggerToast("🎉 7 günlük reklamsız ve sınırsız Bütçem PRO denemeniz başlatıldı!");
+        triggerToast(language === "en" ? "🎉 Your 7-day ad-free unlimited Bütçem PRO trial has started!" : "🎉 7 günlük reklamsız ve sınırsız Bütçem PRO denemeniz başlatıldı!");
       }
     } finally {
       isActivatingTrialRef.current = false;
@@ -1257,13 +1259,13 @@ export default function App() {
       setProviderLoginInitialTab("guest_trial");
       setProviderLoginInitialSubMode("register");
       setProviderLoginOpen(true);
-      triggerToast("🎁 7 günlük reklamsız & sınırsız deneme için önce e-posta ile kayıt olup 1 ödüllü video izleyin.");
+      triggerToast(language === "en" ? "🎁 Register with email and watch 1 rewarded video for a 7-day ad-free unlimited trial." : "🎁 7 günlük reklamsız & sınırsız deneme için önce e-posta ile kayıt olup 1 ödüllü video izleyin.");
       return;
     }
 
     // 2. ÖNCELİKLİ DOĞRULAMA: Daha önce deneme hakkı kullanılmış mı?
     if (hasUsedTrial || localStorage.getItem("has_used_trial") === "true" || isTrialExpiredLocked) {
-      triggerToast("⚠️ Bu hesap için 7 günlük ücretsiz deneme hakkı daha önce kullanılmıştır. Lütfen bir Premium paket seçin.");
+      triggerToast(language === "en" ? "⚠️ The 7-day free trial has already been used on this account. Please choose a Premium plan." : "⚠️ Bu hesap için 7 günlük ücretsiz deneme hakkı daha önce kullanılmıştır. Lütfen bir Premium paket seçin.");
       setHasUsedTrial(true);
       localStorage.setItem("has_used_trial", "true");
       return;
@@ -1282,7 +1284,7 @@ export default function App() {
           localStorage.removeItem("premium_source");
           localStorage.removeItem("trial_end_date");
           setIsTrialExpiredLocked(true);
-          triggerToast("⚠️ Bu hesap için 7 günlük ücretsiz deneme hakkı daha önce kullanılmıştır. Lütfen bir Premium paket seçin.");
+          triggerToast(language === "en" ? "⚠️ The 7-day free trial has already been used on this account. Please choose a Premium plan." : "⚠️ Bu hesap için 7 günlük ücretsiz deneme hakkı daha önce kullanılmıştır. Lütfen bir Premium paket seçin.");
           setIsActivatingTrial(false);
           return;
         }
@@ -1338,7 +1340,7 @@ export default function App() {
     await savePremiumStatusAndSync(false, "yearly");
     window.dispatchEvent(new CustomEvent("trial_status_changed"));
     window.dispatchEvent(new CustomEvent("premium_status_changed"));
-    triggerToast("Deneme sürümü iptal edildi. Reklamlı ve kısıtlı ücretsiz plana geçildi ⚪");
+    triggerToast(language === "en" ? "Trial cancelled. Switched to the ad-supported free plan ⚪" : "Deneme sürümü iptal edildi. Reklamlı ve kısıtlı ücretsiz plana geçildi ⚪");
   };
 
   useEffect(() => {
@@ -1519,27 +1521,47 @@ export default function App() {
       return;
     }
 
-    const featureNames: Record<string, string> = {
-      report: "Finansal Rapor & CSV İndirme",
-      ai: "Yapay Zeka Analiz Asistanı",
-      export: "Veri Dışa Aktarma & Yedekleme",
-      import: "Veri İçe Aktarma & Geri Yükleme",
-      debts: "Borç Yönetimi PRO Araçları",
-      expenses: "Gider Yönetimi & Fiş Tarama",
-      installments: "Taksit Planı PRO Araçları",
-      incomes: "Gelir Yönetimi & Şablon Araçları",
-      contacts: "Kişi Alacak/Verecek Takibi",
-      tools: "Finansal Analiz & Hesaplama Araçları",
-      alarms: "Bildirim & Alarm Merkezi",
-      kumbara: "Kumbara & Birikim Yönetimi",
-      any: "Seçili özellik"
-    };
-    const name = featureNames[feature] || "Seçili özellik";
+    const featureNames: Record<string, string> = language === "en"
+      ? {
+          report: "Financial Report & CSV Download",
+          ai: "AI Analysis Assistant",
+          export: "Data Export & Backup",
+          import: "Data Import & Restore",
+          debts: "Debt Management PRO Tools",
+          expenses: "Expense Management & Receipt Scan",
+          installments: "Installment Plan PRO Tools",
+          incomes: "Income Management & Templates",
+          contacts: "Contacts Receivable/Payable Tracking",
+          tools: "Financial Analysis & Calculator Tools",
+          alarms: "Notifications & Alarm Center",
+          kumbara: "Piggy Bank & Savings Manager",
+          any: "Selected feature"
+        }
+      : {
+          report: "Finansal Rapor & CSV İndirme",
+          ai: "Yapay Zeka Analiz Asistanı",
+          export: "Veri Dışa Aktarma & Yedekleme",
+          import: "Veri İçe Aktarma & Geri Yükleme",
+          debts: "Borç Yönetimi PRO Araçları",
+          expenses: "Gider Yönetimi & Fiş Tarama",
+          installments: "Taksit Planı PRO Araçları",
+          incomes: "Gelir Yönetimi & Şablon Araçları",
+          contacts: "Kişi Alacak/Verecek Takibi",
+          tools: "Finansal Analiz & Hesaplama Araçları",
+          alarms: "Bildirim & Alarm Merkezi",
+          kumbara: "Kumbara & Birikim Yönetimi",
+          any: "Seçili özellik"
+        };
+    const name = featureNames[feature] || (language === "en" ? "Selected feature" : "Seçili özellik");
     if (cb) {
       cb();
     }
-    triggerToast(`🎉 24 saatlik ${name} erişim hakkınız başarıyla tanımlandı!`);
-  }, []);
+    triggerToast(
+      language === "en"
+        ? `🎉 Your 24-hour access pass for ${name} has been activated!`
+        : `🎉 24 saatlik ${name} erişim hakkınız başarıyla tanımlandı!`
+    );
+  }, [language]);
 
   const closeUpgradeModal = () => {
     setIsUpgradeModalOpen(false);
@@ -1672,15 +1694,26 @@ export default function App() {
     return getNotificationDays();
   });
 
-  const NOTIFICATION_DAY_OPTIONS: Array<{ day: number; shortLabel: string; fullLabel: string }> = [
-    { day: 1, shortLabel: "Pzt", fullLabel: "Pazartesi" },
-    { day: 2, shortLabel: "Sal", fullLabel: "Salı" },
-    { day: 3, shortLabel: "Çar", fullLabel: "Çarşamba" },
-    { day: 4, shortLabel: "Per", fullLabel: "Perşembe" },
-    { day: 5, shortLabel: "Cum", fullLabel: "Cuma" },
-    { day: 6, shortLabel: "Cmt", fullLabel: "Cumartesi" },
-    { day: 0, shortLabel: "Paz", fullLabel: "Pazar" }
-  ];
+  const NOTIFICATION_DAY_OPTIONS: Array<{ day: number; shortLabel: string; fullLabel: string }> =
+    language === "en"
+      ? [
+          { day: 1, shortLabel: "Mon", fullLabel: "Monday" },
+          { day: 2, shortLabel: "Tue", fullLabel: "Tuesday" },
+          { day: 3, shortLabel: "Wed", fullLabel: "Wednesday" },
+          { day: 4, shortLabel: "Thu", fullLabel: "Thursday" },
+          { day: 5, shortLabel: "Fri", fullLabel: "Friday" },
+          { day: 6, shortLabel: "Sat", fullLabel: "Saturday" },
+          { day: 0, shortLabel: "Sun", fullLabel: "Sunday" }
+        ]
+      : [
+          { day: 1, shortLabel: "Pzt", fullLabel: "Pazartesi" },
+          { day: 2, shortLabel: "Sal", fullLabel: "Salı" },
+          { day: 3, shortLabel: "Çar", fullLabel: "Çarşamba" },
+          { day: 4, shortLabel: "Per", fullLabel: "Perşembe" },
+          { day: 5, shortLabel: "Cum", fullLabel: "Cuma" },
+          { day: 6, shortLabel: "Cmt", fullLabel: "Cumartesi" },
+          { day: 0, shortLabel: "Paz", fullLabel: "Pazar" }
+        ];
 
   const syncNotificationDaysChange = (nextDays: number[], toastMessage?: string) => {
     setPushNotificationDays(nextDays);
@@ -1713,7 +1746,11 @@ export default function App() {
   const handleToggleNotificationDay = (dayIndex: number) => {
     const isCurrentlySelected = pushNotificationDays.includes(dayIndex);
     if (isCurrentlySelected && pushNotificationDays.length <= 1) {
-      triggerToast("En az 1 bildirim günü seçili olmalıdır ⚠️");
+      triggerToast(
+        language === "en"
+          ? "At least 1 notification day must remain selected ⚠️"
+          : "En az 1 bildirim günü seçili olmalıdır ⚠️"
+      );
       return;
     }
 
@@ -1727,19 +1764,28 @@ export default function App() {
 
     const targetLabel = NOTIFICATION_DAY_OPTIONS.find((opt) => opt.day === dayIndex)?.fullLabel || "";
     const msg = isCurrentlySelected
-      ? `${targetLabel} günü bildirimleri kapatıldı 🔕`
-      : `${targetLabel} günü bildirimleri açıldı 🔔`;
+      ? (language === "en" ? `${targetLabel} notifications muted 🔕` : `${targetLabel} günü bildirimleri kapatıldı 🔕`)
+      : (language === "en" ? `${targetLabel} notifications enabled 🔔` : `${targetLabel} günü bildirimleri açıldı 🔔`);
 
     syncNotificationDaysChange(orderedNext, msg);
   };
 
   const handleSetNotificationDaysPreset = (preset: "all" | "weekdays" | "weekend") => {
     if (preset === "all") {
-      syncNotificationDaysChange([...DEFAULT_NOTIFICATION_DAYS], "Bildirim Günleri: Tüm Günler (7 Gün) 📅");
+      syncNotificationDaysChange(
+        [...DEFAULT_NOTIFICATION_DAYS],
+        language === "en" ? "Notification Days: Every Day (7 Days) 📅" : "Bildirim Günleri: Tüm Günler (7 Gün) 📅"
+      );
     } else if (preset === "weekdays") {
-      syncNotificationDaysChange([1, 2, 3, 4, 5], "Bildirim Günleri: Yalnızca Hafta İçi (Pzt-Cum) 💼");
+      syncNotificationDaysChange(
+        [1, 2, 3, 4, 5],
+        language === "en" ? "Notification Days: Weekdays Only (Mon-Fri) 💼" : "Bildirim Günleri: Yalnızca Hafta İçi (Pzt-Cum) 💼"
+      );
     } else {
-      syncNotificationDaysChange([6, 0], "Bildirim Günleri: Yalnızca Hafta Sonu (Cmt-Paz) 🌿");
+      syncNotificationDaysChange(
+        [6, 0],
+        language === "en" ? "Notification Days: Weekend Only (Sat-Sun) 🌿" : "Bildirim Günleri: Yalnızca Hafta Sonu (Cmt-Paz) 🌿"
+      );
     }
   };
 
@@ -1762,10 +1808,10 @@ export default function App() {
         frequency: pushFrequency,
         allowedDays: pushNotificationDays
       }).catch(() => {});
-      triggerToast("Push Bildirimleri Aktifleştirildi 🔔");
+      triggerToast(language === "en" ? "Push Notifications Enabled 🔔" : "Push Bildirimleri Aktifleştirildi 🔔");
     } else {
       cancelAllDebtAndInstallmentNotifications().catch(() => {});
-      triggerToast("Push Bildirimleri Kapatıldı 🔕");
+      triggerToast(language === "en" ? "Push Notifications Disabled 🔕" : "Push Bildirimleri Kapatıldı 🔕");
     }
   };
 
@@ -1791,14 +1837,22 @@ export default function App() {
       }).catch(() => {});
     }
 
-    const labels: Record<string, string> = {
-      "1": "Günde 1 Kez (Sabah 09:00)",
-      "2": "Günde 2 Kez (09:00 ve 18:00)",
-      "3": "Günde 3 Kez (09:00, 13:00 ve 19:00)",
-      "4": "Günde 4 Kez (09:00, 13:00, 18:00 ve 21:00)",
-      "hourly": "2 Saatte Bir (09:00 - 21:00)"
-    };
-    triggerToast(`Bildirim Sıklığı: ${labels[val] || val} ⏰`);
+    const labels: Record<string, string> = language === "en"
+      ? {
+          "1": "Once Daily (09:00)",
+          "2": "Twice Daily (09:00 & 18:00)",
+          "3": "3x Daily (09:00, 13:00 & 19:00)",
+          "4": "4x Daily (09:00, 13:00, 18:00 & 21:00)",
+          "hourly": "Every 2 Hours (09:00 - 21:00)"
+        }
+      : {
+          "1": "Günde 1 Kez (Sabah 09:00)",
+          "2": "Günde 2 Kez (09:00 ve 18:00)",
+          "3": "Günde 3 Kez (09:00, 13:00 ve 19:00)",
+          "4": "Günde 4 Kez (09:00, 13:00, 18:00 ve 21:00)",
+          "hourly": "2 Saatte Bir (09:00 - 21:00)"
+        };
+    triggerToast(language === "en" ? `Notification Frequency: ${labels[val] || val} ⏰` : `Bildirim Sıklığı: ${labels[val] || val} ⏰`);
   };
   // Vade Uyarı Bandı Hız & Görünürlük Ayarı & Bulut Senkronizasyonu
   const [marqueeEnabled, setMarqueeEnabled] = useState<boolean>(() => {
@@ -1838,7 +1892,7 @@ export default function App() {
         console.warn("Bulut bant görünürlük kaydetme uyarısı:", err);
       }
     }
-    triggerToast(val ? "⏰ Vade uyarı bandı açıldı" : "🚫 Vade uyarı bandı kapatıldı");
+    triggerToast(val ? (language === "en" ? "⏰ Due-date ticker enabled" : "⏰ Vade uyarı bandı açıldı") : (language === "en" ? "🚫 Due-date ticker disabled" : "🚫 Vade uyarı bandı kapatıldı"));
   };
 
   const handleUpdateMarqueeSpeed = async (val: number, labelText?: string) => {
@@ -1868,7 +1922,7 @@ export default function App() {
       }
     }
     if (labelText) {
-      triggerToast(`Vade akış hızı: ${labelText} (${safeVal}s) olarak ayarlandı ⏱️`);
+      triggerToast(language === "en" ? `Ticker speed set to: ${labelText} (${safeVal}s) ⏱️` : `Vade akış hızı: ${labelText} (${safeVal}s) olarak ayarlandı ⏱️`);
     }
   };
 
@@ -2093,38 +2147,54 @@ export default function App() {
 
   const triggerDiagnosticTestPush = async () => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
-      triggerToast("Bu tarayıcı bildirim altyapısını desteklemiyor.");
+      triggerToast(language === "en" ? "This browser does not support notifications." : "Bu tarayıcı bildirim altyapısını desteklemiyor.");
       return;
     }
 
     // Check device permission level before trying to register subscription
     if ("Notification" in window) {
       if (Notification.permission === "denied") {
-        triggerToast("İzin engeli: Bildirim gönderimi cihazınızda engellenmiş. Lütfen Cihaz Teşhis Verileri bölümündeki adımları takip edin.");
-        setTestPushStatus("ENGELLİ ❌");
+        triggerToast(
+          language === "en"
+            ? "Permission blocked: Notifications are disabled on your device. Please follow the steps in Device Diagnostics."
+            : "İzin engeli: Bildirim gönderimi cihazınızda engellenmiş. Lütfen Cihaz Teşhis Verileri bölümündeki adımları takip edin."
+        );
+        setTestPushStatus(language === "en" ? "BLOCKED ❌" : "ENGELLİ ❌");
         return;
       }
       if (Notification.permission === "default") {
-        triggerToast("Lütfen açılacak pencerede 'İzin Ver' (Allow) butonuna tıklayın.");
+        triggerToast(
+          language === "en"
+            ? "Please click 'Allow' in the prompt that appears."
+            : "Lütfen açılacak pencerede 'İzin Ver' (Allow) butonuna tıklayın."
+        );
         const requestPermissionFn = window.Notification?.requestPermission || (window as any).Notification?.requestPermission;
         if (requestPermissionFn) {
           const resPermission = await requestPermissionFn();
           if (resPermission !== "granted") {
-            triggerToast("Bildirim izni verilmediği için test başlatılamadı.");
-            setTestPushStatus("İZİN YOK ⚠️");
+            triggerToast(
+              language === "en"
+                ? "Test could not start because notification permission was not granted."
+                : "Bildirim izni verilmediği için test başlatılamadı."
+            );
+            setTestPushStatus(language === "en" ? "NO PERMISSION ⚠️" : "İZİN YOK ⚠️");
             return;
           }
           setHasNotificationPermission("granted");
         } else {
-          triggerToast("Bildirim izni alınamadı.");
-          setTestPushStatus("HATA");
+          triggerToast(language === "en" ? "Could not obtain notification permission." : "Bildirim izni alınamadı.");
+          setTestPushStatus(language === "en" ? "ERROR" : "HATA");
           return;
         }
       }
     }
 
-    setTestPushStatus("HAZIRLIK");
-    triggerToast("Test hazırlanıyor... Web Push aboneliği kontrol ediliyor.");
+    setTestPushStatus(language === "en" ? "PREPARING" : "HAZIRLIK");
+    triggerToast(
+      language === "en"
+        ? "Preparing test... Checking Web Push subscription."
+        : "Test hazırlanıyor... Web Push aboneliği kontrol ediliyor."
+    );
 
     try {
       const reg = await navigator.serviceWorker.ready;
@@ -2136,8 +2206,8 @@ export default function App() {
         const { publicKey } = await res.json();
         
         if (!publicKey) {
-          triggerToast("Hata: Sunucu bildirim anahtarı bulunamadı.");
-          setTestPushStatus("HATA");
+          triggerToast(language === "en" ? "Error: Server notification key not found." : "Hata: Sunucu bildirim anahtarı bulunamadı.");
+          setTestPushStatus(language === "en" ? "ERROR" : "HATA");
           return;
         }
 
@@ -2156,8 +2226,12 @@ export default function App() {
       }
 
       if (!subscription) {
-        triggerToast("Cihaz aboneliği oluşturulamadı. İzinlerin açık olduğundan emin olun.");
-        setTestPushStatus("HATA");
+        triggerToast(
+          language === "en"
+            ? "Could not create device subscription. Please ensure permissions are enabled."
+            : "Cihaz aboneliği oluşturulamadı. İzinlerin açık olduğundan emin olun."
+        );
+        setTestPushStatus(language === "en" ? "ERROR" : "HATA");
         return;
       }
 
@@ -2186,28 +2260,36 @@ export default function App() {
       });
 
       if (response.ok) {
-        setTestPushStatus("SÜRE: 10 SANİYE ⏳");
-        triggerToast("⏰ 10 Saniyelik Test Başladı! Lütfen HEMEN telefonunuzu kilitleyin!");
+        setTestPushStatus(language === "en" ? "TIME: 10 SECONDS ⏳" : "SÜRE: 10 SANİYE ⏳");
+        triggerToast(
+          language === "en"
+            ? "⏰ 10-second test started! Please lock your phone NOW!"
+            : "⏰ 10 Saniyelik Test Başladı! Lütfen HEMEN telefonunuzu kilitleyin!"
+        );
         
         let count = 10;
         const interval = setInterval(() => {
           count--;
           if (count > 0) {
-            setTestPushStatus(`SÜRE: ${count} SANİYE ⏳`);
+            setTestPushStatus(language === "en" ? `TIME: ${count} SECONDS ⏳` : `SÜRE: ${count} SANİYE ⏳`);
           } else {
             clearInterval(interval);
-            setTestPushStatus("GÖNDERİLDİ 🎉");
+            setTestPushStatus(language === "en" ? "SENT 🎉" : "GÖNDERİLDİ 🎉");
             setTimeout(() => setTestPushStatus(""), 4000);
           }
         }, 1000);
       } else {
-        triggerToast("Sunucuyla bağlantı kurulamadı.");
-        setTestPushStatus("HATA");
+        triggerToast(language === "en" ? "Could not connect to server." : "Sunucuyla bağlantı kurulamadı.");
+        setTestPushStatus(language === "en" ? "ERROR" : "HATA");
       }
     } catch (err) {
       console.error(err);
-      triggerToast("İzin engeli veya ağ hatası sebebiyle test kurulamadı.");
-      setTestPushStatus("HATA");
+      triggerToast(
+        language === "en"
+          ? "Test could not start due to permission block or network error."
+          : "İzin engeli veya ağ hatası sebebiyle test kurulamadı."
+      );
+      setTestPushStatus(language === "en" ? "ERROR" : "HATA");
     }
   };
   const formatLocalDateTimeInput = (date: Date = new Date()): string => {
@@ -2252,7 +2334,7 @@ export default function App() {
     if (a.itemType === "debt" || a.itemType === "manual") return false;
     const idNum = Number(a.id || 0);
     if (idNum >= 800000 && idNum < 900000) return true;
-    if (typeof a.title === "string" && a.title.startsWith("Taksit Son Ödeme:")) return true;
+    if (typeof a.title === "string" && (a.title.startsWith("Taksit Son Ödeme:") || a.title.startsWith("Installment Due:"))) return true;
     return false;
   };
 
@@ -2291,7 +2373,7 @@ export default function App() {
       const capGranted = await requestCapacitorNotificationPermission();
       if (capGranted) {
         setHasNotificationPermission("granted");
-        triggerToast("Cihaz Bildirim İzni Verildi 🔔");
+        triggerToast(language === "en" ? "Device Notification Permission Granted 🔔" : "Cihaz Bildirim İzni Verildi 🔔");
         rescheduleAllNotifications(debtsRef.current || debts || [], installmentDebtsRef.current || installmentDebts || [], {
           frequency: pushFrequency,
           allowedDays: pushNotificationDays
@@ -2299,8 +2381,10 @@ export default function App() {
         scheduleSpecialDayNotifications().catch(() => {});
         try {
           sendSystemNotification(
-            "Anlık Bildirimler Aktif!", 
-            "Bütçem Pro bildirimleri artık telefonunuzun bildirim çekmecesine ulaştırılacak.",
+            language === "en" ? "Instant Notifications Active!" : "Anlık Bildirimler Aktif!",
+            language === "en"
+              ? "Budget Pro notifications will now be delivered to your device notification tray."
+              : "Bütçem Pro bildirimleri artık telefonunuzun bildirim çekmecesine ulaştırılacak.",
             false
           );
         } catch {}
@@ -2315,7 +2399,7 @@ export default function App() {
 
     if (!hasNotification && !hasServiceWorker) {
       setHasNotificationPermission("granted");
-      triggerToast("Tarayıcınız bildirimleri destekliyor.");
+      triggerToast(language === "en" ? "Your browser supports notifications." : "Tarayıcınız bildirimleri destekliyor.");
       return;
     }
 
@@ -2326,17 +2410,23 @@ export default function App() {
         setHasNotificationPermission(permission);
         
         if (permission === "granted") {
-          triggerToast("Telefon Bildirim İzni Verildi 🔔");
+          triggerToast(language === "en" ? "Phone Notification Permission Granted 🔔" : "Telefon Bildirim İzni Verildi 🔔");
           scheduleSpecialDayNotifications().catch(() => {});
           try {
             sendSystemNotification(
-              "Anlık Bildirimler Aktif!", 
-              "Bütçem Pro bildirimleri artık telefonunuzun bildirim çekmecesine ulaştırılacak.",
+              language === "en" ? "Instant Notifications Active!" : "Anlık Bildirimler Aktif!",
+              language === "en"
+                ? "Budget Pro notifications will now be delivered to your device notification tray."
+                : "Bütçem Pro bildirimleri artık telefonunuzun bildirim çekmecesine ulaştırılacak.",
               false
             );
           } catch {}
         } else if (permission === "denied") {
-          triggerToast("⚠️ Bildirim izni reddedildi. Cihaz/tarayıcı ayarlarından izin verebilirsiniz.");
+          triggerToast(
+            language === "en"
+              ? "⚠️ Notification permission denied. You can enable it in device/browser settings."
+              : "⚠️ Bildirim izni reddedildi. Cihaz/tarayıcı ayarlarından izin verebilirsiniz."
+          );
         }
       } else {
         setHasNotificationPermission("granted");
@@ -2344,7 +2434,11 @@ export default function App() {
     } catch (e) {
       console.error("Permission request error:", e);
       setHasNotificationPermission("granted");
-      triggerToast("Tarayıcı veya cihaz ayarlarından bildirim izinlerini manuel olarak aktif edebilirsiniz.");
+      triggerToast(
+        language === "en"
+          ? "You can enable notification permissions manually in browser or device settings."
+          : "Tarayıcı veya cihaz ayarlarından bildirim izinlerini manuel olarak aktif edebilirsiniz."
+      );
     }
 
     try {
@@ -2771,14 +2865,14 @@ export default function App() {
         })
       });
       console.log("[Push Client] Handshake with background push database successful.");
-      triggerToast("🔔 Telefon Bildirim Sistemi Başarıyla Bağlandı!");
+      triggerToast(getStoredAppLanguage() === "en" ? "🔔 Phone Notification System Connected!" : "🔔 Telefon Bildirim Sistemi Başarıyla Bağlandı!");
       return subscription;
     } catch (err: any) {
       console.warn("[Push Client] Web Push subscription workflow error:", err);
       if (err.name === "NotAllowedError") {
-        triggerToast("❌ Tarayıcı bildirim iznini engelledi. Lütfen ayarlardan izin verin.");
+        triggerToast(getStoredAppLanguage() === "en" ? "❌ Browser blocked notification permission. Please enable it in settings." : "❌ Tarayıcı bildirim iznini engelledi. Lütfen ayarlardan izin verin.");
       } else {
-        triggerToast("⚠️ Bildirim bağlantısı kurulamadı. Lütfen tekrar deneyin.");
+        triggerToast(getStoredAppLanguage() === "en" ? "⚠️ Could not connect notifications. Please try again." : "⚠️ Bildirim bağlantısı kurulamadı. Lütfen tekrar deneyin.");
       }
       return null;
     }
@@ -2866,7 +2960,7 @@ export default function App() {
         .catch(() => {});
       setupCapacitorNotificationListeners((notification) => {
         if (notification?.title) {
-          triggerToast(`🔔 Bildirim: ${notification.title}`);
+          triggerToast(getStoredAppLanguage() === "en" ? `🔔 Notification: ${notification.title}` : `🔔 Bildirim: ${notification.title}`);
         }
       });
     }
@@ -2892,6 +2986,7 @@ export default function App() {
 
       // Delay briefly to allow state and fonts to hydrate
       const timer = setTimeout(async () => {
+        const isEnNow = getStoredAppLanguage() === "en";
         try {
           const pdfRes = await generateMonthlyPdfReport({
             month: targetM,
@@ -2901,21 +2996,20 @@ export default function App() {
             payments: paymentsRef.current || payments,
             debts: debtsRef.current || debts,
             installmentDebts: installmentDebtsRef.current || installmentDebts,
-            userName: currentUser || "Bütçem Pro Kullanıcısı",
+            userName: currentUser || (isEnNow ? "Bütçem Pro User" : "Bütçem Pro Kullanıcısı"),
             currencySymbol: "₺",
           });
-          const monthNames = [
-            "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-            "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
-          ];
+          const monthNames = isEnNow
+            ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+            : ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
           if (pdfRes?.success) {
-            triggerToast(`📥 ${monthNames[targetM]} ${targetY} Detaylı Finansal PDF Raporunuz başarıyla hazırlandı!`);
+            triggerToast(isEnNow ? `📥 Your ${monthNames[targetM]} ${targetY} Detailed Financial PDF Report is ready!` : `📥 ${monthNames[targetM]} ${targetY} Detaylı Finansal PDF Raporunuz başarıyla hazırlandı!`);
           } else {
-            triggerToast("⚠️ PDF raporu kaydedilemedi. Lütfen tekrar deneyin veya paylaşım menüsünden kaydedin.");
+            triggerToast(isEnNow ? "⚠️ Could not save the PDF report. Please try again or save from the share menu." : "⚠️ PDF raporu kaydedilemedi. Lütfen tekrar deneyin veya paylaşım menüsünden kaydedin.");
           }
         } catch (err: any) {
           console.error("[Monthly PDF] Download failed:", err);
-          triggerToast(`PDF indirme hatası: ${err?.message || "Hata oluştu"}`);
+          triggerToast(isEnNow ? `PDF download error: ${err?.message || "An error occurred"}` : `PDF indirme hatası: ${err?.message || "Hata oluştu"}`);
         } finally {
           // Remove query params smoothly without page reload
           const cleanUrl = window.location.origin + window.location.pathname;
@@ -3082,9 +3176,12 @@ export default function App() {
             console.log("TRIGGERED ALARMS DETECTED:", dueAlarms);
             dueAlarms.forEach((a) => {
               const nextId = currentNotifs.length > 0 ? Math.max(...currentNotifs.map((n) => n.id)) + 1 : 1;
+              const isEnNow = getStoredAppLanguage() === "en";
               const newNotif: NotificationItem = {
                 id: nextId,
-                title: `⏰ HATIRLATICI SİNYALİ: ${a.title} (Ödeme Tarihi Geldi)`,
+                title: isEnNow
+                  ? `⏰ REMINDER: ${a.title} (Due Date Reached)`
+                  : `⏰ HATIRLATICI SİNYALİ: ${a.title} (Ödeme Tarihi Geldi)`,
                 date: new Date(nowTime).toISOString(),
                 isRead: false
               };
@@ -3092,12 +3189,12 @@ export default function App() {
 
               const fixedAlarmId = Math.abs(Number(a.debtId || a.id));
               sendSystemNotification(
-                "Ödeme Zamanı Geldi! ⏰",
+                isEnNow ? "Payment Due! ⏰" : "Ödeme Zamanı Geldi! ⏰",
                 `${a.title}`,
                 false,
                 fixedAlarmId
               );
-              triggerToast(`⏰ Hatırlatıcı Sinyali: ${a.title}`);
+              triggerToast(isEnNow ? `⏰ Reminder: ${a.title}` : `⏰ Hatırlatıcı Sinyali: ${a.title}`);
             });
           }
 
@@ -3216,7 +3313,10 @@ export default function App() {
           const nextDate = new Date(parts[0], parts[1] - 1 + nextIdx, parts[2], 9, 0, 0, 0);
           const trig = nextDate.getTime();
           const nextDateStr = formatLocalDateOnly(nextDate);
-          const borcAdi = `${inst.name} (${nextIdx + 1}/${inst.installmentCount}. Taksit)`;
+          const isEnNow = getStoredAppLanguage() === "en";
+          const borcAdi = isEnNow
+            ? `${inst.name} (Installment ${nextIdx + 1}/${inst.installmentCount})`
+            : `${inst.name} (${nextIdx + 1}/${inst.installmentCount}. Taksit)`;
           const targetId = 800000 + Number(inst.id);
 
           nextAlarms = [
@@ -3225,7 +3325,7 @@ export default function App() {
               id: targetId,
               debtId: inst.id,
               itemType: "installment",
-              title: `Taksit Son Ödeme: ${borcAdi}`,
+              title: isEnNow ? `Installment Due: ${borcAdi}` : `Taksit Son Ödeme: ${borcAdi}`,
               date: nextDateStr,
               timestamp: trig,
               ...(trig <= Date.now() - 60000 ? { lastTriggeredAt: Date.now() } : {})
@@ -3337,7 +3437,7 @@ export default function App() {
       }
 
       if (needsBackupReminder) {
-        triggerToast("💡 Son 30 gündür veri yedeği almadınız. Verilerinizi güvenceye almak için veri yedeklemesi yapın.");
+        triggerToast(getStoredAppLanguage() === "en" ? "💡 You haven't backed up your data in 30 days. Back up now to keep your records safe." : "💡 Son 30 gündür veri yedeği almadınız. Verilerinizi güvenceye almak için veri yedeklemesi yapın.");
       }
     };
 
@@ -3362,17 +3462,17 @@ export default function App() {
         uid: auth.currentUser.uid,
         approvedAt: Date.now()
       });
-      triggerToast("APK Girişi Başarıyla Yetkilendirildi! 🎉");
+      triggerToast(language === "en" ? "APK Sign-In Authorized Successfully! 🎉" : "APK Girişi Başarıyla Yetkilendirildi! 🎉");
       setSyncCodeToApprove(null);
     } catch (err: any) {
       console.error("Failed to approve APK session:", err);
-      triggerToast("Onay sinyali sunucuya ulaştırılamadı.");
+      triggerToast(language === "en" ? "Could not deliver approval signal to server." : "Onay sinyali sunucuya ulaştırılamadı.");
     }
   };
 
   const handleGoogleAuthForSync = () => {
     if (!isPremium) {
-      triggerToast("👑 E-posta ile giriş ve bulut eşitleme sadece Premium üyelere özeldir!");
+      triggerToast(language === "en" ? "👑 Email sign-in and cloud sync are exclusive to Premium members!" : "👑 E-posta ile giriş ve bulut eşitleme sadece Premium üyelere özeldir!");
       setIsUpgradeModalOpen(true);
       return;
     }
@@ -3472,7 +3572,7 @@ export default function App() {
       setIsGuestMode(true);
       setIsPremium(false);
       setCurrentUser("misafir@butcempro.app");
-      setUserProfileName("Misafir Kullanıcı");
+      setUserProfileName(language === "en" ? "Guest User" : "Misafir Kullanıcı");
       setUserAvatar("");
       setHasUsedTrial(false);
       setIsTrialActive(false);
@@ -3486,7 +3586,7 @@ export default function App() {
       window.dispatchEvent(new CustomEvent("premium_status_changed"));
       window.dispatchEvent(new Event(GEMINI_KEY_UPDATED_EVENT));
 
-      triggerToast("📢 Kayıt olmadan misafir girişi yapıldı. Reklamlar açıktır; 7 gün reklamsız kullanım için e-posta ile kayıt olup 1 video izleyebilirsiniz.");
+      triggerToast(language === "en" ? "📢 Signed in as guest without registration. Ads are enabled; register with email and watch 1 video for 7 days ad-free." : "📢 Kayıt olmadan misafir girişi yapıldı. Reklamlar açıktır; 7 gün reklamsız kullanım için e-posta ile kayıt olup 1 video izleyebilirsiniz.");
       return;
     }
 
@@ -3614,7 +3714,7 @@ export default function App() {
       setIsUpgradeModalOpen(false);
       setShowPublicView(null);
       setActiveTab("overview");
-      triggerToast("👑 Premium Giriş Başarılı! Tüm özelliklerin kilidi açıldı.");
+      triggerToast(language === "en" ? "👑 Premium Sign-In Successful! All features unlocked." : "👑 Premium Giriş Başarılı! Tüm özelliklerin kilidi açıldı.");
       return;
     }
 
@@ -3661,7 +3761,7 @@ export default function App() {
       setIsUpgradeModalOpen(false);
       setShowPublicView(null);
       setActiveTab("overview");
-      triggerToast(meta?.trialMessage || "🎬 7 gün boyunca reklamsız & sınırsız kullanım için şimdi 1 ödüllü video izleyin!");
+      triggerToast(meta?.trialMessage || (language === "en" ? "🎬 Watch 1 rewarded video now to unlock 7 days ad-free & unlimited!" : "🎬 7 gün boyunca reklamsız & sınırsız kullanım için şimdi 1 ödüllü video izleyin!"));
       setTimeout(() => {
         setRewardedFeature("trial7days");
         setRewardedCallback(() => () => {
@@ -3693,7 +3793,7 @@ export default function App() {
 
       setShowPublicView(null);
       setActiveTab("overview");
-      triggerToast(meta?.trialMessage || "⚠️ 7 günlük ücretsiz deneme süreniz dolmuştur. Reklam izleyerek veya paket seçerek devam edebilirsiniz.");
+      triggerToast(meta?.trialMessage || (language === "en" ? "⚠️ Your 7-day free trial has ended. Watch an ad or choose a plan to continue." : "⚠️ 7 günlük ücretsiz deneme süreniz dolmuştur. Reklam izleyerek veya paket seçerek devam edebilirsiniz."));
       return;
     }
 
@@ -3724,7 +3824,7 @@ export default function App() {
     setShowPublicView(null);
     setActiveTab("overview");
 
-    const message = meta?.trialMessage || `🎁 7 Günlük Ücretsiz Deneme Hesabınız Aktif! (${daysLeft} gün kaldı - Reklamsız)`;
+    const message = meta?.trialMessage || (language === "en" ? `🎁 Your 7-Day Free Trial is Active! (${daysLeft} days left - Ad-Free)` : `🎁 7 Günlük Ücretsiz Deneme Hesabınız Aktif! (${daysLeft} gün kaldı - Reklamsız)`);
     triggerToast(message);
   };
 
@@ -3732,7 +3832,7 @@ export default function App() {
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
-        triggerToast("Lütfen 5MB'den küçük bir görsel seçin! ⚠️");
+        triggerToast(language === "en" ? "Please select an image smaller than 5MB! ⚠️" : "Lütfen 5MB'den küçük bir görsel seçin! ⚠️");
         return;
       }
       await handleSaveAvatar(file);
@@ -3754,7 +3854,7 @@ export default function App() {
             : emailOrUid;
           setCurrentUser(displayName);
           localStorage.setItem("currentUser", displayName);
-          triggerToast("Google ile Giriş Yapıldı! 🎉");
+          triggerToast(getStoredAppLanguage() === "en" ? "Signed in with Google! 🎉" : "Google ile Giriş Yapıldı! 🎉");
         }
       })
       .catch((err) => {
@@ -4621,8 +4721,8 @@ export default function App() {
 
           loadFromLocalStorage();
           setIsOfflineMode(true);
-          setFirestoreErrorMessage(`Database Bağlantı Hatası: ${fullErrText}`);
-          triggerToast(`Database Bağlantı Hatası: ${fullErrText}`, 6000);
+          setFirestoreErrorMessage(language === "en" ? `Database Connection Error: ${fullErrText}` : `Database Bağlantı Hatası: ${fullErrText}`);
+          triggerToast(language === "en" ? `Database Connection Error: ${fullErrText}` : `Database Bağlantı Hatası: ${fullErrText}`, 6000);
         }
       } else {
         cleanupAllDatabaseListeners();
@@ -5246,7 +5346,7 @@ export default function App() {
         setIsOfflineMode(false);
       }
       if (!silent) {
-        triggerToast("Değişiklikler Kaydedildi");
+        triggerToast(language === "en" ? "Changes Saved" : "Değişiklikler Kaydedildi");
       }
     } catch (err: any) {
       if (isAccountTerminatingRef.current || !auth.currentUser || !currentUser || isPermissionDeniedError(err)) {
@@ -5260,8 +5360,8 @@ export default function App() {
 
       console.error("Critical error in saveAllToUser storage write:", fullErrText, err);
       setIsOfflineMode(true);
-      setFirestoreErrorMessage(`Database Kayıt Hatası: ${fullErrText}`);
-      triggerToast(`Bulut Kayıt Hatası: ${fullErrText}`, 6000);
+      setFirestoreErrorMessage(language === "en" ? `Database Save Error: ${fullErrText}` : `Database Kayıt Hatası: ${fullErrText}`);
+      triggerToast(language === "en" ? `Cloud Save Error: ${fullErrText}` : `Bulut Kayıt Hatası: ${fullErrText}`, 6000);
     }
   };
 
@@ -5381,7 +5481,7 @@ export default function App() {
   const handleRevenueCatRestore = async () => {
     setIsRestoring(true);
     setRestoreStep("restoring");
-    setRestoreStatusLog("Google Play Store bağlantısı doğrulanıyor...");
+    setRestoreStatusLog(language === "en" ? "Verifying Google Play Store connection..." : "Google Play Store bağlantısı doğrulanıyor...");
     try {
       const res = await Purchases.restorePurchases();
       if (res.success && res.customerInfo) {
@@ -5395,12 +5495,12 @@ export default function App() {
         setRestoreStep("success");
       } else {
         setRestoreStep("method");
-        triggerToast("Geri yüklenecek aktif Google Play aboneliği veya limitsiz ödemesi saptanamadı.");
+        triggerToast(language === "en" ? "No active Google Play subscription or lifetime purchase found to restore." : "Geri yüklenecek aktif Google Play aboneliği veya limitsiz ödemesi saptanamadı.");
       }
     } catch (err: any) {
       console.error(err);
       setRestoreStep("method");
-      triggerToast("Geri yükleme hatası: " + (err.message || "Bilinmeyen Google Play API hatası"));
+      triggerToast((language === "en" ? "Restore error: " : "Geri yükleme hatası: ") + (err.message || (language === "en" ? "Unknown Google Play API error" : "Bilinmeyen Google Play API hatası")));
     }
   };
 
@@ -5441,7 +5541,7 @@ export default function App() {
       bKumbara
     );
     
-    triggerToast("Bulut yedeği başarıyla geri yüklendi! 📊");
+    triggerToast(language === "en" ? "Cloud backup restored successfully! 📊" : "Bulut yedeği başarıyla geri yüklendi! 📊");
   };
 
   // Helper ID generators
@@ -5886,7 +5986,7 @@ export default function App() {
   // ---------------- Profile Session Controls ----------------
   const handleLogin = () => {
     if (!loginUsername.trim()) {
-      alert("Kullanıcı profil tanımlaması için geçerli bir ad girin.");
+      triggerToast(language === "en" ? "Please enter a valid name to set up your user profile." : "Kullanıcı profil tanımlaması için geçerli bir ad girin.");
       return;
     }
     const cleanNick = loginUsername.trim();
@@ -5896,14 +5996,14 @@ export default function App() {
         setCurrentUser(cleanNick);
         localStorage.setItem("currentUser", cleanNick);
         setLoginUsername("");
-        triggerToast(`Giriş Başarılı: ${cleanNick}`);
+        triggerToast(language === "en" ? `Signed In: ${cleanNick}` : `Giriş Başarılı: ${cleanNick}`);
       };
 
       const guestData = localStorage.getItem("user_anonymous");
       if (guestData) {
         triggerConfirm(
-          "Veri Aktarımı",
-          "Mevcut misafir verilerini bu hesaba kopyalamak ister misiniz?",
+          language === "en" ? "Data Transfer" : "Veri Aktarımı",
+          language === "en" ? "Would you like to copy existing guest data to this account?" : "Mevcut misafir verilerini bu hesaba kopyalamak ister misiniz?",
           () => {
             localStorage.setItem(`user_${cleanNick}`, guestData);
             proceedLogin();
@@ -5917,8 +6017,8 @@ export default function App() {
 
   const handleLogout = () => {
     triggerConfirm(
-      "Çıkış Yap",
-      "Oturumunuz kapatılacaktır. Devam etmek istediğinize emin misiniz?",
+      language === "en" ? "Sign Out" : "Çıkış Yap",
+      language === "en" ? "Your session will be closed. Are you sure you want to continue?" : "Oturumunuz kapatılacaktır. Devam etmek istediğinize emin misiniz?",
       async () => {
         isAccountTerminatingRef.current = true;
         cleanupAllDatabaseListeners();
@@ -5986,7 +6086,7 @@ export default function App() {
         // Doğrudan LoginScreen'e yönlendir
         setProviderLoginOpen(false);
         setActiveTab("overview");
-        triggerToast("Oturumunuz kapatıldı. Lütfen tekrar giriş yapın 🔒");
+        triggerToast(language === "en" ? "You have been signed out. Please sign in again 🔒" : "Oturumunuz kapatıldı. Lütfen tekrar giriş yapın 🔒");
       }
     );
   };
@@ -6096,13 +6196,13 @@ export default function App() {
       setActiveTab("overview");
       setProviderLoginInitialTab("guest_trial");
       setProviderLoginOpen(true);
-      triggerToast("Hesabınız ve tüm verileriniz kalıcı olarak silindi. 👋");
+      triggerToast(language === "en" ? "Your account and all data have been permanently deleted. 👋" : "Hesabınız ve tüm verileriniz kalıcı olarak silindi. 👋");
     } catch (err: any) {
       if (auth.currentUser) {
         isAccountTerminatingRef.current = false;
       }
       console.error("Hesap ve veri silme hatası:", err);
-      triggerToast(`Hata: ${err?.message || "Hesap silinemedi."}`);
+      triggerToast(language === "en" ? `Error: ${err?.message || "Could not delete account."}` : `Hata: ${err?.message || "Hesap silinemedi."}`);
       throw err;
     }
   };
@@ -6115,7 +6215,7 @@ export default function App() {
     const createdDebts: Debt[] = [];
 
     newDebtsList.forEach((debtData) => {
-      const debtName = debtData.name || "İsimsiz Borç";
+      const debtName = debtData.name || (language === "en" ? "Unnamed Debt" : "İsimsiz Borç");
       const dueDate = debtData.dueDate || "";
       const newAmount = debtData.amount || 0;
       const newPaid = debtData.paid || 0;
@@ -6148,7 +6248,7 @@ export default function App() {
     setDebts(updated);
     saveAllToUser(updated, incomes, alarms, notifications, installmentDebts, updatedPayments, expenses, expenseCategories, true, kumbaraEntries);
     syncAllDebtsAndAlarmsToAndroid(alarms, updated, installmentDebts);
-    triggerToast(`${newDebtsList.length} Borç ve Hatırlatıcı Kaydedildi 📋`);
+    triggerToast(language === "en" ? `${newDebtsList.length} Debts and Reminders Saved 📋` : `${newDebtsList.length} Borç ve Hatırlatıcı Kaydedildi 📋`);
   };
 
   // ---------------- CRUD Operations ----------------
@@ -6266,7 +6366,7 @@ export default function App() {
       if (typeof window !== "undefined" && "Notification" in window && (Notification as any).permission !== "granted") {
         requestNotificationPermission();
       }
-      const titleString = `Borç Son Ödeme Tarihi: ${debtName}`;
+      const titleString = language === "en" ? `Debt Due Date: ${debtName}` : `Borç Son Ödeme Tarihi: ${debtName}`;
       const alarmDateObj = parseLocalOrUTCString(dueDate);
       const trigMs = alarmDateObj.getTime();
 
@@ -6304,10 +6404,13 @@ export default function App() {
         updatedAlarms = [...updatedAlarms, newA];
       }
 
+      const activeLocale = language === "en" ? "en-US" : "tr-TR";
       const newNotifId = updatedNotifs.length > 0 ? Math.max(...updatedNotifs.map((n) => n.id)) + 1 : 1;
       const newNotif: NotificationItem = {
         id: newNotifId,
-        title: `⏰ Otomatik Alarm Kuruldu - ${titleString} (${new Date(dueDate).toLocaleDateString("tr-TR")})`
+        title: language === "en"
+          ? `⏰ Auto-Alarm Set - ${titleString} (${new Date(dueDate).toLocaleDateString(activeLocale)})`
+          : `⏰ Otomatik Alarm Kuruldu - ${titleString} (${new Date(dueDate).toLocaleDateString(activeLocale)})`
       };
       updatedNotifs = [newNotif, ...updatedNotifs];
 
@@ -6318,17 +6421,21 @@ export default function App() {
 
       // Play audio prompt and request OS notifications
       sendSystemNotification(
-        "Ödeme Hatırlatıcısı Kuruldu! ⏰",
-        `"${titleString}" başlıklı alarmınız otomatik oluşturulup cihazınıza kaydedildi.`,
+        language === "en" ? "Payment Reminder Set! ⏰" : "Ödeme Hatırlatıcısı Kuruldu! ⏰",
+        language === "en"
+          ? `Alarm "${titleString}" was automatically created and saved to your device.`
+          : `"${titleString}" başlıklı alarmınız otomatik oluşturulup cihazınıza kaydedildi.`,
         false
       );
 
       // Capacitor LocalNotifications ile ekran kapalıyken çalan donanım alarmı kur (allowWhileIdle: true)
       if (trigMs > Date.now()) {
-        const remaining = (effectiveAmount - effectivePaid).toLocaleString("tr-TR");
-        const dateFormatted = new Date(dueDate).toLocaleDateString("tr-TR");
-        const richTitle = "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
-        const richBody = `💰 Borç: ${debtName}\n💵 Miktar: ${remaining} TL\n📅 Son Tarih: ${dateFormatted}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
+        const remaining = (effectiveAmount - effectivePaid).toLocaleString(activeLocale);
+        const dateFormatted = new Date(dueDate).toLocaleDateString(activeLocale);
+        const richTitle = language === "en" ? "🚨 Bütçem Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
+        const richBody = language === "en"
+          ? `💰 Debt: ${debtName}\n💵 Amount: ${remaining} TL\n📅 Due Date: ${dateFormatted}\n⚠️ Status: Please check to avoid late fees!`
+          : `💰 Borç: ${debtName}\n💵 Miktar: ${remaining} TL\n📅 Son Tarih: ${dateFormatted}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
 
         scheduleCapacitorAlarm(
           targetAlarmId,
@@ -6339,7 +6446,7 @@ export default function App() {
             borcAdi: debtName,
             miktar: `${remaining} TL`,
             tarih: dateFormatted,
-            durum: "Gecikmemesi için lütfen kontrol edin!"
+            durum: language === "en" ? "Please check to avoid late fees!" : "Gecikmemesi için lütfen kontrol edin!"
           }
         ).catch(() => {});
         scheduleAndroidDebtAlarm(
@@ -6403,11 +6510,11 @@ export default function App() {
     syncAlarmsWithPushServer(updatedAlarms, updated, installmentDebts);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, updated, installmentDebts);
     if (isNewDebt && madeDebtPayment) {
-      triggerToast("Borç ve ödeme kaydedildi!");
+      triggerToast(language === "en" ? "Debt and payment saved!" : "Borç ve ödeme kaydedildi!");
     } else if (madeDebtPayment) {
-      triggerToast("Borç ödemesi kaydedildi!");
+      triggerToast(language === "en" ? "Debt payment saved!" : "Borç ödemesi kaydedildi!");
     } else if (isNewDebt) {
-      triggerToast("Borç kaydedildi!");
+      triggerToast(language === "en" ? "Debt saved!" : "Borç kaydedildi!");
     }
     if (shouldCelebrate) {
       triggerConfetti();
@@ -6416,8 +6523,8 @@ export default function App() {
 
   const handleDeleteDebt = async (id: number) => {
     triggerConfirm(
-      "Borcu Sil",
-      "Bu borç kaydı tamamen silinecektir, devam edilsin mi?",
+      language === "en" ? "Delete Debt" : "Borcu Sil",
+      language === "en" ? "This debt record will be permanently deleted. Continue?" : "Bu borç kaydı tamamen silinecektir, devam edilsin mi?",
       async () => {
         // Yalnızca bu borca bağlı sistem ve Capacitor alarmlarını iptal et (taksit alarmlarına dokunma)
         try {
@@ -6507,10 +6614,13 @@ export default function App() {
 
         const trig = parseAlarmDateToMillis(targetDebt.dueDate) || parseLocalOrUTCString(targetDebt.dueDate).getTime();
         if (trig && trig > Date.now()) {
-          const remaining = targetDebt.amount.toLocaleString("tr-TR");
-          const dateFormatted = new Date(targetDebt.dueDate).toLocaleDateString("tr-TR");
-          const richTitle = "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
-          const richBody = `💰 Borç: ${targetDebt.name}\n💵 Kalan Tutar: ${remaining} TL\n📅 Son Tarih: ${dateFormatted}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
+          const activeLocale = language === "en" ? "en-US" : "tr-TR";
+          const remaining = targetDebt.amount.toLocaleString(activeLocale);
+          const dateFormatted = new Date(targetDebt.dueDate).toLocaleDateString(activeLocale);
+          const richTitle = language === "en" ? "🚨 Bütçem Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
+          const richBody = language === "en"
+            ? `💰 Debt: ${targetDebt.name}\n💵 Remaining: ${remaining} TL\n📅 Due Date: ${dateFormatted}\n⚠️ Status: Please check to avoid late fees!`
+            : `💰 Borç: ${targetDebt.name}\n💵 Kalan Tutar: ${remaining} TL\n📅 Son Tarih: ${dateFormatted}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
 
           scheduleCapacitorAlarm(
             200000 + borcId,
@@ -6521,7 +6631,7 @@ export default function App() {
               borcAdi: targetDebt.name,
               miktar: `${remaining} TL`,
               tarih: dateFormatted,
-              durum: "Gecikmemesi için lütfen kontrol edin!"
+              durum: language === "en" ? "Please check to avoid late fees!" : "Gecikmemesi için lütfen kontrol edin!"
             }
           ).catch(() => {});
         }
@@ -6530,7 +6640,7 @@ export default function App() {
           id: 200000 + borcId,
           debtId: borcId,
           itemType: "debt",
-          title: `Borç Son Ödeme Tarihi: ${targetDebt.name}`,
+          title: language === "en" ? `Debt Due Date: ${targetDebt.name}` : `Borç Son Ödeme Tarihi: ${targetDebt.name}`,
           date: targetDebt.dueDate,
           timestamp: trig || Date.now(),
           ...(trig && trig <= Date.now() - 60000 ? { lastTriggeredAt: Date.now() } : {})
@@ -6601,7 +6711,7 @@ export default function App() {
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, updated, installmentDebts);
 
     if (isNowPaid) {
-      triggerToast("Borç ödendi olarak işaretlendi!");
+      triggerToast(language === "en" ? "Debt marked as paid!" : "Borç ödendi olarak işaretlendi!");
     }
     if (shouldCelebrate) {
       triggerConfetti();
@@ -6615,7 +6725,7 @@ export default function App() {
     } else {
       const newI: Income = {
         id: generateId(incomes),
-        name: incData.name || "Ek Gelir",
+        name: incData.name || (language === "en" ? "Extra Income" : "Ek Gelir"),
         amount: incData.amount || 0,
         date: incData.date || new Date().toISOString(),
         isRecurring: incData.isRecurring
@@ -6638,7 +6748,7 @@ export default function App() {
       kumbaraEntries
     );
     if (isNewIncome) {
-      triggerToast("Gelir kaydedildi!");
+      triggerToast(language === "en" ? "Income saved!" : "Gelir kaydedildi!");
     }
   };
 
@@ -6668,8 +6778,10 @@ export default function App() {
     const ratio = totalSpent / limit;
 
     if (ratio >= 1.0) {
-      const title = `🚨 Bütçe Limiti Aşıldı: ${cat.name}`;
-      const message = `${cat.name} kategorisinde bu ayki harcamanız (${format(totalSpent)}) belirlenen ${format(limit)} bütçe limitini %100 aştı!`;
+      const title = language === "en" ? `🚨 Budget Limit Exceeded: ${cat.name}` : `🚨 Bütçe Limiti Aşıldı: ${cat.name}`;
+      const message = language === "en"
+        ? `Your spending in "${cat.name}" this month (${format(totalSpent)}) exceeded your ${format(limit)} budget limit (100%)!`
+        : `${cat.name} kategorisinde bu ayki harcamanız (${format(totalSpent)}) belirlenen ${format(limit)} bütçe limitini %100 aştı!`;
       triggerToast(title);
 
       const newNotif: NotificationItem = {
@@ -6687,8 +6799,10 @@ export default function App() {
         } catch {}
       }
     } else if (ratio >= 0.8) {
-      const title = `⚠️ Bütçe Uyarısı: ${cat.name}`;
-      const message = `${cat.name} kategorisinde bu ayki harcamanız (${format(totalSpent)}) bütçe limitinizin %80'ine (${format(limit)}) ulaştı.`;
+      const title = language === "en" ? `⚠️ Budget Alert: ${cat.name}` : `⚠️ Bütçe Uyarısı: ${cat.name}`;
+      const message = language === "en"
+        ? `Your spending in "${cat.name}" this month (${format(totalSpent)}) has reached 80% of your ${format(limit)} budget limit.`
+        : `${cat.name} kategorisinde bu ayki harcamanız (${format(totalSpent)}) bütçe limitinizin %80'ine (${format(limit)}) ulaştı.`;
       triggerToast(title);
 
       const newNotif: NotificationItem = {
@@ -6844,7 +6958,11 @@ export default function App() {
       updatedKumbara
     );
 
-    triggerToast(`🪙 "${trimmedName}" kumbarasına ${format(amt)} eklendi (Giderlere işlenip ana paradan düşüldü).`);
+    triggerToast(
+      language === "en"
+        ? `🪙 Added ${format(amt)} to "${trimmedName}" piggy bank (recorded as expense and deducted from main balance).`
+        : `🪙 "${trimmedName}" kumbarasına ${format(amt)} eklendi (Giderlere işlenip ana paradan düşüldü).`
+    );
   };
 
   const handleDeleteKumbaraEntry = (id: number) => {
@@ -6945,7 +7063,7 @@ export default function App() {
       updatedKumbara
     );
     if (isNewExpense) {
-      triggerToast("Gider kaydedildi!");
+      triggerToast(language === "en" ? "Expense saved!" : "Gider kaydedildi!");
     }
 
     // Bütçe limiti kontrolü ve yerel bildirim
@@ -7138,7 +7256,7 @@ export default function App() {
               ...updatedAlarms[existingAlarmIdx],
               debtId: savedInstId,
               itemType: "installment",
-              title: `Taksit Son Ödeme: ${borcAdi}`,
+              title: language === "en" ? `Installment Due: ${borcAdi}` : `Taksit Son Ödeme: ${borcAdi}`,
               date: nextDateStr,
               timestamp: trig,
               lastTriggeredAt: trig > Date.now() ? undefined : updatedAlarms[existingAlarmIdx].lastTriggeredAt
@@ -7148,7 +7266,7 @@ export default function App() {
               id: 800000 + savedInstId,
               debtId: savedInstId,
               itemType: "installment",
-              title: `Taksit Son Ödeme: ${borcAdi}`,
+              title: language === "en" ? `Installment Due: ${borcAdi}` : `Taksit Son Ödeme: ${borcAdi}`,
               date: nextDateStr,
               timestamp: trig,
               ...(trig <= Date.now() - 60000 ? { lastTriggeredAt: Date.now() } : {})
@@ -7185,19 +7303,19 @@ export default function App() {
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, debts, updated);
     if (isNewInstallment && completedInstallmentPlan) {
       triggerConfetti();
-      triggerToast("Taksit planı kaydedildi ve tamamlandı!");
+      triggerToast(language === "en" ? "Installment plan saved and completed!" : "Taksit planı kaydedildi ve tamamlandı!");
     } else if (completedInstallmentPlan) {
       triggerConfetti();
-      triggerToast("Taksit planı tamamlandı!");
+      triggerToast(language === "en" ? "Installment plan completed!" : "Taksit planı tamamlandı!");
     } else if (isNewInstallment) {
-      triggerToast("Taksit planı kaydedildi!");
+      triggerToast(language === "en" ? "Installment plan saved!" : "Taksit planı kaydedildi!");
     }
   };
 
   const handleDeleteInstallment = (id: number) => {
     triggerConfirm(
-      "Taksit Planını Sil",
-      "Taksit planı tamamen silinecektir, devam edilsin mi?",
+      language === "en" ? "Delete Installment Plan" : "Taksit Planını Sil",
+      language === "en" ? "This installment plan will be permanently deleted. Continue?" : "Taksit planı tamamen silinecektir, devam edilsin mi?",
       () => {
         try {
           LocalNotifications.cancel({
@@ -7296,12 +7414,17 @@ export default function App() {
           const nextDate = new Date(y, (m - 1) + nextIdx, d, 9, 0, 0, 0);
           const trig = nextDate.getTime();
           const nextDateStr = formatLocalDateOnly(nextDate);
+          const activeLocale = language === "en" ? "en-US" : "tr-TR";
           const perMonth = targetInst.installmentCount ? Math.round(Number(targetInst.totalAmount || 0) / Number(targetInst.installmentCount)) : 0;
-          const miktar = `${perMonth.toLocaleString("tr-TR")} TL`;
-          const borcAdi = `${targetInst.name} (${nextIdx + 1}/${targetInst.installmentCount}. Taksit)`;
-          const tarih = nextDate.toLocaleDateString("tr-TR");
-          const richTitle = "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
-          const richBody = `💰 Borç: ${borcAdi}\n💵 Miktar: ${miktar}\n📅 Son Tarih: ${tarih}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
+          const miktar = `${perMonth.toLocaleString(activeLocale)} TL`;
+          const borcAdi = language === "en"
+            ? `${targetInst.name} (Installment ${nextIdx + 1}/${targetInst.installmentCount})`
+            : `${targetInst.name} (${nextIdx + 1}/${targetInst.installmentCount}. Taksit)`;
+          const tarih = nextDate.toLocaleDateString(activeLocale);
+          const richTitle = language === "en" ? "🚨 Bütçem Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
+          const richBody = language === "en"
+            ? `💰 Debt: ${borcAdi}\n💵 Amount: ${miktar}\n📅 Due Date: ${tarih}\n⚠️ Status: Please check to avoid late fees!`
+            : `💰 Borç: ${borcAdi}\n💵 Miktar: ${miktar}\n📅 Son Tarih: ${tarih}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
 
           if (trig > Date.now()) {
             scheduleCapacitorAlarm(
@@ -7313,7 +7436,7 @@ export default function App() {
                 borcAdi,
                 miktar,
                 tarih,
-                durum: "Gecikmemesi için lütfen kontrol edin!"
+                durum: language === "en" ? "Please check to avoid late fees!" : "Gecikmemesi için lütfen kontrol edin!"
               }
             ).catch(() => {});
             scheduleAndroidDebtAlarm(
@@ -7334,7 +7457,7 @@ export default function App() {
               ...updatedAlarms[existingAlarmIdx],
               debtId: id,
               itemType: "installment",
-              title: `Taksit Son Ödeme: ${borcAdi}`,
+              title: language === "en" ? `Installment Due: ${borcAdi}` : `Taksit Son Ödeme: ${borcAdi}`,
               date: nextDateStr,
               timestamp: trig,
               lastTriggeredAt: trig > Date.now() ? undefined : updatedAlarms[existingAlarmIdx].lastTriggeredAt
@@ -7344,7 +7467,7 @@ export default function App() {
               id: 800000 + id,
               debtId: id,
               itemType: "installment",
-              title: `Taksit Son Ödeme: ${borcAdi}`,
+              title: language === "en" ? `Installment Due: ${borcAdi}` : `Taksit Son Ödeme: ${borcAdi}`,
               date: nextDateStr,
               timestamp: trig,
               ...(trig <= Date.now() - 60000 ? { lastTriggeredAt: Date.now() } : {})
@@ -7381,9 +7504,9 @@ export default function App() {
 
     if (completedInstallmentPlan) {
       triggerConfetti();
-      triggerToast("Taksit planı tamamlandı!");
+      triggerToast(language === "en" ? "Installment plan completed!" : "Taksit planı tamamlandı!");
     } else {
-      triggerToast("Taksit Ödemesi Kaydedildi");
+      triggerToast(language === "en" ? "Installment Payment Recorded" : "Taksit Ödemesi Kaydedildi");
     }
   };
 
@@ -7421,14 +7544,19 @@ export default function App() {
         const nextDate = new Date(y, (m - 1) + nextIdx, d, 9, 0, 0, 0);
         const trig = nextDate.getTime();
         const nextDateStr = formatLocalDateOnly(nextDate);
+        const activeLocale = language === "en" ? "en-US" : "tr-TR";
         const perMonth = targetInst.installmentCount ? Math.round(Number(targetInst.totalAmount || 0) / Number(targetInst.installmentCount)) : 0;
-        const borcAdi = `${targetInst.name} (${nextIdx + 1}/${targetInst.installmentCount}. Taksit)`;
+        const borcAdi = language === "en"
+          ? `${targetInst.name} (Installment ${nextIdx + 1}/${targetInst.installmentCount})`
+          : `${targetInst.name} (${nextIdx + 1}/${targetInst.installmentCount}. Taksit)`;
         if (trig > Date.now()) {
           scheduleCapacitorAlarm(
             800000 + targetInst.id,
-            "🚨 Bütçem Pro: Ödeme Hatırlatıcı!",
+            language === "en" ? "🚨 Bütçem Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!",
             trig,
-            `💰 Borç: ${borcAdi}\n💵 Miktar: ${perMonth.toLocaleString("tr-TR")} TL\n📅 Son Tarih: ${nextDate.toLocaleDateString("tr-TR")}`
+            language === "en"
+              ? `💰 Debt: ${borcAdi}\n💵 Amount: ${perMonth.toLocaleString(activeLocale)} TL\n📅 Due Date: ${nextDate.toLocaleDateString(activeLocale)}`
+              : `💰 Borç: ${borcAdi}\n💵 Miktar: ${perMonth.toLocaleString(activeLocale)} TL\n📅 Son Tarih: ${nextDate.toLocaleDateString(activeLocale)}`
           ).catch(() => {});
         }
         const existingAlarmIdx = updatedAlarms.findIndex(
@@ -7441,7 +7569,7 @@ export default function App() {
             ...updatedAlarms[existingAlarmIdx],
             debtId: id,
             itemType: "installment",
-            title: `Taksit Son Ödeme: ${borcAdi}`,
+            title: language === "en" ? `Installment Due: ${borcAdi}` : `Taksit Son Ödeme: ${borcAdi}`,
             date: nextDateStr,
             timestamp: trig,
             lastTriggeredAt: trig > Date.now() ? undefined : updatedAlarms[existingAlarmIdx].lastTriggeredAt
@@ -7451,7 +7579,7 @@ export default function App() {
             id: 800000 + id,
             debtId: id,
             itemType: "installment",
-            title: `Taksit Son Ödeme: ${borcAdi}`,
+            title: language === "en" ? `Installment Due: ${borcAdi}` : `Taksit Son Ödeme: ${borcAdi}`,
             date: nextDateStr,
             timestamp: trig,
             ...(trig <= Date.now() - 60000 ? { lastTriggeredAt: Date.now() } : {})
@@ -7470,7 +7598,7 @@ export default function App() {
     saveAllToUser(debts, incomes, updatedAlarms, notifications, updated, updatedPayments, expenses, expenseCategories);
     syncAlarmsWithPushServer(updatedAlarms, debts, updated);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, debts, updated);
-    triggerToast("Son Ödeme Geri Alındı");
+    triggerToast(language === "en" ? "Last Payment Reverted" : "Son Ödeme Geri Alındı");
   };
 
   const handleRestoreInstallments = (newInstallments: InstallmentDebt[], mode: "replace" | "merge" = "replace") => {
@@ -7517,7 +7645,7 @@ export default function App() {
     setInstallmentDebts(finalInstallments);
     setPayments(updatedPayments);
     saveAllToUser(debts, incomes, alarms, notifications, finalInstallments, updatedPayments, expenses, expenseCategories);
-    triggerToast(`🎉 ${finalInstallments.length} adet taksit planı başarıyla geri yüklendi!`);
+    triggerToast(language === "en" ? `🎉 ${finalInstallments.length} installment plans restored successfully!` : `🎉 ${finalInstallments.length} adet taksit planı başarıyla geri yüklendi!`);
   };
 
   const handleResetPayments = async (scope: "current_month" | "all") => {
@@ -7525,10 +7653,9 @@ export default function App() {
     let updatedInstallments = [...installmentDebts];
     let updatedPayments = [...payments];
 
-    const monthNamesList = [
-      "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-      "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
-    ];
+    const monthNamesList = language === "en"
+      ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+      : ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
     const now = new Date();
     const targetMonth = selectedMonth !== null && selectedMonth !== undefined ? selectedMonth : now.getMonth();
@@ -7613,7 +7740,11 @@ export default function App() {
         console.error("Contacts reset error:", e);
       }
 
-      triggerToast(`🗓️ ${monthNamesList[targetMonth]} ${targetYear} Dönemi Borç ve Taksit Ödemeleri Sıfırlandı.\nİlgili borç kayıtları yeniden ödenmemiş durumuna getirildi ve veritabanı güncellendi.`);
+      triggerToast(
+        language === "en"
+          ? `🗓️ Debt and installment payments for ${monthNamesList[targetMonth]} ${targetYear} were reset.\nRelated debt records were marked unpaid and the database was updated.`
+          : `🗓️ ${monthNamesList[targetMonth]} ${targetYear} Dönemi Borç ve Taksit Ödemeleri Sıfırlandı.\nİlgili borç kayıtları yeniden ödenmemiş durumuna getirildi ve veritabanı güncellendi.`
+      );
     } else {
       // Reset ALL payments across all periods
       updatedDebts = updatedDebts.map((d) => ({ ...d, paid: 0 }));
@@ -7634,7 +7765,11 @@ export default function App() {
         console.error("Contacts reset error:", e);
       }
 
-      triggerToast("⚡ Tüm Dönemlere Ait Borç ve Taksit Ödemeleri Başarıyla Sıfırlandı.\nTüm borç kayıtları, taksit planları ve ödeme geçmişi ödenmemişe çekildi.");
+      triggerToast(
+        language === "en"
+          ? "⚡ All debt and installment payments across all periods were reset.\nAll debt records, installment plans, and payment history were marked unpaid."
+          : "⚡ Tüm Dönemlere Ait Borç ve Taksit Ödemeleri Başarıyla Sıfırlandı.\nTüm borç kayıtları, taksit planları ve ödeme geçmişi ödenmemişe çekildi."
+      );
     }
 
     setDebts(updatedDebts);
@@ -7838,7 +7973,7 @@ export default function App() {
       expenses,
       expenseCategories
     );
-    triggerToast("Ödeme kaydı silindi.");
+    triggerToast(language === "en" ? "Payment record deleted." : "Ödeme kaydı silindi.");
   };
 
   const handleDeleteAlarm = (id: number) => {
@@ -7910,7 +8045,7 @@ export default function App() {
       syncAlarmsWithPushServer(updated, debtsRef.current, installmentDebtsRef.current);
     }
     syncAllDebtsAndAlarmsToAndroid(updated, debtsRef.current, installmentDebtsRef.current);
-    triggerToast("Alarm silindi ve arka plan servisinden kaldırıldı.");
+    triggerToast(language === "en" ? "Alarm deleted and removed from background service." : "Alarm silindi ve arka plan servisinden kaldırıldı.");
   };
 
   const handleDeleteNotif = (id: number) => {
@@ -7932,7 +8067,7 @@ export default function App() {
     const updated = notifications.map((n) => ({ ...n, isRead: true }));
     setNotifications(updated);
     saveAllToUser(debts, incomes, alarms, updated, installmentDebts, payments, expenses, expenseCategories, true);
-    triggerToast("Tüm bildirimler okundu olarak işaretlendi.");
+    triggerToast(language === "en" ? "All notifications marked as read." : "Tüm bildirimler okundu olarak işaretlendi.");
   };
 
   const handleClearNotifs = () => {
@@ -7943,29 +8078,31 @@ export default function App() {
   const handleTestBackgroundAlarm = async () => {
     try {
       // 1. Capacitor LocalNotifications doğrudan test (Android 13/14 Doze & Kilit Ekranı)
-      const testTitle = "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
-      const testBody = `💰 Borç: Örnek Kira & Fatura Ödemesi\n💵 Miktar: 15.000 TL\n📅 Son Tarih: Bugün\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
+      const testTitle = language === "en" ? "🚨 Bütçem Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
+      const testBody = language === "en"
+        ? `💰 Debt: Sample Rent & Bill Payment\n💵 Amount: 15,000 TL\n📅 Due Date: Today\n⚠️ Status: Please check to avoid late fees!`
+        : `💰 Borç: Örnek Kira & Fatura Ödemesi\n💵 Miktar: 15.000 TL\n📅 Son Tarih: Bugün\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
       const capOk = await scheduleCapacitorAlarm(
         777777,
         testTitle,
         Date.now() + 5000,
         testBody,
         {
-          borcAdi: "Örnek Kira & Fatura Ödemesi",
-          miktar: "15.000 TL",
-          tarih: "Bugün",
-          durum: "Gecikmemesi için lütfen kontrol edin!"
+          borcAdi: language === "en" ? "Sample Rent & Bill Payment" : "Örnek Kira & Fatura Ödemesi",
+          miktar: language === "en" ? "15,000 TL" : "15.000 TL",
+          tarih: language === "en" ? "Today" : "Bugün",
+          durum: language === "en" ? "Please check to avoid late fees!" : "Gecikmemesi için lütfen kontrol edin!"
         }
       );
       if (capOk) {
-        triggerToast("⏰ 5 Saniyelik Zengin Alarm Kuruldu! Lütfen HEMEN telefonunuzu kilitleyin veya uygulamayı kapatın.");
+        triggerToast(language === "en" ? "⏰ 5-Second Rich Alarm Set! Please lock your phone or close the app NOW." : "⏰ 5 Saniyelik Zengin Alarm Kuruldu! Lütfen HEMEN telefonunuzu kilitleyin veya uygulamayı kapatın.");
         return;
       }
 
       if (isAndroidAlarmBridgeAvailable()) {
         const ok = testAndroidBackgroundAlarm(5);
         if (ok) {
-          triggerToast("⏰ 5 Saniyelik Test Alarmı Kuruldu.");
+          triggerToast(language === "en" ? "⏰ 5-Second Test Alarm Set." : "⏰ 5 Saniyelik Test Alarmı Kuruldu.");
           return;
         }
       }
@@ -7975,7 +8112,7 @@ export default function App() {
           const reg = await navigator.serviceWorker.ready;
           const sub = await reg.pushManager.getSubscription();
           if (sub) {
-            triggerToast("⏰ 5 Saniye Sonra Test Bildirimi Gönderilecek.");
+            triggerToast(language === "en" ? "⏰ Test notification will be sent in 5 seconds." : "⏰ 5 Saniye Sonra Test Bildirimi Gönderilecek.");
             await fetch(getApiUrl("/api/send-test-push"), {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -7988,16 +8125,18 @@ export default function App() {
         }
       }
 
-      triggerToast("⏰ 5 Saniye Sonra Test Bildirimi Gönderilecek.");
+      triggerToast(language === "en" ? "⏰ Test notification will be sent in 5 seconds." : "⏰ 5 Saniye Sonra Test Bildirimi Gönderilecek.");
       setTimeout(() => {
         sendSystemNotification(
-          "🔔 Bildirim Testi",
-          "Tebrikler! Bildirim motoru başarıyla çalışıyor. Borç ve alarmlarınız eksiksiz gelecektir."
+          language === "en" ? "🔔 Notification Test" : "🔔 Bildirim Testi",
+          language === "en"
+            ? "Congrats! The notification engine is working properly. Your debts and alarms will arrive on time."
+            : "Tebrikler! Bildirim motoru başarıyla çalışıyor. Borç ve alarmlarınız eksiksiz gelecektir."
         );
       }, 5000);
     } catch (err) {
       console.warn("Background test notification error:", err);
-      triggerToast("Test başlatılırken bir hata oluştu.");
+      triggerToast(language === "en" ? "An error occurred while starting the test." : "Test başlatılırken bir hata oluştu.");
     }
   };
 
@@ -8005,7 +8144,7 @@ export default function App() {
     try {
       if (isAndroidAlarmBridgeAvailable()) {
         syncAllDebtsAndAlarmsToAndroid(alarmsRef.current, debtsRef.current, installmentDebtsRef.current);
-        triggerToast("Android sistemine tüm borçlar senkronize edildi ve gecikmiş borç taraması yenilendi!");
+        triggerToast(language === "en" ? "All debts synced to Android system and overdue scan refreshed!" : "Android sistemine tüm borçlar senkronize edildi ve gecikmiş borç taraması yenilendi!");
       }
 
       if (typeof window !== "undefined" && "serviceWorker" in navigator) {
@@ -8023,7 +8162,7 @@ export default function App() {
               })
             });
             const data = await res.json();
-            triggerToast(data.message || "Gecikmiş borç tarama bildirimi gönderildi.");
+            triggerToast(data.message || (language === "en" ? "Overdue debt scan notification sent." : "Gecikmiş borç tarama bildirimi gönderildi."));
             return;
           }
         } catch (swErr) {
@@ -8041,12 +8180,14 @@ export default function App() {
       );
       if (overdue.length > 0) {
         sendSystemNotification(
-          `⚠️ Gecikmiş Borç Uyarısı (${overdue.length} Adet)`,
-          `Vadesi geçmiş borcunuz var: "${overdue[0].name}" (₺${overdue[0].amount}). Lütfen kontrol ediniz!`
+          language === "en" ? `⚠️ Overdue Debt Alert (${overdue.length})` : `⚠️ Gecikmiş Borç Uyarısı (${overdue.length} Adet)`,
+          language === "en"
+            ? `You have an overdue debt: "${overdue[0].name}" (₺${overdue[0].amount}). Please review!`
+            : `Vadesi geçmiş borcunuz var: "${overdue[0].name}" (₺${overdue[0].amount}). Lütfen kontrol ediniz!`
         );
-        triggerToast("Gecikmiş borç bildirimi oluşturuldu.");
+        triggerToast(language === "en" ? "Overdue debt notification created." : "Gecikmiş borç bildirimi oluşturuldu.");
       } else {
-        triggerToast("Harika! Gecikmiş herhangi bir borcunuz bulunmuyor.");
+        triggerToast(language === "en" ? "Great! You have no overdue debts." : "Harika! Gecikmiş herhangi bir borcunuz bulunmuyor.");
       }
     } catch (err) {
       console.warn("handleTriggerInstantOverduePush error:", err);
@@ -8170,7 +8311,7 @@ export default function App() {
       localStorage.setItem(`${spaceKey}_contacts_directory`, JSON.stringify(rawContacts));
       localStorage.setItem(`${spaceKey}_contacts_transactions`, JSON.stringify(rawContactTxs));
       
-      triggerToast("Veri Yedek Dosyası Başarıyla İçe Aktarıldı... Sayfa Güncelleniyor! 📊");
+      triggerToast(language === "en" ? "Data Backup File Imported Successfully... Refreshing! 📊" : "Veri Yedek Dosyası Başarıyla İçe Aktarıldı... Sayfa Güncelleniyor! 📊");
       clearAllInlineAdsAndBanners().catch(() => {});
 
       setTimeout(() => {
@@ -8179,7 +8320,7 @@ export default function App() {
       }, 1500);
       return true;
     } catch (err: any) {
-      alert(`Yedek yüklenirken hata oluştu: ${err.message}`);
+      triggerToast(language === "en" ? `Error loading backup: ${err.message}` : `Yedek yüklenirken hata oluştu: ${err.message}`);
       return false;
     }
   };
@@ -8208,7 +8349,7 @@ export default function App() {
       }
       return {
         id: Date.now() + idx + Math.floor(Math.random() * 1000),
-        name: String(inc.name || "Gelir").trim(),
+        name: String(inc.name || (language === "en" ? "Income" : "Gelir")).trim(),
         amount: Number(inc.amount) || 0,
         date: finalDate,
         isRecurring: inc.isRecurring !== false,
@@ -8243,7 +8384,7 @@ export default function App() {
 
     setIncomes(finalIncomes);
     saveAllToUser(debts, finalIncomes, alarms, notifications, installmentDebts, payments, expenses, expenseCategories);
-    triggerToast(`🎉 ${preparedIncomes.length} adet gelir kaydı başarıyla güncellendi/yüklendi!`);
+    triggerToast(language === "en" ? `🎉 ${preparedIncomes.length} income records updated/imported successfully!` : `🎉 ${preparedIncomes.length} adet gelir kaydı başarıyla güncellendi/yüklendi!`);
   };
 
   const executeExportBackup = async (
@@ -8322,11 +8463,11 @@ export default function App() {
         content: jsonString,
         mimeType: "application/json",
         onSuccess: () => {
-          triggerToast(`✅ '${fileName}' dosyası İndirilenler klasörünüze kaydedildi!`);
+          triggerToast(language === "en" ? `✅ '${fileName}' saved to your Downloads folder!` : `✅ '${fileName}' dosyası İndirilenler klasörünüze kaydedildi!`);
           localStorage.setItem("last_backup_export_date", new Date().toISOString());
         },
         onError: () => {
-          triggerToast(`✅ '${fileName}' dosyası kaydedildi!`);
+          triggerToast(language === "en" ? `✅ '${fileName}' saved!` : `✅ '${fileName}' dosyası kaydedildi!`);
           localStorage.setItem("last_backup_export_date", new Date().toISOString());
         }
       });
@@ -8372,49 +8513,60 @@ export default function App() {
         }
 
         if (mode === "drive") {
-          triggerToast(`📁 '${fileName}' hazırlandı! Menüden Google Drive'ı seçerek bulutunuza kaydedebilirsiniz.`);
+          triggerToast(language === "en" ? `📁 '${fileName}' is ready! Choose Google Drive from the menu to save to your cloud.` : `📁 '${fileName}' hazırlandı! Menüden Google Drive'ı seçerek bulutunuza kaydedebilirsiniz.`);
           await Share.share({
-            title: "Google Drive'a Kaydet",
-            text: `Bütçem Pro Veri Yedeği (${fileName})`,
+            title: language === "en" ? "Save to Google Drive" : "Google Drive'a Kaydet",
+            text: language === "en" ? `Bütçem Pro Data Backup (${fileName})` : `Bütçem Pro Veri Yedeği (${fileName})`,
             url: cacheRes.uri,
-            dialogTitle: "Google Drive veya Buluta Kaydet"
+            dialogTitle: language === "en" ? "Save to Google Drive or Cloud" : "Google Drive veya Buluta Kaydet"
           });
           localStorage.setItem("last_backup_export_date", new Date().toISOString());
           return;
         }
 
         if (mode === "whatsapp") {
-          const summaryText = 
-            `💰 *BÜTÇEM PRO - VERİ YEDEĞİ* 📊\n` +
-            `📅 Tarih: ${new Date().toLocaleDateString("tr-TR")}\n` +
-            `📁 Dosya: ${fileName}\n\n` +
-            `📌 *Kayıt Özeti:*\n` +
-            `• ${debts.length} Borç Kaydı\n` +
-            `• ${incomes.length} Gelir Kaydı\n` +
-            `• ${expenses.length} Gider Kaydı\n` +
-            `• ${installmentDebts.length} Taksitli Borç Planı\n` +
-            `• ${contactsData.length} Kişi Cari Kaydı\n\n` +
-            `_Bütçem Pro ile güvenle yedeklendi._`;
+          const activeLocale = language === "en" ? "en-US" : "tr-TR";
+          const summaryText = language === "en"
+            ? `💰 *BÜTÇEM PRO - DATA BACKUP* 📊\n` +
+              `📅 Date: ${new Date().toLocaleDateString(activeLocale)}\n` +
+              `📁 File: ${fileName}\n\n` +
+              `📌 *Record Summary:*\n` +
+              `• ${debts.length} Debt Records\n` +
+              `• ${incomes.length} Income Records\n` +
+              `• ${expenses.length} Expense Records\n` +
+              `• ${installmentDebts.length} Installment Plans\n` +
+              `• ${contactsData.length} Contact Records\n\n` +
+              `_Safely backed up with Bütçem Pro._`
+            : `💰 *BÜTÇEM PRO - VERİ YEDEĞİ* 📊\n` +
+              `📅 Tarih: ${new Date().toLocaleDateString(activeLocale)}\n` +
+              `📁 Dosya: ${fileName}\n\n` +
+              `📌 *Kayıt Özeti:*\n` +
+              `• ${debts.length} Borç Kaydı\n` +
+              `• ${incomes.length} Gelir Kaydı\n` +
+              `• ${expenses.length} Gider Kaydı\n` +
+              `• ${installmentDebts.length} Taksitli Borç Planı\n` +
+              `• ${contactsData.length} Kişi Cari Kaydı\n\n` +
+              `_Bütçem Pro ile güvenle yedeklendi._`;
 
           await Share.share({
-            title: "WhatsApp ile Paylaş",
+            title: language === "en" ? "Share via WhatsApp" : "WhatsApp ile Paylaş",
             text: summaryText,
             url: cacheRes.uri,
-            dialogTitle: "WhatsApp veya Uygulama Seçin"
+            dialogTitle: language === "en" ? "Choose WhatsApp or App" : "WhatsApp veya Uygulama Seçin"
           });
-          triggerToast(`✅ Veri yedeği paylaşıldı: ${fileName}`);
+          triggerToast(language === "en" ? `✅ Data backup shared: ${fileName}` : `✅ Veri yedeği paylaşıldı: ${fileName}`);
           localStorage.setItem("last_backup_export_date", new Date().toISOString());
           return;
         }
 
         if (mode === "share") {
           await Share.share({
-            title: "Bütçem Veri Yedeği",
-            text: `Bütçem Pro Veri Yedeği: ${fileName}`,
+            title: language === "en" ? "Bütçem Data Backup" : "Bütçem Veri Yedeği",
+            text: language === "en" ? `Bütçem Pro Data Backup: ${fileName}` : `Bütçem Pro Veri Yedeği: ${fileName}`,
             url: cacheRes.uri,
-            dialogTitle: "Yedeği Paylaş veya Kaydet"
+            dialogTitle: language === "en" ? "Share or Save Backup" : "Yedeği Paylaş veya Kaydet"
           });
-          triggerToast(`✅ Paylaşım menüsü açıldı!`);
+          triggerToast(language === "en" ? "✅ Share menu opened!" : "✅ Paylaşım menüsü açıldı!");
           localStorage.setItem("last_backup_export_date", new Date().toISOString());
           return;
         }
@@ -8423,13 +8575,13 @@ export default function App() {
         if (!savedToDocuments) {
           await Share.share({
             title: fileName,
-            text: `Bütçem Pro Veri Yedeği: ${fileName}`,
+            text: language === "en" ? `Bütçem Pro Data Backup: ${fileName}` : `Bütçem Pro Veri Yedeği: ${fileName}`,
             url: cacheRes.uri,
-            dialogTitle: "Yedeği Cihaza Kaydet veya Paylaş"
+            dialogTitle: language === "en" ? "Save or Share Backup on Device" : "Yedeği Cihaza Kaydet veya Paylaş"
           });
-          triggerToast(`✅ '${fileName}' dışa aktarıldı!`);
+          triggerToast(language === "en" ? `✅ '${fileName}' exported!` : `✅ '${fileName}' dışa aktarıldı!`);
         } else {
-          triggerToast(`✅ '${fileName}' Belgeler klasörüne doğrudan kaydedildi!`);
+          triggerToast(language === "en" ? `✅ '${fileName}' saved directly to Documents folder!` : `✅ '${fileName}' Belgeler klasörüne doğrudan kaydedildi!`);
         }
         localStorage.setItem("last_backup_export_date", new Date().toISOString());
         return;
@@ -8444,7 +8596,7 @@ export default function App() {
     if (mode === "whatsapp") {
       // Android Native Share Check
       if (isAndroidAlarmBridgeAvailable()) {
-        const shared = shareAndroidNativeBackupFile(fileName, jsonString, "Bütçem Veri Yedeği");
+        const shared = shareAndroidNativeBackupFile(fileName, jsonString, language === "en" ? "Bütçem Data Backup" : "Bütçem Veri Yedeği");
         if (shared) {
           localStorage.setItem("last_backup_export_date", new Date().toISOString());
           return;
@@ -8458,12 +8610,12 @@ export default function App() {
           const testFile = new File([blob], fileName, { type: "application/json" });
           if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [testFile] })) {
             await navigator.share({
-              title: "Bütçem Veri Yedeği",
-              text: `Bütçem Pro Veri Yedeği (${fileName})`,
+              title: language === "en" ? "Bütçem Data Backup" : "Bütçem Veri Yedeği",
+              text: language === "en" ? `Bütçem Pro Data Backup (${fileName})` : `Bütçem Pro Veri Yedeği (${fileName})`,
               files: [testFile]
             });
             sharedWithNative = true;
-            triggerToast(`✅ Veri yedeği WhatsApp / seçilen uygulamaya iletildi: ${fileName}`);
+            triggerToast(language === "en" ? `✅ Data backup sent to WhatsApp / selected app: ${fileName}` : `✅ Veri yedeği WhatsApp / seçilen uygulamaya iletildi: ${fileName}`);
             localStorage.setItem("last_backup_export_date", new Date().toISOString());
             return;
           }
@@ -8474,23 +8626,35 @@ export default function App() {
 
       if (!sharedWithNative) {
         const link = await getShareableLink();
-        const summaryText = 
-          `💰 *BÜTÇEM PRO - VERİ YEDEĞİ* 📊\n` +
-          `📅 Tarih: ${new Date().toLocaleDateString("tr-TR")}\n` +
-          `📁 Dosya: ${fileName}\n\n` +
-          `📌 *Kayıt Özeti:*\n` +
-          `• ${debts.length} Borç Kaydı\n` +
-          `• ${incomes.length} Gelir Kaydı\n` +
-          `• ${expenses.length} Gider Kaydı\n` +
-          `• ${installmentDebts.length} Taksitli Borç\n` +
-          `• ${contactsData.length} Kişi Cari Kaydı\n\n` +
-          (link ? `🔗 *Yedeği İndir / Yükle:* ${link}\n\n` : "") +
-          `_Bütçem Pro ile güvenle yedeklendi._`;
+        const activeLocale = language === "en" ? "en-US" : "tr-TR";
+        const summaryText = language === "en"
+          ? `💰 *BÜTÇEM PRO - DATA BACKUP* 📊\n` +
+            `📅 Date: ${new Date().toLocaleDateString(activeLocale)}\n` +
+            `📁 File: ${fileName}\n\n` +
+            `📌 *Record Summary:*\n` +
+            `• ${debts.length} Debt Records\n` +
+            `• ${incomes.length} Income Records\n` +
+            `• ${expenses.length} Expense Records\n` +
+            `• ${installmentDebts.length} Installment Plans\n` +
+            `• ${contactsData.length} Contact Records\n\n` +
+            (link ? `🔗 *Download / Restore Backup:* ${link}\n\n` : "") +
+            `_Safely backed up with Bütçem Pro._`
+          : `💰 *BÜTÇEM PRO - VERİ YEDEĞİ* 📊\n` +
+            `📅 Tarih: ${new Date().toLocaleDateString(activeLocale)}\n` +
+            `📁 Dosya: ${fileName}\n\n` +
+            `📌 *Kayıt Özeti:*\n` +
+            `• ${debts.length} Borç Kaydı\n` +
+            `• ${incomes.length} Gelir Kaydı\n` +
+            `• ${expenses.length} Gider Kaydı\n` +
+            `• ${installmentDebts.length} Taksitli Borç\n` +
+            `• ${contactsData.length} Kişi Cari Kaydı\n\n` +
+            (link ? `🔗 *Yedeği İndir / Yükle:* ${link}\n\n` : "") +
+            `_Bütçem Pro ile güvenle yedeklendi._`;
 
         const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(summaryText)}`;
         window.open(waUrl, "_blank");
         await triggerFileDownload();
-        triggerToast("📲 WhatsApp paylaşım sayfası açıldı ve dosyanız indirildi!");
+        triggerToast(language === "en" ? "📲 WhatsApp share opened and your file was downloaded!" : "📲 WhatsApp paylaşım sayfası açıldı ve dosyanız indirildi!");
         return;
       }
     }
@@ -8500,7 +8664,7 @@ export default function App() {
       // On Android native app, save the file to downloads and trigger native Drive or open Google Drive safely
       if (isAndroidAlarmBridgeAvailable()) {
         saveAndroidNativeBackupFile(fileName, jsonString);
-        const shared = shareAndroidNativeBackupFile(fileName, jsonString, "Drive'a Kaydet");
+        const shared = shareAndroidNativeBackupFile(fileName, jsonString, language === "en" ? "Save to Drive" : "Drive'a Kaydet");
         if (!shared) {
           openAndroidGoogleDrive();
         }
@@ -8514,8 +8678,8 @@ export default function App() {
           const testFile = new File([blob], fileName, { type: "application/json" });
           if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [testFile] })) {
             await navigator.share({
-              title: "Google Drive'a Kaydet",
-              text: `Bütçem Pro Veri Yedeği: ${fileName}`,
+              title: language === "en" ? "Save to Google Drive" : "Google Drive'a Kaydet",
+              text: language === "en" ? `Bütçem Pro Data Backup: ${fileName}` : `Bütçem Pro Veri Yedeği: ${fileName}`,
               files: [testFile]
             });
             localStorage.setItem("last_backup_export_date", new Date().toISOString());
@@ -8527,7 +8691,7 @@ export default function App() {
       }
       
       // On desktop or when share is not available, offer 1-click Google Drive Web tab
-      triggerToast(`📁 '${fileName}' indirildi! Google Drive açılıyor...`);
+      triggerToast(language === "en" ? `📁 '${fileName}' downloaded! Opening Google Drive...` : `📁 '${fileName}' indirildi! Google Drive açılıyor...`);
       setTimeout(() => {
         window.open("https://drive.google.com/drive/my-drive", "_blank");
       }, 600);
@@ -8537,7 +8701,7 @@ export default function App() {
     // 3. System Share Action (Android & iOS Web Share API)
     if (mode === "share") {
       if (isAndroidAlarmBridgeAvailable()) {
-        const shared = shareAndroidNativeBackupFile(fileName, jsonString, "Bütçem Veri Yedeği");
+        const shared = shareAndroidNativeBackupFile(fileName, jsonString, language === "en" ? "Bütçem Data Backup" : "Bütçem Veri Yedeği");
         if (shared) {
           localStorage.setItem("last_backup_export_date", new Date().toISOString());
           return;
@@ -8549,11 +8713,11 @@ export default function App() {
           const testFile = new File([blob], fileName, { type: "application/json" });
           if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [testFile] })) {
             await navigator.share({
-              title: "Bütçem Veri Yedeği",
-              text: `Bütçem Pro Veri Yedeği (${fileName})`,
+              title: language === "en" ? "Bütçem Data Backup" : "Bütçem Veri Yedeği",
+              text: language === "en" ? `Bütçem Pro Data Backup (${fileName})` : `Bütçem Pro Veri Yedeği (${fileName})`,
               files: [testFile]
             });
-            triggerToast(`✅ Veri yedeği seçilen uygulamaya iletildi: ${fileName}`);
+            triggerToast(language === "en" ? `✅ Data backup sent to selected app: ${fileName}` : `✅ Veri yedeği seçilen uygulamaya iletildi: ${fileName}`);
             localStorage.setItem("last_backup_export_date", new Date().toISOString());
             return;
           }
@@ -9143,21 +9307,21 @@ export default function App() {
 
     const { fileName, csvContent } = generateCSVData(startDate, endDate);
 
-    triggerToast("CSV Finansal Rapor indiriliyor... ⏳");
+    triggerToast(language === "en" ? "Downloading CSV Financial Report... ⏳" : "CSV Finansal Rapor indiriliyor... ⏳");
 
     downloadFileWithCustomName({
       fileName,
       content: csvContent,
       mimeType: "text/csv;charset=utf-8",
       onSuccess: () => {
-        triggerToast("Filtrelenmiş Finansal Rapor başarıyla indirildi! 📊");
+        triggerToast(language === "en" ? "Filtered Financial Report downloaded successfully! 📊" : "Filtrelenmiş Finansal Rapor başarıyla indirildi! 📊");
       },
       onError: () => {
         try {
           navigator.clipboard.writeText(csvContent);
-          triggerToast("📋 Rapor panoya kopyalandı! Excel veya E-Tablolar'a yapıştırabilirsiniz.");
+          triggerToast(language === "en" ? "📋 Report copied to clipboard! Paste it into Excel or Sheets." : "📋 Rapor panoya kopyalandı! Excel veya E-Tablolar'a yapıştırabilirsiniz.");
         } catch {
-          triggerToast("Rapor indirilemedi.");
+          triggerToast(language === "en" ? "Could not download report." : "Rapor indirilemedi.");
         }
       }
     });
@@ -9197,8 +9361,8 @@ export default function App() {
 
   const handleResetAllData = () => {
     triggerConfirm(
-      "TÜM VERİLERİ SIFIRLA",
-      "BU KULLANICIYA AİT TÜM VERİLER SİLİNECEK! Bu işlem geri alınamaz. Onaylıyor musunuz?",
+      language === "en" ? "RESET ALL DATA" : "TÜM VERİLERİ SIFIRLA",
+      language === "en" ? "ALL DATA FOR THIS USER WILL BE DELETED! This cannot be undone. Confirm?" : "BU KULLANICIYA AİT TÜM VERİLER SİLİNECEK! Bu işlem geri alınamaz. Onaylıyor musunuz?",
       () => {
         setDebts([]);
         setIncomes([]);
@@ -9211,7 +9375,7 @@ export default function App() {
         setKumbaraEntries([]);
         const spaceKey = currentUser ? `user_${currentUser}` : "user_anonymous";
         localStorage.removeItem(spaceKey);
-        triggerToast("Bütün veriler sıfırlandı!");
+        triggerToast(language === "en" ? "All data has been reset!" : "Bütün veriler sıfırlandı!");
       }
     );
   };
@@ -9486,7 +9650,7 @@ export default function App() {
     if (clickedItem?.isPro && tabId !== "gplay_enhancements" && !hasProAccess) {
       openUpgradeModal(clickedItem.label);
       if (!isTrialExpiredLocked) {
-        triggerToast(`👑 ${clickedItem.label} özelliği Pro üyelere özeldir!`);
+        triggerToast(language === "en" ? `👑 ${clickedItem.label} is exclusive to Pro members!` : `👑 ${clickedItem.label} özelliği Pro üyelere özeldir!`);
       }
       return;
     }
@@ -9603,14 +9767,14 @@ export default function App() {
                 onClick={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
                 className="flex-1 py-3 text-[11px] font-black tracking-wider uppercase bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 rounded-2xl transition cursor-pointer select-none"
               >
-                İptal
+                {language === "en" ? "Cancel" : "İptal"}
               </button>
               <button
                 type="button"
                 onClick={confirmModal.onConfirm}
                 className="flex-1 py-3 text-[11px] font-black tracking-wider uppercase bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl shadow-md transition cursor-pointer select-none"
               >
-                Onayla
+                {language === "en" ? "Confirm" : "Onayla"}
               </button>
             </div>
           </div>
@@ -9639,14 +9803,16 @@ export default function App() {
                 <div
                   onClick={() => setIsToastExpanded((prev) => !prev)}
                   className="flex-1 min-w-0 cursor-pointer group select-text"
-                  title="Mesajın tamamını açmak veya kapatmak için dokunun"
+                  title={language === "en" ? "Tap to expand or collapse full message" : "Mesajın tamamını açmak veya kapatmak için dokunun"}
                 >
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span className="text-[10px] font-black uppercase tracking-wider text-indigo-400">
-                      BİLDİRİM & BİLGİLENDİRME
+                      {language === "en" ? "NOTIFICATION & INFO" : "BİLDİRİM & BİLGİLENDİRME"}
                     </span>
                     <span className="text-[9px] text-slate-400 group-hover:text-indigo-300 transition font-bold">
-                      ({isToastExpanded ? "Küçültmek için dokunun ▲" : "Tamamını okumak için dokunun ▼"})
+                      ({isToastExpanded
+                        ? (language === "en" ? "Tap to collapse ▲" : "Küçültmek için dokunun ▲")
+                        : (language === "en" ? "Tap to read more ▼" : "Tamamını okumak için dokunun ▼")})
                     </span>
                   </div>
 
@@ -9661,7 +9827,7 @@ export default function App() {
 
                   {!isToastExpanded && toastMessage.length > 70 && (
                     <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-indigo-400 group-hover:text-indigo-300">
-                      <span>Tamamını Gör</span>
+                      <span>{language === "en" ? "View Full Message" : "Tamamını Gör"}</span>
                       <ChevronDown className="w-3 h-3" />
                     </div>
                   )}
@@ -9674,7 +9840,7 @@ export default function App() {
                     e.stopPropagation();
                     closeToast();
                   }}
-                  title="Bildirimi Kapat"
+                  title={language === "en" ? "Close Notification" : "Bildirimi Kapat"}
                   className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-xl transition shrink-0 cursor-pointer -mr-1 -mt-1 active:scale-90"
                 >
                   <X className="w-4 h-4" />
@@ -9697,16 +9863,18 @@ export default function App() {
             </div>
             <div className="space-y-1.5">
               <span className="text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400">
-                Güvenlik Uyarısı
+                {language === "en" ? "Security Alert" : "Güvenlik Uyarısı"}
               </span>
               <h3 className="text-base font-black text-slate-900 dark:text-slate-100">
-                Oturumunuz Sonlandırıldı
+                {language === "en" ? "Session Terminated" : "Oturumunuz Sonlandırıldı"}
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
                 {sessionTerminatedReason}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Premium hesaplar eşzamanlı tek cihaz korumalıdır. Bu cihazda devam etmek için lütfen tekrar giriş yapın.
+                {language === "en"
+                  ? "Premium accounts are protected for single concurrent device use. Please sign in again to continue on this device."
+                  : "Premium hesaplar eşzamanlı tek cihaz korumalıdır. Bu cihazda devam etmek için lütfen tekrar giriş yapın."}
               </p>
             </div>
             <button
@@ -9718,7 +9886,7 @@ export default function App() {
               }}
               className="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-lg shadow-amber-500/25"
             >
-              Bu Cihazda Tekrar Giriş Yap
+              {language === "en" ? "Sign In Again on This Device" : "Bu Cihazda Tekrar Giriş Yap"}
             </button>
           </div>
         </div>
@@ -9747,10 +9915,10 @@ export default function App() {
         planType={pendingPlanForCheckout}
         planTitle={
           pendingPlanForCheckout === "monthly"
-            ? "Bütçem Pro - Aylık Plan"
+            ? (language === "en" ? "Budget Pro - Monthly Plan" : "Bütçem Pro - Aylık Plan")
             : pendingPlanForCheckout === "yearly"
-            ? "Bütçem Pro - Yıllık Plan"
-            : "Bütçem Pro - Sınırsız (Ömür Boyu) Plan"
+            ? (language === "en" ? "Budget Pro - Yearly Plan" : "Bütçem Pro - Yıllık Plan")
+            : (language === "en" ? "Budget Pro - Unlimited (Lifetime) Plan" : "Bütçem Pro - Sınırsız (Ömür Boyu) Plan")
         }
         planPrice={
           pendingPlanForCheckout === "monthly"
@@ -9766,7 +9934,11 @@ export default function App() {
           setCurrentUser(registeredEmail);
           setPlayAccountEmail(registeredEmail);
           window.dispatchEvent(new Event(GEMINI_KEY_UPDATED_EVENT));
-          triggerToast(`✨ Hoş geldiniz! ${registeredEmail} hesabınız hazırlandı. Kart ödeme adımına aktarılıyorsunuz...`);
+          triggerToast(
+            language === "en"
+              ? `✨ Welcome! Your account ${registeredEmail} is ready. Redirecting to payment...`
+              : `✨ Hoş geldiniz! ${registeredEmail} hesabınız hazırlandı. Kart ödeme adımına aktarılıyorsunuz...`
+          );
           // Kullanıcıyı kart bilgileri girme adımına (satın almaya) güvenli bir şekilde aktar
           setSelectedPlan(pendingPlanForCheckout);
           setIsPurchasing(false);
@@ -9798,7 +9970,7 @@ export default function App() {
               <button
                 onClick={() => setIsSidebarOpen((prev) => !prev)}
                 className="p-2 sm:p-2.5 shrink-0 focus:outline-none bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.04] dark:hover:bg-white/[0.1] active:scale-95 rounded-2xl border border-slate-200/80 dark:border-white/10 transition-all cursor-pointer flex items-center justify-center shadow-xs dark:shadow-md dark:shadow-black/30"
-                title="Menüyü Aç/Kapat"
+                title={language === "en" ? "Toggle Menu" : "Menüyü Aç/Kapat"}
               >
                 <Menu className="w-5 h-5 text-slate-700 dark:text-indigo-200 group-hover:text-indigo-600 dark:group-hover:text-white transition" />
               </button>
@@ -9871,8 +10043,8 @@ export default function App() {
               const userEmail = (currentUser || auth.currentUser?.email || "").trim();
 
               const displayGreeting = isUserAuthenticated
-                ? (registeredName || userEmail || "Hesabım")
-                : "Giriş Yap";
+                ? (registeredName || userEmail || (language === "en" ? "My Account" : "Hesabım"))
+                : (language === "en" ? "Sign In" : "Giriş Yap");
 
               const getWelcomeThemeStyles = () => {
                 switch (colorTheme) {
@@ -9909,7 +10081,7 @@ export default function App() {
                   title={
                     isUserAuthenticated
                       ? (registeredName ? `${registeredName} (${userEmail})` : userEmail)
-                      : "Giriş Yap"
+                      : (language === "en" ? "Sign In" : "Giriş Yap")
                   }
                   className={`group flex items-center gap-1.5 bg-gradient-to-r ${themeStyles.bg} backdrop-blur-md px-2 py-1 rounded-xl border ${themeStyles.border} transition-all cursor-pointer select-none shrink-0 hover:brightness-110 active:scale-95`}
                 >
@@ -10049,13 +10221,13 @@ export default function App() {
 
           <button
             onClick={() => {
-              triggerToast("Uygulama Yenileniyor... 🔄");
+              triggerToast(language === "en" ? "Refreshing app... 🔄" : "Uygulama Yenileniyor... 🔄");
               clearAllInlineAdsAndBanners().catch(() => {});
               setTimeout(() => {
                 window.location.reload();
               }, 350);
             }}
-            title="Sayfayı Yenile"
+            title={language === "en" ? "Refresh Page" : "Sayfayı Yenile"}
             className="p-1.5 sm:p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-500/10 dark:hover:bg-indigo-500/20 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/20 active:scale-95 rounded-xl transition-all flex items-center justify-center duration-300 cursor-pointer shrink-0"
           >
             <RotateCw className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 animate-spin [animation-duration:15s]" />
@@ -10065,7 +10237,11 @@ export default function App() {
             onClick={() => {
               handleNavClick("notifications");
             }}
-            title={`Bildirimler ve Alarmlar (${unreadNotifsCount} okunmamış)`}
+            title={
+              language === "en"
+                ? `Notifications & Alarms (${unreadNotifsCount} unread)`
+                : `Bildirimler ve Alarmlar (${unreadNotifsCount} okunmamış)`
+            }
             className="p-1.5 sm:p-2 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 active:scale-95 rounded-xl transition-all text-slate-700 dark:text-white flex items-center justify-center duration-300 cursor-pointer shadow-xs dark:shadow-inner relative shrink-0"
           >
             <Bell className="w-4 h-4 text-slate-600 dark:text-indigo-300 hover:text-indigo-600 dark:hover:text-white transition-colors" />
@@ -10121,8 +10297,8 @@ export default function App() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                <span>Firebase Firestore Bağlantı Uyarısı</span>
-                <span className="text-[10px] px-1.5 py-0.5 bg-rose-500/30 text-rose-300 rounded font-mono uppercase">Detaylı Hata</span>
+                <span>{language === "en" ? "Firebase Firestore Connection Warning" : "Firebase Firestore Bağlantı Uyarısı"}</span>
+                <span className="text-[10px] px-1.5 py-0.5 bg-rose-500/30 text-rose-300 rounded font-mono uppercase">{language === "en" ? "Detailed Error" : "Detaylı Hata"}</span>
               </p>
               <p className="text-[11px] font-mono text-rose-200/90 break-all select-all mt-0.5 leading-relaxed bg-black/30 p-1.5 rounded border border-rose-500/20">
                 {firestoreErrorMessage}
@@ -10134,15 +10310,15 @@ export default function App() {
               onClick={async () => {
                 try {
                   goOnline(db);
-                  triggerToast("Realtime Database ağı kontrol ediliyor...");
+                  triggerToast(language === "en" ? "Checking Realtime Database network..." : "Realtime Database ağı kontrol ediliyor...");
                   setFirestoreErrorMessage(null);
                   if (auth.currentUser) {
                     setIsOfflineMode(false);
                     const snap = await get(ref(db, `kullanicilar/${auth.currentUser.uid}/veriler`));
                     if (snap.exists()) {
-                      triggerToast("Bulut bağlantısı sağlandı ve veriler eşitlendi!");
+                      triggerToast(language === "en" ? "Cloud connected and data synced!" : "Bulut bağlantısı sağlandı ve veriler eşitlendi!");
                     } else {
-                      triggerToast("Bağlantı açık, Realtime Database hazır.");
+                      triggerToast(language === "en" ? "Connection open, Realtime Database ready." : "Bağlantı açık, Realtime Database hazır.");
                     }
                   }
                 } catch (retryErr: any) {
@@ -10150,22 +10326,22 @@ export default function App() {
                     setFirestoreErrorMessage(null);
                     return;
                   }
-                  const retryCode = retryErr?.code || "HATA";
+                  const retryCode = retryErr?.code || (language === "en" ? "ERROR" : "HATA");
                   const retryMsg = retryErr?.message || String(retryErr);
                   const fullRetry = `[${retryCode}] ${retryMsg}`;
-                  setFirestoreErrorMessage(`Tekrar Deneme Hatası: ${fullRetry}`);
-                  triggerToast(`Hata: ${fullRetry}`, 5000);
+                  setFirestoreErrorMessage(language === "en" ? `Retry Error: ${fullRetry}` : `Tekrar Deneme Hatası: ${fullRetry}`);
+                  triggerToast(language === "en" ? `Error: ${fullRetry}` : `Hata: ${fullRetry}`, 5000);
                 }
               }}
               className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 active:scale-95 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Ağı Yeniden Başlat</span>
+              <span>{language === "en" ? "Restart Network" : "Ağı Yeniden Başlat"}</span>
             </button>
             <button
               onClick={() => setFirestoreErrorMessage(null)}
               className="p-1.5 text-rose-300 hover:text-white hover:bg-rose-500/20 rounded-lg transition cursor-pointer"
-              title="Kapat"
+              title={language === "en" ? "Close" : "Kapat"}
             >
               <X className="w-4 h-4" />
             </button>
@@ -10240,7 +10416,7 @@ export default function App() {
               originalId: inst.id,
               type: "installment" as const,
               name: inst.name,
-              installmentLabel: `${inst.paidInstallmentCount + 1}. Taksit`,
+              installmentLabel: language === "en" ? `Installment ${inst.paidInstallmentCount + 1}` : `${inst.paidInstallmentCount + 1}. Taksit`,
               dueDate: nextInfo.dueDateStr,
               formattedDate: nextInfo.formattedDate,
               remainingAmount: installmentAmount,
@@ -10445,8 +10621,8 @@ export default function App() {
             {/* Left Status Badge with Compact Responsive Label and Play/Pause Controller */}
             <div className={`absolute left-0 top-0 bottom-0 px-2 sm:px-3 text-white font-black text-[8.5px] sm:text-[9.5px] uppercase tracking-wider flex items-center gap-1 sm:gap-1.5 z-30 shadow-md rounded-r-xl border-r border-white/20 shrink-0 select-none ${themeStyles.badgeBg}`}>
               <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping shrink-0" />
-              <span className="animate-pulse tracking-tight hidden sm:inline whitespace-nowrap">VADE UYARILARI ⏰</span>
-              <span className="animate-pulse tracking-tight sm:hidden text-[8.5px] whitespace-nowrap">VADE ⏰</span>
+              <span className="animate-pulse tracking-tight hidden sm:inline whitespace-nowrap">{language === "en" ? "DUE ALERTS ⏰" : "VADE UYARILARI ⏰"}</span>
+              <span className="animate-pulse tracking-tight sm:hidden text-[8.5px] whitespace-nowrap">{language === "en" ? "DUE ⏰" : "VADE ⏰"}</span>
 
               {/* Quick Speed Settings Button */}
               <button
@@ -10457,7 +10633,7 @@ export default function App() {
                   e.preventDefault();
                   setIsMarqueeSpeedModalOpen(true);
                 }}
-                title="Vade Bandı Hız Ayarları ⚡"
+                title={language === "en" ? "Ticker Speed Settings ⚡" : "Vade Bandı Hız Ayarları ⚡"}
                 className="ml-0.5 p-1 px-1.5 rounded-lg bg-white/20 hover:bg-white/35 text-white transition-all duration-200 cursor-pointer flex items-center gap-1 shadow-2xs active:scale-95 z-40 border border-white/30"
               >
                 <Sliders className="w-3 h-3 text-amber-200" />
@@ -10472,9 +10648,13 @@ export default function App() {
                   e.preventDefault();
                   const next = !marqueePaused;
                   handleSetMarqueePaused(next);
-                  triggerToast(next ? "Bant Akışı Duraklatıldı ⏸️" : "Bant Akışı Başlatıldı ▶️");
+                  triggerToast(
+                    next
+                      ? (language === "en" ? "Ticker paused ⏸️" : "Bant Akışı Duraklatıldı ⏸️")
+                      : (language === "en" ? "Ticker resumed ▶️" : "Bant Akışı Başlatıldı ▶️")
+                  );
                 }}
-                title={marqueePaused ? "Akışı Başlat (Oynat)" : "Akışı Duraklat"}
+                title={marqueePaused ? (language === "en" ? "Resume Ticker (Play)" : "Akışı Başlat (Oynat)") : (language === "en" ? "Pause Ticker" : "Akışı Duraklat")}
                 className={`ml-0.5 px-2 py-0.5 rounded-lg text-[9.5px] sm:text-[10.5px] font-bold transition-all duration-200 cursor-pointer flex items-center gap-1 shadow-xs active:scale-95 z-40 ${
                   marqueePaused
                     ? "bg-emerald-500 hover:bg-emerald-600 text-white ring-1 ring-white/60 animate-pulse"
@@ -10482,7 +10662,7 @@ export default function App() {
                 }`}
               >
                 <span>{marqueePaused ? "▶️" : "⏸️"}</span>
-                <span className="hidden sm:inline font-bold">{marqueePaused ? "Başlat" : "Durdur"}</span>
+                <span className="hidden sm:inline font-bold">{marqueePaused ? (language === "en" ? "Play" : "Başlat") : (language === "en" ? "Pause" : "Durdur")}</span>
               </button>
             </div>
 
@@ -10514,7 +10694,7 @@ export default function App() {
                             setFocusedInstallmentId(d.originalId);
                             setActiveTab("installments");
                           }
-                          triggerToast(`📍 ${d.name} borcuna yönlendiriliyorsunuz...`);
+                          triggerToast(language === "en" ? `📍 Opening ${d.name}...` : `📍 ${d.name} borcuna yönlendiriliyorsunuz...`);
                         }}
                         className={`inline-flex items-center gap-2 sm:gap-2.5 shrink-0 px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-xl border text-left transition-all duration-200 select-none shadow-xs hover:shadow-md hover:scale-[1.02] active:scale-[0.98] cursor-pointer text-xs ${
                           d.isOverdue
@@ -10532,7 +10712,7 @@ export default function App() {
                         {d.isOverdue ? (
                           <>
                             <span className="px-2 py-0.5 bg-rose-600 text-white font-black text-[8.5px] sm:text-[9px] rounded-lg uppercase tracking-wide shadow-xs shrink-0 animate-pulse">
-                              🚨 GECİKTİ • {d.days} GÜN
+                              {language === "en" ? `🚨 OVERDUE • ${d.days}D` : `🚨 GECİKTİ • ${d.days} GÜN`}
                             </span>
                             <span className="font-black text-rose-950 dark:text-rose-100 tracking-tight flex items-center gap-1.5">
                               <span>{displayName}</span>
@@ -10547,7 +10727,7 @@ export default function App() {
                         ) : d.actualDiffDays === 0 ? (
                           <>
                             <span className="px-2 py-0.5 bg-amber-500 text-slate-950 font-black text-[8.5px] sm:text-[9px] rounded-lg uppercase tracking-wide shadow-xs shrink-0 animate-pulse">
-                              ⚠️ BUGÜN SON GÜN
+                              {language === "en" ? "⚠️ DUE TODAY" : "⚠️ BUGÜN SON GÜN"}
                             </span>
                             <span className="font-extrabold text-amber-950 dark:text-amber-200 tracking-tight flex items-center gap-1.5">
                               <span>{displayName}</span>
@@ -10565,7 +10745,9 @@ export default function App() {
                                 ? "bg-amber-500/20 border border-amber-500/40 text-amber-600 dark:text-amber-400"
                                 : "bg-indigo-500/15 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400"
                             }`}>
-                              {d.actualDiffDays <= 3 ? `⏰ ${d.days} GÜN KALDI` : `⏳ ${d.days} GÜN`}
+                              {d.actualDiffDays <= 3
+                                ? (language === "en" ? `⏰ ${d.days}D LEFT` : `⏰ ${d.days} GÜN KALDI`)
+                                : (language === "en" ? `⏳ ${d.days}D` : `⏳ ${d.days} GÜN`)}
                             </span>
                             <span className="font-bold text-slate-800 dark:text-slate-200 tracking-tight flex items-center gap-1.5">
                               <span>{displayName}</span>
@@ -10866,7 +11048,7 @@ export default function App() {
                       onClick={() => setIsAvatarPickerOpen((prev) => !prev)}
                       type="button"
                       className="absolute -bottom-1 -right-1 p-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full border border-white dark:border-slate-800 shadow-md active:scale-90 transition cursor-pointer flex items-center justify-center"
-                      title="Fotoğraf Ekle / Değiştir"
+                      title={language === "en" ? "Add / Change Photo" : "Fotoğraf Ekle / Değiştir"}
                     >
                       <Camera className="w-3 h-3" />
                     </button>
@@ -10881,11 +11063,11 @@ export default function App() {
                       exit={{ opacity: 0, height: 0 }}
                       className="overflow-hidden bg-slate-100/80 dark:bg-slate-900/40 p-2 rounded-xl border border-slate-200/70 dark:border-slate-800 text-center space-y-1.5"
                     >
-                      <span className="text-[8px] font-black uppercase text-slate-500 dark:text-slate-400 block">PROFİL RESMİ GÜNCELLE</span>
+                      <span className="text-[8px] font-black uppercase text-slate-500 dark:text-slate-400 block">{language === "en" ? "UPDATE PROFILE PHOTO" : "PROFİL RESMİ GÜNCELLE"}</span>
                       
                       {/* Upload Button */}
                       <label className="block w-full py-1 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700/80 rounded-lg text-[9px] font-bold text-slate-700 dark:text-slate-300 cursor-pointer transition shadow-xs text-center">
-                        📸 RESİM SEÇ
+                        {language === "en" ? "📸 CHOOSE IMAGE" : "📸 RESİM SEÇ"}
                         <input
                           type="file"
                           accept="image/*"
@@ -11149,7 +11331,7 @@ export default function App() {
                           {category.label}
                         </span>
                         {hasActiveChild && !isOpen && (
-                          <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse shrink-0" title="Aktif sayfa bu kategoride" />
+                          <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse shrink-0" title={language === "en" ? "Active page is in this category" : "Aktif sayfa bu kategoride"} />
                         )}
                       </div>
                     </div>
@@ -11965,7 +12147,7 @@ export default function App() {
                 }`}
               >
                 <Sliders className="w-4 h-4" />
-                <span>Push Bildirim & Sıklık Ayarları</span>
+                <span>{language === "en" ? "Push Notifications & Frequency" : "Push Bildirim & Sıklık Ayarları"}</span>
                 <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
               </button>
 
@@ -11979,10 +12161,12 @@ export default function App() {
                 <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 rounded-2xl shadow-xs">
                   <div>
                     <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                      <span>Gelen Bildirim Akışı & Aktif Alarmlar</span>
+                      <span>{language === "en" ? "Notification Feed & Active Alarms" : "Gelen Bildirim Akışı & Aktif Alarmlar"}</span>
                     </h3>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                      Borç vadeleri, sistem mesajları ve kurduğunuz özel hatırlatıcılar.
+                      {language === "en"
+                        ? "Debt due dates, system alerts, and your custom reminders."
+                        : "Borç vadeleri, sistem mesajları ve kurduğunuz özel hatırlatıcılar."}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -11997,7 +12181,11 @@ export default function App() {
                       className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 shadow-sm shadow-indigo-600/20 active:scale-95 select-none"
                     >
                       <Bell className="w-3.5 h-3.5" />
-                      <span>{isAddingAlarmNew ? "Formu Kapat" : "🔔 Yeni Hatırlatma Ekle"}</span>
+                      <span>
+                        {isAddingAlarmNew
+                          ? language === "en" ? "Close Form" : "Formu Kapat"
+                          : language === "en" ? "🔔 Add New Reminder" : "🔔 Yeni Hatırlatma Ekle"}
+                      </span>
                     </button>
                     {unreadNotifsCount > 0 && (
                       <button
@@ -12005,7 +12193,7 @@ export default function App() {
                         onClick={handleMarkAllNotifsAsRead}
                         className="px-3.5 py-2 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 text-xs font-black rounded-xl transition hover:bg-emerald-100 dark:hover:bg-emerald-900/40 cursor-pointer active:scale-95 select-none"
                       >
-                        Tümünü Okundu Yap
+                        {language === "en" ? "Mark All Read" : "Tümünü Okundu Yap"}
                       </button>
                     )}
                     {notifications.length > 0 && (
@@ -12014,7 +12202,7 @@ export default function App() {
                         onClick={handleClearNotifs}
                         className="px-3.5 py-2 bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400 text-xs font-black rounded-xl transition hover:bg-rose-100 dark:hover:bg-rose-900/40 cursor-pointer active:scale-95 select-none"
                       >
-                        Temizle
+                        {language === "en" ? "Clear" : "Temizle"}
                       </button>
                     )}
                   </div>
@@ -12026,8 +12214,12 @@ export default function App() {
                     <span className={`w-2.5 h-2.5 rounded-full ${isPushSubscribed ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`}></span>
                     <span className="font-bold text-slate-700 dark:text-slate-200 text-[11px]">
                       {isPushSubscribed
-                        ? "Web Push & Arka Plan Alarmı: Aktif"
-                        : "Arka Plan Alarm Servisi: Bağlantı kuruluyor..."}
+                        ? language === "en"
+                          ? "Web Push & Background Alarm: Active"
+                          : "Web Push & Arka Plan Alarmı: Aktif"
+                        : language === "en"
+                          ? "Background Alarm Service: Connecting..."
+                          : "Arka Plan Alarm Servisi: Bağlantı kuruluyor..."}
                     </span>
                   </div>
                 </div>
@@ -12038,7 +12230,7 @@ export default function App() {
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-ping" />
-                        Yeni Ödeme Hatırlatıcısı / Alarm Kur
+                        {language === "en" ? "Set New Payment Reminder / Alarm" : "Yeni Ödeme Hatırlatıcısı / Alarm Kur"}
                       </h3>
                       <button
                         type="button"
@@ -12053,17 +12245,21 @@ export default function App() {
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Alarm Başlığı / Konusu</label>
+                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                          {language === "en" ? "Alarm Title / Subject" : "Alarm Başlığı / Konusu"}
+                        </label>
                         <input
                           type="text"
                           className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
-                          placeholder="Ör: Kira ödemesi hatırlatması"
+                          placeholder={language === "en" ? "e.g. Rent payment reminder" : "Ör: Kira ödemesi hatırlatması"}
                           value={newAlarmTitle}
                           onChange={(e) => setNewAlarmTitle(e.target.value)}
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Hatırlatma Tarihi ve Saati</label>
+                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                          {language === "en" ? "Reminder Date & Time" : "Hatırlatma Tarihi ve Saati"}
+                        </label>
                         <input
                           type="datetime-local"
                           className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-100 font-mono"
@@ -12074,7 +12270,11 @@ export default function App() {
                     </div>
                     <p className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                       <span>🛡️</span>
-                      <span>Web Push ve Service Worker entegrasyonu sayesinde alarmlarınız zamanında bildirilecektir.</span>
+                      <span>
+                        {language === "en"
+                          ? "Thanks to Web Push and Service Worker integration, your alarms will notify you right on time."
+                          : "Web Push ve Service Worker entegrasyonu sayesinde alarmlarınız zamanında bildirilecektir."}
+                      </span>
                     </p>
                     <div className="flex gap-2 justify-end pt-2">
                       <button
@@ -12085,13 +12285,13 @@ export default function App() {
                         }}
                         className="px-4 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-black transition cursor-pointer"
                       >
-                        Vazgeç
+                        {language === "en" ? "Cancel" : "Vazgeç"}
                       </button>
                       <button
                         type="button"
                         onClick={() => {
                           if (!newAlarmTitle.trim()) {
-                            triggerToast("Lütfen bir alarm başlığı girin.");
+                            triggerToast(language === "en" ? "Please enter an alarm title." : "Lütfen bir alarm başlığı girin.");
                             return;
                           }
                           handleAddAlarm(newAlarmTitle.trim(), newAlarmDate);
@@ -12100,7 +12300,7 @@ export default function App() {
                         }}
                         className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition cursor-pointer shadow-md shadow-indigo-600/20"
                       >
-                        Alarmı Kaydet ⏰
+                        {language === "en" ? "Save Alarm ⏰" : "Alarmı Kaydet ⏰"}
                       </button>
                     </div>
                   </div>
@@ -12111,7 +12311,7 @@ export default function App() {
                   <div className="space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
                       <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
-                        💌 Bildirim Akışı
+                        {language === "en" ? "💌 Notification Feed" : "💌 Bildirim Akışı"}
                       </h4>
                       <div className="flex gap-1 bg-slate-100 dark:bg-slate-900/80 p-1 rounded-xl flex-wrap">
                         <button
@@ -12123,7 +12323,7 @@ export default function App() {
                               : "text-slate-500 hover:text-indigo-600 dark:text-slate-400"
                           }`}
                         >
-                          Tümü ({notifications.length + getUpcomingPayments().length})
+                          {language === "en" ? "All" : "Tümü"} ({notifications.length + getUpcomingPayments().length})
                         </button>
                         <button
                           type="button"
@@ -12136,7 +12336,7 @@ export default function App() {
                               : "text-slate-500 hover:text-indigo-600"
                           }`}
                         >
-                          ⚠️ Yaklaşan ({getUpcomingPayments().length})
+                          {language === "en" ? "⚠️ Upcoming" : "⚠️ Yaklaşan"} ({getUpcomingPayments().length})
                         </button>
                         <button
                           type="button"
@@ -12147,7 +12347,7 @@ export default function App() {
                               : "text-slate-500 hover:text-indigo-600 dark:text-slate-400"
                           }`}
                         >
-                          Alarmlar ({notifications.filter(n => !(n.type === "system" || n.title.includes("Hoş Geldiniz") || n.title.includes("Veritabanı") || n.title.includes("Sistem") || n.title.includes("Yedek") || n.title.includes("Temizlendi") || n.title.includes("Test"))).length})
+                          {language === "en" ? "Alarms" : "Alarmlar"} ({notifications.filter(n => !(n.type === "system" || n.title.includes("Hoş Geldiniz") || n.title.includes("Veritabanı") || n.title.includes("Sistem") || n.title.includes("Yedek") || n.title.includes("Temizlendi") || n.title.includes("Test"))).length})
                         </button>
                         <button
                           type="button"
@@ -12158,7 +12358,7 @@ export default function App() {
                               : "text-slate-500 hover:text-indigo-600 dark:text-slate-400"
                           }`}
                         >
-                          Sistem ({notifications.filter(n => (n.type === "system" || n.title.includes("Hoş Geldiniz") || n.title.includes("Veritabanı") || n.title.includes("Sistem") || n.title.includes("Yedek") || n.title.includes("Temizlendi") || n.title.includes("Test"))).length})
+                          {language === "en" ? "System" : "Sistem"} ({notifications.filter(n => (n.type === "system" || n.title.includes("Hoş Geldiniz") || n.title.includes("Veritabanı") || n.title.includes("Sistem") || n.title.includes("Yedek") || n.title.includes("Temizlendi") || n.title.includes("Test"))).length})
                         </button>
                       </div>
                     </div>
@@ -12172,10 +12372,10 @@ export default function App() {
                               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
                               <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
                             </span>
-                            ⏰ YAKLAŞAN VE GECİKMİŞ ÖDEME PANORAMASI (3 GÜN EN FAZLA)
+                            {language === "en" ? "⏰ UPCOMING & OVERDUE PAYMENTS (WITHIN 3 DAYS)" : "⏰ YAKLAŞAN VE GECİKMİŞ ÖDEME PANORAMASI (3 GÜN EN FAZLA)"}
                           </h3>
                           <span className="text-[10px] bg-amber-200 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 px-2.5 py-0.5 rounded-full font-black uppercase tracking-wide">
-                            {getUpcomingPayments().length} ACİL VADE
+                            {language === "en" ? `${getUpcomingPayments().length} URGENT` : `${getUpcomingPayments().length} ACİL VADE`}
                           </span>
                         </div>
                         
@@ -12198,15 +12398,15 @@ export default function App() {
                                   <div className="flex items-center gap-2 flex-wrap">
                                     {isOverdue ? (
                                       <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-black bg-rose-500 text-white uppercase tracking-wide leading-none">
-                                        Gecikmiş ⚠️
+                                        {language === "en" ? "Overdue ⚠️" : "Gecikmiş ⚠️"}
                                       </span>
                                     ) : isToday ? (
                                       <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-black bg-amber-500 text-slate-950 uppercase tracking-wide leading-none">
-                                        BUGÜN ACİL 🚨
+                                        {language === "en" ? "DUE TODAY 🚨" : "BUGÜN ACİL 🚨"}
                                       </span>
                                     ) : (
                                       <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[9px] font-black bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400 uppercase tracking-wide leading-none">
-                                        {item.daysLeft} GÜN KALDI ⏰
+                                        {language === "en" ? `${item.daysLeft} DAYS LEFT ⏰` : `${item.daysLeft} GÜN KALDI ⏰`}
                                       </span>
                                     )}
                                     <span className="font-extrabold text-xs text-slate-800 dark:text-slate-100">{item.title}</span>
@@ -12214,7 +12414,7 @@ export default function App() {
                                   <p className="text-[11px] text-slate-600 dark:text-slate-400 font-semibold leading-relaxed">{item.desc}</p>
                                   {item.dueDate && (
                                     <div className="text-[9.5px] text-slate-450 dark:text-slate-500 font-bold font-mono">
-                                      VADE TARİHİ: {new Date(item.dueDate).toLocaleDateString("tr-TR")}
+                                      {language === "en" ? "DUE DATE:" : "VADE TARİHİ:"} {new Date(item.dueDate).toLocaleDateString(language === "en" ? "en-US" : "tr-TR")}
                                     </div>
                                   )}
                                 </div>
@@ -12224,10 +12424,10 @@ export default function App() {
                                     onClick={() => {
                                       if (item.id.startsWith("upcoming-debt-")) {
                                         setActiveTab("debts");
-                                        triggerToast("Borç listesine yönlendirildiniz. Ödeme kaydetmek için ilgili borca tıklayabilirsiniz.");
+                                        triggerToast(language === "en" ? "Redirected to debts. Click a debt to record a payment." : "Borç listesine yönlendirildiniz. Ödeme kaydetmek için ilgili borca tıklayabilirsiniz.");
                                       } else {
                                         setActiveTab("installments");
-                                        triggerToast("Taksit yönetimine yönlendirildiniz.");
+                                        triggerToast(language === "en" ? "Redirected to installments." : "Taksit yönetimine yönlendirildiniz.");
                                       }
                                     }}
                                     className={`px-3 py-1.5 rounded-lg text-[10.5px] font-black transition cursor-pointer select-none ${
@@ -12238,7 +12438,7 @@ export default function App() {
                                         : "bg-indigo-600 hover:bg-indigo-700 text-white"
                                     }`}
                                   >
-                                    Git ve Öde 💳
+                                    {language === "en" ? "Go & Pay 💳" : "Git ve Öde 💳"}
                                   </button>
                                 </div>
                               </div>
@@ -12252,8 +12452,14 @@ export default function App() {
                     {notifFilter === "upcoming" && getUpcomingPayments().length === 0 && (
                       <div className="text-center py-10 p-6 bg-white dark:bg-slate-800 rounded-2xl border border-slate-150 dark:border-slate-800">
                         <div className="text-4xl mb-2">🎉</div>
-                        <h5 className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-wide">Mükemmel! Yaklaşan Borç Bulunmuyor</h5>
-                        <p className="text-[11px] text-slate-400 dark:text-slate-450 mt-1 max-w-sm mx-auto">Vadesine 3 gün veya daha az kalan ödenmemiş acil borcunuz veya taksit ödemeniz bulunmamaktadır.</p>
+                        <h5 className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-wide">
+                          {language === "en" ? "Great! No Upcoming Debts" : "Mükemmel! Yaklaşan Borç Bulunmuyor"}
+                        </h5>
+                        <p className="text-[11px] text-slate-400 dark:text-slate-450 mt-1 max-w-sm mx-auto">
+                          {language === "en"
+                            ? "You have no unpaid debts or installments due within 3 days."
+                            : "Vadesine 3 gün veya daha az kalan ödenmemiş acil borcunuz veya taksit ödemeniz bulunmamaktadır."}
+                        </p>
                       </div>
                     )}
 
@@ -12262,7 +12468,7 @@ export default function App() {
                       <>
                         {notifications.length === 0 ? (
                           <div className="text-center py-8 text-xs text-slate-400 p-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-800/50">
-                            Henüz yeni bildirim bulunmuyor.
+                            {language === "en" ? "No new notifications yet." : "Henüz yeni bildirim bulunmuyor."}
                           </div>
                         ) : notifications.filter((n) => {
                           const isSys = n.type === "system" || n.title.includes("Hoş Geldiniz") || n.title.includes("Veritabanı") || n.title.includes("Sistem") || n.title.includes("Yedek") || n.title.includes("Temizlendi") || n.title.includes("Test");
@@ -12271,7 +12477,7 @@ export default function App() {
                           return true;
                         }).length === 0 ? (
                           <div className="text-center py-8 text-xs text-slate-400 p-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-800/50">
-                            Seçilen filtrede bildirim bulunmuyor.
+                            {language === "en" ? "No notifications match this filter." : "Seçilen filtrede bildirim bulunmuyor."}
                           </div>
                         ) : (
                           <div className="space-y-2.5">
@@ -12301,10 +12507,10 @@ export default function App() {
                                   <div className="flex justify-between items-center gap-2">
                                     <span className={`flex items-center gap-2 min-w-0 ${isRead ? "font-medium text-slate-500 dark:text-slate-400" : "font-semibold text-slate-700 dark:text-slate-200"}`}>
                                       {!isRead && (
-                                        <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" title="Okunmamış" />
+                                        <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" title={language === "en" ? "Unread" : "Okunmamış"} />
                                       )}
                                       {isSys ? (
-                                        <span className="px-1.5 py-0.5 bg-sky-50 dark:bg-sky-950/30 text-sky-600 dark:text-sky-400 font-mono text-[9px] font-black rounded uppercase shrink-0">SİSTEM</span>
+                                        <span className="px-1.5 py-0.5 bg-sky-50 dark:bg-sky-950/30 text-sky-600 dark:text-sky-400 font-mono text-[9px] font-black rounded uppercase shrink-0">{language === "en" ? "SYSTEM" : "SİSTEM"}</span>
                                       ) : (
                                         <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 font-mono text-[9px] font-black rounded uppercase shrink-0">ALARM</span>
                                       )}
@@ -12317,11 +12523,11 @@ export default function App() {
                                           onClick={() => handleMarkNotifAsRead(n.id)}
                                           className="text-emerald-600 dark:text-emerald-400 font-black hover:underline px-2 py-1 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 rounded-xl transition cursor-pointer"
                                         >
-                                          Okundu
+                                          {language === "en" ? "Read" : "Okundu"}
                                         </button>
                                       ) : (
                                         <span className="text-[10px] font-bold text-emerald-600/80 dark:text-emerald-400/80 px-1.5 py-0.5">
-                                          Okundu ✓
+                                          {language === "en" ? "Read ✓" : "Okundu ✓"}
                                         </span>
                                       )}
                                       <button
@@ -12329,7 +12535,7 @@ export default function App() {
                                         onClick={() => handleDeleteNotif(n.id)}
                                         className="text-rose-500 font-black hover:underline px-2 py-1 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-xl transition cursor-pointer"
                                       >
-                                        Sil
+                                        {language === "en" ? "Delete" : "Sil"}
                                       </button>
                                     </div>
                                   </div>
@@ -12338,7 +12544,7 @@ export default function App() {
                                       {detailBody && <p className="leading-relaxed">{detailBody}</p>}
                                       {n.date && (
                                         <p className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
-                                          {new Date(n.date).toLocaleString("tr-TR")}
+                                          {new Date(n.date).toLocaleString(language === "en" ? "en-US" : "tr-TR")}
                                         </p>
                                       )}
                                     </div>
@@ -12355,18 +12561,24 @@ export default function App() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                       <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
-                        🔔 Aktif Hatırlatmalar (Alarmlar)
+                        {language === "en" ? "🔔 Active Reminders (Alarms)" : "🔔 Aktif Hatırlatmalar (Alarmlar)"}
                       </h4>
                       <span className="text-[10px] font-bold text-slate-500 bg-slate-100 dark:bg-slate-900 px-2 py-0.5 rounded-md">
-                        {alarms.length} Kayıtlı
+                        {language === "en" ? `${alarms.length} Saved` : `${alarms.length} Kayıtlı`}
                       </span>
                     </div>
 
                     {alarms.length === 0 ? (
                       <div className="text-center py-10 text-xs text-slate-400 p-6 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-2">
                         <div className="text-3xl mb-1">⏰</div>
-                        <p className="font-bold text-slate-600 dark:text-slate-300">Aktif zamanlı alarm bulunmuyor.</p>
-                        <p className="text-[11px] text-slate-400">Üstteki "Yeni Hatırlatma Ekle" butonuna basarak istediğiniz tarihe alarm kurabilirsiniz.</p>
+                        <p className="font-bold text-slate-600 dark:text-slate-300">
+                          {language === "en" ? "No active scheduled alarms." : "Aktif zamanlı alarm bulunmuyor."}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          {language === "en"
+                            ? "Tap \"Add New Reminder\" above to set an alarm for any date."
+                            : "Üstteki \"Yeni Hatırlatma Ekle\" butonuna basarak istediğiniz tarihe alarm kurabilirsiniz."}
+                        </p>
                       </div>
                     ) : (
                       <div className="space-y-2.5">
@@ -12428,11 +12640,11 @@ export default function App() {
                                             : "bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-semibold"
                                         }`}
                                       >
-                                        {isOverdue && `⚠️ ${Math.abs(diffDays)} gün gecikti`}
-                                        {isToday && `🔥 Vade Bugün (${diffHours && diffHours > 0 ? `${diffHours} sa kaldı` : "Zamanı geldi"})`}
-                                        {!isOverdue && !isToday && diffDays === 1 && `⚡ Yarın (1 gün kaldı)`}
-                                        {!isOverdue && !isToday && diffDays > 1 && diffDays <= 3 && `⏳ Son ${diffDays} gün kaldı`}
-                                        {!isOverdue && diffDays > 3 && `🗓️ ${diffDays} gün kaldı`}
+                                        {isOverdue && (language === "en" ? `⚠️ ${Math.abs(diffDays)} days overdue` : `⚠️ ${Math.abs(diffDays)} gün gecikti`)}
+                                        {isToday && (language === "en" ? `🔥 Due Today (${diffHours && diffHours > 0 ? `${diffHours}h left` : "Due now"})` : `🔥 Vade Bugün (${diffHours && diffHours > 0 ? `${diffHours} sa kaldı` : "Zamanı geldi"})`)}
+                                        {!isOverdue && !isToday && diffDays === 1 && (language === "en" ? "⚡ Tomorrow (1 day left)" : "⚡ Yarın (1 gün kaldı)")}
+                                        {!isOverdue && !isToday && diffDays > 1 && diffDays <= 3 && (language === "en" ? `⏳ ${diffDays} days left` : `⏳ Son ${diffDays} gün kaldı`)}
+                                        {!isOverdue && diffDays > 3 && (language === "en" ? `🗓️ ${diffDays} days left` : `🗓️ ${diffDays} gün kaldı`)}
                                       </span>
                                     )}
                                   </div>
@@ -12441,7 +12653,7 @@ export default function App() {
                                     <span className={`text-[10px] font-mono font-bold block ${
                                       isNearing ? "text-orange-600 dark:text-orange-400" : "text-indigo-600 dark:text-indigo-400"
                                     }`}>
-                                      📅 {alarmDate.toLocaleString("tr-TR", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                                      📅 {alarmDate.toLocaleString(language === "en" ? "en-US" : "tr-TR", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                                     </span>
                                   )}
                                 </div>
@@ -12450,7 +12662,7 @@ export default function App() {
                                   onClick={() => handleDeleteAlarm(a.id)}
                                   className="text-rose-500 font-black hover:underline px-2.5 py-1 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-xl transition cursor-pointer text-xs shrink-0"
                                 >
-                                  Sil
+                                  {language === "en" ? "Delete" : "Sil"}
                                 </button>
                               </div>
 
@@ -12459,10 +12671,18 @@ export default function App() {
                                 <div className="pt-1 space-y-1">
                                   <div className="flex justify-between items-center text-[10px]">
                                     <span className={`font-semibold ${isNearing ? "text-orange-600 dark:text-orange-400 font-bold" : "text-slate-400 dark:text-slate-500"}`}>
-                                      {isNearing ? "⚡ Vadesi yaklaşıyor!" : isOverdue ? "🚨 Vade süresi aşıldı" : "Kalan süre"}
+                                      {isNearing
+                                        ? language === "en" ? "⚡ Due soon!" : "⚡ Vadesi yaklaşıyor!"
+                                        : isOverdue
+                                          ? language === "en" ? "🚨 Past due date" : "🚨 Vade süresi aşıldı"
+                                          : language === "en" ? "Time remaining" : "Kalan süre"}
                                     </span>
                                     <span className={`font-mono font-bold ${isNearing ? "text-orange-600 dark:text-orange-400" : "text-slate-500 dark:text-slate-400"}`}>
-                                      {isOverdue ? "Doldu" : isToday ? "Bugün son" : `${diffDays} gün`}
+                                      {isOverdue
+                                        ? language === "en" ? "Expired" : "Doldu"
+                                        : isToday
+                                          ? language === "en" ? "Due today" : "Bugün son"
+                                          : language === "en" ? `${diffDays} days` : `${diffDays} gün`}
                                     </span>
                                   </div>
                                   <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-700/60 rounded-full overflow-hidden">
@@ -12496,10 +12716,12 @@ export default function App() {
                   <div>
                     <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                       <BellRing className="w-5 h-5 text-indigo-500 animate-pulse" />
-                      Push Bildirim ve Hatırlatıcı Ayarları
+                      {language === "en" ? "Push Notification & Reminder Settings" : "Push Bildirim ve Hatırlatıcı Ayarları"}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold leading-relaxed mt-1">
-                      Ödeme zamanı gelen borç ve taksitleriniz için telefonunuza ulaşacak anlık push bildirimlerini açıp kapatabilir, gün içi bildirim sıklığını belirleyebilirsiniz.
+                      {language === "en"
+                        ? "Turn instant push notifications on or off for upcoming debts and installments, and set how often they arrive."
+                        : "Ödeme zamanı gelen borç ve taksitleriniz için telefonunuza ulaşacak anlık push bildirimlerini açıp kapatabilir, gün içi bildirim sıklığını belirleyebilirsiniz."}
                     </p>
                   </div>
 
@@ -12515,12 +12737,16 @@ export default function App() {
                       </div>
                       <div>
                         <span className="text-sm font-bold text-slate-800 dark:text-slate-200 block">
-                          Push Bildirimleri (Anlık Mesajlar)
+                          {language === "en" ? "Push Notifications (Instant Alerts)" : "Push Bildirimleri (Anlık Mesajlar)"}
                         </span>
                         <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                           {pushNotificationsEnabled
-                            ? "Bildirimler aktif: Kilit ekranına ve bildirim çekmecesine uyarılar iletilir"
-                            : "Bildirimler kapalı: Cihazınıza anlık push mesajı gönderilmez"}
+                            ? language === "en"
+                              ? "Enabled: Alerts appear on your lock screen and notification shade"
+                              : "Bildirimler aktif: Kilit ekranına ve bildirim çekmecesine uyarılar iletilir"
+                            : language === "en"
+                              ? "Disabled: No instant push messages are sent to your device"
+                              : "Bildirimler kapalı: Cihazınıza anlık push mesajı gönderilmez"}
                         </span>
                       </div>
                     </div>
@@ -12533,7 +12759,7 @@ export default function App() {
                           : "bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-300"
                       }`}
                     >
-                      <span>{pushNotificationsEnabled ? "AÇIK 🔔" : "KAPALI 🔕"}</span>
+                      <span>{pushNotificationsEnabled ? (language === "en" ? "ON 🔔" : "AÇIK 🔔") : (language === "en" ? "OFF 🔕" : "KAPALI 🔕")}</span>
                     </button>
                   </div>
 
@@ -12547,24 +12773,25 @@ export default function App() {
                       <div className="flex items-center gap-2">
                         <Clock className="w-4 h-4 text-indigo-500" />
                         <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                          Günlük Hatırlatma Mesajı Sıklığı
+                          {language === "en" ? "Daily Reminder Frequency" : "Günlük Hatırlatma Mesajı Sıklığı"}
                         </h4>
                       </div>
                       <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 px-2.5 py-1 rounded-lg border border-indigo-200/50 dark:border-indigo-800/50">
-                        {pushFrequency === "1" && "Günde 1 Kez (09:00)"}
-                        {pushFrequency === "2" && "Günde 2 Kez (09:00 ve 18:00)"}
-                        {pushFrequency === "3" && "Günde 3 Kez (09:00, 13:00, 19:00)"}
-                        {pushFrequency === "4" && "Günde 4 Kez (09:00, 13:00, 18:00, 21:00)"}
-                        {pushFrequency === "hourly" && "2 Saatte Bir (09:00 - 21:00)"}
+                        {pushFrequency === "1" && (language === "en" ? "Once a day (09:00)" : "Günde 1 Kez (09:00)")}
+                        {pushFrequency === "2" && (language === "en" ? "Twice a day (09:00 & 18:00)" : "Günde 2 Kez (09:00 ve 18:00)")}
+                        {pushFrequency === "3" && (language === "en" ? "3x a day (09:00, 13:00, 19:00)" : "Günde 3 Kez (09:00, 13:00, 19:00)")}
+                        {pushFrequency === "4" && (language === "en" ? "4x a day (09:00, 13:00, 18:00, 21:00)" : "Günde 4 Kez (09:00, 13:00, 18:00, 21:00)")}
+                        {pushFrequency === "hourly" && (language === "en" ? "Every 2 hours (09:00 - 21:00)" : "2 Saatte Bir (09:00 - 21:00)")}
                       </span>
                     </div>
 
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                      Ödeme zamanı gelen borç ve taksitler gün içerisinde kaç defa hatırlatma mesajı olarak gelsin? İstediğiniz sıklığı aşağıdan seçebilirsiniz:
+                      {language === "en"
+                        ? "How many times per day should you be reminded about due debts and installments?"
+                        : "Ödeme zamanı gelen borç ve taksitler gün içerisinde kaç defa hatırlatma mesajı olarak gelsin? İstediğiniz sıklığı aşağıdan seçebilirsiniz:"}
                     </p>
 
                     <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 pt-1">
-                      {/* Seçenek 1: Günde 1 Kez */}
                       <div
                         onClick={() => handleSetPushFrequency("1")}
                         className={`p-3.5 rounded-xl border cursor-pointer transition select-none relative flex flex-col justify-between ${
@@ -12574,18 +12801,17 @@ export default function App() {
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-xs font-black text-slate-800 dark:text-slate-100">Günde 1 Kez</span>
+                          <span className="text-xs font-black text-slate-800 dark:text-slate-100">{language === "en" ? "Once a day" : "Günde 1 Kez"}</span>
                           {pushFrequency === "1" && (
                             <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold">✓</span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">Sabah tek seferlik genel özet bildirimi.</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">{language === "en" ? "Single morning summary alert." : "Sabah tek seferlik genel özet bildirimi."}</p>
                         <div className="flex items-center gap-1.5 mt-auto">
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">09:00</span>
                         </div>
                       </div>
 
-                      {/* Seçenek 2: Günde 2 Kez (Önerilen) */}
                       <div
                         onClick={() => handleSetPushFrequency("2")}
                         className={`p-3.5 rounded-xl border cursor-pointer transition select-none relative flex flex-col justify-between ${
@@ -12596,21 +12822,20 @@ export default function App() {
                       >
                         <div className="flex items-center justify-between mb-1.5">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-black text-slate-800 dark:text-slate-100">Günde 2 Kez</span>
-                            <span className="text-[9px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded">Önerilen</span>
+                            <span className="text-xs font-black text-slate-800 dark:text-slate-100">{language === "en" ? "Twice a day" : "Günde 2 Kez"}</span>
+                            <span className="text-[9px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded">{language === "en" ? "Recommended" : "Önerilen"}</span>
                           </div>
                           {pushFrequency === "2" && (
                             <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold">✓</span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">Sabah planlama ve akşam kontrol bildirimi.</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">{language === "en" ? "Morning plan & evening check-in." : "Sabah planlama ve akşam kontrol bildirimi."}</p>
                         <div className="flex items-center gap-1.5 mt-auto">
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">09:00</span>
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">18:00</span>
                         </div>
                       </div>
 
-                      {/* Seçenek 3: Günde 3 Kez */}
                       <div
                         onClick={() => handleSetPushFrequency("3")}
                         className={`p-3.5 rounded-xl border cursor-pointer transition select-none relative flex flex-col justify-between ${
@@ -12620,12 +12845,12 @@ export default function App() {
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-xs font-black text-slate-800 dark:text-slate-100">Günde 3 Kez</span>
+                          <span className="text-xs font-black text-slate-800 dark:text-slate-100">{language === "en" ? "3 times a day" : "Günde 3 Kez"}</span>
                           {pushFrequency === "3" && (
                             <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold">✓</span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">Sabah, öğle ve akşam hatırlatmaları.</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">{language === "en" ? "Morning, noon, and evening reminders." : "Sabah, öğle ve akşam hatırlatmaları."}</p>
                         <div className="flex items-center gap-1.5 mt-auto">
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">09:00</span>
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">13:00</span>
@@ -12633,7 +12858,6 @@ export default function App() {
                         </div>
                       </div>
 
-                      {/* Seçenek 4: Günde 4 Kez */}
                       <div
                         onClick={() => handleSetPushFrequency("4")}
                         className={`p-3.5 rounded-xl border cursor-pointer transition select-none relative flex flex-col justify-between ${
@@ -12643,12 +12867,12 @@ export default function App() {
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-xs font-black text-slate-800 dark:text-slate-100">Günde 4 Kez</span>
+                          <span className="text-xs font-black text-slate-800 dark:text-slate-100">{language === "en" ? "4 times a day" : "Günde 4 Kez"}</span>
                           {pushFrequency === "4" && (
                             <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold">✓</span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">Gün boyunca düzenli aralıklarla takip.</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">{language === "en" ? "Regular intervals throughout the day." : "Gün boyunca düzenli aralıklarla takip."}</p>
                         <div className="flex flex-wrap items-center gap-1 mt-auto">
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">09:00</span>
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">13:00</span>
@@ -12657,7 +12881,6 @@ export default function App() {
                         </div>
                       </div>
 
-                      {/* Seçenek 5: 2 Saatte Bir */}
                       <div
                         onClick={() => handleSetPushFrequency("hourly")}
                         className={`p-3.5 rounded-xl border cursor-pointer transition select-none relative flex flex-col justify-between sm:col-span-2 lg:col-span-2 ${
@@ -12668,18 +12891,20 @@ export default function App() {
                       >
                         <div className="flex items-center justify-between mb-1.5">
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-black text-slate-800 dark:text-slate-100">2 Saatte Bir (Periyodik)</span>
-                            <span className="text-[9px] font-black uppercase tracking-wider bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 px-1.5 py-0.5 rounded">Yoğun Takip</span>
+                            <span className="text-xs font-black text-slate-800 dark:text-slate-100">{language === "en" ? "Every 2 Hours (Periodic)" : "2 Saatte Bir (Periyodik)"}</span>
+                            <span className="text-[9px] font-black uppercase tracking-wider bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 px-1.5 py-0.5 rounded">{language === "en" ? "Intensive" : "Yoğun Takip"}</span>
                           </div>
                           {pushFrequency === "hourly" && (
                             <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold">✓</span>
                           )}
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-                          Ödeme günü gelen borçlar için saat 09:00 ile 21:00 arasında her 2 saatte bir düzenli hatırlatma gönderilir.
+                          {language === "en"
+                            ? "For debts due today, reminders are sent every 2 hours between 09:00 and 21:00."
+                            : "Ödeme günü gelen borçlar için saat 09:00 ile 21:00 arasında her 2 saatte bir düzenli hatırlatma gönderilir."}
                         </p>
                         <div className="flex items-center gap-1.5 mt-auto">
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">09:00 - 21:00 Arası Periyodik</span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">{language === "en" ? "Periodic 09:00 - 21:00" : "09:00 - 21:00 Arası Periyodik"}</span>
                         </div>
                       </div>
                     </div>
@@ -12702,15 +12927,19 @@ export default function App() {
                         pushNotificationDays.includes(0);
                       const selectedLabels = NOTIFICATION_DAY_OPTIONS
                         .filter((opt) => pushNotificationDays.includes(opt.day))
-                        .map((opt) => opt.fullLabel);
+                        .map((opt) => {
+                          if (language !== "en") return opt.fullLabel;
+                          const enDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+                          return enDays[opt.day] || opt.fullLabel;
+                        });
 
                       const summaryBadge = isAllDays
-                        ? "Her Gün (7 Gün)"
+                        ? language === "en" ? "Every Day (7 Days)" : "Her Gün (7 Gün)"
                         : isWeekdaysOnly
-                        ? "Hafta İçi (Pzt-Cum)"
+                        ? language === "en" ? "Weekdays (Mon-Fri)" : "Hafta İçi (Pzt-Cum)"
                         : isWeekendOnly
-                        ? "Hafta Sonu (Cmt-Paz)"
-                        : `${pushNotificationDays.length} Gün Seçili`;
+                        ? language === "en" ? "Weekend (Sat-Sun)" : "Hafta Sonu (Cmt-Paz)"
+                        : language === "en" ? `${pushNotificationDays.length} Days Selected` : `${pushNotificationDays.length} Gün Seçili`;
 
                       return (
                         <>
@@ -12718,7 +12947,7 @@ export default function App() {
                             <div className="flex items-center gap-2">
                               <Calendar className="w-4 h-4 text-indigo-500" />
                               <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                                Bildirim Gelecek Günler
+                                {language === "en" ? "Notification Days" : "Bildirim Gelecek Günler"}
                               </h4>
                             </div>
                             <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 px-2.5 py-1 rounded-lg border border-indigo-200/50 dark:border-indigo-800/50">
@@ -12727,7 +12956,9 @@ export default function App() {
                           </div>
 
                           <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                            Borç, taksit ve sabah özeti bildirimlerinin haftanın hangi günlerinde gönderilmesini istiyorsanız seçebilirsiniz:
+                            {language === "en"
+                              ? "Select which days of the week you want to receive debt, installment, and morning summary alerts:"
+                              : "Borç, taksit ve sabah özeti bildirimlerinin haftanın hangi günlerinde gönderilmesini istiyorsanız seçebilirsiniz:"}
                           </p>
 
                           {/* Hızlı Gün Seçim Şablonları */}
@@ -12741,7 +12972,7 @@ export default function App() {
                                   : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700"
                               }`}
                             >
-                              Tüm Günler
+                              {language === "en" ? "All Days" : "Tüm Günler"}
                             </button>
                             <button
                               type="button"
@@ -12752,7 +12983,7 @@ export default function App() {
                                   : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700"
                               }`}
                             >
-                              Hafta İçi
+                              {language === "en" ? "Weekdays" : "Hafta İçi"}
                             </button>
                             <button
                               type="button"
@@ -12763,7 +12994,7 @@ export default function App() {
                                   : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700"
                               }`}
                             >
-                              Hafta Sonu
+                              {language === "en" ? "Weekend" : "Hafta Sonu"}
                             </button>
                           </div>
 
@@ -12771,6 +13002,8 @@ export default function App() {
                           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-1">
                             {NOTIFICATION_DAY_OPTIONS.map((item) => {
                               const isSelected = pushNotificationDays.includes(item.day);
+                              const enShort = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][item.day];
+                              const enFull = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][item.day];
                               return (
                                 <button
                                   key={item.day}
@@ -12789,7 +13022,7 @@ export default function App() {
                                         ? "text-indigo-600 dark:text-indigo-400"
                                         : "text-slate-500 dark:text-slate-400"
                                     }`}>
-                                      {item.shortLabel}
+                                      {language === "en" ? enShort : item.shortLabel}
                                     </span>
                                     <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold transition ${
                                       isSelected
@@ -12804,7 +13037,7 @@ export default function App() {
                                       ? "text-slate-800 dark:text-slate-100"
                                       : "text-slate-500 dark:text-slate-400"
                                   }`}>
-                                    {item.fullLabel}
+                                    {language === "en" ? enFull : item.fullLabel}
                                   </span>
                                 </button>
                               );
@@ -12813,13 +13046,13 @@ export default function App() {
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                             <span>
-                              Seçili günler:{" "}
+                              {language === "en" ? "Selected days: " : "Seçili günler: "}
                               <strong className="text-slate-700 dark:text-slate-200">
                                 {selectedLabels.join(", ")}
                               </strong>
                             </span>
                             <span className="text-[10px] text-slate-400">
-                              En az 1 gün seçili olmalıdır
+                              {language === "en" ? "At least 1 day must be selected" : "En az 1 gün seçili olmalıdır"}
                             </span>
                           </div>
                         </>
@@ -12832,15 +13065,19 @@ export default function App() {
                     {/* Cihaz Bildirim İzni */}
                     <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-150 dark:border-slate-800 flex items-center justify-between">
                       <div>
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">Cihaz Bildirim İzni</span>
-                        <span className="text-[10px] text-slate-400 font-medium leading-none block mt-1">Tarayıcı ve kilit ekranı uyarıları</span>
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                          {language === "en" ? "Device Notification Permission" : "Cihaz Bildirim İzni"}
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-medium leading-none block mt-1">
+                          {language === "en" ? "Browser and lock screen alerts" : "Tarayıcı ve kilit ekranı uyarıları"}
+                        </span>
                       </div>
                       <button
                         type="button"
                         onClick={requestNotificationPermission}
                         className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition cursor-pointer active:scale-95 flex items-center gap-1.5 shadow-sm"
                       >
-                        <span>🔔 İzni Yönet</span>
+                        <span>{language === "en" ? "🔔 Manage" : "🔔 İzni Yönet"}</span>
                       </button>
                     </div>
 
@@ -13044,14 +13281,16 @@ export default function App() {
               <div className="space-y-1.5 w-full flex flex-col items-center text-center">
                 <div className="flex items-center gap-1.5 justify-center">
                   <h4 className="text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest text-center">
-                    Resmi Kanallarımız
+                    {language === "tr" ? "Resmi Kanallarımız" : "Our Official Channels"}
                   </h4>
                   <span className="px-2 py-0.5 bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[9px] font-black rounded-full uppercase tracking-wider">
-                    Çok Yakında ⏳
+                    {language === "tr" ? "Çok Yakında ⏳" : "Coming Soon ⏳"}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium text-center max-w-sm leading-relaxed">
-                  Resmi kanallarımız ve sosyal topluluk sayfalarımız çok yakında hizmete açılacaktır. Şu an için kullanılmayacaktır.
+                  {language === "tr"
+                    ? "Resmi kanallarımız ve sosyal topluluk sayfalarımız çok yakında hizmete açılacaktır. Şu an için kullanılmayacaktır."
+                    : "Our official channels and social community pages will be available soon. They are not active yet."}
                 </p>
               </div>
               
@@ -13126,7 +13365,7 @@ export default function App() {
                   }}
                   whileTap={{ scale: 0.92 }}
                   className="w-10 h-10 rounded-full bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex items-center justify-center text-indigo-500 shadow-xs transition-colors duration-300 cursor-pointer"
-                  title="E-Posta Gönder"
+                  title={language === "tr" ? "E-Posta Gönder" : "Send Email"}
                 >
                   <Mail className="w-4 h-4" />
                 </motion.a>
@@ -13135,7 +13374,7 @@ export default function App() {
               {/* 'Haberdar Ol' Bülten Kayıt Alanı */}
               <div className="w-full max-w-[320px] pt-2 mx-auto flex flex-col items-center text-center">
                 <span className="text-[10px] font-extrabold text-indigo-500 dark:text-indigo-400 uppercase tracking-wider block mb-2 text-center">
-                  🔔 HABERDAR OL (BÜLTEN)
+                  {language === "tr" ? "🔔 HABERDAR OL (BÜLTEN)" : "🔔 STAY UPDATED (NEWSLETTER)"}
                 </span>
                 <form 
                   onSubmit={async (e) => {
@@ -13146,15 +13385,26 @@ export default function App() {
                     try {
                       const res = await subscribeToNewsletter(emailToRegister);
                       setIsNewsletterSubscribed(true);
-                      setNewsletterFeedback(res.message || "✓ Bültene başarıyla kaydoldunuz! Onay e-postası adresinize gönderildi. 🎉");
-                      triggerToast("Bültene başarıyla abone oldunuz! Onay e-postası adresinize iletildi. 🔔");
+                      setNewsletterFeedback(
+                        language === "tr"
+                          ? (res.message || "✓ Bültene başarıyla kaydoldunuz! Onay e-postası adresinize gönderildi. 🎉")
+                          : "✓ Successfully subscribed to the newsletter! A confirmation email has been sent. 🎉"
+                      );
+                      triggerToast(
+                        language === "tr"
+                          ? "Bültene başarıyla abone oldunuz! Onay e-postası adresinize iletildi. 🔔"
+                          : "Successfully subscribed to the newsletter! Confirmation email sent. 🔔"
+                      );
                       setNewsletterEmail("");
                       setTimeout(() => {
                         setIsNewsletterSubscribed(false);
                         setNewsletterFeedback("");
                       }, 7000);
                     } catch (err: any) {
-                      triggerToast("Bülten kaydı yapılırken bir hata oluştu: " + (err?.message || "Lütfen tekrar deneyin"));
+                      triggerToast(
+                        (language === "tr" ? "Bülten kaydı yapılırken bir hata oluştu: " : "An error occurred while subscribing: ") +
+                        (err?.message || (language === "tr" ? "Lütfen tekrar deneyin" : "Please try again"))
+                      );
                     } finally {
                       setIsSubscribingNewsletter(false);
                     }
@@ -13167,7 +13417,7 @@ export default function App() {
                     disabled={isSubscribingNewsletter}
                     value={newsletterEmail}
                     onChange={(e) => setNewsletterEmail(e.target.value)}
-                    placeholder="E-posta adresiniz..."
+                    placeholder={language === "tr" ? "E-posta adresiniz..." : "Your email address..."}
                     className="w-full pl-4 pr-24 py-2 bg-transparent text-xs text-slate-800 dark:text-slate-200 focus:outline-none placeholder-slate-400 dark:placeholder-slate-500 font-medium box-border disabled:opacity-50"
                   />
                   <motion.button
@@ -13177,7 +13427,9 @@ export default function App() {
                     whileTap={{ scale: isSubscribingNewsletter ? 1 : 0.94 }}
                     className="absolute right-1 px-4 py-1.5 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white text-[10px] font-black uppercase tracking-wider rounded-full shadow-xs transition-all cursor-pointer flex items-center gap-1 disabled:opacity-50"
                   >
-                    {isSubscribingNewsletter ? "Gönderiliyor..." : "Katıl"} <Bell className="w-3 h-3 text-white" />
+                    {isSubscribingNewsletter
+                      ? (language === "tr" ? "Gönderiliyor..." : "Sending...")
+                      : (language === "tr" ? "Katıl" : "Join")} <Bell className="w-3 h-3 text-white" />
                   </motion.button>
                 </form>
                 {isNewsletterSubscribed && (
@@ -13186,7 +13438,7 @@ export default function App() {
                     animate={{ opacity: 1, y: 0 }}
                     className="text-[11px] text-emerald-600 dark:text-emerald-400 font-black mt-2 text-center"
                   >
-                    {newsletterFeedback || "✓ Bültene başarıyla kaydoldunuz! Onay e-postası adresinize gönderildi. 🎉"}
+                    {newsletterFeedback || (language === "tr" ? "✓ Bültene başarıyla kaydoldunuz! Onay e-postası adresinize gönderildi. 🎉" : "✓ Successfully subscribed to the newsletter! Confirmation email sent. 🎉")}
                   </motion.p>
                 )}
               </div>
@@ -13196,10 +13448,12 @@ export default function App() {
             <div className="flex flex-col items-center justify-center text-center space-y-4">
               <div className="space-y-1.5 w-full flex flex-col items-center text-center">
                 <h4 className="text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest flex items-center gap-1.5 justify-center text-center">
-                  <Share2 className="w-3.5 h-3.5 text-indigo-500" /> Sistemi Arkadaşlarınla Paylaş
+                  <Share2 className="w-3.5 h-3.5 text-indigo-500" /> {language === "tr" ? "Sistemi Arkadaşlarınla Paylaş" : "Share with Friends"}
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium text-center max-w-sm leading-relaxed">
-                  Finansal özgürlüğe giden bu harika bütçe ve borç takip aracını tek tıkla sevdilerinizle paylaşarak onlara destek olun.
+                  {language === "tr"
+                    ? "Finansal özgürlüğe giden bu harika bütçe ve borç takip aracını tek tıkla sevdilerinizle paylaşarak onlara destek olun."
+                    : "Help your loved ones achieve financial freedom by sharing this budget and debt tracker with one click."}
                 </p>
               </div>
 
@@ -13207,7 +13461,7 @@ export default function App() {
               <div className="flex items-center gap-3.5">
                 {/* WhatsApp Share */}
                 <motion.a
-                  href={`https://api.whatsapp.com/send?text=${encodeURIComponent("Bütçe yönetimi, borç takibi, yapay zeka destekli bütçe analizleri ve akıllı hesap asistanı! Hemen dene: " + window.location.href)}`}
+                  href={`https://api.whatsapp.com/send?text=${encodeURIComponent((language === "tr" ? "Bütçe yönetimi, borç takibi, yapay zeka destekli bütçe analizleri ve akıllı hesap asistanı! Hemen dene: " : "Budget management, debt tracking, AI-powered budget analysis, and smart assistant! Try it now: ") + window.location.href)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   whileHover={{ 
@@ -13220,7 +13474,7 @@ export default function App() {
                   }}
                   whileTap={{ scale: 0.90 }}
                   className="w-10 h-10 rounded-full bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-600 dark:text-teal-400 cursor-pointer transition-all duration-300"
-                  title="WhatsApp'ta Paylaş"
+                  title={language === "tr" ? "WhatsApp'ta Paylaş" : "Share on WhatsApp"}
                 >
                   <svg className="w-4.5 h-4.5" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L0 24l6.335-1.662c1.746.953 3.71 1.456 5.705 1.456h.008c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
@@ -13229,7 +13483,7 @@ export default function App() {
 
                 {/* Twitter Share */}
                 <motion.a
-                  href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent("Kişisel finans bütçemi yapay zeka destekli Bütçem ile tam kontrol altına aldım! Mutlaka inceleyin:")}`}
+                  href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent(language === "tr" ? "Kişisel finans bütçemi yapay zeka destekli Bütçem ile tam kontrol altına aldım! Mutlaka inceleyin:" : "I took full control of my personal budget with AI-powered Bütçem Pro! Check it out:")}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   whileHover={{ 
@@ -13242,14 +13496,14 @@ export default function App() {
                   }}
                   whileTap={{ scale: 0.90 }}
                   className="w-10 h-10 rounded-full bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-600 dark:text-sky-450 cursor-pointer transition-all duration-300"
-                  title="Twitter (X)'da Paylaş"
+                  title={language === "tr" ? "Twitter (X)'da Paylaş" : "Share on X (Twitter)"}
                 >
                   <Twitter className="w-4 h-4" />
                 </motion.a>
 
                 {/* Telegram Share */}
                 <motion.a
-                  href={`https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent("Bütçem ile bütçeni ve borçlarını kolayca kontrol altına al!")}`}
+                  href={`https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent(language === "tr" ? "Bütçem ile bütçeni ve borçlarını kolayca kontrol altına al!" : "Easily take control of your budget and debts with Bütçem Pro!")}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   whileHover={{ 
@@ -13262,7 +13516,7 @@ export default function App() {
                   }}
                   whileTap={{ scale: 0.90 }}
                   className="w-10 h-10 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 cursor-pointer transition-all duration-300"
-                  title="Telegram'da Paylaş"
+                  title={language === "tr" ? "Telegram'da Paylaş" : "Share on Telegram"}
                 >
                   <Send className="w-4 h-4 rotate-45" />
                 </motion.a>
@@ -13282,7 +13536,7 @@ export default function App() {
                   }}
                   whileTap={{ scale: 0.90 }}
                   className="w-10 h-10 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400 cursor-pointer transition-all duration-300"
-                  title="Facebook'ta Paylaş"
+                  title={language === "tr" ? "Facebook'ta Paylaş" : "Share on Facebook"}
                 >
                   <Facebook className="w-4 h-4" />
                 </motion.a>
@@ -13291,7 +13545,7 @@ export default function App() {
                 <motion.button
                   onClick={() => {
                     navigator.clipboard.writeText(window.location.href);
-                    triggerToast("Bütçem web site bağlantısı panoya kopyalandı! 🔗");
+                    triggerToast(language === "tr" ? "Bütçem web site bağlantısı panoya kopyalandı! 🔗" : "Bütçem website link copied to clipboard! 🔗");
                   }}
                   whileHover={{ 
                     scale: 1.18, 
@@ -13303,7 +13557,7 @@ export default function App() {
                   }}
                   whileTap={{ scale: 0.90 }}
                   className="w-10 h-10 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400 cursor-pointer transition-all duration-300"
-                  title="Bağlantıyı Kopyala"
+                  title={language === "tr" ? "Bağlantıyı Kopyala" : "Copy Link"}
                 >
                   <Link className="w-4 h-4" />
                 </motion.button>
@@ -13325,13 +13579,15 @@ export default function App() {
               </span>
             </motion.div>
             <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold tracking-wider">
-              Kişisel Finans, Borç ve Bütçe Yönetim Asistanı • Güvenli Yerel & Bulut Defteri
+              {language === "tr"
+                ? "Kişisel Finans, Borç ve Bütçe Yönetim Asistanı • Güvenli Yerel & Bulut Defteri"
+                : "Personal Finance, Debt & Budget Management Assistant • Secure Local & Cloud Ledger"}
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-6 border-t border-slate-200/40 dark:border-slate-800/80 text-center sm:text-left">
             <div className="text-[10px] font-black tracking-wider uppercase text-slate-400 dark:text-slate-500">
-              © 2026 BÜTÇEM PRO • TÜM HAKLARI SAKLIDIR
+              {language === "tr" ? "© 2026 BÜTÇEM PRO • TÜM HAKLARI SAKLIDIR" : "© 2026 BÜTÇEM PRO • ALL RIGHTS RESERVED"}
             </div>
             <div className="flex gap-4 text-[10px] font-bold text-slate-400 dark:text-slate-500">
               <motion.span 
@@ -13340,7 +13596,7 @@ export default function App() {
                 className="transition-colors cursor-pointer select-none" 
                 onClick={() => handleNavClick("about")}
               >
-                Hakkımızda
+                {language === "tr" ? "Hakkımızda" : "About Us"}
               </motion.span>
               <span>•</span>
               <motion.span 
@@ -13349,7 +13605,7 @@ export default function App() {
                 className="transition-colors cursor-pointer select-none" 
                 onClick={() => handleNavClick("privacy")}
               >
-                Gizlilik Sözleşmesi
+                {language === "tr" ? "Gizlilik Sözleşmesi" : "Privacy Policy"}
               </motion.span>
               <span>•</span>
               <motion.span 
@@ -13358,7 +13614,7 @@ export default function App() {
                 className="transition-colors cursor-pointer select-none" 
                 onClick={() => handleNavClick("feedback")}
               >
-                Geri Bildirim
+                {language === "tr" ? "Geri Bildirim" : "Feedback"}
               </motion.span>
             </div>
           </div>
@@ -13489,35 +13745,39 @@ export default function App() {
                 
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-widest text-indigo-500">
-                    APK MOBİL BAĞLANTI KÖPRÜSÜ
+                    {language === "tr" ? "APK MOBİL BAĞLANTI KÖPRÜSÜ" : "APK MOBILE CONNECTION BRIDGE"}
                   </h3>
                   <h2 className="text-[15px] font-black text-slate-800 dark:text-slate-100 mt-1 leading-snug">
-                    Google Giriş Onayı Talebi
+                    {language === "tr" ? "Google Giriş Onayı Talebi" : "Google Sign-In Approval Request"}
                   </h2>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold px-2 mt-1 leading-relaxed">
-                    Telefonunuzdaki APK uygulamasını bu cihazın veritabanı ile eşleştirmek üzeresiniz.
+                    {language === "tr"
+                      ? "Telefonunuzdaki APK uygulamasını bu cihazın veritabanı ile eşleştirmek üzeresiniz."
+                      : "You are about to pair the APK app on your phone with this device's database."}
                   </p>
                 </div>
 
                 <div className="p-4 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between font-mono">
                   <div className="text-left">
-                    <span className="text-[9px] font-black tracking-wider text-slate-400 block uppercase">TALEP KODU</span>
+                    <span className="text-[9px] font-black tracking-wider text-slate-400 block uppercase">{language === "tr" ? "TALEP KODU" : "REQUEST CODE"}</span>
                     <span className="text-lg font-bold text-slate-800 dark:text-slate-200 tracking-wider">
                       {syncCodeToApprove.slice(0, 3)} {syncCodeToApprove.slice(3)}
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="text-[9px] font-black tracking-wider text-emerald-500 block uppercase">● BEKLENİYOR</span>
+                    <span className="text-[9px] font-black tracking-wider text-emerald-500 block uppercase">{language === "tr" ? "● BEKLENİYOR" : "● PENDING"}</span>
                   </div>
                 </div>
 
                 {currentUser ? (
                   <div className="space-y-3 pt-2">
                     <div className="p-3 bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/30 rounded-xl text-left leading-relaxed">
-                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">AKTİF OTURUM</p>
+                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">{language === "tr" ? "AKTİF OTURUM" : "ACTIVE SESSION"}</p>
                       <p className="text-xs font-bold text-slate-800 dark:text-slate-200 font-mono truncate">{userProfileName?.trim() ? `${userProfileName} (${currentUser})` : currentUser}</p>
                       <p className="text-[10px] text-slate-500 mt-1 font-semibold leading-relaxed">
-                        Girişi onayladığınızda, APK uygulamanız otomatik olarak bu hesaba bağlanacaktır.
+                        {language === "tr"
+                          ? "Girişi onayladığınızda, APK uygulamanız otomatik olarak bu hesaba bağlanacaktır."
+                          : "Once you approve sign-in, your APK app will automatically connect to this account."}
                       </p>
                     </div>
 
@@ -13527,7 +13787,7 @@ export default function App() {
                         onClick={() => setSyncCodeToApprove(null)}
                         className="py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-black text-[10px] uppercase tracking-wider rounded-xl transition cursor-pointer"
                       >
-                        İptal Et
+                        {language === "tr" ? "İptal Et" : "Cancel"}
                       </button>
                       <button
                         type="button"
@@ -13535,16 +13795,18 @@ export default function App() {
                         className="py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-1 shadow-lg shadow-emerald-500/20 cursor-pointer active:scale-97 animate-pulse"
                       >
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>Onayla</span>
+                        <span>{language === "tr" ? "Onayla" : "Approve"}</span>
                       </button>
                     </div>
                   </div>
                 ) : (
                   <div className="space-y-3 pt-2">
                     <div className="p-3 bg-amber-500/5 border border-amber-500/10 rounded-xl text-left leading-relaxed">
-                      <p className="text-[10px] font-black uppercase tracking-wider text-amber-500">GİRİŞ YAPILMAMIŞ</p>
+                      <p className="text-[10px] font-black uppercase tracking-wider text-amber-500">{language === "tr" ? "GİRİŞ YAPILMAMIŞ" : "NOT SIGNED IN"}</p>
                       <p className="text-[10.5px] text-slate-600 dark:text-slate-400 font-semibold mt-1 leading-relaxed">
-                        Öncelikle uygulamada yetkili bir hesaba giriş yapmış olmanız gerekir. Aşağıdaki butonu kullanarak Google ile giriş yapabilirsiniz.
+                        {language === "tr"
+                          ? "Öncelikle uygulamada yetkili bir hesaba giriş yapmış olmanız gerekir. Aşağıdaki butonu kullanarak Google ile giriş yapabilirsiniz."
+                          : "You must first be signed into an authorized account in the app. You can sign in with Google using the button below."}
                       </p>
                     </div>
 
@@ -13554,7 +13816,7 @@ export default function App() {
                       className="w-full py-3 bg-red-600 hover:bg-red-700 dark:bg-red-650 dark:hover:bg-red-700 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-red-500/15 cursor-pointer active:scale-98"
                     >
                       <Chrome className="w-4.5 h-4.5" />
-                      <span>Google Girişi Yap</span>
+                      <span>{language === "tr" ? "Google Girişi Yap" : "Sign In with Google"}</span>
                     </button>
 
                     <button
@@ -13562,7 +13824,7 @@ export default function App() {
                       onClick={() => setSyncCodeToApprove(null)}
                       className="w-full py-2.5 text-slate-400 hover:text-slate-600 dark:text-slate-500 text-[11px] font-bold transition"
                     >
-                      Pencereyi Kapat
+                      {language === "tr" ? "Pencereyi Kapat" : "Close Window"}
                     </button>
                   </div>
                 )}
@@ -13637,15 +13899,15 @@ export default function App() {
                 <div className="bg-slate-950 text-white p-5 relative">
                   <h3 className="text-sm font-bold flex items-center gap-2">
                     {csvStep === "filter" ? (
-                      <>📊 FİNANSAL RAPOR VE CSV İNDİRME</>
+                      <>{language === "tr" ? "📊 FİNANSAL RAPOR VE CSV İNDİRME" : "📊 FINANCIAL REPORT & CSV EXPORT"}</>
                     ) : (
-                      <>📋 CSV RAPOR ÖNİZLEMESİ VE DOĞRULAMA</>
+                      <>{language === "tr" ? "📋 CSV RAPOR ÖNİZLEMESİ VE DOĞRULAMA" : "📋 CSV REPORT PREVIEW & VERIFICATION"}</>
                     )}
                   </h3>
                   <p className="text-[10.5px] text-slate-300 mt-1">
                     {csvStep === "filter" 
-                      ? "Dönem seçin (günlük, aylık, yıllık) veya özel tarih aralığı belirleyin."
-                      : "Filtrelenen döneme ait gerçek finansal göstergeler aşağıdadır."}
+                      ? (language === "tr" ? "Dönem seçin (günlük, aylık, yıllık) veya özel tarih aralığı belirleyin." : "Select a period (daily, monthly, yearly) or set a custom date range.")
+                      : (language === "tr" ? "Filtrelenen döneme ait gerçek finansal göstergeler aşağıdadır." : "Below are the actual financial metrics for the filtered period.")}
                   </p>
                   <button
                     type="button"
@@ -13663,7 +13925,7 @@ export default function App() {
                       {/* Presets Grid */}
                       <div>
                         <span className="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 block mb-2 tracking-widest leading-none">
-                          HIZLI DÖNEM SEÇENEKLERİ
+                          {language === "tr" ? "HIZLI DÖNEM SEÇENEKLERİ" : "QUICK PERIOD PRESETS"}
                         </span>
                         <div className="grid grid-cols-3 gap-2">
                           <button
@@ -13675,7 +13937,7 @@ export default function App() {
                                 : "bg-slate-100 dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-800 hover:border-emerald-500/30 font-bold"
                             }`}
                           >
-                            📅 Bugün (Günlük)
+                            {language === "tr" ? "📅 Bugün (Günlük)" : "📅 Today (Daily)"}
                           </button>
                           <button
                             type="button"
@@ -13686,7 +13948,7 @@ export default function App() {
                                 : "bg-slate-100 dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-800 hover:border-emerald-500/30 font-bold"
                             }`}
                           >
-                            📅 Bu Hafta
+                            {language === "tr" ? "📅 Bu Hafta" : "📅 This Week"}
                           </button>
                           <button
                             type="button"
@@ -13697,7 +13959,7 @@ export default function App() {
                                 : "bg-slate-100 dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-800 hover:border-emerald-500/30 font-bold"
                             }`}
                           >
-                            📅 Bu Ay (Aylık)
+                            {language === "tr" ? "📅 Bu Ay (Aylık)" : "📅 This Month"}
                           </button>
                           <button
                             type="button"
@@ -13708,7 +13970,7 @@ export default function App() {
                                 : "bg-slate-100 dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-800 hover:border-emerald-500/30 font-bold"
                             }`}
                           >
-                            📅 Geçen Ay
+                            {language === "tr" ? "📅 Geçen Ay" : "📅 Last Month"}
                           </button>
                           <button
                             type="button"
@@ -13719,7 +13981,7 @@ export default function App() {
                                 : "bg-slate-100 dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-800 hover:border-emerald-500/30 font-bold"
                             }`}
                           >
-                            📅 Bu Yıl (Yıllık)
+                            {language === "tr" ? "📅 Bu Yıl (Yıllık)" : "📅 This Year"}
                           </button>
                           <button
                             type="button"
@@ -13730,7 +13992,7 @@ export default function App() {
                                 : "bg-slate-100 dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-800 hover:border-emerald-500/30 font-bold"
                             }`}
                           >
-                            📅 Geçen Yıl
+                            {language === "tr" ? "📅 Geçen Yıl" : "📅 Last Year"}
                           </button>
                         </div>
                         <div className="mt-2">
@@ -13743,7 +14005,7 @@ export default function App() {
                                 : "bg-slate-100 dark:bg-slate-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-800 hover:border-indigo-500/30 font-bold"
                             }`}
                           >
-                            🚀 Tüm Zamanlar (Filtresiz)
+                            {language === "tr" ? "🚀 Tüm Zamanlar (Filtresiz)" : "🚀 All Time (Unfiltered)"}
                           </button>
                         </div>
                       </div>
@@ -13752,7 +14014,7 @@ export default function App() {
                       <div className="grid grid-cols-2 gap-3 pt-2">
                         <div>
                           <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 block mb-1">
-                            BAŞLANGIÇ TARİHİ
+                            {language === "tr" ? "BAŞLANGIÇ TARİHİ" : "START DATE"}
                           </label>
                           <input
                             type="date"
@@ -13766,7 +14028,7 @@ export default function App() {
                         </div>
                         <div>
                           <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 block mb-1">
-                            BİTİŞ TARİHİ
+                            {language === "tr" ? "BİTİŞ TARİHİ" : "END DATE"}
                           </label>
                           <input
                             type="date"
@@ -13784,7 +14046,11 @@ export default function App() {
                       <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300 rounded-2xl flex gap-2 border border-emerald-100 dark:border-emerald-950/40 text-[10.5px] leading-relaxed">
                         <Info className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
                         <span>
-                          Rapor; seçtiğiniz döneme göre <strong>Gelirler</strong>, <strong>Giderler</strong>, <strong>Basit/Kurumsal Borçlar</strong>, <strong>Taksitler</strong> ve <strong>Kişi Borç ve Alacaklarını</strong> ayrı listeler halinde eksiksiz hesaplayarak CSV formatında sunar.
+                          {language === "tr" ? (
+                            <>Rapor; seçtiğiniz döneme göre <strong>Gelirler</strong>, <strong>Giderler</strong>, <strong>Basit/Kurumsal Borçlar</strong>, <strong>Taksitler</strong> ve <strong>Kişi Borç ve Alacaklarını</strong> ayrı listeler halinde eksiksiz hesaplayarak CSV formatında sunar.</>
+                          ) : (
+                            <>The report computes <strong>Incomes</strong>, <strong>Expenses</strong>, <strong>Simple/Institutional Debts</strong>, <strong>Installments</strong>, and <strong>Contact Debts & Receivables</strong> as separate sections in CSV format for your selected period.</>
+                          )}
                         </span>
                       </div>
                     </>
@@ -13793,75 +14059,81 @@ export default function App() {
                       {/* Filter Details Alert */}
                       <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                         <div>
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-extrabold block">FİLTRELENEN DÖNEM</span>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-extrabold block">{language === "tr" ? "FİLTRELENEN DÖNEM" : "FILTERED PERIOD"}</span>
                           <span className="font-extrabold text-[11px] text-slate-950 dark:text-white">
                             {csvStartDate && csvEndDate 
-                              ? (csvStartDate === csvEndDate ? `${csvStartDate} (Günlük)` : `${csvStartDate} ile ${csvEndDate}`)
-                              : (csvStartDate ? `${csvStartDate} sonrası` : (csvEndDate ? `${csvEndDate} öncesi` : "Tüm Zamanlar"))}
+                              ? (csvStartDate === csvEndDate
+                                ? `${csvStartDate} (${language === "tr" ? "Günlük" : "Daily"})`
+                                : `${csvStartDate} ${language === "tr" ? "ile" : "to"} ${csvEndDate}`)
+                              : (csvStartDate
+                                ? `${csvStartDate} ${language === "tr" ? "sonrası" : "onwards"}`
+                                : (csvEndDate
+                                  ? `${language === "tr" ? `${csvEndDate} öncesi` : `before ${csvEndDate}`}`
+                                  : (language === "tr" ? "Tüm Zamanlar" : "All Time")))}
                           </span>
                         </div>
                         <div className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg text-[10px] font-black border border-emerald-500/10">
-                          {totalRecords} Kayıt Aktarılacak
+                          {totalRecords} {language === "tr" ? "Kayıt Aktarılacak" : "Records to Export"}
                         </div>
                       </div>
 
                       {/* Summary breakdown details */}
                       <div className="bg-slate-50 dark:bg-slate-900/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5 max-h-[340px] overflow-y-auto">
-                        <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block tracking-wider leading-none">GERÇEK FİNANSAL GÖSTERGELER</span>
+                        <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block tracking-wider leading-none">{language === "tr" ? "GERÇEK FİNANSAL GÖSTERGELER" : "ACTUAL FINANCIAL METRICS"}</span>
                         
                         <div className="space-y-1.5 pt-1">
                           <div className="flex justify-between items-center pb-1 border-b border-slate-200 dark:border-slate-800">
-                            <span className="text-slate-700 dark:text-slate-300 font-medium">🟢 Toplam Gelir ({previewIncomes.length} işlem)</span>
+                            <span className="text-slate-700 dark:text-slate-300 font-medium">🟢 {language === "tr" ? `Toplam Gelir (${previewIncomes.length} işlem)` : `Total Income (${previewIncomes.length} items)`}</span>
                             <span className="font-bold text-slate-900 dark:text-slate-100">{format(previewTotalIncome)}</span>
                           </div>
                           
                           <div className="flex justify-between items-center pb-1 border-b border-slate-200 dark:border-slate-800">
-                            <span className="text-slate-700 dark:text-slate-300 font-medium">🔴 Toplam Gider ({previewExpenses.length} işlem)</span>
+                            <span className="text-slate-700 dark:text-slate-300 font-medium">🔴 {language === "tr" ? `Toplam Gider (${previewExpenses.length} işlem)` : `Total Expense (${previewExpenses.length} items)`}</span>
                             <span className="font-bold text-slate-900 dark:text-slate-100">{format(previewTotalExpense)}</span>
                           </div>
 
                           <div className="flex justify-between items-center pb-1 border-b border-slate-200 dark:border-slate-800">
-                            <span className="text-slate-700 dark:text-slate-300 font-medium">🏛️ Basit & Kurumsal Borçlar ({previewDebts.length} borç)</span>
+                            <span className="text-slate-700 dark:text-slate-300 font-medium">🏛️ {language === "tr" ? `Basit & Kurumsal Borçlar (${previewDebts.length} borç)` : `Simple & Institutional Debts (${previewDebts.length})`}</span>
                             <span className="font-semibold text-slate-800 dark:text-slate-200">{format(previewSimpleDebtsTotal)}</span>
                           </div>
 
                           <div className="flex justify-between items-center pb-1 border-b border-slate-200 dark:border-slate-800">
-                            <span className="text-slate-700 dark:text-slate-300 font-medium">💳 Taksitli Krediler / Borçlar ({previewInstallmentsCount} plan)</span>
+                            <span className="text-slate-700 dark:text-slate-300 font-medium">💳 {language === "tr" ? `Taksitli Krediler / Borçlar (${previewInstallmentsCount} plan)` : `Installment Loans / Debts (${previewInstallmentsCount} plans)`}</span>
                             <span className="font-semibold text-slate-800 dark:text-slate-200">{format(previewInstallmentsTotal)}</span>
                           </div>
 
                           {/* Kişi Borçları Ayrı Gösterim */}
                           <div className="flex justify-between items-center pb-1 border-b border-slate-200 dark:border-slate-800 bg-amber-500/5 -mx-2 px-2 py-1 rounded-lg">
-                            <span className="text-amber-700 dark:text-amber-400 font-bold">👥 Kişilere Olan Borçlarımız ({previewContactPayables.length} kişi)</span>
+                            <span className="text-amber-700 dark:text-amber-400 font-bold">👥 {language === "tr" ? `Kişilere Olan Borçlarımız (${previewContactPayables.length} kişi)` : `Debts Owed to Contacts (${previewContactPayables.length})`}</span>
                             <span className="font-bold text-amber-700 dark:text-amber-400">{format(previewContactPayablesTotal)}</span>
                           </div>
 
                           {/* Kişi Alacakları Ayrı Gösterim */}
                           <div className="flex justify-between items-center pb-1 border-b border-slate-200 dark:border-slate-800 bg-sky-500/5 -mx-2 px-2 py-1 rounded-lg">
-                            <span className="text-sky-700 dark:text-sky-400 font-bold">💼 Kişilerden Olan Alacaklarımız ({previewContactReceivables.length} kişi)</span>
+                            <span className="text-sky-700 dark:text-sky-400 font-bold">💼 {language === "tr" ? `Kişilerden Olan Alacaklarımız (${previewContactReceivables.length} kişi)` : `Receivables from Contacts (${previewContactReceivables.length})`}</span>
                             <span className="font-bold text-sky-700 dark:text-sky-400">{format(previewContactReceivablesTotal)}</span>
                           </div>
 
                           {/* Gerçek Toplam Borç Kapsamı */}
                           <div className="flex justify-between items-center pt-1 pb-1 border-b border-slate-200 dark:border-slate-800">
-                            <span className="text-slate-900 dark:text-white font-extrabold">⭐ GERÇEK TOPLAM BORÇ</span>
+                            <span className="text-slate-900 dark:text-white font-extrabold">⭐ {language === "tr" ? "GERÇEK TOPLAM BORÇ" : "ACTUAL TOTAL DEBT"}</span>
                             <span className="font-black text-slate-950 dark:text-white text-xs">{format(previewTotalDebt)}</span>
                           </div>
 
                           <div className="flex justify-between items-center pb-1 border-b border-slate-200 dark:border-slate-800 text-[11px]">
-                            <span className="text-slate-600 dark:text-slate-400">↳ Ödenen Borç Payı</span>
+                            <span className="text-slate-600 dark:text-slate-400">↳ {language === "tr" ? "Ödenen Borç Payı" : "Paid Debt Share"}</span>
                             <span className="font-semibold text-emerald-600 dark:text-emerald-400">{format(previewTotalPaid)}</span>
                           </div>
 
                           <div className="flex justify-between items-center text-[11px]">
-                            <span className="text-slate-600 dark:text-slate-400">↳ Kalan Aktif Borç</span>
+                            <span className="text-slate-600 dark:text-slate-400">↳ {language === "tr" ? "Kalan Aktif Borç" : "Remaining Active Debt"}</span>
                             <span className="font-bold text-red-600 dark:text-red-400">{format(previewRemainingDebt)}</span>
                           </div>
                         </div>
 
                         {/* Combined Result Balance Indicator */}
                         <div className="pt-2 mt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center">
-                          <span className="font-black text-slate-800 dark:text-slate-200">Net Kalan Bakiye (Rezerv):</span>
+                          <span className="font-black text-slate-800 dark:text-slate-200">{language === "tr" ? "Net Kalan Bakiye (Rezerv):" : "Net Remaining Balance:"}</span>
                           <span className={`font-black text-xs px-2.5 py-1 rounded-xl ${previewNetReserve >= 0 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-red-500/10 text-red-600 dark:text-red-400'}`}>
                             {format(previewNetReserve)}
                           </span>
@@ -13872,8 +14144,8 @@ export default function App() {
                       <div className="p-3 bg-amber-50/50 dark:bg-amber-950/20 rounded-2xl border border-amber-500/30 text-amber-900 dark:text-amber-300 text-[10px] leading-relaxed flex gap-2">
                         <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                         <div>
-                          <p className="font-bold text-amber-950 dark:text-amber-200">Türkçe Excel ve Numbers Uyumlu:</p>
-                          <p className="opacity-90">CSV dosyasında kişi borçları ve alacakları ayrı başlıklar halinde detaylandırılmıştır. Excel veya E-Tablolar'da sıfır karakter bozulmasıyla açılır.</p>
+                          <p className="font-bold text-amber-950 dark:text-amber-200">{language === "tr" ? "Türkçe Excel ve Numbers Uyumlu:" : "Excel, Numbers & Sheets Compatible:"}</p>
+                          <p className="opacity-90">{language === "tr" ? "CSV dosyasında kişi borçları ve alacakları ayrı başlıklar halinde detaylandırılmıştır. Excel veya E-Tablolar'da sıfır karakter bozulmasıyla açılır." : "Contact debts and receivables are detailed under separate sections in the CSV file with UTF-8 encoding for clean spreadsheet import."}</p>
                         </div>
                       </div>
                     </>
@@ -13900,14 +14172,14 @@ export default function App() {
                           }}
                           className="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 rounded-xl font-bold text-xs transition active:scale-95 flex items-center gap-1.5 cursor-pointer border-transparent"
                         >
-                          <Download className="w-3.5 h-3.5" /> Hemen İndir
+                          <Download className="w-3.5 h-3.5" /> {language === "tr" ? "Hemen İndir" : "Download Now"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setCsvStep("preview")}
                           className="px-4 py-2.5 bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 rounded-xl font-black text-xs transition active:scale-95 flex items-center gap-1.5 shadow-sm cursor-pointer border-transparent"
                         >
-                          Önizleme Yap ➔
+                          {language === "tr" ? "Önizleme Yap ➔" : "Preview ➔"}
                         </button>
                       </div>
                     </>
@@ -13918,7 +14190,7 @@ export default function App() {
                         onClick={() => setCsvStep("filter")}
                         className="px-3 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl font-bold transition cursor-pointer text-xs"
                       >
-                        ⬅ Geri
+                        {language === "tr" ? "⬅ Geri" : "⬅ Back"}
                       </button>
                       <div className="flex items-center gap-2">
                         <button
@@ -13927,15 +14199,15 @@ export default function App() {
                             const { csvContent } = generateCSVData(csvStartDate, csvEndDate);
                             try {
                               navigator.clipboard.writeText(csvContent);
-                              triggerToast("📋 Rapor başarıyla kopyalandı! Excel veya Google Sheets'e yapıştırabilirsiniz.");
+                              triggerToast(language === "tr" ? "📋 Rapor başarıyla kopyalandı! Excel veya Google Sheets'e yapıştırabilirsiniz." : "📋 Report copied! You can paste it into Excel or Google Sheets.");
                             } catch (err) {
-                              triggerToast("❌ Kopyalama başarısız oldu.");
+                              triggerToast(language === "tr" ? "❌ Kopyalama başarısız oldu." : "❌ Copy failed.");
                             }
                             setIsCsvModalOpen(false);
                           }}
                           className="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs transition active:scale-95 flex items-center gap-1.5 cursor-pointer border-transparent"
                         >
-                          <Copy className="w-3.5 h-3.5" /> Kopyala
+                          <Copy className="w-3.5 h-3.5" /> {language === "tr" ? "Kopyala" : "Copy"}
                         </button>
                         <button
                           type="button"
@@ -13945,7 +14217,7 @@ export default function App() {
                           }}
                           className="px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white rounded-xl font-black text-xs transition active:scale-95 flex items-center gap-1.5 shadow-md cursor-pointer border-transparent"
                         >
-                          <Download className="w-4 h-4" /> {language === "tr" ? "Dosyayı İndir (.CSV)" : "Download"}
+                          <Download className="w-4 h-4" /> {language === "tr" ? "Dosyayı İndir (.CSV)" : "Download (.CSV)"}
                         </button>
                       </div>
                     </>
@@ -14011,7 +14283,7 @@ export default function App() {
                     )}
                     <label 
                       className="absolute -bottom-1 -right-1 p-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full border-2 border-white dark:border-slate-900 shadow-md cursor-pointer active:scale-95 transition flex items-center justify-center"
-                      title="Fotoğraf Yükle"
+                      title={language === "tr" ? "Fotoğraf Yükle" : "Upload Photo"}
                     >
                       <Camera className="w-3.5 h-3.5" />
                       <input
@@ -14135,8 +14407,8 @@ export default function App() {
                 type="button"
                 onClick={closeUpgradeModal}
                 className="absolute top-4 right-4 z-30 p-2 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition cursor-pointer shadow-sm active:scale-95"
-                aria-label="Kapat"
-                title="Kapat"
+                aria-label={language === "tr" ? "Kapat" : "Close"}
+                title={language === "tr" ? "Kapat" : "Close"}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -14153,20 +14425,24 @@ export default function App() {
                         <RotateCw className="w-8 h-8 text-indigo-500" />
                       </div>
                       <h3 className="text-xs font-black uppercase tracking-widest text-indigo-500">
-                        🔄 GOOGLE PLAY LİSANS KURTARICI
+                        {language === "tr" ? "🔄 GOOGLE PLAY LİSANS KURTARICI" : "🔄 GOOGLE PLAY LICENSE RECOVERY"}
                       </h3>
                       <h2 className="text-lg font-black text-slate-800 dark:text-slate-100">
-                        Satın Alımları Geri Yükle
+                        {language === "tr" ? "Satın Alımları Geri Yükle" : "Restore Purchases"}
                       </h2>
                       <p className="text-[10.5px] text-slate-550 dark:text-slate-400 font-bold px-2 leading-relaxed uppercase">
-                        Cihazınızı sıfırladığınızda veya uygulamayı yeniden yüklediğinizde satın alımınızı kurtarın.
+                        {language === "tr"
+                          ? "Cihazınızı sıfırladığınızda veya uygulamayı yeniden yüklediğinizde satın alımınızı kurtarın."
+                          : "Recover your purchase after resetting your device or reinstalling the app."}
                       </p>
                     </div>
 
                     {/* Step Content */}
                     {restoreStep === "method" && (
                       <div className="space-y-3 pt-2">
-                        <span className="text-[10px] font-black uppercase text-slate-400 block tracking-widest text-center">DOĞRULAMA YÖNTEMİ SEÇİN</span>
+                        <span className="text-[10px] font-black uppercase text-slate-400 block tracking-widest text-center">
+                          {language === "tr" ? "DOĞRULAMA YÖNTEMİ SEÇİN" : "SELECT VERIFICATION METHOD"}
+                        </span>
                         
                         <button
                           type="button"
@@ -14179,8 +14455,14 @@ export default function App() {
                           <div className="flex gap-3">
                             <span className="p-2.5 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-xl text-lg shrink-0 group-hover:scale-105 transition-transform">👤</span>
                             <div className="space-y-1">
-                              <p className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight">Google Hesabı ile Buluttan Geri Yükle (Önerilen)</p>
-                              <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-normal font-medium">Aktif olan Google/Firebase kullanıcı oturumunuz altındaki lisansı anında geri çeker.</p>
+                              <p className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight">
+                                {language === "tr" ? "Google Hesabı ile Buluttan Geri Yükle (Önerilen)" : "Restore from Cloud with Google Account (Recommended)"}
+                              </p>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-normal font-medium">
+                                {language === "tr"
+                                  ? "Aktif olan Google/Firebase kullanıcı oturumunuz altındaki lisansı anında geri çeker."
+                                  : "Instantly restores the license linked to your active Google/Firebase session."}
+                              </p>
                             </div>
                           </div>
                         </button>
@@ -14195,8 +14477,14 @@ export default function App() {
                           <div className="flex gap-3">
                             <span className="p-2.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-xl text-lg shrink-0 group-hover:scale-105 transition-transform">🎫</span>
                             <div className="space-y-1">
-                              <p className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight">GPA Sipariş No ile Manuel Geri Yükle</p>
-                              <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-normal font-medium">Google Play sipariş faturasındaki GPA kodunu girerek satın alımı anında aktifleştirin.</p>
+                              <p className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight">
+                                {language === "tr" ? "GPA Sipariş No ile Manuel Geri Yükle" : "Manual Restore with GPA Order ID"}
+                              </p>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-normal font-medium">
+                                {language === "tr"
+                                  ? "Google Play sipariş faturasındaki GPA kodunu girerek satın alımı anında aktifleştirin."
+                                  : "Enter the GPA code from your Google Play receipt to reactivate your purchase."}
+                              </p>
                             </div>
                           </div>
                         </button>
@@ -14209,7 +14497,7 @@ export default function App() {
                           }}
                           className="w-full py-2.5 bg-slate-150 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-slate-200 transition cursor-pointer active:scale-97 text-center"
                         >
-                          Vazgeç, Geri Dön
+                          {language === "tr" ? "Vazgeç, Geri Dön" : "Cancel, Go Back"}
                         </button>
                       </div>
                     )}
@@ -14217,9 +14505,13 @@ export default function App() {
                     {restoreStep === "firebase" && (
                       <div className="space-y-4 pt-2 text-center">
                         <div className="p-4 bg-amber-500/5 rounded-2xl border border-amber-500/20 text-xs text-slate-700 dark:text-slate-300 space-y-2">
-                          <p className="font-extrabold uppercase text-amber-600 dark:text-amber-500">Google Oturumu Saptanmadı</p>
+                          <p className="font-extrabold uppercase text-amber-600 dark:text-amber-500">
+                            {language === "tr" ? "Google Oturumu Saptanmadı" : "Google Session Not Detected"}
+                          </p>
                           <p className="opacity-95 leading-relaxed font-medium">
-                            Otomatik Google Play lisans sorgusu yapabilmemiz için önce sisteme Google Hesabınız ile giriş yapmanız veya sipariş numaranızı bilmeniz gerekir.
+                            {language === "tr"
+                              ? "Otomatik Google Play lisans sorgusu yapabilmemiz için önce sisteme Google Hesabınız ile giriş yapmanız veya sipariş numaranızı bilmeniz gerekir."
+                              : "To check your Google Play license automatically, please sign in with your Google Account first or use your order ID."}
                           </p>
                         </div>
                         <div className="flex gap-2">
@@ -14228,7 +14520,7 @@ export default function App() {
                             onClick={() => setRestoreStep("method")}
                             className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-705 dark:text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-200"
                           >
-                            Geri Dön
+                            {language === "tr" ? "Geri Dön" : "Go Back"}
                           </button>
                           <button
                             type="button"
@@ -14236,11 +14528,15 @@ export default function App() {
                               setIsUpgradeModalOpen(false);
                               setIsRestoring(false);
                               setRestoreStep("method");
-                              triggerToast("Lütfen bütçe sayfasında 'Profili ve Yedeklemeyi' açın ve Google hesabınızla giriş yapın.");
+                              triggerToast(
+                                language === "tr"
+                                  ? "Lütfen bütçe sayfasında 'Profili ve Yedeklemeyi' açın ve Google hesabınızla giriş yapın."
+                                  : "Please open 'Profile & Backup' and sign in with your Google account."
+                              );
                             }}
                             className="flex-1 py-2.5 bg-indigo-600 text-white font-black text-xs uppercase rounded-xl hover:bg-indigo-700"
                           >
-                            Google ile Giriş Yap ➔
+                            {language === "tr" ? "Google ile Giriş Yap ➔" : "Sign In with Google ➔"}
                           </button>
                         </div>
                       </div>
@@ -14249,7 +14545,9 @@ export default function App() {
                     {restoreStep === "gpa" && (
                       <div className="space-y-4 pt-2">
                         <div className="space-y-1.5">
-                          <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">GOOGLE PLAY SİPARİŞ KODU (GPA NO)</label>
+                          <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                            {language === "tr" ? "GOOGLE PLAY SİPARİŞ KODU (GPA NO)" : "GOOGLE PLAY ORDER ID (GPA NO)"}
+                          </label>
                           <input
                             type="text"
                             placeholder="GPA.3301-5291-8849-10255"
@@ -14260,20 +14558,24 @@ export default function App() {
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">SATIN ALDIĞINIZ SÜRÜM / LİSANS TİPİ</label>
+                          <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                            {language === "tr" ? "SATIN ALDIĞINIZ SÜRÜM / LİSANS TİPİ" : "PURCHASED PLAN / LICENSE TYPE"}
+                          </label>
                           <select
                             value={restoredPlanType}
                             onChange={(e) => setRestoredPlanType(e.target.value as any)}
                             className="w-full px-3 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-extrabold text-slate-800 dark:text-white focus:outline-none"
                           >
-                            <option value="monthly">Aylık Abonelik Planı (₺39,99 / Ay)</option>
-                            <option value="yearly">Yıllık Avantajlı Abonelik Planı (₺329,99 / Yıl • %31 İndirim)</option>
-                            <option value="lifetime">Limitsiz Ömür Boyu Tek Ödeme Lisansı (₺499,99 • %48 İndirim)</option>
+                            <option value="monthly">{language === "tr" ? "Aylık Abonelik Planı (₺39,99 / Ay)" : "Monthly Subscription Plan (₺39.99 / mo)"}</option>
+                            <option value="yearly">{language === "tr" ? "Yıllık Avantajlı Abonelik Planı (₺329,99 / Yıl • %31 İndirim)" : "Yearly Best Value Plan (₺329.99 / yr • 31% Off)"}</option>
+                            <option value="lifetime">{language === "tr" ? "Limitsiz Ömür Boyu Tek Ödeme Lisansı (₺499,99 • %48 İndirim)" : "Unlimited Lifetime One-Time License (₺499.99 • 48% Off)"}</option>
                           </select>
                         </div>
 
                         <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 font-bold rounded-xl uppercase">
-                          💡 Sipariş No Google Play Store fatura e-postasında GPA.XXXX-XXXX-XXXX-XXXXX formatında yer alır. Kod doğrulandığında seçili lisansınız anında yeniden aktif edilir.
+                          {language === "tr"
+                            ? "💡 Sipariş No Google Play Store fatura e-postasında GPA.XXXX-XXXX-XXXX-XXXXX formatında yer alır. Kod doğrulandığında seçili lisansınız anında yeniden aktif edilir."
+                            : "💡 The order ID appears in your Google Play Store receipt email in GPA.XXXX-XXXX-XXXX-XXXXX format. Once verified, your selected license is reactivated immediately."}
                         </div>
 
                         <div className="flex gap-2">
@@ -14285,23 +14587,27 @@ export default function App() {
                             }}
                             className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl cursor-pointer"
                           >
-                            Geri Dön
+                            {language === "tr" ? "Geri Dön" : "Go Back"}
                           </button>
                           <button
                             type="button"
                             onClick={() => {
                               if (!gpaInput.toUpperCase().startsWith("GPA.") || gpaInput.length < 10) {
-                                triggerToast("Lütfen geçerli bir Google Play sipariş numarası (GPA.XXXX-XXXX...) giriniz.");
+                                triggerToast(
+                                  language === "tr"
+                                    ? "Lütfen geçerli bir Google Play sipariş numarası (GPA.XXXX-XXXX...) giriniz."
+                                    : "Please enter a valid Google Play order ID (GPA.XXXX-XXXX...)."
+                                );
                                 return;
                               }
                               setRestoreStep("restoring");
                               
-                              setRestoreStatusLog("Google Play Core Billing API'sine bağlanılıyor...");
+                              setRestoreStatusLog(language === "tr" ? "Google Play Core Billing API'sine bağlanılıyor..." : "Connecting to Google Play Core Billing API...");
                               setTimeout(() => {
-                                setRestoreStatusLog("Google Play lisans imza anahtarı sunucudan sorgulanıyor...");
+                                setRestoreStatusLog(language === "tr" ? "Google Play lisans imza anahtarı sunucudan sorgulanıyor..." : "Verifying Google Play license signature key...");
                               }, 1300);
                               setTimeout(() => {
-                                setRestoreStatusLog("GPA siparişi doğrulandı, satın alım tablosu yerelleştiriliyor...");
+                                setRestoreStatusLog(language === "tr" ? "GPA siparişi doğrulandı, satın alım tablosu yerelleştiriliyor..." : "GPA order verified, restoring entitlements...");
                               }, 2800);
                               setTimeout(() => {
                                 savePremiumStatusAndSync(true, restoredPlanType);
@@ -14310,7 +14616,7 @@ export default function App() {
                             }}
                             className="flex-1 py-2.5 bg-gradient-to-r from-indigo-600 to-indigo-700 text-white font-black text-xs uppercase rounded-xl hover:scale-102 transition cursor-pointer"
                           >
-                            Doğrula ve Geri Yükle ➔
+                            {language === "tr" ? "Doğrula ve Geri Yükle ➔" : "Verify & Restore ➔"}
                           </button>
                         </div>
                       </div>
@@ -14320,9 +14626,11 @@ export default function App() {
                       <div className="py-12 text-center space-y-4">
                         <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto" />
                         <div className="space-y-1">
-                          <p className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-tight">Google Play Lisans Servisi Sorgulanıyor</p>
+                          <p className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-tight">
+                            {language === "tr" ? "Google Play Lisans Servisi Sorgulanıyor" : "Querying Google Play License Service"}
+                          </p>
                           <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-mono font-black animate-pulse uppercase">
-                            {restoreStatusLog || "Google Play api'lerine bağlanılıyor..."}
+                            {restoreStatusLog || (language === "tr" ? "Google Play api'lerine bağlanılıyor..." : "Connecting to Google Play APIs...")}
                           </p>
                         </div>
                       </div>
@@ -14334,14 +14642,25 @@ export default function App() {
                           🎉
                         </div>
                         <div className="space-y-1">
-                          <h4 className="text-sm font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">SATIN ALIM BAŞARIYLA GERİ YÜKLENDİ</h4>
+                          <h4 className="text-sm font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">
+                            {language === "tr" ? "SATIN ALIM BAŞARIYLA GERİ YÜKLENDİ" : "PURCHASE RESTORED SUCCESSFULLY"}
+                          </h4>
                           <p className="text-[10.5px] text-slate-500 dark:text-slate-400 font-bold uppercase leading-none">
-                            Aktif Kapsam: <span className="text-indigo-600 dark:text-indigo-400 font-black">{restoredPlanType === "monthly" ? "Aylık Paket (Aylık)" : restoredPlanType === "yearly" ? "Yıllık Paket (Yıllık)" : "Ömür Boyu Limitsiz (Sınırsız/Limitsiz)"}</span>
+                            {language === "tr" ? "Aktif Kapsam: " : "Active Plan: "}
+                            <span className="text-indigo-600 dark:text-indigo-400 font-black">
+                              {restoredPlanType === "monthly"
+                                ? (language === "tr" ? "Aylık Paket (Aylık)" : "Monthly Plan (Monthly)")
+                                : restoredPlanType === "yearly"
+                                ? (language === "tr" ? "Yıllık Paket (Yıllık)" : "Yearly Plan (Yearly)")
+                                : (language === "tr" ? "Ömür Boyu Limitsiz (Sınırsız/Limitsiz)" : "Lifetime Unlimited")}
+                            </span>
                           </p>
                         </div>
 
                         <div className="p-3.5 bg-slate-50 dark:bg-slate-950 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 font-medium rounded-2xl border border-slate-200 dark:border-slate-800">
-                          Google Play siparişiniz başarıyla saptanmış ve cihazınızın ödeme durum tablosu güncellenmiştir. Artık tüm reklamlar kaldırılmış, AI finansal koçu ve sınırsız PDF/Excel raporları aktiftir.
+                          {language === "tr"
+                            ? "Google Play siparişiniz başarıyla saptanmış ve cihazınızın ödeme durum tablosu güncellenmiştir. Artık tüm reklamlar kaldırılmış, AI finansal koçu ve sınırsız PDF/Excel raporları aktiftir."
+                            : "Your Google Play order has been verified and your device entitlements have been updated. All ads are now removed and the AI Financial Coach and unlimited PDF/Excel reports are unlocked."}
                         </div>
 
                         <button
@@ -14353,7 +14672,7 @@ export default function App() {
                           }}
                           className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-500 text-white font-black text-xs uppercase tracking-wider rounded-xl hover:opacity-90 active:scale-[0.98] transition cursor-pointer"
                         >
-                          Tüm Sınırları Kaldır ve Başla ⚡
+                          {language === "tr" ? "Tüm Sınırları Kaldır ve Başla ⚡" : "Remove All Limits & Start ⚡"}
                         </button>
                       </div>
                     )}
@@ -14378,30 +14697,30 @@ export default function App() {
                           : "text-amber-500"
                       }`}>
                         {isPaidPremium 
-                          ? "BÜTÇEM PRO PREMİUM ÜYELİK" 
+                          ? (language === "tr" ? "BÜTÇEM PRO PREMİUM ÜYELİK" : "BÜTÇEM PRO PREMIUM MEMBERSHIP")
                           : effectiveIsTrialActive 
-                          ? "7 GÜNLÜK ÜCRETSİZ DENEME HESABI"
+                          ? (language === "tr" ? "7 GÜNLÜK ÜCRETSİZ DENEME HESABI" : "7-DAY FREE TRIAL ACCOUNT")
                           : (isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired)
-                          ? "DENEME SÜRESİ DOLDU" 
+                          ? (language === "tr" ? "DENEME SÜRESİ DOLDU" : "TRIAL EXPIRED")
                           : "BÜTÇEM PRO PREMIUM"}
                       </h3>
                       <h2 className="text-xl font-black text-slate-800 dark:text-slate-100 mt-1">
                         {isPaidPremium 
-                          ? "👑 Premium Üyesiniz" 
+                          ? (language === "tr" ? "👑 Premium Üyesiniz" : "👑 You Are a Premium Member")
                           : effectiveIsTrialActive 
-                          ? `🎁 7 Günlük Deneme Aktif (${effectiveTrialDaysRemaining} Gün Kaldı)` 
+                          ? (language === "tr" ? `🎁 7 Günlük Deneme Aktif (${effectiveTrialDaysRemaining} Gün Kaldı)` : `🎁 7-Day Trial Active (${effectiveTrialDaysRemaining} Days Left)`)
                           : (isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired)
-                          ? "⚠️ 7 Günlük Süreniz Bitmiştir" 
-                          : "Sınırları Ortadan Kaldırın 👑"}
+                          ? (language === "tr" ? "⚠️ 7 Günlük Süreniz Bitmiştir" : "⚠️ Your 7-Day Trial Has Ended")
+                          : (language === "tr" ? "Sınırları Ortadan Kaldırın 👑" : "Unlock Full Power 👑")}
                       </h2>
                       <p className="text-xs text-slate-500 dark:text-slate-400 font-medium px-4 leading-relaxed">
                         {isPaidPremium
-                          ? "Tüm profesyonel bütçe yönetimi, yapay zeka koçu ve sınırsız ayrıcalıklarınız aktiftir."
+                          ? (language === "tr" ? "Tüm profesyonel bütçe yönetimi, yapay zeka koçu ve sınırsız ayrıcalıklarınız aktiftir." : "All pro budgeting tools, AI coach, and unlimited privileges are active.")
                           : effectiveIsTrialActive
-                          ? `7 günlük ücretsiz denemenizin bitmesine ${effectiveTrialDaysRemaining} gün kaldı. Tüm özellikleri ücretsiz kullanıyorsunuz; dilediğiniz zaman avantajlı paketlerimize geçiş yapabilirsiniz.`
+                          ? (language === "tr" ? `7 günlük ücretsiz denemenizin bitmesine ${effectiveTrialDaysRemaining} gün kaldı. Tüm özellikleri ücretsiz kullanıyorsunuz; dilediğiniz zaman avantajlı paketlerimize geçiş yapabilirsiniz.` : `${effectiveTrialDaysRemaining} days left in your 7-day free trial. You have full access right now and can upgrade anytime.`)
                           : (isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired)
-                          ? "7 günlük süreniz bitmiştir. Paket seçerek devam edin lütfen. Deneme süreniz dolduğu için paket seçimi zorunludur."
-                          : "Finansal bütçe yönetimini profesyonel seviyeye yükselten gelişmiş özellikleri keşfedin."}
+                          ? (language === "tr" ? "7 günlük süreniz bitmiştir. Paket seçerek devam edin lütfen. Deneme süreniz dolduğu için paket seçimi zorunludur." : "Your 7-day trial has ended. Please select a plan to continue using Pro features.")
+                          : (language === "tr" ? "Finansal bütçe yönetimini profesyonel seviyeye yükselten gelişmiş özellikleri keşfedin." : "Discover advanced features that elevate your personal budgeting to the next level.")}
                       </p>
                     </div>
 
@@ -14409,13 +14728,19 @@ export default function App() {
                     {!isPaidPremium && effectiveIsTrialActive && (
                       <div className="p-4 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-indigo-500/10 border-2 border-indigo-500/30 rounded-2xl text-center space-y-1.5 shadow-xs">
                         <div className="flex items-center justify-center gap-1.5 text-indigo-700 dark:text-indigo-300 font-black text-xs uppercase tracking-wide">
-                          <span>🎁 7 Günlük Ücretsiz Deneme Aktif</span>
+                          <span>{language === "tr" ? "🎁 7 Günlük Ücretsiz Deneme Aktif" : "🎁 7-Day Free Trial Active"}</span>
                         </div>
                         <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                          Kalan Süreniz: <span className="text-amber-500 font-black text-sm">{effectiveTrialDaysRemaining} Gün</span> (Tüm PRO Özellikler Açık)
+                          {language === "tr" ? (
+                            <>Kalan Süreniz: <span className="text-amber-500 font-black text-sm">{effectiveTrialDaysRemaining} Gün</span> (Tüm PRO Özellikler Açık)</>
+                          ) : (
+                            <>Remaining: <span className="text-amber-500 font-black text-sm">{effectiveTrialDaysRemaining} Days</span> (All PRO Features Unlocked)</>
+                          )}
                         </p>
                         <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium leading-relaxed">
-                          Süreniz bittiğinde PRO özellikler kilitlenecektir. Kesintisiz kullanım için dilediğiniz an aşağıdaki paketlerden birini seçebilirsiniz.
+                          {language === "tr"
+                            ? "Süreniz bittiğinde PRO özellikler kilitlenecektir. Kesintisiz kullanım için dilediğiniz an aşağıdaki paketlerden birini seçebilirsiniz."
+                            : "PRO features will lock when your trial ends. Choose a plan below anytime for uninterrupted access."}
                         </p>
                       </div>
                     )}
@@ -14423,13 +14748,15 @@ export default function App() {
                     {!isPaidPremium && !effectiveIsTrialActive && (isTrialExpiredLocked || isGuestTrialExpired || trialStatus?.isExpired) && (
                       <div className="p-4 bg-rose-500/10 border-2 border-rose-500/30 rounded-2xl text-center space-y-1.5 shadow-sm">
                         <div className="flex items-center justify-center gap-1.5 text-rose-700 dark:text-rose-400 font-black text-xs uppercase tracking-wide">
-                          <span>⚠️ 7 Günlük Süreniz Bitmiştir</span>
+                          <span>{language === "tr" ? "⚠️ 7 Günlük Süreniz Bitmiştir" : "⚠️ Your 7-Day Trial Has Ended"}</span>
                         </div>
                         <p className="text-xs font-black text-rose-600 dark:text-rose-400">
-                          Paket seçerek devam edin lütfen.
+                          {language === "tr" ? "Paket seçerek devam edin lütfen." : "Please choose a plan to continue."}
                         </p>
                         <p className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold leading-relaxed">
-                          Deneme süreniz dolduğu için paket seçimi zorunludur. Tüm PRO özelliklere kesintisiz erişim için lütfen aşağıdaki paketlerden birini tercih edin.
+                          {language === "tr"
+                            ? "Deneme süreniz dolduğu için paket seçimi zorunludur. Tüm PRO özelliklere kesintisiz erişim için lütfen aşağıdaki paketlerden birini tercih edin."
+                            : "A plan is required because your trial expired. Select one of the plans below for uninterrupted access to all PRO features."}
                         </p>
                       </div>
                     )}
@@ -14442,9 +14769,13 @@ export default function App() {
                           : "bg-amber-500/10 border-amber-500/20 text-slate-700 dark:text-slate-300"
                       }`}>
                         {isPaidPremium ? (
-                          <>✨ <span className="font-black text-emerald-700 dark:text-emerald-400">{promoFeature}</span> özelliği aktif üyeliğiniz kapsamında sınırsız olarak açıktır.</>
+                          language === "tr"
+                            ? <>✨ <span className="font-black text-emerald-700 dark:text-emerald-400">{promoFeature}</span> özelliği aktif üyeliğiniz kapsamında sınırsız olarak açıktır.</>
+                            : <>✨ <span className="font-black text-emerald-700 dark:text-emerald-400">{promoFeature}</span> is unlocked with unlimited access under your active membership.</>
                         ) : (
-                          <>⚠️ <span className="font-black text-indigo-600 dark:text-indigo-400">{promoFeature}</span> özelliğine erişmek için Premium üye olmanız gerekmektedir.</>
+                          language === "tr"
+                            ? <>⚠️ <span className="font-black text-indigo-600 dark:text-indigo-400">{promoFeature}</span> özelliğine erişmek için Premium üye olmanız gerekmektedir.</>
+                            : <>⚠️ Premium membership is required to access <span className="font-black text-indigo-600 dark:text-indigo-400">{promoFeature}</span>.</>
                         )}
                       </div>
                     )}
@@ -14453,9 +14784,11 @@ export default function App() {
                       <div className="py-12 text-center space-y-4">
                         <div className="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto" />
                         <div className="space-y-1">
-                          <p className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight">Google Play Store Bağlantısı</p>
+                          <p className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight">
+                            {language === "tr" ? "Google Play Store Bağlantısı" : "Google Play Store Connection"}
+                          </p>
                           <p className="text-[10px] text-amber-600 dark:text-amber-500 font-mono font-black animate-pulse uppercase">
-                            Dinamik Fiyat ve Paket Bilgileri Yükleniyor...
+                            {language === "tr" ? "Dinamik Fiyat ve Paket Bilgileri Yükleniyor..." : "Loading Live Pricing & Plans..."}
                           </p>
                         </div>
                       </div>
@@ -14466,15 +14799,17 @@ export default function App() {
                       <div className="p-4 bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-amber-500/10 border-2 border-indigo-500/30 rounded-3xl space-y-3 shadow-lg">
                         <div className="text-center space-y-1">
                           <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 block">
-                            🔒 KISITLI ÖZELLİK ERİŞİMİ
+                            {language === "tr" ? "🔒 KISITLI ÖZELLİK ERİŞİMİ" : "🔒 RESTRICTED FEATURE ACCESS"}
                           </span>
                           <h4 className="text-sm font-black text-slate-800 dark:text-white">
-                            {promoFeature ? `"${promoFeature}" Özelliğini Açın` : "Tüm PRO Avantajları Keşfedin"}
+                            {promoFeature
+                              ? (language === "tr" ? `"${promoFeature}" Özelliğini Açın` : `Unlock "${promoFeature}"`)
+                              : (language === "tr" ? "Tüm PRO Avantajları Keşfedin" : "Explore All PRO Benefits")}
                           </h4>
                           <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
                             {!canActivateTrial
-                              ? "Devam etmek için lütfen aşağıdaki Premium paketlerden birini seçin:"
-                              : "Devam etmek için aşağıdaki seçeneklerden birini tercih edebilirsiniz:"}
+                              ? (language === "tr" ? "Devam etmek için lütfen aşağıdaki Premium paketlerden birini seçin:" : "Please choose one of the Premium plans below to continue:")
+                              : (language === "tr" ? "Devam etmek için aşağıdaki seçeneklerden birini tercih edebilirsiniz:" : "Choose one of the options below to continue:")}
                           </p>
                         </div>
 
@@ -14489,15 +14824,17 @@ export default function App() {
                               <div className="flex items-center justify-between">
                                 <span className="text-xl">🎁</span>
                                 <span className="text-[9px] font-black bg-white/20 px-2 py-0.5 rounded-full uppercase tracking-wider">
-                                  1 Video
+                                  {language === "tr" ? "1 Video" : "1 Video"}
                                 </span>
                               </div>
                               <div>
                                 <div className="text-xs font-black leading-tight">
-                                  7 Gün Reklamsız Deneme Aç
+                                  {language === "tr" ? "7 Gün Reklamsız Deneme Aç" : "Start 7-Day Ad-Free Trial"}
                                 </div>
                                 <div className="text-[10px] text-emerald-100 font-medium mt-0.5 leading-snug">
-                                  E-posta ile kaydolup 1 video izleyin; 7 gün boyunca reklamsız ve sınırsız kullanın!
+                                  {language === "tr"
+                                    ? "E-posta ile kaydolup 1 video izleyin; 7 gün boyunca reklamsız ve sınırsız kullanın!"
+                                    : "Sign up with email and watch 1 video for 7 days ad-free & unlimited!"}
                                 </div>
                               </div>
                             </button>
@@ -14517,15 +14854,17 @@ export default function App() {
                             <div className="flex items-center justify-between">
                               <span className="text-xl">👑</span>
                               <span className="text-[9px] font-black bg-slate-950/20 text-slate-950 px-2 py-0.5 rounded-full uppercase tracking-wider">
-                                Limitsiz
+                                {language === "tr" ? "Limitsiz" : "Unlimited"}
                               </span>
                             </div>
                             <div>
                               <div className="text-xs font-black leading-tight">
-                                Premium Satın Al
+                                {language === "tr" ? "Premium Satın Al" : "Buy Premium"}
                               </div>
                               <div className="text-[10px] text-amber-950/80 font-semibold mt-0.5 leading-snug">
-                                Aylık, Yıllık veya Limitsiz paketle tüm sınırlamaları kalıcı olarak kaldırın.
+                                {language === "tr"
+                                  ? "Aylık, Yıllık veya Limitsiz paketle tüm sınırlamaları kalıcı olarak kaldırın."
+                                  : "Remove all limits permanently with Monthly, Yearly, or Lifetime plans."}
                               </div>
                             </div>
                           </button>
@@ -14537,15 +14876,17 @@ export default function App() {
                     <div className="p-4 bg-slate-50 dark:bg-slate-950 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-3">
                       <div className="flex items-center justify-between pb-1 border-b border-slate-200/60 dark:border-slate-800/60">
                         <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          {isPaidPremium ? "👑 ÜYELİĞİNİZE DAHİL TÜM PRO AYRICALIKLAR" : "✨ PREMIUM AVANTAJLARI"}
+                          {isPaidPremium
+                            ? (language === "tr" ? "👑 ÜYELİĞİNİZE DAHİL TÜM PRO AYRICALIKLAR" : "👑 ALL PRO BENEFITS INCLUDED")
+                            : (language === "tr" ? "✨ PREMIUM AVANTAJLARI" : "✨ PREMIUM BENEFITS")}
                         </span>
                         {isPaidPremium && (
                           <span className="text-[9px] font-black uppercase text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full font-bold">
-                            Tam Erişim Aktif
+                            {language === "tr" ? "Tam Erişim Aktif" : "Full Access Active"}
                           </span>
                         )}
                       </div>
-                      {[
+                      {(language === "tr" ? [
                         { icon: "🤖", title: "AI Finansal Koç", desc: "Harcamalarınızı yapay zeka ile analiz edin ve tasarruf stratejileri geliştirin." },
                         { icon: "⚡", title: "Hızlı Ekle & Akıllı OCR", desc: "Sabit hızlı ekleme butonu ve akıllı fatura tarama ile saniyeler içinde kayıt yapın." },
                         { icon: "💹", title: "Canlı Borsa & Döviz", desc: "Tüm finansal verilerinizi anlık kurlar üzerinden takip edin." },
@@ -14553,7 +14894,15 @@ export default function App() {
                         { icon: "🔐", title: "Biyometrik Güvenlik", desc: "Parmak izi veya FaceID ile bütçe verilerinizi güvence altına alın." },
                         { icon: "📅", title: "Ödeme Takvimi & Planlar", desc: "Borç vadelerini ve faturaları interaktif takvimden izleyin." },
                         { icon: "🚫", title: "%100 Reklamsız Deneyim", desc: "Tüm reklamları ve sponsorlu her şeyi tamamen kaldırın." }
-                      ].map((f, i) => (
+                      ] : [
+                        { icon: "🤖", title: "AI Financial Coach", desc: "Analyze spending with AI and build smart savings strategies." },
+                        { icon: "⚡", title: "Quick Add & Smart OCR", desc: "Log records in seconds with the floating button and receipt scanner." },
+                        { icon: "💹", title: "Live Markets & FX", desc: "Track all your finances with real-time exchange rates." },
+                        { icon: "📈", title: "Unlimited PDF/Excel Reports", desc: "Turn your financial data into polished reports anytime." },
+                        { icon: "🔐", title: "Biometric Security", desc: "Protect your budget data with fingerprint or Face ID." },
+                        { icon: "📅", title: "Payment Calendar & Plans", desc: "Monitor due dates and bills on an interactive calendar." },
+                        { icon: "🚫", title: "100% Ad-Free Experience", desc: "Completely remove all ads and sponsored content." }
+                      ]).map((f, i) => (
                         <div key={i} className="flex items-start gap-3 p-1.5 rounded-xl hover:bg-white dark:hover:bg-slate-900 transition-colors">
                           <span className="p-2 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-xl text-lg leading-none shrink-0 font-bold">{f.icon}</span>
                           <div className="space-y-0.5">
@@ -14568,47 +14917,47 @@ export default function App() {
                     {!isPaidPremium && (
                       <div id="premium-plans-section" className="space-y-4">
                         <p className="text-[11px] font-black uppercase text-amber-600 dark:text-amber-500 tracking-widest text-center flex items-center justify-center gap-2">
-                          <span className="w-6 h-px bg-amber-500/30" /> 👑 PREMİUM PLANLAR <span className="w-6 h-px bg-amber-500/30" />
+                          <span className="w-6 h-px bg-amber-500/30" /> {language === "tr" ? "👑 PREMİUM PLANLAR" : "👑 PREMIUM PLANS"} <span className="w-6 h-px bg-amber-500/30" />
                         </p>
                         <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
                           {[
                             {
                               planKey: "monthly" as const,
                               id: "butcem_pro_aylik" as const,
-                              label: "AYLIK",
+                              label: language === "tr" ? "AYLIK" : "MONTHLY",
                               icon: "⚡",
                               product: (dynamicProducts as any)?.butcem_pro_aylik || PLAY_PRODUCTS.butcem_pro_aylik,
-                              badge: "ESNEK",
+                              badge: language === "tr" ? "ESNEK" : "FLEXIBLE",
                               originalPrice: null as string | null,
-                              discountLabel: "Standart Plan",
-                              period: "Aylık Yenilenen",
-                              fallbackPrice: "₺39,99 / Ay"
+                              discountLabel: language === "tr" ? "Standart Plan" : "Standard Plan",
+                              period: language === "tr" ? "Aylık Yenilenen" : "Billed Monthly",
+                              fallbackPrice: language === "tr" ? "₺39,99 / Ay" : "₺39.99 / mo"
                             },
                             {
                               planKey: "yearly" as const,
                               id: "butcem_pro_yillik" as const,
-                              label: "YILLIK",
+                              label: language === "tr" ? "YILLIK" : "YEARLY",
                               icon: "🔥",
                               product: (dynamicProducts as any)?.butcem_pro_yillik || PLAY_PRODUCTS.butcem_pro_yillik,
-                              badge: "EN POPÜLER",
-                              originalPrice: "₺479,88",
-                              discountLabel: "%31 İNDİRİM",
-                              period: "~₺27,50 / Ay",
+                              badge: language === "tr" ? "EN POPÜLER" : "MOST POPULAR",
+                              originalPrice: language === "tr" ? "₺479,88" : "₺479.88",
+                              discountLabel: language === "tr" ? "%31 İNDİRİM" : "31% OFF",
+                              period: language === "tr" ? "~₺27,50 / Ay" : "~₺27.50 / mo",
                               isPopular: true,
-                              fallbackPrice: "₺329,99 / Yıl"
+                              fallbackPrice: language === "tr" ? "₺329,99 / Yıl" : "₺329.99 / yr"
                             },
                             {
                               planKey: "lifetime" as const,
                               id: "butcem_pro_sinirsiz" as const,
-                              label: "LİMİTSİZ",
+                              label: language === "tr" ? "LİMİTSİZ" : "LIFETIME",
                               icon: "💎",
                               product: (dynamicProducts as any)?.butcem_pro_sinirsiz || PLAY_PRODUCTS.butcem_pro_sinirsiz,
-                              badge: "ÖMÜR BOYU",
-                              originalPrice: "₺959,76",
-                              discountLabel: "%48 İNDİRİM",
-                              period: "Tek Ödeme • Kalıcı",
+                              badge: language === "tr" ? "ÖMÜR BOYU" : "ONE-TIME",
+                              originalPrice: language === "tr" ? "₺959,76" : "₺959.76",
+                              discountLabel: language === "tr" ? "%48 İNDİRİM" : "48% OFF",
+                              period: language === "tr" ? "Tek Ödeme • Kalıcı" : "Pay Once • Forever",
                               isLifetime: true,
-                              fallbackPrice: "₺499,99"
+                              fallbackPrice: language === "tr" ? "₺499,99" : "₺499.99"
                             }
                           ].map((pkg) => {
                             const isSelected = selectedPlan === pkg.planKey;
@@ -14713,18 +15062,18 @@ export default function App() {
                                 <div className="flex items-center gap-2">
                                   <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5 shadow-xs">
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                    Aktif Üyelik
+                                    {language === "tr" ? "Aktif Üyelik" : "Active Membership"}
                                   </span>
                                   {subscriptionType === "lifetime" && (
                                     <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                                      💎 Ömür Boyu
+                                      {language === "tr" ? "💎 Ömür Boyu" : "💎 Lifetime"}
                                     </span>
                                   )}
                                 </div>
                                 <h3 className="text-base font-black text-slate-900 dark:text-white mt-1">
-                                  {subscriptionType === "monthly" && "⚡ Aylık Premium Aktif"}
-                                  {subscriptionType === "yearly" && "🔥 Yıllık Premium Aktif"}
-                                  {subscriptionType === "lifetime" && "💎 Sınırsız (Lifetime) Premium"}
+                                  {subscriptionType === "monthly" && (language === "tr" ? "⚡ Aylık Premium Aktif" : "⚡ Monthly Premium Active")}
+                                  {subscriptionType === "yearly" && (language === "tr" ? "🔥 Yıllık Premium Aktif" : "🔥 Yearly Premium Active")}
+                                  {subscriptionType === "lifetime" && (language === "tr" ? "💎 Sınırsız (Lifetime) Premium" : "💎 Unlimited (Lifetime) Premium")}
                                 </h3>
                               </div>
                             </div>
@@ -14733,30 +15082,34 @@ export default function App() {
                           {/* Şık Altın/Yeşil Üyelik Detay Kartı */}
                           <div className="p-4 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md rounded-2xl border border-emerald-500/20 dark:border-emerald-500/30 space-y-2.5 relative z-10 shadow-sm">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Üyelik Statüsü</span>
+                              <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">{language === "tr" ? "Üyelik Statüsü" : "Membership Status"}</span>
                               <span className="font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                                ✓ 👑 Premium Üyesiniz
+                                {language === "tr" ? "✓ 👑 Premium Üyesiniz" : "✓ 👑 Premium Member"}
                               </span>
                             </div>
                             <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
-                              <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Abonelik Türü</span>
+                              <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">{language === "tr" ? "Abonelik Türü" : "Subscription Type"}</span>
                               <span className="font-extrabold text-slate-800 dark:text-slate-200">
-                                {subscriptionType === "monthly" ? "Aylık Abonelik Planı" : subscriptionType === "yearly" ? "Yıllık Avantajlı Plan" : "Sınırsız (Ömür Boyu) Lisans"}
+                                {subscriptionType === "monthly"
+                                  ? (language === "tr" ? "Aylık Abonelik Planı" : "Monthly Plan")
+                                  : subscriptionType === "yearly"
+                                  ? (language === "tr" ? "Yıllık Avantajlı Plan" : "Yearly Value Plan")
+                                  : (language === "tr" ? "Sınırsız (Ömür Boyu) Lisans" : "Unlimited Lifetime License")}
                               </span>
                             </div>
                             <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
-                              <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Geçerlilik</span>
+                              <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">{language === "tr" ? "Geçerlilik" : "Validity"}</span>
                               <span className="font-extrabold text-slate-800 dark:text-slate-200">
                                 {subscriptionType === "lifetime" 
-                                  ? "Süresiz / Ömür Boyu Kalıcı" 
+                                  ? (language === "tr" ? "Süresiz / Ömür Boyu Kalıcı" : "Permanent / Lifetime")
                                   : localStorage.getItem("premium_expiry_date") 
-                                    ? new Date(localStorage.getItem("premium_expiry_date")!).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })
-                                    : "Otomatik Yenilenen"}
+                                    ? new Date(localStorage.getItem("premium_expiry_date")!).toLocaleDateString(language === "tr" ? "tr-TR" : "en-US", { day: "numeric", month: "long", year: "numeric" })
+                                    : (language === "tr" ? "Otomatik Yenilenen" : "Auto-Renewing")}
                               </span>
                             </div>
                             {(currentUser || auth.currentUser?.email) && (
                               <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
-                                <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Bağlı Hesap</span>
+                                <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">{language === "tr" ? "Bağlı Hesap" : "Linked Account"}</span>
                                 <span className="font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate max-w-[200px]">
                                   {currentUser || auth.currentUser?.email}
                                 </span>
@@ -14766,19 +15119,19 @@ export default function App() {
 
                           {/* Aktif Ayrıcalıklar Rozet Listesi */}
                           <div className="space-y-1.5 relative z-10">
-                            <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Aktif Ayrıcalıklarınız</p>
+                            <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">{language === "tr" ? "Aktif Ayrıcalıklarınız" : "Your Active Benefits"}</p>
                             <div className="grid grid-cols-2 gap-1.5 text-[10.5px] font-bold text-slate-700 dark:text-slate-300">
                               <div className="flex items-center gap-1.5 p-2 bg-white/70 dark:bg-slate-900/70 rounded-xl border border-emerald-500/15">
-                                <span className="text-emerald-500 font-black">✓</span> Reklamsız Deneyim
+                                <span className="text-emerald-500 font-black">✓</span> {language === "tr" ? "Reklamsız Deneyim" : "Ad-Free Experience"}
                               </div>
                               <div className="flex items-center gap-1.5 p-2 bg-white/70 dark:bg-slate-900/70 rounded-xl border border-emerald-500/15">
-                                <span className="text-emerald-500 font-black">✓</span> AI Finansal Koç
+                                <span className="text-emerald-500 font-black">✓</span> {language === "tr" ? "AI Finansal Koç" : "AI Financial Coach"}
                               </div>
                               <div className="flex items-center gap-1.5 p-2 bg-white/70 dark:bg-slate-900/70 rounded-xl border border-emerald-500/15">
-                                <span className="text-emerald-500 font-black">✓</span> Akıllı Fatura & Fiş OCR
+                                <span className="text-emerald-500 font-black">✓</span> {language === "tr" ? "Akıllı Fatura & Fiş OCR" : "Smart Receipt OCR"}
                               </div>
                               <div className="flex items-center gap-1.5 p-2 bg-white/70 dark:bg-slate-900/70 rounded-xl border border-emerald-500/15">
-                                <span className="text-emerald-500 font-black">✓</span> Sınırsız Raporlar
+                                <span className="text-emerald-500 font-black">✓</span> {language === "tr" ? "Sınırsız Raporlar" : "Unlimited Reports"}
                               </div>
                             </div>
                           </div>
@@ -14790,7 +15143,7 @@ export default function App() {
                             className="w-full py-3 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[11px] sm:text-xs uppercase tracking-normal sm:tracking-wider rounded-xl shadow-md shadow-emerald-500/20 cursor-pointer active:scale-97 transition relative z-10 flex items-center justify-center gap-1.5 text-center truncate"
                           >
                             <span className="shrink-0">✨</span>
-                            <span className="truncate">Ayrıcalıkların Tadını Çıkarın</span>
+                            <span className="truncate">{language === "tr" ? "Ayrıcalıkların Tadını Çıkarın" : "Enjoy Your Benefits"}</span>
                           </button>
 
                           {/* Google Play Geri Yükle & Test Butonu */}
@@ -14803,7 +15156,7 @@ export default function App() {
                               }}
                               className="w-full py-2.5 bg-white/70 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-black text-[10.5px] uppercase tracking-wider rounded-xl hover:bg-white dark:hover:bg-slate-800 transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
                             >
-                              🔄 GOOGLE PLAY'DEN SATIN ALIMLARI YENİDEN SORGULA
+                              {language === "tr" ? "🔄 GOOGLE PLAY'DEN SATIN ALIMLARI YENİDEN SORGULA" : "🔄 RE-CHECK PURCHASES ON GOOGLE PLAY"}
                             </button>
 
                             <div className="text-center pt-1">
@@ -14812,11 +15165,11 @@ export default function App() {
                                 onClick={() => {
                                   savePremiumStatusAndSync(false, "yearly");
                                   localStorage.removeItem("premium_source");
-                                  triggerToast("Ücretsiz plana geçiş yapıldı ⭐");
+                                  triggerToast(language === "tr" ? "Ücretsiz plana geçiş yapıldı ⭐" : "Switched to Free plan ⭐");
                                 }}
                                 className="text-[10px] text-slate-400 hover:text-rose-500 underline transition cursor-pointer"
                               >
-                                Lisansı Devre Dışı Bırak (Test)
+                                {language === "tr" ? "Lisansı Devre Dışı Bırak (Test)" : "Deactivate License (Test)"}
                               </button>
                             </div>
                           </div>
@@ -14829,12 +15182,14 @@ export default function App() {
                         {canActivateTrial && (
                           <div className="p-4 bg-indigo-500/5 dark:bg-indigo-500/10 border border-indigo-500/20 rounded-2xl space-y-2.5 shadow-xs">
                             <div className="flex justify-between items-center">
-                              <span className="text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">🎁 7 GÜNLÜK ÜCRETSİZ DENEME</span>
-                              <span className="text-[8px] bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-1.5 py-0.5 rounded font-black uppercase tracking-widest">1 VİDEO = 7 GÜN</span>
+                              <span className="text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">{language === "tr" ? "🎁 7 GÜNLÜK ÜCRETSİZ DENEME" : "🎁 7-DAY FREE TRIAL"}</span>
+                              <span className="text-[8px] bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-1.5 py-0.5 rounded font-black uppercase tracking-widest">{language === "tr" ? "1 VİDEO = 7 GÜN" : "1 VIDEO = 7 DAYS"}</span>
                             </div>
                             <div className="space-y-2">
                               <p className="text-[10px] text-slate-600 dark:text-slate-400 font-bold leading-relaxed uppercase">
-                                E-POSTA İLE KAYIT OLUP 1 ÖDÜLLÜ VİDEO İZLEYEREK 7 GÜN BOYUNCA REKLAMSIZ VE SINIRSIZ PRO KULLANIMI BAŞLATABİLİRSİNİZ.
+                                {language === "tr"
+                                  ? "E-POSTA İLE KAYIT OLUP 1 ÖDÜLLÜ VİDEO İZLEYEREK 7 GÜN BOYUNCA REKLAMSIZ VE SINIRSIZ PRO KULLANIMI BAŞLATABİLİRSİNİZ."
+                                  : "SIGN UP WITH EMAIL AND WATCH 1 REWARDED VIDEO TO UNLOCK 7 DAYS OF AD-FREE, UNLIMITED PRO ACCESS."}
                               </p>
                               <button
                                 type="button"
@@ -14842,7 +15197,9 @@ export default function App() {
                                 onClick={handleActivateTrial}
                                 className="w-full py-2.5 px-3 bg-gradient-to-r from-indigo-600 to-emerald-600 hover:opacity-95 text-white font-black text-[11px] uppercase tracking-wider rounded-xl transition text-center select-none cursor-pointer flex items-center justify-center gap-1.5 shadow-md shadow-indigo-500/20 active:scale-97 disabled:opacity-50 disabled:cursor-not-allowed"
                               >
-                                {isActivatingTrial ? "DOĞRULANIYOR..." : "🎬 1 VİDEO İZLE & 7 GÜN REKLAMSIZ AÇ"}
+                                {isActivatingTrial
+                                  ? (language === "tr" ? "DOĞRULANIYOR..." : "VERIFYING...")
+                                  : (language === "tr" ? "🎬 1 VİDEO İZLE & 7 GÜN REKLAMSIZ AÇ" : "🎬 WATCH 1 VIDEO & UNLOCK 7 DAYS AD-FREE")}
                               </button>
                             </div>
                           </div>
@@ -14852,17 +15209,21 @@ export default function App() {
                         {effectiveIsTrialActive && (
                           <div className="p-3.5 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-indigo-500/10 border-2 border-indigo-500/30 rounded-2xl space-y-2 text-center shadow-xs">
                             <p className="text-xs font-black text-indigo-700 dark:text-indigo-300 uppercase leading-tight">
-                              🎁 7 GÜNLÜK ÜCRETSİZ DENEMENİZ AKTİF • {effectiveTrialDaysRemaining} Gün Kaldı
+                              {language === "tr"
+                                ? `🎁 7 GÜNLÜK ÜCRETSİZ DENEMENİZ AKTİF • ${effectiveTrialDaysRemaining} Gün Kaldı`
+                                : `🎁 7-DAY FREE TRIAL ACTIVE • ${effectiveTrialDaysRemaining} Days Left`}
                             </p>
                             <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium leading-relaxed">
-                              Tüm PRO özellikleri şu an ücretsiz kullanıyorsunuz. Deneme süreniz bitmeden dilediğiniz an avantajlı paketlerimize geçiş yapabilirsiniz.
+                              {language === "tr"
+                                ? "Tüm PRO özellikleri şu an ücretsiz kullanıyorsunuz. Deneme süreniz bitmeden dilediğiniz an avantajlı paketlerimize geçiş yapabilirsiniz."
+                                : "You currently have free access to all PRO features. Upgrade to any plan before your trial expires."}
                             </p>
                             <button
                               type="button"
                               onClick={handleCancelTrial}
                               className="text-[10px] text-rose-500 hover:text-rose-600 underline font-bold cursor-pointer transition pt-0.5 inline-block"
                             >
-                              Deneme Sürümünü İptal Et
+                              {language === "tr" ? "Deneme Sürümünü İptal Et" : "Cancel Trial"}
                             </button>
                           </div>
                         )}
@@ -14878,20 +15239,28 @@ export default function App() {
                           <span className="flex items-center gap-2">
                             <span className="text-base">▶️</span>
                             {selectedPlan === "monthly" && (
-                              <>GOOGLE PLAY İLE AYLIK PLANI ETKİNLEŞTİR ({((dynamicProducts as any)?.butcempro_monthly || PLAY_PRODUCTS.butcempro_monthly)?.priceString || "₺39,99 / Ay"}) ⚡</>
+                              language === "tr"
+                                ? <>GOOGLE PLAY İLE AYLIK PLANI ETKİNLEŞTİR ({((dynamicProducts as any)?.butcempro_monthly || PLAY_PRODUCTS.butcempro_monthly)?.priceString || "₺39,99 / Ay"}) ⚡</>
+                                : <>ACTIVATE MONTHLY PLAN VIA GOOGLE PLAY ({((dynamicProducts as any)?.butcempro_monthly || PLAY_PRODUCTS.butcempro_monthly)?.priceString || "₺39.99 / mo"}) ⚡</>
                             )}
                             {selectedPlan === "yearly" && (
-                              <>GOOGLE PLAY İLE YILLIK PLANI ETKİNLEŞTİR ({((dynamicProducts as any)?.butcempro_yearly || PLAY_PRODUCTS.butcempro_yearly)?.priceString || "₺329,99 / Yıl"}) ⚡</>
+                              language === "tr"
+                                ? <>GOOGLE PLAY İLE YILLIK PLANI ETKİNLEŞTİR ({((dynamicProducts as any)?.butcempro_yearly || PLAY_PRODUCTS.butcempro_yearly)?.priceString || "₺329,99 / Yıl"}) ⚡</>
+                                : <>ACTIVATE YEARLY PLAN VIA GOOGLE PLAY ({((dynamicProducts as any)?.butcempro_yearly || PLAY_PRODUCTS.butcempro_yearly)?.priceString || "₺329.99 / yr"}) ⚡</>
                             )}
                             {selectedPlan === "lifetime" && (
-                              <>GOOGLE PLAY İLE ÖMÜR BOYU ETKİNLEŞTİR ({((dynamicProducts as any)?.butcempro_lifetime || PLAY_PRODUCTS.butcempro_lifetime)?.priceString || "₺499,99"}) ⚡</>
+                              language === "tr"
+                                ? <>GOOGLE PLAY İLE ÖMÜR BOYU ETKİNLEŞTİR ({((dynamicProducts as any)?.butcempro_lifetime || PLAY_PRODUCTS.butcempro_lifetime)?.priceString || "₺499,99"}) ⚡</>
+                                : <>ACTIVATE LIFETIME VIA GOOGLE PLAY ({((dynamicProducts as any)?.butcempro_lifetime || PLAY_PRODUCTS.butcempro_lifetime)?.priceString || "₺499.99"}) ⚡</>
                             )}
                           </span>
                         </button>
 
                         <div className="flex items-center justify-center gap-1.5 py-1 text-slate-500 dark:text-slate-400 text-[10px] font-bold">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                          Google Play Güvenli Faturalandırma & 256-Bit SSL Koruması
+                          {language === "tr"
+                            ? "Google Play Güvenli Faturalandırma & 256-Bit SSL Koruması"
+                            : "Google Play Secure Billing & 256-Bit SSL Protection"}
                         </div>
 
                         {/* ALREADY HAVE ACCOUNT / LOGIN BUTTON */}
@@ -14906,7 +15275,7 @@ export default function App() {
                           }}
                           className="w-full py-2.5 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 font-black text-[10.5px] uppercase tracking-wide rounded-xl hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
                         >
-                          🔑 ZATEN HESABIM VAR (E-POSTA / BULUT GİRİŞİ)
+                          {language === "tr" ? "🔑 ZATEN HESABIM VAR (E-POSTA / BULUT GİRİŞİ)" : "🔑 I ALREADY HAVE AN ACCOUNT (EMAIL / CLOUD LOGIN)"}
                         </button>
 
                         {/* GOOGLE PLAY RESTORE BUTTON */}
@@ -14918,7 +15287,7 @@ export default function App() {
                           }}
                           className="w-full py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-indigo-600 dark:text-indigo-400 font-black text-[10.5px] uppercase tracking-wide rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
                         >
-                          🔄 GOOGLE PLAY'DEN SATIN ALIMLARI GERİ YÜKLE
+                          {language === "tr" ? "🔄 GOOGLE PLAY'DEN SATIN ALIMLARI GERİ YÜKLE" : "🔄 RESTORE PURCHASES FROM GOOGLE PLAY"}
                         </button>
 
                         <div className="pt-2 text-center space-y-2">
@@ -14931,7 +15300,7 @@ export default function App() {
                             }}
                             className="w-full py-2.5 text-center text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white text-xs font-bold transition block cursor-pointer bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 rounded-xl"
                           >
-                            ✕ Vazgeç ve Kapat
+                            {language === "tr" ? "✕ Vazgeç ve Kapat" : "✕ Cancel & Close"}
                           </button>
                           {isTrialExpiredLocked && (
                             <button
@@ -14944,7 +15313,7 @@ export default function App() {
                               }}
                               className="text-[11px] font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 underline cursor-pointer block mx-auto"
                             >
-                              Farklı Bir Hesapla Giriş Yap
+                              {language === "tr" ? "Farklı Bir Hesapla Giriş Yap" : "Sign In with a Different Account"}
                             </button>
                           )}
                         </div>
@@ -14995,7 +15364,7 @@ export default function App() {
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[8px] font-black px-2 py-0.5 rounded uppercase tracking-wider font-mono">
-                    Güvenli SSL 🛡️
+                    {language === "tr" ? "Güvenli SSL 🛡️" : "Secure SSL 🛡️"}
                   </div>
                   <button
                     type="button"
@@ -15011,10 +15380,10 @@ export default function App() {
                       setNewCardExpiryValue("");
                       setNewCardCVVValue("");
                       setNewMobileNoValue("");
-                      triggerToast("Satın alma ekranı kapatıldı.");
+                      triggerToast(language === "tr" ? "Satın alma ekranı kapatıldı." : "Checkout sheet closed.");
                     }}
                     className="p-1 px-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition cursor-pointer text-[11px] font-black"
-                    title="Kapat"
+                    title={language === "tr" ? "Kapat" : "Close"}
                   >
                     ✕
                   </button>
@@ -15024,26 +15393,30 @@ export default function App() {
               {/* Package detailed review */}
               <div className="p-5 space-y-4">
                 <div className="space-y-1.5">
-                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block">SATIN ALINACAK ÜRÜN</span>
+                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block">{language === "tr" ? "SATIN ALINACAK ÜRÜN" : "ITEM TO PURCHASE"}</span>
                   <div className="flex justify-between items-start">
                     <div className="space-y-0.5">
                       <h4 className="text-sm font-black text-slate-800 dark:text-white leading-tight">
-                        {selectedPlan === "monthly" && ((dynamicProducts as any)?.butcempro_monthly?.title || PLAY_PRODUCTS.butcempro_monthly.title)}
-                        {selectedPlan === "yearly" && ((dynamicProducts as any)?.butcempro_yearly?.title || PLAY_PRODUCTS.butcempro_yearly.title)}
-                        {selectedPlan === "lifetime" && ((dynamicProducts as any)?.butcempro_lifetime?.title || PLAY_PRODUCTS.butcempro_lifetime.title)}
+                        {selectedPlan === "monthly" && (getLocalizedPlayProducts(language).butcempro_monthly.title)}
+                        {selectedPlan === "yearly" && (getLocalizedPlayProducts(language).butcempro_yearly.title)}
+                        {selectedPlan === "lifetime" && (getLocalizedPlayProducts(language).butcempro_lifetime.title)}
                       </h4>
                       <p className="text-[10px] text-slate-500 font-bold font-mono">
-                        Ürün ID: {selectedPlan === "monthly" ? "butcempro_monthly" : selectedPlan === "yearly" ? "butcempro_yearly" : "butcempro_lifetime"}
+                        {language === "tr" ? "Ürün ID: " : "Product ID: "}{selectedPlan === "monthly" ? "butcempro_monthly" : selectedPlan === "yearly" ? "butcempro_yearly" : "butcempro_lifetime"}
                       </p>
                     </div>
                     <div className="text-right">
                       <p className="text-base font-black text-indigo-650 dark:text-indigo-400 tabular-nums">
-                        {selectedPlan === "monthly" && ((dynamicProducts as any)?.butcempro_monthly?.priceString || PLAY_PRODUCTS.butcempro_monthly.priceString)}
-                        {selectedPlan === "yearly" && ((dynamicProducts as any)?.butcempro_yearly?.priceString || PLAY_PRODUCTS.butcempro_yearly.priceString)}
-                        {selectedPlan === "lifetime" && ((dynamicProducts as any)?.butcempro_lifetime?.priceString || PLAY_PRODUCTS.butcempro_lifetime.priceString)}
+                        {selectedPlan === "monthly" && (getLocalizedPlayProducts(language).butcempro_monthly.priceString)}
+                        {selectedPlan === "yearly" && (getLocalizedPlayProducts(language).butcempro_yearly.priceString)}
+                        {selectedPlan === "lifetime" && (getLocalizedPlayProducts(language).butcempro_lifetime.priceString)}
                       </p>
                       <p className="text-[8px] text-slate-400 font-semibold uppercase mt-0.5">
-                        {selectedPlan === "lifetime" ? "Tek Seferlik (%48 İndirim)" : selectedPlan === "monthly" ? "Aylık Yenilenir" : "Yıllık Yenilenir (%31 İndirim)"}
+                        {selectedPlan === "lifetime"
+                          ? (language === "tr" ? "Tek Seferlik (%48 İndirim)" : "One-Time (48% Off)")
+                          : selectedPlan === "monthly"
+                          ? (language === "tr" ? "Aylık Yenilenir" : "Renews Monthly")
+                          : (language === "tr" ? "Yıllık Yenilenir (%31 İndirim)" : "Renews Yearly (31% Off)")}
                       </p>
                     </div>
                   </div>
@@ -15065,7 +15438,7 @@ export default function App() {
                           onKeyDown={(e) => {
                             if (e.key === "Enter") setIsEditingEmail(false);
                           }}
-                          placeholder="eposta@adresiniz.com"
+                          placeholder={language === "tr" ? "eposta@adresiniz.com" : "you@example.com"}
                           className="bg-white dark:bg-slate-900 border border-indigo-400 rounded px-1.5 py-0.5 text-[10.5px] font-bold text-slate-800 dark:text-slate-100 w-full focus:outline-none placeholder:text-slate-400"
                           autoFocus
                         />
@@ -15073,12 +15446,14 @@ export default function App() {
                         <p 
                           onClick={() => setIsEditingEmail(true)}
                           className="text-[10.5px] font-black text-slate-800 dark:text-slate-200 leading-none cursor-pointer hover:underline truncate"
-                          title="E-postayı değiştirmek için tıklayın"
+                          title={language === "tr" ? "E-postayı değiştirmek için tıklayın" : "Click to change email"}
                         >
-                          {playAccountEmail || "E-posta girilmedi (belirtmek için tıkla)"} ✏️
+                          {playAccountEmail || (language === "tr" ? "E-posta girilmedi (belirtmek için tıkla)" : "No email set (click to enter)")} ✏️
                         </p>
                       )}
-                      <p className="text-[9px] text-slate-400 font-bold mt-0.5 whitespace-nowrap">Google Play Hesabı (Değiştirmek için tıkla)</p>
+                      <p className="text-[9px] text-slate-400 font-bold mt-0.5 whitespace-nowrap">
+                        {language === "tr" ? "Google Play Hesabı (Değiştirmek için tıkla)" : "Google Play Account (Click to change)"}
+                      </p>
                     </div>
                   </div>
                   <button
@@ -15086,13 +15461,15 @@ export default function App() {
                     onClick={() => setIsEditingEmail(!isEditingEmail)}
                     className="text-[9px] bg-indigo-100 dark:bg-indigo-950 hover:bg-indigo-200 dark:hover:bg-indigo-900 transition text-indigo-600 dark:text-indigo-400 px-2 py-1 rounded-md font-bold uppercase select-none shrink-0"
                   >
-                    {isEditingEmail ? "KAYDET" : "DEĞİŞTİR"}
+                    {isEditingEmail
+                      ? (language === "tr" ? "KAYDET" : "SAVE")
+                      : (language === "tr" ? "DEĞİŞTİR" : "CHANGE")}
                   </button>
                 </div>
 
                 {/* Payment Option & Real Card Entry */}
                 <div className="space-y-1.5">
-                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block">ÖDEME SEÇENEĞİ</span>
+                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block">{language === "tr" ? "ÖDEME SEÇENEĞİ" : "PAYMENT METHOD"}</span>
                   <div
                     onClick={() => {
                       const nextOpen = !isChangingPaymentMethod;
@@ -15106,12 +15483,14 @@ export default function App() {
                     <div className="flex items-center gap-2.5">
                       <span className="text-xl">{selectedPaymentMethod.icon}</span>
                       <div>
-                        <p className="text-[11px] font-bold text-slate-800 dark:text-slate-200">{selectedPaymentMethod.name}</p>
-                        <p className="text-[9px] text-slate-400 font-semibold">{selectedPaymentMethod.type}</p>
+                        <p className="text-[11px] font-bold text-slate-800 dark:text-slate-200">{localizePaymentMethod(selectedPaymentMethod, language).name}</p>
+                        <p className="text-[9px] text-slate-400 font-semibold">{localizePaymentMethod(selectedPaymentMethod, language).type}</p>
                       </div>
                     </div>
                     <span className="text-[10px] text-indigo-500 font-black flex items-center gap-1">
-                      {isChangingPaymentMethod ? "▲ KAPAT" : "⚙️ DEĞİŞTİR"}
+                      {isChangingPaymentMethod
+                        ? (language === "tr" ? "▲ KAPAT" : "▲ CLOSE")
+                        : (language === "tr" ? "⚙️ DEĞİŞTİR" : "⚙️ CHANGE")}
                     </span>
                   </div>
 
@@ -15168,12 +15547,12 @@ export default function App() {
                                 <div className="flex items-center gap-2.5">
                                   <span className="text-lg">{method.icon}</span>
                                   <div>
-                                    <p className="text-[10px] font-black text-slate-800 dark:text-slate-100">{method.name}</p>
-                                    <p className="text-[9px] text-slate-400 font-medium leading-none">{method.type}</p>
+                                    <p className="text-[10px] font-black text-slate-800 dark:text-slate-100">{localizePaymentMethod(method, language).name}</p>
+                                    <p className="text-[9px] text-slate-400 font-medium leading-none">{localizePaymentMethod(method, language).type}</p>
                                   </div>
                                 </div>
                                 {isSelected && (
-                                  <span className="text-[10px] text-indigo-500 font-bold uppercase tracking-wider">Aktif</span>
+                                  <span className="text-[10px] text-indigo-500 font-bold uppercase tracking-wider">{language === "tr" ? "Aktif" : "Active"}</span>
                                 )}
                               </div>
                             );
@@ -15194,7 +15573,7 @@ export default function App() {
                                 : "bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border-indigo-200/50"
                             }`}
                           >
-                            💳 Kart Bilgileri Gir
+                            {language === "tr" ? "💳 Kart Bilgileri Gir" : "💳 Enter Card Details"}
                           </button>
                           <button
                             type="button"
@@ -15208,7 +15587,7 @@ export default function App() {
                                 : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/50"
                             }`}
                           >
-                            📱 Mobil Ödeme No
+                            {language === "tr" ? "📱 Mobil Ödeme No" : "📱 Mobile Billing No"}
                           </button>
                         </div>
 
@@ -15216,27 +15595,27 @@ export default function App() {
                         {paymentFormType === "card" && (
                           <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-indigo-500/25 space-y-2.5 mt-1" onClick={(e) => e.stopPropagation()}>
                             <div className="flex justify-between items-center gap-2">
-                              <p className="text-[9.5px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">💳 Kredi / Banka Kartı Bilgileri</p>
+                              <p className="text-[9.5px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">{language === "tr" ? "💳 Kredi / Banka Kartı Bilgileri" : "💳 Credit / Debit Card Details"}</p>
                               <span className="text-[8px] text-emerald-600 dark:text-emerald-400 font-bold">🔒 256-Bit SSL • 3D Secure</span>
                             </div>
                             
                             <div className="grid grid-cols-2 gap-2 text-left">
                               <div className="col-span-2">
-                                <label className="text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-0.5">Kart Üzerindeki Ad Soyad</label>
+                                <label className="text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-0.5">{language === "tr" ? "Kart Üzerindeki Ad Soyad" : "Cardholder Name"}</label>
                                 <input
                                   type="text"
                                   name="ccname"
                                   autoComplete="cc-name"
                                   value={newCardNameValue}
                                   onChange={(e) => setNewCardNameValue(e.target.value)}
-                                  placeholder="Adınız Soyadınız"
+                                  placeholder={language === "tr" ? "Adınız Soyadınız" : "Full Name"}
                                   className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                 />
                               </div>
                               
                               <div className="col-span-2">
                                 <div className="flex items-center justify-between mb-0.5">
-                                  <label className="text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">Kart Numarası</label>
+                                  <label className="text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">{language === "tr" ? "Kart Numarası" : "Card Number"}</label>
                                   {newCardNumberValue.replace(/\D/g, "").length > 0 && (
                                     <span className="text-[8px] font-black text-indigo-600 dark:text-indigo-400 uppercase">
                                       {detectCardBrand(newCardNumberValue.replace(/\D/g, ""))}
@@ -15261,7 +15640,7 @@ export default function App() {
                               </div>
 
                               <div>
-                                <label className="text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-0.5">Son Kullanma Tarihi</label>
+                                <label className="text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-0.5">{language === "tr" ? "Son Kullanma Tarihi" : "Expiry Date"}</label>
                                 <input
                                   type="text"
                                   inputMode="numeric"
@@ -15276,7 +15655,7 @@ export default function App() {
                                     }
                                     setNewCardExpiryValue(val);
                                   }}
-                                  placeholder="AA/YY"
+                                  placeholder={language === "tr" ? "AA/YY" : "MM/YY"}
                                   className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                 />
                               </div>
@@ -15303,7 +15682,7 @@ export default function App() {
                                 onClick={() => setPaymentFormType("none")}
                                 className="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-black text-[9px] uppercase tracking-wider rounded-lg transition cursor-pointer"
                               >
-                                Vazgeç
+                                {language === "tr" ? "Vazgeç" : "Cancel"}
                               </button>
                               <button
                                 type="button"
@@ -15312,19 +15691,19 @@ export default function App() {
                                   const rawDigits = newCardNumberValue.replace(/\D/g, "");
                                   const brand = detectCardBrand(rawDigits);
                                   if (cardHolder.length < 3) {
-                                    triggerToast("Lütfen kart üzerindeki ad ve soyadı girin.");
+                                    triggerToast(language === "tr" ? "Lütfen kart üzerindeki ad ve soyadı girin." : "Please enter the cardholder's full name.");
                                     return;
                                   }
                                   if (!isValidCardLuhn(rawDigits)) {
-                                    triggerToast("Lütfen geçerli bir kart numarası girin.");
+                                    triggerToast(language === "tr" ? "Lütfen geçerli bir kart numarası girin." : "Please enter a valid card number.");
                                     return;
                                   }
                                   if (!isValidCardExpiry(newCardExpiryValue)) {
-                                    triggerToast("Lütfen geçerli ve süresi dolmamış bir son kullanma tarihi (AA/YY) girin.");
+                                    triggerToast(language === "tr" ? "Lütfen geçerli ve süresi dolmamış bir son kullanma tarihi (AA/YY) girin." : "Please enter a valid, unexpired date (MM/YY).");
                                     return;
                                   }
                                   if (!isValidCardCvc(newCardCVVValue, brand)) {
-                                    triggerToast("Lütfen geçerli bir CVC / CVV güvenlik kodu girin.");
+                                    triggerToast(language === "tr" ? "Lütfen geçerli bir CVC / CVV güvenlik kodu girin." : "Please enter a valid CVC / CVV code.");
                                     return;
                                   }
                                   const last4 = rawDigits.slice(-4);
@@ -15332,7 +15711,7 @@ export default function App() {
                                   const newCardItem = {
                                     id: generatedId,
                                     name: `${brand} •••• ${last4}`,
-                                    type: `${cardHolder} • SKT ${newCardExpiryValue.trim()}`,
+                                    type: `${cardHolder} • ${language === "tr" ? "SKT" : "EXP"} ${newCardExpiryValue.trim()}`,
                                     icon: "💳"
                                   };
                                   
@@ -15344,11 +15723,11 @@ export default function App() {
                                   setNewCardCVVValue("");
                                   setPaymentFormType("none");
                                   setIsChangingPaymentMethod(false);
-                                  triggerToast(`💳 ${brand} •••• ${last4} ödeme yöntemi olarak seçildi.`);
+                                  triggerToast(language === "tr" ? `💳 ${brand} •••• ${last4} ödeme yöntemi olarak seçildi.` : `💳 ${brand} •••• ${last4} selected as payment method.`);
                                 }}
                                 className="flex-1 py-1.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-black text-[9px] uppercase tracking-wider rounded-lg transition shadow-sm cursor-pointer"
                               >
-                                💾 KARTI ONAYLA
+                                {language === "tr" ? "💾 KARTI ONAYLA" : "💾 CONFIRM CARD"}
                               </button>
                             </div>
                           </div>
@@ -15358,12 +15737,12 @@ export default function App() {
                         {paymentFormType === "mobile" && (
                           <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-amber-500/20 space-y-2.5 mt-1" onClick={(e) => e.stopPropagation()}>
                             <div className="flex justify-between items-center">
-                              <p className="text-[9px] font-black uppercase text-amber-600 dark:text-amber-500 tracking-wider">📱 Mobil Numara Girişi</p>
-                              <span className="text-[8px] text-emerald-600 dark:text-emerald-400 font-bold">🔒 Operatör SMS Onayı</span>
+                              <p className="text-[9px] font-black uppercase text-amber-600 dark:text-amber-500 tracking-wider">{language === "tr" ? "📱 Mobil Numara Girişi" : "📱 Mobile Number Entry"}</p>
+                              <span className="text-[8px] text-emerald-600 dark:text-emerald-400 font-bold">{language === "tr" ? "🔒 Operatör SMS Onayı" : "🔒 Carrier SMS Verification"}</span>
                             </div>
                             
                             <div className="text-left">
-                              <label className="text-[8px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-wider block mb-0.5">Cep Telefon Numarası</label>
+                              <label className="text-[8px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-wider block mb-0.5">{language === "tr" ? "Cep Telefon Numarası" : "Mobile Phone Number"}</label>
                               <div className="flex gap-1.5">
                                 <span className="px-2 py-1 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-bold text-slate-500 select-none flex items-center shrink-0">
                                   +90
@@ -15385,7 +15764,9 @@ export default function App() {
                                   className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-mono font-bold text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                 />
                               </div>
-                              <p className="text-[8px] text-slate-400 dark:text-slate-500 font-semibold mt-1">Operatör 3D / SMS onay kodu bu numaraya iletilir.</p>
+                              <p className="text-[8px] text-slate-400 dark:text-slate-500 font-semibold mt-1">
+                                {language === "tr" ? "Operatör 3D / SMS onay kodu bu numaraya iletilir." : "Carrier 3D / SMS confirmation code will be sent to this number."}
+                              </p>
                             </div>
 
                             <div className="flex gap-2 pt-1 text-left">
@@ -15394,21 +15775,21 @@ export default function App() {
                                 onClick={() => setPaymentFormType("none")}
                                 className="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-black text-[9px] uppercase tracking-wider rounded-lg transition cursor-pointer"
                               >
-                                Vazgeç
+                                {language === "tr" ? "Vazgeç" : "Cancel"}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => {
                                   const cleanDigits = newMobileNoValue.replace(/\D/g, "");
                                   if (!/^5\d{9}$/.test(cleanDigits)) {
-                                    triggerToast("Lütfen 5 ile başlayan 10 haneli geçerli bir GSM numarası girin.");
+                                    triggerToast(language === "tr" ? "Lütfen 5 ile başlayan 10 haneli geçerli bir GSM numarası girin." : "Please enter a valid 10-digit mobile number starting with 5.");
                                     return;
                                   }
                                   const formattedPhone = `+90 ${cleanDigits.slice(0, 3)} ${cleanDigits.slice(3, 6)} ${cleanDigits.slice(6, 8)} ${cleanDigits.slice(8, 10)}`;
                                   
                                   const updated = playPaymentMethods.map(item => {
                                     if (item.id === "mobil_odeme") {
-                                      return { ...item, type: `Mobil Ödeme (${formattedPhone})`, details: formattedPhone };
+                                      return { ...item, type: `${language === "tr" ? "Mobil Ödeme" : "Mobile Billing"} (${formattedPhone})`, details: formattedPhone };
                                     }
                                     return item;
                                   });
@@ -15416,19 +15797,19 @@ export default function App() {
                                   
                                   const newSel = {
                                     id: "mobil_odeme",
-                                    name: "Mobil Ödeme (Faturaya Yansıt)",
-                                    type: `Mobil Ödeme (${formattedPhone})`,
+                                    name: language === "tr" ? "Mobil Ödeme (Faturaya Yansıt)" : "Mobile Billing (Carrier Bill)",
+                                    type: `${language === "tr" ? "Mobil Ödeme" : "Mobile Billing"} (${formattedPhone})`,
                                     icon: "📱"
                                   };
                                   setSelectedPaymentMethod(newSel);
                                   setNewMobileNoValue("");
                                   setPaymentFormType("none");
                                   setIsChangingPaymentMethod(false);
-                                  triggerToast(`📱 Mobil ödeme numarası tanımlandı: ${formattedPhone}`);
+                                  triggerToast(language === "tr" ? `📱 Mobil ödeme numarası tanımlandı: ${formattedPhone}` : `📱 Mobile billing number set: ${formattedPhone}`);
                                 }}
                                 className="flex-1 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-[9px] uppercase tracking-wider rounded-lg transition shadow-sm cursor-pointer"
                               >
-                                💾 NUMARAYI ONAYLA
+                                {language === "tr" ? "💾 NUMARAYI ONAYLA" : "💾 CONFIRM NUMBER"}
                               </button>
                             </div>
                           </div>
@@ -15441,7 +15822,9 @@ export default function App() {
 
                 {/* Term of Service */}
                 <p className="text-[9px] text-slate-400 dark:text-slate-500 leading-relaxed">
-                  Ödemeniz Google Play Store güvencesiyle %100 SSL koruması altında gerçekleştirilir. İstediğiniz zaman Google Play Aboneliklerim sayfasından kolayca iptal edebilirsiniz.
+                  {language === "tr"
+                    ? "Ödemeniz Google Play Store güvencesiyle %100 SSL koruması altında gerçekleştirilir. İstediğiniz zaman Google Play Aboneliklerim sayfasından kolayca iptal edebilirsiniz."
+                    : "Your payment is processed securely through Google Play Store with 100% SSL protection. You can cancel anytime from Google Play Subscriptions."}
                 </p>
 
                 {/* Purchase status feedback */}
@@ -15449,7 +15832,7 @@ export default function App() {
                   <div className="p-4 bg-amber-500/5 border border-amber-500/20 rounded-2xl flex items-center gap-3">
                     <div className="w-5 h-5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin shrink-0" />
                     <div>
-                      <p className="text-[10px] font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight leading-none">İŞLEM GERÇEKLEŞTİRİLİYOR</p>
+                      <p className="text-[10px] font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight leading-none">{language === "tr" ? "İŞLEM GERÇEKLEŞTİRİLİYOR" : "PROCESSING"}</p>
                       <p className="text-[9px] text-amber-650 dark:text-amber-500 animate-pulse font-mono font-black mt-0.5 uppercase tracking-wide">
                         {purchaseStatus}
                       </p>
@@ -15473,11 +15856,11 @@ export default function App() {
                       setNewCardExpiryValue("");
                       setNewCardCVVValue("");
                       setNewMobileNoValue("");
-                      triggerToast("Satın alma işlemi iptal edildi.");
+                      triggerToast(language === "tr" ? "Satın alma işlemi iptal edildi." : "Purchase cancelled.");
                     }}
                     className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-655 dark:text-slate-300 text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer text-center"
                   >
-                    İptal Et
+                    {language === "tr" ? "İptal Et" : "Cancel"}
                   </button>
                   <button
                     type="button"
@@ -15486,27 +15869,27 @@ export default function App() {
                       if (selectedPaymentMethod.id === "credit_card") {
                         setIsChangingPaymentMethod(true);
                         setPaymentFormType("card");
-                        triggerToast("Lütfen devam etmek için geçerli kart bilgilerinizi girip onaylayın.");
+                        triggerToast(language === "tr" ? "Lütfen devam etmek için geçerli kart bilgilerinizi girip onaylayın." : "Please enter and confirm valid card details to continue.");
                         return;
                       }
                       if (selectedPaymentMethod.id === "mobil_odeme" && !selectedPaymentMethod.type.includes("+90")) {
                         setIsChangingPaymentMethod(true);
                         setPaymentFormType("mobile");
-                        triggerToast("Lütfen devam etmek için cep telefonu numaranızı girip onaylayın.");
+                        triggerToast(language === "tr" ? "Lütfen devam etmek için cep telefonu numaranızı girip onaylayın." : "Please enter and confirm your mobile number to continue.");
                         return;
                       }
 
                       clearPurchaseTimeouts();
                       setIsPurchasing(true);
 
-                      setPurchaseStatus("Google Play doğrulama istekleri gönderiliyor...");
+                      setPurchaseStatus(language === "tr" ? "Google Play doğrulama istekleri gönderiliyor..." : "Sending Google Play verification requests...");
                       
                       const t1 = setTimeout(() => {
-                        setPurchaseStatus("Banka provizyonu ve 3D Secure doğrulaması yapılıyor...");
+                        setPurchaseStatus(language === "tr" ? "Banka provizyonu ve 3D Secure doğrulaması yapılıyor..." : "Processing bank authorization and 3D Secure check...");
                       }, 900);
 
                       const t2 = setTimeout(() => {
-                        setPurchaseStatus("Üyelik lisans anahtarı hesabınıza tanımlanıyor...");
+                        setPurchaseStatus(language === "tr" ? "Üyelik lisans anahtarı hesabınıza tanımlanıyor..." : "Activating license on your account...");
                       }, 1800);
 
                       const t3 = setTimeout(async () => {
@@ -15515,8 +15898,14 @@ export default function App() {
                           const result = await Purchases.purchasePackage(prId);
                           if (result.success) {
                             await savePremiumStatusAndSync(true, selectedPlan);
-                            const names = { monthly: "Aylık", yearly: "Yıllık", lifetime: "Sınırsız (Ömür Boyu)" };
-                            triggerToast(`👑 Bütçem Pro Premium (${names[selectedPlan]}) Kapsamı Aktif Edildi! Tüm Sınırlar Kaldırıldı!`);
+                            const names = language === "tr"
+                              ? { monthly: "Aylık", yearly: "Yıllık", lifetime: "Sınırsız (Ömür Boyu)" }
+                              : { monthly: "Monthly", yearly: "Yearly", lifetime: "Unlimited (Lifetime)" };
+                            triggerToast(
+                              language === "tr"
+                                ? `👑 Bütçem Pro Premium (${names[selectedPlan]}) Kapsamı Aktif Edildi! Tüm Sınırlar Kaldırıldı!`
+                                : `👑 Bütçem Pro Premium (${names[selectedPlan]}) Activated! All Limits Removed!`
+                            );
                             setIsGPlayBillingActive(false);
                             setIsUpgradeModalOpen(false);
                             setIsChangingPaymentMethod(false);
@@ -15528,7 +15917,7 @@ export default function App() {
                             setNewMobileNoValue("");
                           }
                         } catch (err: any) {
-                          triggerToast("Google Play Satın Alma Hatası: " + (err.message || "Bilinmeyen Hata"));
+                          triggerToast((language === "tr" ? "Google Play Satın Alma Hatası: " : "Google Play Purchase Error: ") + (err.message || (language === "tr" ? "Bilinmeyen Hata" : "Unknown Error")));
                         } finally {
                           setIsPurchasing(false);
                           setPurchaseStatus("");
@@ -15539,7 +15928,9 @@ export default function App() {
                     }}
                     className="flex-[2] py-3 bg-gradient-to-r from-emerald-600 to-emerald-750 hover:from-emerald-700 hover:to-emerald-800 text-white text-xs font-black uppercase tracking-wider rounded-xl transition shadow-lg shadow-emerald-500/10 cursor-pointer text-center select-none active:scale-97 disabled:opacity-50"
                   >
-                    🚀 {isPurchasing ? "İŞLENİYOR..." : "ÖDEMEYİ ONAYLA VE SATIN AL"}
+                    🚀 {isPurchasing
+                      ? (language === "tr" ? "İŞLENİYOR..." : "PROCESSING...")
+                      : (language === "tr" ? "ÖDEMEYİ ONAYLA VE SATIN AL" : "CONFIRM & PAY")}
                   </button>
                 </div>
               </div>
@@ -15575,7 +15966,11 @@ export default function App() {
           onHideRobot={() => {
             setShowAssistantRobot(false);
             localStorage.setItem("show_assistant_robot", "0");
-            triggerToast("✨ Asistan arkadaşı gizlendi. Ayarlar > Hareketli Asistan Arkadaşı bölümünden tekrar açabilirsiniz.");
+            triggerToast(
+              language === "tr"
+                ? "✨ Asistan arkadaşı gizlendi. Ayarlar > Hareketli Asistan Arkadaşı bölümünden tekrar açabilirsiniz."
+                : "✨ Assistant companion hidden. You can re-enable it from Settings > Animated Assistant Companion."
+            );
           }}
         />
       )}
@@ -15640,10 +16035,10 @@ export default function App() {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h2 className="text-sm font-black tracking-wide">YEDEKLEME & PAYLAŞIM MERKEZİ</h2>
+                      <h2 className="text-sm font-black tracking-wide">{language === "tr" ? "YEDEKLEME & PAYLAŞIM MERKEZİ" : "BACKUP & SHARING HUB"}</h2>
                       <span className="px-1.5 py-0.5 bg-amber-400 text-slate-950 font-black text-[9px] rounded uppercase tracking-wider font-mono shadow-xs">PRO</span>
                     </div>
-                    <p className="text-[10px] text-white/90 font-medium">WhatsApp, Google Drive veya cihazınıza özel isimle kaydedin</p>
+                    <p className="text-[10px] text-white/90 font-medium">{language === "tr" ? "WhatsApp, Google Drive veya cihazınıza özel isimle kaydedin" : "Save with a custom name to WhatsApp, Google Drive, or your device"}</p>
                   </div>
                 </div>
                 <button
@@ -15658,7 +16053,7 @@ export default function App() {
                 {/* File Name & Preset Chips */}
                 <div className="space-y-2">
                   <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                    YEDEK DOSYASI ADI (İSTEĞE BAĞLI ÖZELLEŞTİRİN)
+                    {language === "tr" ? "YEDEK DOSYASI ADI (İSTEĞE BAĞLI ÖZELLEŞTİRİN)" : "BACKUP FILE NAME (OPTIONAL)"}
                   </label>
                   <div className="relative flex items-center">
                     <input
@@ -15681,7 +16076,7 @@ export default function App() {
                       onClick={() => setExportFileNameInput(`butcem_yedek_${new Date().toISOString().slice(0, 10)}`)}
                       className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
                     >
-                      <Calendar className="w-3 h-3 text-sky-500" /> Bugünün Tarihi
+                      <Calendar className="w-3 h-3 text-sky-500" /> {language === "tr" ? "Bugünün Tarihi" : "Today's Date"}
                     </button>
                     <button
                       type="button"
@@ -15695,7 +16090,7 @@ export default function App() {
                       onClick={() => setExportFileNameInput("finansal_dokum_raporu")}
                       className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
                     >
-                      📊 Finans Raporu
+                      {language === "tr" ? "📊 Finans Raporu" : "📊 Financial Report"}
                     </button>
                   </div>
                 </div>
@@ -15705,19 +16100,19 @@ export default function App() {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-bold text-slate-700 dark:text-slate-300">
                     <div className="p-1.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800 text-center">
                       <span className="block text-indigo-500 font-extrabold text-xs">{debts.length}</span>
-                      <span className="text-slate-400">Borç</span>
+                      <span className="text-slate-400">{language === "tr" ? "Borç" : "Debts"}</span>
                     </div>
                     <div className="p-1.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800 text-center">
                       <span className="block text-emerald-500 font-extrabold text-xs">{incomes.length}</span>
-                      <span className="text-slate-400">Gelir</span>
+                      <span className="text-slate-400">{language === "tr" ? "Gelir" : "Incomes"}</span>
                     </div>
                     <div className="p-1.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800 text-center">
                       <span className="block text-rose-500 font-extrabold text-xs">{expenses.length}</span>
-                      <span className="text-slate-400">Gider</span>
+                      <span className="text-slate-400">{language === "tr" ? "Gider" : "Expenses"}</span>
                     </div>
                     <div className="p-1.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800 text-center">
                       <span className="block text-amber-500 font-extrabold text-xs">{installmentDebts.length}</span>
-                      <span className="text-slate-400">Taksit</span>
+                      <span className="text-slate-400">{language === "tr" ? "Taksit" : "Installments"}</span>
                     </div>
                   </div>
                 </div>
@@ -15737,8 +16132,8 @@ export default function App() {
                       <Send className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="text-xs font-black text-white">WhatsApp ile Paylaş</h4>
-                      <p className="text-[10px] text-emerald-100 font-medium leading-tight">Yedeği WhatsApp sohbetine veya kendinize iletin</p>
+                      <h4 className="text-xs font-black text-white">{language === "tr" ? "WhatsApp ile Paylaş" : "Share via WhatsApp"}</h4>
+                      <p className="text-[10px] text-emerald-100 font-medium leading-tight">{language === "tr" ? "Yedeği WhatsApp sohbetine veya kendinize iletin" : "Send the backup to a chat or yourself"}</p>
                     </div>
                   </button>
 
@@ -15755,8 +16150,8 @@ export default function App() {
                       <Folder className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="text-xs font-black text-white">Google Drive'a Kaydet</h4>
-                      <p className="text-[10px] text-sky-100 font-medium leading-tight">Drive bulut klasörünüze yükleyin</p>
+                      <h4 className="text-xs font-black text-white">{language === "tr" ? "Google Drive'a Kaydet" : "Save to Google Drive"}</h4>
+                      <p className="text-[10px] text-sky-100 font-medium leading-tight">{language === "tr" ? "Drive bulut klasörünüze yükleyin" : "Upload to your Drive cloud folder"}</p>
                     </div>
                   </button>
 
@@ -15773,8 +16168,8 @@ export default function App() {
                       <Share2 className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="text-xs font-black">Cihaz Menüsüyle Paylaş</h4>
-                      <p className="text-[10px] text-slate-300 dark:text-slate-600 font-medium leading-tight">Telegram, Gmail, Bluetooth veya Dosyalarım</p>
+                      <h4 className="text-xs font-black">{language === "tr" ? "Cihaz Menüsüyle Paylaş" : "System Share Sheet"}</h4>
+                      <p className="text-[10px] text-slate-300 dark:text-slate-600 font-medium leading-tight">{language === "tr" ? "Telegram, Gmail, Bluetooth veya Dosyalarım" : "Telegram, Gmail, Bluetooth, or Files"}</p>
                     </div>
                   </button>
 
@@ -15791,8 +16186,8 @@ export default function App() {
                       <Download className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="text-xs font-black">Cihaza İndir (.json)</h4>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium leading-tight">İndirilenler klasörüne doğrudan kaydet</p>
+                      <h4 className="text-xs font-black">{language === "tr" ? "Cihaza İndir (.json)" : "Download to Device (.json)"}</h4>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium leading-tight">{language === "tr" ? "İndirilenler klasörüne doğrudan kaydet" : "Save directly to your Downloads folder"}</p>
                     </div>
                   </button>
                 </div>
@@ -15817,12 +16212,12 @@ export default function App() {
                         contacts: contactsData, contactTransactions: contactTxsData 
                       };
                       navigator.clipboard.writeText(JSON.stringify(bag, null, 2));
-                      triggerToast("✅ Tüm veri yedeği panoya kopyalandı!");
+                      triggerToast(language === "tr" ? "✅ Tüm veri yedeği panoya kopyalandı!" : "✅ Full backup copied to clipboard!");
                       setIsExportModalOpen(false);
                     }}
                     className="py-2 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
                   >
-                    <ClipboardList className="w-3.5 h-3.5 text-indigo-500" /> Panoya Kopyala
+                    <ClipboardList className="w-3.5 h-3.5 text-indigo-500" /> {language === "tr" ? "Panoya Kopyala" : "Copy to Clipboard"}
                   </button>
 
                   <button
@@ -15830,7 +16225,7 @@ export default function App() {
                     onClick={() => setIsExportModalOpen(false)}
                     className="py-2 px-4 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 font-bold text-xs rounded-xl transition cursor-pointer"
                   >
-                    Kapat
+                    {language === "tr" ? "Kapat" : "Close"}
                   </button>
                 </div>
               </div>
@@ -15855,7 +16250,7 @@ export default function App() {
                     <Download className="w-5 h-5 text-amber-600 dark:text-amber-500" />
                   </div>
                   <div>
-                    <h3 className="text-xs font-black uppercase tracking-widest text-slate-500">Android APK Portalı</h3>
+                    <h3 className="text-xs font-black uppercase tracking-widest text-slate-500">{language === "tr" ? "Android APK Portalı" : "Android APK Portal"}</h3>
                     <h2 className="text-sm font-black text-slate-800 dark:text-slate-100">{webViewExportTitle}</h2>
                   </div>
                 </div>
@@ -15869,10 +16264,21 @@ export default function App() {
 
               <div className="p-6 space-y-4">
                 <div className="p-3 bg-amber-500/10 border border-amber-500/20 text-amber-950 dark:text-amber-300 text-xs rounded-2xl leading-relaxed font-semibold">
-                  🚀 <span className="font-extrabold text-amber-700 dark:text-amber-400">Verileriniz otomatik olarak panoya kopyalandı!</span> Android APK uygulaması içinden doğrudan dosya indirme kısıtlamalarını aşmak için yedek verileriniz hazırlandı.
-                  <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
-                    Aşağıdaki kutuda yer alan tüm kod bloğunu kopyalayıp WhatsApp, E-posta veya Not defterinize yapıştırarak saklayabilirsiniz. Daha sonra yine kopyalayıp bu uygulamaya yapıştırarak saniyeler içinde geri yükleyebilirsiniz.
-                  </p>
+                  {language === "tr" ? (
+                    <>
+                      🚀 <span className="font-extrabold text-amber-700 dark:text-amber-400">Verileriniz otomatik olarak panoya kopyalandı!</span> Android APK uygulaması içinden doğrudan dosya indirme kısıtlamalarını aşmak için yedek verileriniz hazırlandı.
+                      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                        Aşağıdaki kutuda yer alan tüm kod bloğunu kopyalayıp WhatsApp, E-posta veya Not defterinize yapıştırarak saklayabilirsiniz. Daha sonra yine kopyalayıp bu uygulamaya yapıştırarak saniyeler içinde geri yükleyebilirsiniz.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      🚀 <span className="font-extrabold text-amber-700 dark:text-amber-400">Your data has been automatically copied to the clipboard!</span> Prepared to bypass file-download limits inside the Android APK.
+                      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                        Copy the code block below and save it in WhatsApp, Email, or Notes. You can paste it back here anytime to restore in seconds.
+                      </p>
+                    </>
+                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -15881,11 +16287,11 @@ export default function App() {
                     <button
                       onClick={() => {
                         navigator.clipboard.writeText(webViewExportContent);
-                        triggerToast("Yedek veriler kopyalandı! 📋");
+                        triggerToast(language === "tr" ? "Yedek veriler kopyalandı! 📋" : "Backup data copied! 📋");
                       }}
                       className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
                     >
-                      Kodu Tekrar Kopyala 📋
+                      {language === "tr" ? "Kodu Tekrar Kopyala 📋" : "Copy Code Again 📋"}
                     </button>
                   </div>
                   <textarea
@@ -15902,12 +16308,12 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(webViewExportContent);
-                    triggerToast("Panoya Kopyalandı! 📋");
+                    triggerToast(language === "tr" ? "Panoya Kopyalandı! 📋" : "Copied to Clipboard! 📋");
                     setWebViewExportOpen(false);
                   }}
                   className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl transition active:scale-95 cursor-pointer shadow-md"
                 >
-                  Kopyala ve Kapat ✓
+                  {language === "tr" ? "Kopyala ve Kapat ✓" : "Copy & Close ✓"}
                 </button>
               </div>
             </motion.div>
@@ -15931,8 +16337,8 @@ export default function App() {
                     <Upload className="w-5 h-5 text-indigo-600 dark:text-indigo-500" />
                   </div>
                   <div>
-                    <h3 className="text-xs font-black uppercase tracking-widest text-slate-500">Android APK Portalı</h3>
-                    <h2 className="text-sm font-black text-slate-800 dark:text-slate-100">Yapıştırarak İçe Aktar</h2>
+                    <h3 className="text-xs font-black uppercase tracking-widest text-slate-500">{language === "tr" ? "Android APK Portalı" : "Android APK Portal"}</h3>
+                    <h2 className="text-sm font-black text-slate-800 dark:text-slate-100">{language === "tr" ? "Yapıştırarak İçe Aktar" : "Import by Pasting"}</h2>
                   </div>
                 </div>
                 <button
@@ -15948,14 +16354,25 @@ export default function App() {
 
               <div className="p-6 space-y-4">
                 <div className="p-3.5 bg-indigo-500/10 border border-indigo-500/20 text-slate-700 dark:text-indigo-200 text-xs rounded-2xl leading-relaxed font-semibold">
-                  📋 <span className="font-extrabold text-indigo-700 dark:text-indigo-400">Dışarı aktardığınız yedek metnini buraya yapıştırın.</span>
-                  <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
-                    Daha önce kopyalamış olduğunuz yedek kod bloğunu aşağıdaki alana yapıştırıp "Yedeği Çöz ve Yükle" butonuna tıklayarak verilerinizi anında geri yükleyebilirsiniz.
-                  </p>
+                  {language === "tr" ? (
+                    <>
+                      📋 <span className="font-extrabold text-indigo-700 dark:text-indigo-400">Dışarı aktardığınız yedek metnini buraya yapıştırın.</span>
+                      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                        Daha önce kopyalamış olduğunuz yedek kod bloğunu aşağıdaki alana yapıştırıp "Yedeği Çöz ve Yükle" butonuna tıklayarak verilerinizi anında geri yükleyebilirsiniz.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      📋 <span className="font-extrabold text-indigo-700 dark:text-indigo-400">Paste your exported backup text here.</span>
+                      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                        Paste your previously copied backup code block below and click "Parse & Restore Backup" to restore immediately.
+                      </p>
+                    </>
+                  )}
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Yedek Kod Bloğu (JSON)</label>
+                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">{language === "tr" ? "Yedek Kod Bloğu (JSON)" : "Backup Code Block (JSON)"}</label>
                   <textarea
                     value={pastedImportText}
                     onChange={(e) => setPastedImportText(e.target.value)}
@@ -15974,7 +16391,7 @@ export default function App() {
                   }}
                   className="px-4 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl font-bold text-xs transition cursor-pointer"
                 >
-                  İptal
+                  {language === "tr" ? "İptal" : "Cancel"}
                 </button>
                 <button
                   type="button"
@@ -15988,7 +16405,7 @@ export default function App() {
                   }}
                   className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl transition active:scale-95 cursor-pointer shadow-md disabled:opacity-50"
                 >
-                  Yedeği Çöz ve Yükle ✓
+                  {language === "tr" ? "Yedeği Çöz ve Yükle ✓" : "Parse & Restore Backup ✓"}
                 </button>
               </div>
             </motion.div>
@@ -16014,10 +16431,10 @@ export default function App() {
                     </div>
                     <div>
                       <span className="text-[9.5px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400 block">
-                        CANLI BANT AYARI
+                        {language === "tr" ? "CANLI BANT AYARI" : "LIVE TICKER SETTING"}
                       </span>
                       <h2 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-                        Vade Bandı Hız & Akış Ayarı
+                        {language === "tr" ? "Vade Bandı Hız & Akış Ayarı" : "Due-Date Ticker Speed & Flow"}
                       </h2>
                     </div>
                   </div>
@@ -16033,7 +16450,9 @@ export default function App() {
                 {/* Body */}
                 <div className="p-5 sm:p-6 space-y-5">
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
-                    Üst kısımdaki kayan vade uyarı bandının akış hızını ve gösterimini dilediğiniz gibi ayarlayın. Tercihiniz hesabınıza anlık olarak kaydedilir, böylece uygulamayı silip yükleseniz veya başka cihazdan giriş yapsanız dahi ayarlarınız korunur.
+                    {language === "tr"
+                      ? "Üst kısımdaki kayan vade uyarı bandının akış hızını ve gösterimini dilediğiniz gibi ayarlayın. Tercihiniz hesabınıza anlık olarak kaydedilir, böylece uygulamayı silip yükleseniz veya başka cihazdan giriş yapsanız dahi ayarlarınız korunur."
+                      : "Adjust the scroll speed and visibility of the top due-date ticker bar. Your preference is saved to your account so it persists across reinstalls and devices."}
                   </p>
 
                   {/* On / Off Toggle Card in Modal */}
@@ -16043,20 +16462,22 @@ export default function App() {
                       <div>
                         <div className="flex items-center gap-2">
                           <h4 className="text-xs font-black text-slate-800 dark:text-slate-100">
-                            Vade Uyarı Bandı Gösterimi
+                            {language === "tr" ? "Vade Uyarı Bandı Gösterimi" : "Due-Date Ticker Visibility"}
                           </h4>
                           <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider ${
                             marqueeEnabled
                               ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                               : "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
                           }`}>
-                            {marqueeEnabled ? "AÇIK 🟢" : "KAPALI 🚫"}
+                            {marqueeEnabled
+                              ? (language === "tr" ? "AÇIK 🟢" : "ON 🟢")
+                              : (language === "tr" ? "KAPALI 🚫" : "OFF 🚫")}
                           </span>
                         </div>
                         <p className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
                           {marqueeEnabled
-                            ? "Kayan uyarı bandı ana ekranda aktiftir"
-                            : "Bant kapatıldı, ana ekranda gizlendi"}
+                            ? (language === "tr" ? "Kayan uyarı bandı ana ekranda aktiftir" : "Scrolling alert ticker is active on the home screen")
+                            : (language === "tr" ? "Bant kapatıldı, ana ekranda gizlendi" : "Ticker is disabled and hidden on the home screen")}
                         </p>
                       </div>
                     </div>
@@ -16069,7 +16490,9 @@ export default function App() {
                       className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                         marqueeEnabled ? "bg-amber-600" : "bg-slate-300 dark:bg-slate-700"
                       }`}
-                      title={marqueeEnabled ? "Vade Bandını Kapat" : "Vade Bandını Aç"}
+                      title={marqueeEnabled
+                        ? (language === "tr" ? "Vade Bandını Kapat" : "Disable Ticker")
+                        : (language === "tr" ? "Vade Bandını Aç" : "Enable Ticker")}
                     >
                       <span
                         className={`pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
@@ -16082,23 +16505,23 @@ export default function App() {
                   {/* Speed Indicator Card */}
                   <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Seçili Akış Süresi</span>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{language === "tr" ? "Seçili Akış Süresi" : "Selected Loop Duration"}</span>
                       <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400 font-mono">
-                        {marqueeSpeed} <span className="text-sm font-bold text-slate-500">saniye/tur</span>
+                        {marqueeSpeed} <span className="text-sm font-bold text-slate-500">{language === "tr" ? "saniye/tur" : "sec/loop"}</span>
                       </span>
                     </div>
                     <div className="text-right">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Hız Seviyesi</span>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{language === "tr" ? "Hız Seviyesi" : "Speed Level"}</span>
                       <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 inline-block mt-0.5">
                         {marqueeSpeed <= 30
-                          ? "🚀 Çok Hızlı"
+                          ? (language === "tr" ? "🚀 Çok Hızlı" : "🚀 Very Fast")
                           : marqueeSpeed <= 45
-                          ? "⚡ Hızlı"
+                          ? (language === "tr" ? "⚡ Hızlı" : "⚡ Fast")
                           : marqueeSpeed <= 70
-                          ? "✨ Dengeli (Önerilen)"
+                          ? (language === "tr" ? "✨ Dengeli (Önerilen)" : "✨ Balanced (Recommended)")
                           : marqueeSpeed <= 100
-                          ? "🐢 Sakin / Rahat"
-                          : "☕ Çok Yavaş"}
+                          ? (language === "tr" ? "🐢 Sakin / Rahat" : "🐢 Calm / Easy")
+                          : (language === "tr" ? "☕ Çok Yavaş" : "☕ Very Slow")}
                       </span>
                     </div>
                   </div>
@@ -16106,9 +16529,9 @@ export default function App() {
                   {/* Slider */}
                   <div className="space-y-2">
                     <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase">
-                      <span>Çok Hızlı (20s)</span>
-                      <span>Standart (55s)</span>
-                      <span>Çok Yavaş (240s)</span>
+                      <span>{language === "tr" ? "Çok Hızlı (20s)" : "Very Fast (20s)"}</span>
+                      <span>{language === "tr" ? "Standart (55s)" : "Standard (55s)"}</span>
+                      <span>{language === "tr" ? "Çok Yavaş (240s)" : "Very Slow (240s)"}</span>
                     </div>
                     <input
                       type="range"
@@ -16123,14 +16546,19 @@ export default function App() {
 
                   {/* Preset Chips */}
                   <div className="space-y-1.5">
-                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Hazır Hız Şablonları</span>
+                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">{language === "tr" ? "Hazır Hız Şablonları" : "Speed Presets"}</span>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {[
+                      {(language === "tr" ? [
                         { val: 25, label: "🚀 Çok Hızlı (25s)" },
                         { val: 40, label: "⚡ Hızlı (40s)" },
                         { val: 55, label: "✨ Dengeli (55s)" },
                         { val: 80, label: "🐢 Sakin (80s)" }
-                      ].map((p) => (
+                      ] : [
+                        { val: 25, label: "🚀 Very Fast (25s)" },
+                        { val: 40, label: "⚡ Fast (40s)" },
+                        { val: 55, label: "✨ Balanced (55s)" },
+                        { val: 80, label: "🐢 Calm (80s)" }
+                      ]).map((p) => (
                         <button
                           key={p.val}
                           type="button"
@@ -16153,9 +16581,13 @@ export default function App() {
                       <span className="text-base">{marqueePaused ? "⏸️" : "▶️"}</span>
                       <div>
                         <h4 className="text-xs font-black text-slate-800 dark:text-slate-100">
-                          {marqueePaused ? "Bant Akışı Duraklatıldı" : "Bant Akışı Aktif (Oynatılıyor)"}
+                          {marqueePaused
+                            ? (language === "tr" ? "Bant Akışı Duraklatıldı" : "Ticker Paused")
+                            : (language === "tr" ? "Bant Akışı Aktif (Oynatılıyor)" : "Ticker Active (Playing)")}
                         </h4>
-                        <p className="text-[10px] text-slate-500 font-medium">İstediğiniz zaman bant akışını duraklatabilirsiniz</p>
+                        <p className="text-[10px] text-slate-500 font-medium">
+                          {language === "tr" ? "İstediğiniz zaman bant akışını duraklatabilirsiniz" : "Pause or resume the ticker anytime"}
+                        </p>
                       </div>
                     </div>
                     <button
@@ -16163,7 +16595,11 @@ export default function App() {
                       onClick={() => {
                         const next = !marqueePaused;
                         handleSetMarqueePaused(next);
-                        triggerToast(next ? "Bant Akışı Duraklatıldı ⏸️" : "Bant Akışı Başlatıldı ▶️");
+                        triggerToast(
+                          next
+                            ? (language === "tr" ? "Bant Akışı Duraklatıldı ⏸️" : "Ticker Paused ⏸️")
+                            : (language === "tr" ? "Bant Akışı Başlatıldı ▶️" : "Ticker Resumed ▶️")
+                        );
                       }}
                       className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer shadow-xs ${
                         marqueePaused
@@ -16171,7 +16607,9 @@ export default function App() {
                           : "bg-rose-600 hover:bg-rose-700 text-white"
                       }`}
                     >
-                      {marqueePaused ? "▶ Başlat" : "⏸ Durdur"}
+                      {marqueePaused
+                        ? (language === "tr" ? "▶ Başlat" : "▶ Resume")
+                        : (language === "tr" ? "⏸ Durdur" : "⏸ Pause")}
                     </button>
                   </div>
                 </div>
@@ -16186,7 +16624,7 @@ export default function App() {
                     }}
                     className="text-xs text-indigo-600 dark:text-indigo-400 font-bold hover:underline cursor-pointer flex items-center gap-1"
                   >
-                    <Settings className="w-3.5 h-3.5" /> Tüm Ayarları Aç
+                    <Settings className="w-3.5 h-3.5" /> {language === "tr" ? "Tüm Ayarları Aç" : "Open All Settings"}
                   </button>
 
                   <button
@@ -16194,7 +16632,7 @@ export default function App() {
                     onClick={() => setIsMarqueeSpeedModalOpen(false)}
                     className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl transition active:scale-95 cursor-pointer shadow-md shadow-indigo-600/20"
                   >
-                    Tamam ✓
+                    {language === "tr" ? "Tamam ✓" : "Done ✓"}
                   </button>
                 </div>
               </motion.div>

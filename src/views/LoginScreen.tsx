@@ -43,6 +43,7 @@ import {
   provisionUserTrialInDatabases
 } from "../utils/deviceSessionService";
 import { sendWelcomeEmail } from "../utils/newsletterService";
+import { useLanguage } from "../context/LanguageContext";
 import appLogo from "../assets/logo.png";
 
 export interface LoginSuccessMeta {
@@ -83,6 +84,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   onGuestContinue,
   onOpenUpgradeModal
 }) => {
+  const { language } = useLanguage();
+  const isEn = language === "en";
   const [portalTab, setPortalTab] = useState<"guest_trial" | "premium">("guest_trial");
   const [authMode, setAuthMode] = useState<"login" | "register" | "forgot">("register");
   const [premiumSubMode, setPremiumSubMode] = useState<"login" | "register">("login");
@@ -102,22 +105,36 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const formatAuthError = (errCode: string, defaultMsg: string): string => {
     switch (errCode) {
       case "auth/invalid-email":
-        return "Geçersiz e-posta adresi formatı. Lütfen kontrol edin.";
+        return isEn
+          ? "Invalid email address format. Please check and try again."
+          : "Geçersiz e-posta adresi formatı. Lütfen kontrol edin.";
       case "auth/user-not-found":
-        return "Bu e-posta adresi ile kayıtlı bir hesap bulunamadı. Lütfen 'Kayıt Ol' sekmesinden yeni hesap oluşturun.";
+        return isEn
+          ? "No account found with this email. Please create one from the 'Sign Up' tab."
+          : "Bu e-posta adresi ile kayıtlı bir hesap bulunamadı. Lütfen 'Kayıt Ol' sekmesinden yeni hesap oluşturun.";
       case "auth/wrong-password":
       case "auth/invalid-credential":
-        return "E-posta veya şifre hatalı. Lütfen bilgilerinizi kontrol edin veya 'Şifremi Unuttum' bağlantısını kullanın.";
+        return isEn
+          ? "Incorrect email or password. Please check your credentials or use 'Forgot Password'."
+          : "E-posta veya şifre hatalı. Lütfen bilgilerinizi kontrol edin veya 'Şifremi Unuttum' bağlantısını kullanın.";
       case "auth/email-already-in-use":
-        return "Bu e-posta adresiyle zaten kayıtlı bir hesap var. Lütfen 'Giriş Yap' sekmesinden şifrenizle giriş yapın.";
+        return isEn
+          ? "An account already exists with this email. Please sign in from the 'Sign In' tab."
+          : "Bu e-posta adresiyle zaten kayıtlı bir hesap var. Lütfen 'Giriş Yap' sekmesinden şifrenizle giriş yapın.";
       case "auth/weak-password":
-        return "Şifreniz çok zayıf. Güvenliğiniz için en az 6 karakterli bir şifre belirleyin.";
+        return isEn
+          ? "Your password is too weak. Please choose at least 6 characters for security."
+          : "Şifreniz çok zayıf. Güvenliğiniz için en az 6 karakterli bir şifre belirleyin.";
       case "auth/too-many-requests":
-        return "Çok fazla başarısız deneme yapıldı. Güvenliğiniz nedeniyle lütfen birkaç dakika bekleyip tekrar deneyin.";
+        return isEn
+          ? "Too many failed attempts. Please wait a few minutes and try again."
+          : "Çok fazla başarısız deneme yapıldı. Güvenliğiniz nedeniyle lütfen birkaç dakika bekleyip tekrar deneyin.";
       case "auth/network-request-failed":
-        return "İnternet bağlantısı kurulamadı. Lütfen ağ bağlantınızı kontrol edin.";
+        return isEn
+          ? "Unable to connect to the internet. Please check your network connection."
+          : "İnternet bağlantısı kurulamadı. Lütfen ağ bağlantınızı kontrol edin.";
       default:
-        return defaultMsg || "İşlem sırasında bir hata oluştu. Lütfen tekrar deneyin.";
+        return defaultMsg || (isEn ? "An error occurred. Please try again." : "İşlem sırasında bir hata oluştu. Lütfen tekrar deneyin.");
     }
   };
 
@@ -128,17 +145,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
     const targetEmail = email.trim().toLowerCase();
     if (!targetEmail || !targetEmail.includes("@")) {
-      setErrorMessage("Lütfen geçerli bir e-posta adresi girin (örn: isim@gmail.com).");
+      setErrorMessage(isEn ? "Please enter a valid email address (e.g. name@gmail.com)." : "Lütfen geçerli bir e-posta adresi girin (örn: isim@gmail.com).");
       return;
     }
 
     if (authMode === "forgot") {
       setIsLoading(true);
-      setStatusMessage("Şifre sıfırlama bağlantısı gönderiliyor...");
+      setStatusMessage(isEn ? "Sending password reset link..." : "Şifre sıfırlama bağlantısı gönderiliyor...");
       try {
         await sendPasswordResetEmail(auth, targetEmail);
         setSuccessMessage(
-          `Şifre sıfırlama bağlantısı ${targetEmail} adresine gönderildi. Gelen kutunuzu ve spam klasörünüzü kontrol edin.`
+          isEn
+            ? `A password reset link has been sent to ${targetEmail}. Please check your inbox and spam folder.`
+            : `Şifre sıfırlama bağlantısı ${targetEmail} adresine gönderildi. Gelen kutunuzu ve spam klasörünüzü kontrol edin.`
         );
         setStatusMessage("");
       } catch (err: any) {
@@ -150,7 +169,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     }
 
     if (!password || password.length < 6) {
-      setErrorMessage("Şifreniz en az 6 karakter uzunluğunda olmalıdır.");
+      setErrorMessage(isEn ? "Your password must be at least 6 characters long." : "Şifreniz en az 6 karakter uzunluğunda olmalıdır.");
       return;
     }
 
@@ -159,7 +178,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       (portalTab === "premium" && premiumSubMode === "register");
 
     if (isRegistering && password !== confirmPassword) {
-      setErrorMessage("Girdiğiniz şifreler eşleşmiyor. Lütfen her iki alana da aynı şifreyi yazın.");
+      setErrorMessage(
+        isEn
+          ? "Passwords do not match. Please enter the same password in both fields."
+          : "Girdiğiniz şifreler eşleşmiyor. Lütfen her iki alana da aynı şifreyi yazın."
+      );
       return;
     }
 
@@ -171,7 +194,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       // ============================================================
       if (portalTab === "premium") {
         if (premiumSubMode === "register") {
-          setStatusMessage("Premium üye hesabınız oluşturuluyor...");
+          setStatusMessage(isEn ? "Creating your Premium account..." : "Premium üye hesabınız oluşturuluyor...");
           const credential = await createUserWithEmailAndPassword(auth, targetEmail, password);
           const user = credential.user;
           const cleanUserEmail = (user.email || targetEmail).trim().toLowerCase();
@@ -210,7 +233,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             isPremium: false,
             isGuest: false,
             isPendingPayment: true,
-            trialMessage: "Hesabınız oluşturuldu! Aboneliğinizi tamamlamak için lütfen bir Premium paket seçin.",
+            trialMessage: isEn
+              ? "Your account has been created! Please select a Premium plan to complete your subscription."
+              : "Hesabınız oluşturuldu! Aboneliğinizi tamamlamak için lütfen bir Premium paket seçin.",
             createdAt: nowIso
           });
 
@@ -221,7 +246,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         }
 
         // Premium Giriş Yap
-        setStatusMessage("Premium üyelik doğrulanıyor...");
+        setStatusMessage(isEn ? "Verifying Premium membership..." : "Premium üyelik doğrulanıyor...");
         const credential = await signInWithEmailAndPassword(auth, targetEmail, password);
         const user = credential.user;
         const cleanUserEmail = (user.email || targetEmail).trim().toLowerCase();
@@ -284,7 +309,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             isPremium: false,
             isGuest: false,
             isPendingPayment: true,
-            trialMessage: "⚠️ Bu hesap için aktif bir Premium abonelik bulunamadı. Devam etmek için lütfen bir paket seçin.",
+            trialMessage: isEn
+              ? "⚠️ No active Premium subscription found for this account. Please choose a plan to continue."
+              : "⚠️ Bu hesap için aktif bir Premium abonelik bulunamadı. Devam etmek için lütfen bir paket seçin.",
             createdAt: determinedCreatedAt || undefined
           });
           if (onOpenUpgradeModal) {
@@ -330,17 +357,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       // 2) MİSAFİR E-POSTA KAYIT / GİRİŞ (KAYIT + 1 VİDEO -> 7 GÜN REKLAMSIZ)
       // ============================================================
       if (authMode === "register") {
-        setStatusMessage("E-posta deneme hakkı kontrol ediliyor...");
+        setStatusMessage(isEn ? "Checking email trial eligibility..." : "E-posta deneme hakkı kontrol ediliyor...");
         const trialCheck = await checkUserTrialUsedInFirestore(targetEmail);
         if (trialCheck.hasUsedTrial) {
           setIsLoading(false);
           setErrorMessage(
-            "Bu e-posta adresi için 7 günlük ücretsiz deneme hakkı daha önce kullanılmıştır. Lütfen 'Giriş Yap' sekmesinden giriş yapın."
+            isEn
+              ? "The 7-day free trial has already been used for this email. Please use the 'Sign In' tab."
+              : "Bu e-posta adresi için 7 günlük ücretsiz deneme hakkı daha önce kullanılmıştır. Lütfen 'Giriş Yap' sekmesinden giriş yapın."
           );
           return;
         }
 
-        setStatusMessage("Hesabınız oluşturuluyor...");
+        setStatusMessage(isEn ? "Creating your account..." : "Hesabınız oluşturuluyor...");
         const credential = await createUserWithEmailAndPassword(auth, targetEmail, password);
         const user = credential.user;
         const cleanUserEmail = (user.email || targetEmail).trim().toLowerCase();
@@ -389,11 +418,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           isTrialExpired: false,
           hasUsedTrial: false,
           requiresTrialVideo: true,
-          trialMessage: "🎬 Hesabınız oluşturuldu! 7 gün reklamsız & sınırsız kullanım için şimdi 1 ödüllü video izleyin.",
+          trialMessage: isEn
+            ? "🎬 Your account is ready! Watch 1 short rewarded video now to unlock 7 days ad-free & unlimited."
+            : "🎬 Hesabınız oluşturuldu! 7 gün reklamsız & sınırsız kullanım için şimdi 1 ödüllü video izleyin.",
           createdAt: nowIso
         });
       } else {
-        setStatusMessage("Hesabınız doğrulanıyor...");
+        setStatusMessage(isEn ? "Verifying your account..." : "Hesabınız doğrulanıyor...");
         const credential = await signInWithEmailAndPassword(auth, targetEmail, password);
         const user = credential.user;
         const cleanUserEmail = (user.email || targetEmail).trim().toLowerCase();
@@ -510,7 +541,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           trialEndDate: storedTrialEnd || undefined,
           daysRemaining: daysLeft,
           trialMessage: needsTrialVideo
-            ? "🎬 7 gün boyunca reklamsız & sınırsız kullanım için 1 ödüllü video izleyin."
+            ? (isEn
+                ? "🎬 Watch 1 rewarded video to enjoy 7 days ad-free & unlimited access."
+                : "🎬 7 gün boyunca reklamsız & sınırsız kullanım için 1 ödüllü video izleyin.")
             : undefined,
           createdAt: determinedCreatedAt
         });
@@ -648,14 +681,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
             <p className="text-xs sm:text-sm font-extrabold text-slate-300 tracking-wide flex items-center justify-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-              <span>Akıllı Gelir, Gider & Taksitli Borç Takibi</span>
+              <span>{isEn ? "Smart Income, Expense & Installment Tracking" : "Akıllı Gelir, Gider & Taksitli Borç Takibi"}</span>
               <Sparkles className="w-3.5 h-3.5 text-cyan-300 animate-pulse" />
             </p>
 
             <div className="pt-0.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-wider uppercase bg-gradient-to-r from-emerald-500/20 via-teal-500/20 to-cyan-500/20 text-emerald-300 border border-emerald-500/40 shadow-xs shadow-emerald-500/20">
                 <Crown className="w-3 h-3 text-amber-300" />
-                <span>Misafir Girişine Özel 7 Gün Ücretsiz Deneme 🎁</span>
+                <span>{isEn ? "Exclusive 7-Day Free Trial for Guests 🎁" : "Misafir Girişine Özel 7 Gün Ücretsiz Deneme 🎁"}</span>
               </span>
             </div>
           </div>
@@ -665,15 +698,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         <div className="grid grid-cols-3 gap-1.5 pt-1">
           <div className="p-2 rounded-xl bg-slate-900/60 border border-white/5 text-center flex flex-col items-center justify-center gap-1">
             <CreditCard className="w-4 h-4 text-indigo-400" />
-            <span className="text-[9px] font-bold text-slate-300 leading-tight">Taksit & Borç</span>
+            <span className="text-[9px] font-bold text-slate-300 leading-tight">{isEn ? "Installments & Debt" : "Taksit & Borç"}</span>
           </div>
           <div className="p-2 rounded-xl bg-slate-900/60 border border-white/5 text-center flex flex-col items-center justify-center gap-1">
             <PieChart className="w-4 h-4 text-emerald-400" />
-            <span className="text-[9px] font-bold text-slate-300 leading-tight">Gelir & Gider</span>
+            <span className="text-[9px] font-bold text-slate-300 leading-tight">{isEn ? "Income & Expense" : "Gelir & Gider"}</span>
           </div>
           <div className="p-2 rounded-xl bg-slate-900/60 border border-white/5 text-center flex flex-col items-center justify-center gap-1">
             <BellRing className="w-4 h-4 text-amber-400" />
-            <span className="text-[9px] font-bold text-slate-300 leading-tight">Vade Hatırlatıcı</span>
+            <span className="text-[9px] font-bold text-slate-300 leading-tight">{isEn ? "Due Reminders" : "Vade Hatırlatıcı"}</span>
           </div>
         </div>
 
@@ -699,10 +732,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               >
                 <span className="flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Misafir Girişi</span>
+                  <span>{isEn ? "Guest Access" : "Misafir Girişi"}</span>
                 </span>
                 <span className={`text-[9px] font-bold ${portalTab === "guest_trial" ? "text-slate-950/80" : "text-emerald-400"}`}>
-                  7 Gün Ücretsiz Deneme
+                  {isEn ? "7-Day Free Trial" : "7 Gün Ücretsiz Deneme"}
                 </span>
               </button>
 
@@ -723,10 +756,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               >
                 <span className="flex items-center gap-1">
                   <Crown className="w-3.5 h-3.5" />
-                  <span>Premium Giriş</span>
+                  <span>{isEn ? "Premium Sign In" : "Premium Giriş"}</span>
                 </span>
                 <span className={`text-[9px] font-bold ${portalTab === "premium" ? "text-slate-950/80" : "text-amber-400"}`}>
-                  Lisanslı Üye Girişi
+                  {isEn ? "Licensed Members" : "Lisanslı Üye Girişi"}
                 </span>
               </button>
             </div>
@@ -743,10 +776,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 >
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Hemen Misafir Girişi Yap</span>
+                    <span>{isEn ? "Continue as Guest Now" : "Hemen Misafir Girişi Yap"}</span>
                   </div>
                   <span className="text-[9.5px] font-bold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
-                    {showUnregisteredGuestConfirm ? "Kapat ▲" : "Seçenekler ▼"}
+                    {showUnregisteredGuestConfirm ? (isEn ? "Close ▲" : "Kapat ▲") : (isEn ? "Options ▼" : "Seçenekler ▼")}
                   </span>
                 </button>
 
@@ -764,12 +797,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                           <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                           <div className="space-y-1 text-[11px] text-slate-300 leading-relaxed">
                             <p className="font-black text-amber-300">
-                              Kayıt Olmadan Girişlerde Reklamlar Açık Kalır!
+                              {isEn ? "Ads Remain Active Without Registration!" : "Kayıt Olmadan Girişlerde Reklamlar Açık Kalır!"}
                             </p>
                             <p>
-                              7 gün boyunca reklamsız ve sınırsız kullanım için aşağıdaki formdan{" "}
-                              <strong className="text-emerald-300">e-posta ile kayıt olup giriş yaptıktan sonra 1 ödüllü video</strong>{" "}
-                              izlemeniz gerekir.
+                              {isEn ? (
+                                <>
+                                  To unlock 7 days ad-free and unlimited use,{" "}
+                                  <strong className="text-emerald-300">sign up with email below and watch 1 rewarded video</strong>{" "}
+                                  after signing in.
+                                </>
+                              ) : (
+                                <>
+                                  7 gün boyunca reklamsız ve sınırsız kullanım için aşağıdaki formdan{" "}
+                                  <strong className="text-emerald-300">e-posta ile kayıt olup giriş yaptıktan sonra 1 ödüllü video</strong>{" "}
+                                  izlemeniz gerekir.
+                                </>
+                              )}
                             </p>
                           </div>
                         </div>
@@ -786,7 +829,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                             className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition active:scale-[0.98]"
                           >
                             <Zap className="w-3.5 h-3.5" />
-                            <span>E-posta ile Kayıt Ol (1 Video → 7 Gün Reklamsız)</span>
+                            <span>{isEn ? "Sign Up with Email (1 Video → 7 Days Ad-Free)" : "E-posta ile Kayıt Ol (1 Video → 7 Gün Reklamsız)"}</span>
                           </button>
                           <button
                             type="button"
@@ -797,11 +840,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                             {isGuestLoading ? (
                               <>
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                <span>Reklamlı Misafir Modu Açılıyor...</span>
+                                <span>{isEn ? "Opening Ad-Supported Guest Mode..." : "Reklamlı Misafir Modu Açılıyor..."}</span>
                               </>
                             ) : (
                               <>
-                                <span>Kayıt Olmadan Devam Et (Reklamlar Açık)</span>
+                                <span>{isEn ? "Continue Without Sign Up (With Ads)" : "Kayıt Olmadan Devam Et (Reklamlar Açık)"}</span>
                                 <ArrowRight className="w-3.5 h-3.5" />
                               </>
                             )}
@@ -815,7 +858,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <div className="relative flex items-center justify-center">
                   <div className="border-t border-white/10 w-full" />
                   <span className="bg-slate-950 px-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0">
-                    E-POSTA + 1 VİDEO İLE 7 GÜN REKLAMSIZ
+                    {isEn ? "EMAIL + 1 VIDEO = 7 DAYS AD-FREE" : "E-POSTA + 1 VİDEO İLE 7 GÜN REKLAMSIZ"}
                   </span>
                 </div>
 
@@ -837,7 +880,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     }`}
                   >
                     <UserPlus className="w-3.5 h-3.5" />
-                    <span>E-posta Kayıt Ol</span>
+                    <span>{isEn ? "Email Sign Up" : "E-posta Kayıt Ol"}</span>
                   </button>
                   <button
                     type="button"
@@ -855,7 +898,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     }`}
                   >
                     <UserCheck className="w-3.5 h-3.5" />
-                    <span>Giriş Yap</span>
+                    <span>{isEn ? "Sign In" : "Giriş Yap"}</span>
                   </button>
                 </div>
               </div>
@@ -878,7 +921,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   }`}
                 >
                   <Crown className="w-3.5 h-3.5" />
-                  <span>Premium Giriş</span>
+                  <span>{isEn ? "Premium Sign In" : "Premium Giriş"}</span>
                 </button>
                 <button
                   type="button"
@@ -894,21 +937,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   }`}
                 >
                   <UserPlus className="w-3.5 h-3.5" />
-                  <span>Yeni Premium Hesap</span>
+                  <span>{isEn ? "New Premium Account" : "Yeni Premium Hesap"}</span>
                 </button>
               </div>
             )}
 
             <p className="text-center text-xs text-slate-300 font-medium">
               {authMode === "forgot"
-                ? "Kayıtlı e-posta adresinize şifre sıfırlama bağlantısı gönderin."
+                ? (isEn
+                    ? "Send a password reset link to your registered email address."
+                    : "Kayıtlı e-posta adresinize şifre sıfırlama bağlantısı gönderin.")
                 : portalTab === "premium"
                 ? premiumSubMode === "register"
-                  ? "Hesabınızı oluşturun, ardından doğrudan Premium paket seçimine geçin."
-                  : "Lisanslı Premium hesabınızla giriş yaparak tüm özellikleri sınırsız kullanın."
+                  ? (isEn
+                      ? "Create your account, then proceed straight to selecting a Premium plan."
+                      : "Hesabınızı oluşturun, ardından doğrudan Premium paket seçimine geçin.")
+                  : (isEn
+                      ? "Sign in with your licensed Premium account for unlimited access to all features."
+                      : "Lisanslı Premium hesabınızla giriş yaparak tüm özellikleri sınırsız kullanın.")
                 : authMode === "register"
-                ? "E-posta ile kayıt olup giriş yaptıktan sonra 1 video izleyerek 7 gün reklamsız & sınırsız kullanın."
-                : "Mevcut hesabınıza giriş yaparak kaldığınız yerden devam edin."}
+                ? (isEn
+                    ? "Sign up with email and watch 1 video to enjoy 7 days ad-free & unlimited."
+                    : "E-posta ile kayıt olup giriş yaptıktan sonra 1 video izleyerek 7 gün reklamsız & sınırsız kullanın.")
+                : (isEn
+                    ? "Sign in to your existing account to pick up where you left off."
+                    : "Mevcut hesabınıza giriş yaparak kaldığınız yerden devam edin.")}
             </p>
 
             {/* Error & Success Banners */}
@@ -942,7 +995,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <form onSubmit={handleAuthSubmit} className="space-y-3">
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
-                  E-Posta Adresi
+                  {isEn ? "Email Address" : "E-Posta Adresi"}
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -952,7 +1005,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     id="login-email-input"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="ornek@gmail.com"
+                    placeholder={isEn ? "name@gmail.com" : "ornek@gmail.com"}
                     autoComplete="email"
                     className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-900 border border-slate-700/80 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-white text-xs placeholder:text-slate-600 transition outline-hidden"
                   />
@@ -963,7 +1016,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
-                      Şifre
+                      {isEn ? "Password" : "Şifre"}
                     </label>
                     {((portalTab === "guest_trial" && authMode === "login") ||
                       (portalTab === "premium" && premiumSubMode === "login")) && (
@@ -976,7 +1029,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                         }}
                         className="text-[10px] text-indigo-400 hover:text-indigo-300 font-bold hover:underline cursor-pointer"
                       >
-                        Şifremi Unuttum?
+                        {isEn ? "Forgot Password?" : "Şifremi Unuttum?"}
                       </button>
                     )}
                   </div>
@@ -1013,7 +1066,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   (portalTab === "premium" && premiumSubMode === "register")) && (
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
-                      Şifre Tekrarı
+                      {isEn ? "Confirm Password" : "Şifre Tekrarı"}
                     </label>
                     <div className="relative">
                       <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1046,37 +1099,37 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 {isLoading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>{statusMessage || "Lütfen bekleyin..."}</span>
+                    <span>{statusMessage || (isEn ? "Please wait..." : "Lütfen bekleyin...")}</span>
                   </>
                 ) : authMode === "forgot" ? (
                   <>
                     <Mail className="w-4 h-4" />
-                    <span>Sıfırlama Bağlantısı Gönder</span>
+                    <span>{isEn ? "Send Reset Link" : "Sıfırlama Bağlantısı Gönder"}</span>
                   </>
                 ) : portalTab === "premium" ? (
                   premiumSubMode === "register" ? (
                     <>
                       <Crown className="w-4 h-4" />
-                      <span>Premium Hesap Aç & Plan Seç</span>
+                      <span>{isEn ? "Create Premium Account & Pick Plan" : "Premium Hesap Aç & Plan Seç"}</span>
                       <ArrowRight className="w-4 h-4 ml-1" />
                     </>
                   ) : (
                     <>
                       <Crown className="w-4 h-4" />
-                      <span>Premium Üye Girişi Yap</span>
+                      <span>{isEn ? "Sign In as Premium Member" : "Premium Üye Girişi Yap"}</span>
                       <ArrowRight className="w-4 h-4 ml-1" />
                     </>
                   )
                 ) : authMode === "register" ? (
                   <>
                     <Zap className="w-4 h-4" />
-                    <span>Kayıt Ol & 1 Video ile 7 Gün Aç</span>
+                    <span>{isEn ? "Sign Up & Unlock 7 Days (1 Video)" : "Kayıt Ol & 1 Video ile 7 Gün Aç"}</span>
                     <ArrowRight className="w-4 h-4 ml-1" />
                   </>
                 ) : (
                   <>
                     <UserCheck className="w-4 h-4" />
-                    <span>Hesabına Giriş Yap</span>
+                    <span>{isEn ? "Sign In to Your Account" : "Hesabına Giriş Yap"}</span>
                     <ArrowRight className="w-4 h-4 ml-1" />
                   </>
                 )}
@@ -1092,7 +1145,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   }}
                   className="w-full py-2 text-center text-xs text-slate-400 hover:text-white transition cursor-pointer font-bold"
                 >
-                  ← Giriş Ekranına Dön
+                  {isEn ? "← Back to Sign In" : "← Giriş Ekranına Dön"}
                 </button>
               )}
             </form>
@@ -1102,12 +1155,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         <div className="flex items-center justify-center gap-3 pb-2 text-[10px] text-slate-400 text-center select-none">
           <div className="flex items-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>256-Bit SSL Güvenliği</span>
+            <span>{isEn ? "256-Bit SSL Security" : "256-Bit SSL Güvenliği"}</span>
           </div>
           <span>•</span>
           <div className="flex items-center gap-1">
             <Zap className="w-3.5 h-3.5 text-amber-400" />
-            <span>Otomatik Senkronizasyon</span>
+            <span>{isEn ? "Auto Cloud Sync" : "Otomatik Senkronizasyon"}</span>
           </div>
         </div>
         <p className="text-center text-[10px] font-medium text-slate-500/90 tracking-wide select-none pb-1">

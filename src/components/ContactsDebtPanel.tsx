@@ -82,6 +82,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
   onUpgradeClick
 }) => {
   const translate = (txt: string) => t(txt, language as "tr" | "en");
+  const isEn = language === "en";
   const spaceKey = currentUser ? `user_${currentUser}` : "user_anonymous";
 
   // Ref for VCF File Input and scroll targets
@@ -131,7 +132,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
   // Image compressor & reader helper (Max 256x256 high-perf avatar)
   const compressAndReadImage = (file: File, callback: (dataUrl: string) => void) => {
     if (!file.type.startsWith("image/")) {
-      showLocalToast("Lütfen geçerli bir resim dosyası seçin! ⚠️");
+      showLocalToast(isEn ? "Please select a valid image file! ⚠️" : "Lütfen geçerli bir resim dosyası seçin! ⚠️");
       return;
     }
     const reader = new FileReader();
@@ -161,7 +162,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
         callback(compressedDataUrl);
       };
       img.onerror = () => {
-        showLocalToast("Görsel yüklenirken bir hata oluştu! ⚠️");
+        showLocalToast(isEn ? "An error occurred while loading the image! ⚠️" : "Görsel yüklenirken bir hata oluştu! ⚠️");
       };
       img.src = event.target?.result as string;
     };
@@ -172,7 +173,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
     if (!onAddAlarm || !reminderTx) return;
 
     const contact = contacts.find((c) => c.id === reminderTx.contactId);
-    const contactName = contact ? contact.name : "Rehber Kişisi";
+    const contactName = contact ? contact.name : (isEn ? "Contact" : "Rehber Kişisi");
 
     let alarmDateStr = "";
     const dueDateStr = reminderTx.dueDate; // YYYY-MM-DD
@@ -195,12 +196,14 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
     }
 
     onAddAlarm(
-      `${contactName} İçin Ödeme Vadesi: ${reminderTx.description} (${format(reminderTx.amount)})`,
+      isEn
+        ? `Payment Due for ${contactName}: ${reminderTx.description} (${format(reminderTx.amount)})`
+        : `${contactName} İçin Ödeme Vadesi: ${reminderTx.description} (${format(reminderTx.amount)})`,
       alarmDateStr
     );
 
     setReminderTx(null);
-    showLocalToast("Ödeme Hatırlatıcısı Başarıyla Kuruldu ⏰");
+    showLocalToast(isEn ? "Payment Reminder Set Successfully ⏰" : "Ödeme Hatırlatıcısı Başarıyla Kuruldu ⏰");
   };
 
   // Create Contact Form States
@@ -291,7 +294,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
     const added: Contact = {
       id: "cont_" + Date.now(),
       name: newContactName.trim(),
-      phone: newContactPhone.trim() || "Belirtilmemiş 📞",
+      phone: newContactPhone.trim() || (isEn ? "Not specified 📞" : "Belirtilmemiş 📞"),
       category: newContactCategory,
       avatarColor: randomGrad,
       avatarImage: newContactAvatarImage || undefined,
@@ -304,7 +307,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
     setNewContactName("");
     setNewContactPhone("");
     setNewContactAvatarImage(null);
-    showLocalToast(`${added.name} başarıyla eklendi! 👤🎉`);
+    showLocalToast(isEn ? `${added.name} added successfully! 👤🎉` : `${added.name} başarıyla eklendi! 👤🎉`);
 
     // Auto-select the newly added contact
     handleSelectContact(added.id);
@@ -322,7 +325,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
           const selectedPhone = deviceContact.tel?.[0] || "";
           if (selectedName) {
             importContactToForm(selectedName, selectedPhone);
-            showLocalToast("Kişi bilgileri akıllı rehberden çekildi! 📱");
+            showLocalToast(isEn ? "Contact details imported from phonebook! 📱" : "Kişi bilgileri akıllı rehberden çekildi! 📱");
             return;
           }
         }
@@ -386,7 +389,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
         const cards = unfoldedText.match(vcardRegex) || [];
 
         if (cards.length === 0) {
-          showLocalToast("Geçerli bir rehber yedek dosyası (.vcf) bulunamadı! ⚠️");
+          showLocalToast(isEn ? "No valid contacts backup (.vcf) found! ⚠️" : "Geçerli bir rehber yedek dosyası (.vcf) bulunamadı! ⚠️");
           return;
         }
 
@@ -445,7 +448,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
           if (name) {
             parsedContacts.push({
               name,
-              phone: phone ? phone : "Belirtilmemiş 📞",
+              phone: phone ? phone : (isEn ? "Not specified 📞" : "Belirtilmemiş 📞"),
               category: "friend",
             });
           }
@@ -455,13 +458,17 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
           setSimulatedDeviceContacts(parsedContacts);
           localStorage.setItem(`${spaceKey}_parsed_vcf_device_contacts`, JSON.stringify(parsedContacts));
           setIsSimulatedPickerOpen(true);
-          showLocalToast(`Rehber dosyanızdan ${parsedContacts.length} kişi başarıyla okundu! Listeden dilediğiniz kişiyi 'Hızlı Ekle ➔' seçeneğiyle ekleyebilirsiniz. 📱🎉`);
+          showLocalToast(
+            isEn
+              ? `${parsedContacts.length} contacts loaded from your file! Tap 'Quick Add ➔' on any contact. 📱🎉`
+              : `Rehber dosyanızdan ${parsedContacts.length} kişi başarıyla okundu! Listeden dilediğiniz kişiyi 'Hızlı Ekle ➔' seçeneğiyle ekleyebilirsiniz. 📱🎉`
+          );
         } else {
-          showLocalToast("Dosyadan kişi ayrıştırılamadı. Geçerli bir .vcf dosyası olduğundan emin olun.");
+          showLocalToast(isEn ? "Could not parse contacts from file. Make sure it is a valid .vcf file." : "Dosyadan kişi ayrıştırılamadı. Geçerli bir .vcf dosyası olduğundan emin olun.");
         }
       } catch (err) {
         console.error("VCF Import error", err);
-        showLocalToast("Dosya okunurken bir hata oluştu! ⚠️");
+        showLocalToast(isEn ? "Error occurred while reading file! ⚠️" : "Dosya okunurken bir hata oluştu! ⚠️");
       }
     };
     reader.readAsText(file);
@@ -469,7 +476,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
 
   const importContactToForm = (name: string, phone: string, cat?: "friend" | "family" | "work" | "other") => {
     setNewContactName(name);
-    setNewContactPhone(phone || "Belirtilmemiş 📞");
+    setNewContactPhone(phone || (isEn ? "Not specified 📞" : "Belirtilmemiş 📞"));
     if (cat) setNewContactCategory(cat);
     setIsAddingContact(true);
   };
@@ -487,7 +494,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
 
     const isDuplicate = contacts.some(c => c.name.toLowerCase() === simulated.name.toLowerCase());
     if (isDuplicate) {
-      showLocalToast(`"${simulated.name}" zaten listenizde kayıtlı! ⚠️`);
+      showLocalToast(isEn ? `"${simulated.name}" is already in your contacts! ⚠️` : `"${simulated.name}" zaten listenizde kayıtlı! ⚠️`);
       setIsSimulatedPickerOpen(false);
       return;
     }
@@ -504,7 +511,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
     const updated = [added, ...contacts];
     saveContactsData(updated);
     setIsSimulatedPickerOpen(false);
-    showLocalToast(`${simulated.name} rehberden başarıyla eklendi! 📱🎉`);
+    showLocalToast(isEn ? `${simulated.name} added from contacts! 📱🎉` : `${simulated.name} rehberden başarıyla eklendi! 📱🎉`);
     handleSelectContact(added.id);
   };
 
@@ -531,7 +538,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
         return c;
       });
       saveContactsData(updated);
-      showLocalToast("Kişi fotoğrafı başarıyla güncellendi! 📷✨");
+      showLocalToast(isEn ? "Contact photo updated successfully! 📷✨" : "Kişi fotoğrafı başarıyla güncellendi! 📷✨");
       setQuickPhotoTargetId(null);
     });
 
@@ -548,7 +555,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
       contactId: selectedContactId,
       type: newTxType,
       amount: parseFloat(newTxAmount),
-      description: newTxDesc.trim() || (newTxType === "receivable" ? "Alacak Alındı / Borç Verildi" : "Borç edinildi / Ödeme Yapılacak"),
+      description: newTxDesc.trim() || (newTxType === "receivable" ? (isEn ? "Loan Given / Receivable" : "Alacak Alındı / Borç Verildi") : (isEn ? "Loan Taken / Payable" : "Borç edinildi / Ödeme Yapılacak")),
       dueDate: newTxDueDate,
       isPaid: false,
       createdAt: new Date().toISOString()
@@ -559,7 +566,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
     setIsAddingTx(false);
     setNewTxAmount("");
     setNewTxDesc("");
-    showLocalToast("İşlem kaydı başarıyla eklendi! 💾✨");
+    showLocalToast(isEn ? "Transaction saved successfully! 💾✨" : "İşlem kaydı başarıyla eklendi! 💾✨");
   };
 
   // Toggle transaction pay state
@@ -577,7 +584,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
   const handleDeleteTx = (id: string) => {
     const updated = transactions.filter((t) => t.id !== id);
     saveTxsData(updated);
-    showLocalToast("İşlem kaydı silindi! 🗑️");
+    showLocalToast(isEn ? "Transaction deleted! 🗑️" : "İşlem kaydı silindi! 🗑️");
   };
 
   // Clear All Contacts and Transactions
@@ -586,7 +593,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
     saveTxsData([]);
     setSelectedContactId(null);
     setIsConfirmClearAllContactsOpen(false);
-    showLocalToast("Tüm kişi listesi ve cari hareketler sıfırlandı! 🧹👤");
+    showLocalToast(isEn ? "All contacts and transactions cleared! 🧹👤" : "Tüm kişi listesi ve cari hareketler sıfırlandı! 🧹👤");
   };
 
   // Calculate stats
@@ -625,10 +632,10 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
   // Helper for Category Name
   const getCategoryLabel = (cat: Contact["category"]) => {
     switch (cat) {
-      case "friend": return "Arkadaş";
-      case "family": return "Aile / Akraba";
-      case "work": return "İş / Ortaklık";
-      default: return "Diğer / Cari";
+      case "friend": return isEn ? "Friend" : "Arkadaş";
+      case "family": return isEn ? "Family / Relative" : "Aile / Akraba";
+      case "work": return isEn ? "Work / Business" : "İş / Ortaklık";
+      default: return isEn ? "Other / Account" : "Diğer / Cari";
     }
   };
 
@@ -669,7 +676,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
           transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
           className="text-2xl sm:text-3xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
         >
-          <Users className="w-7 h-7 text-indigo-500 animate-pulse" /> KİŞİ ALACAK & VERECEK DEFTERİ
+          <Users className="w-7 h-7 text-indigo-500 animate-pulse" /> {isEn ? "CONTACTS RECEIVABLE & PAYABLE LEDGER" : "KİŞİ ALACAK & VERECEK DEFTERİ"}
         </motion.h2>
         <div className="w-16 h-1 bg-indigo-500 rounded-full mt-2 opacity-80" />
       </div>
@@ -677,7 +684,9 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
       {/* Upper Welcome Header */}
       <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/50 dark:border-slate-700 shadow-sm flex flex-col items-center text-center space-y-2">
         <p className="text-xs text-slate-600 dark:text-slate-300 max-w-xl font-medium leading-relaxed">
-          Borç verdiğiniz arkadaşlarınızı, ödeme bekleyen müşterilerinizi veya borçlu olduğunuz akrabalarınızı akıllı rehber ile gruplayın. Her kişi için bağımsız fotoğraf, cari hesap ve borç geçmişi tutun.
+          {isEn
+            ? "Group friends you've lent money to, customers awaiting payment, or relatives you owe with a smart directory. Keep a photo, balance, and debt history for each contact."
+            : "Borç verdiğiniz arkadaşlarınızı, ödeme bekleyen müşterilerinizi veya borçlu olduğunuz akrabalarınızı akıllı rehber ile gruplayın. Her kişi için bağımsız fotoğraf, cari hesap ve borç geçmişi tutun."}
         </p>
       </div>
 
@@ -690,9 +699,11 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
               <div className="space-y-0.5">
                 <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <UserPlus className="w-4 h-4 text-indigo-500" />
-                  YENİ KİŞİ / CARİ HESAP EKLEME
+                  {isEn ? "ADD NEW CONTACT / ACCOUNT" : "YENİ KİŞİ / CARİ HESAP EKLEME"}
                 </h3>
-                <p className="text-[10px] text-slate-400 font-bold">Rehberden otomatik veya fotoğraflı manuel kişi ekleyin</p>
+                <p className="text-[10px] text-slate-400 font-bold">
+                  {isEn ? "Import from phonebook or add manually with a photo" : "Rehberden otomatik veya fotoğraflı manuel kişi ekleyin"}
+                </p>
               </div>
               
               <div className="flex items-center gap-2 pt-1">
@@ -700,17 +711,17 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                   onClick={handleSelectFromDeviceContacts}
                   type="button"
                   className="flex-1 px-2 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer shadow-sm shadow-emerald-600/15"
-                  title="Cihaz rehberinizden ya da hazır listeden hızlıca kişi aktarın"
+                  title={isEn ? "Quickly import from your device contacts" : "Cihaz rehberinizden ya da hazır listeden hızlıca kişi aktarın"}
                 >
-                  <Phone className="w-3.5 h-3.5 text-emerald-200 animate-pulse" /> REHBERDEN SEÇ 📱
+                  <Phone className="w-3.5 h-3.5 text-emerald-200 animate-pulse" /> {isEn ? "FROM CONTACTS 📱" : "REHBERDEN SEÇ 📱"}
                 </button>
                 <button
                   type="button"
                   onClick={() => vcfFileInputRef.current?.click()}
                   className="px-2.5 py-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer shadow-xs"
-                  title="Doğrudan rehber yedek dosyasını (.VCF) seçin"
+                  title={isEn ? "Select a .VCF contacts backup file" : "Doğrudan rehber yedek dosyasını (.VCF) seçin"}
                 >
-                  📁 .VCF YÜKLE
+                  {isEn ? "📁 IMPORT .VCF" : "📁 .VCF YÜKLE"}
                 </button>
                 <input
                   ref={vcfFileInputRef}
@@ -727,7 +738,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                   type="button"
                   className="flex-1 px-2 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer shadow-sm shadow-indigo-600/15"
                 >
-                  <UserPlus className="w-3.5 h-3.5 text-indigo-200" /> MANUEL 👤
+                  <UserPlus className="w-3.5 h-3.5 text-indigo-200" /> {isEn ? "MANUAL 👤" : "MANUEL 👤"}
                 </button>
               </div>
             </div>
@@ -751,7 +762,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                         {newContactAvatarImage ? (
                           <img
                             src={newContactAvatarImage}
-                            alt="Önizleme"
+                            alt={isEn ? "Preview" : "Önizleme"}
                             className="w-12 h-12 rounded-full object-cover border-2 border-indigo-500 shadow-sm"
                           />
                         ) : (
@@ -763,7 +774,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                           type="button"
                           onClick={() => newContactPhotoInputRef.current?.click()}
                           className="absolute -bottom-1 -right-1 p-1 bg-indigo-600 text-white rounded-full shadow-md hover:bg-indigo-700 transition cursor-pointer"
-                          title="Fotoğraf Ekle 📷"
+                          title={isEn ? "Add Photo 📷" : "Fotoğraf Ekle 📷"}
                         >
                           <Camera className="w-3 h-3" />
                         </button>
@@ -777,7 +788,9 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                             className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 text-[10px] font-black rounded-lg border border-indigo-200/50 dark:border-indigo-800 transition cursor-pointer flex items-center gap-1"
                           >
                             <Camera className="w-3.5 h-3.5" />
-                            {newContactAvatarImage ? "Fotoğrafı Değiştir" : "Kişi Fotoğrafı Ekle"}
+                            {newContactAvatarImage
+                              ? (isEn ? "Change Photo" : "Fotoğrafı Değiştir")
+                              : (isEn ? "Add Contact Photo" : "Kişi Fotoğrafı Ekle")}
                           </button>
                           {newContactAvatarImage && (
                             <button
@@ -785,11 +798,13 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                               onClick={() => setNewContactAvatarImage(null)}
                               className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 text-[10px] font-bold rounded-lg transition"
                             >
-                              Kaldır ✕
+                              {isEn ? "Remove ✕" : "Kaldır ✕"}
                             </button>
                           )}
                         </div>
-                        <p className="text-[9px] text-slate-400 font-medium mt-1">İsteğe bağlı profil resmi ekleyebilirsiniz</p>
+                        <p className="text-[9px] text-slate-400 font-medium mt-1">
+                          {isEn ? "You can optionally add a profile picture" : "İsteğe bağlı profil resmi ekleyebilirsiniz"}
+                        </p>
                       </div>
 
                       <input
@@ -808,39 +823,45 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                     </div>
 
                     <div className="space-y-1 text-left">
-                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">Kişi Adı Soyadı</label>
+                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">
+                        {isEn ? "Full Name" : "Kişi Adı Soyadı"}
+                      </label>
                       <input
                         required
                         type="text"
                         value={newContactName}
                         onChange={(e) => setNewContactName(e.target.value)}
-                        placeholder="Örn: Ahmet Yılmaz"
+                        placeholder={isEn ? "e.g., Alex Smith" : "Örn: Ahmet Yılmaz"}
                         className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-white placeholder-slate-400 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500 font-semibold"
                       />
                     </div>
 
                     <div className="space-y-1 text-left">
-                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">Giriş Telefon Numarası</label>
+                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">
+                        {isEn ? "Phone Number" : "Giriş Telefon Numarası"}
+                      </label>
                       <input
                         type="tel"
                         value={newContactPhone}
                         onChange={(e) => setNewContactPhone(e.target.value)}
-                        placeholder="Örn: 0532 123 4567"
+                        placeholder={isEn ? "e.g., +1 555 123 4567" : "Örn: 0532 123 4567"}
                         className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-white placeholder-slate-400 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500 font-semibold"
                       />
                     </div>
 
                     <div className="space-y-1 text-left">
-                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">Yakınlık Grubu / Kategori</label>
+                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">
+                        {isEn ? "Relationship / Category" : "Yakınlık Grubu / Kategori"}
+                      </label>
                       <select
                         value={newContactCategory}
                         onChange={(e) => setNewContactCategory(e.target.value as any)}
                         className="w-full px-2.5 py-2.5 bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-white border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold"
                       >
-                        <option value="friend">Arkadaş</option>
-                        <option value="family">Aile / Akraba</option>
-                        <option value="work">İş / Ticaret</option>
-                        <option value="other">Diğer</option>
+                        <option value="friend">{isEn ? "Friend" : "Arkadaş"}</option>
+                        <option value="family">{isEn ? "Family / Relative" : "Aile / Akraba"}</option>
+                        <option value="work">{isEn ? "Work / Business" : "İş / Ticaret"}</option>
+                        <option value="other">{isEn ? "Other" : "Diğer"}</option>
                       </select>
                     </div>
 
@@ -849,7 +870,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                         type="submit"
                         className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer active:scale-95 transition"
                       >
-                        Kişiyi Kaydet 💾
+                        {isEn ? "Save Contact 💾" : "Kişiyi Kaydet 💾"}
                       </button>
                       <button
                         type="button"
@@ -859,7 +880,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                         }}
                         className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
                       >
-                        Vazgeç
+                        {isEn ? "Cancel" : "Vazgeç"}
                       </button>
                     </div>
                   </form>
@@ -874,11 +895,11 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                📖 KİŞİ DEFTERİ ({contacts.length})
+                {isEn ? `📖 CONTACTS (${contacts.length})` : `📖 KİŞİ DEFTERİ (${contacts.length})`}
               </h3>
               {selectedContact && (
                 <span className="text-[9.5px] font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full">
-                  Seçili: {selectedContact.name}
+                  {isEn ? `Selected: ${selectedContact.name}` : `Seçili: ${selectedContact.name}`}
                 </span>
               )}
             </div>
@@ -888,9 +909,9 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                 type="button"
                 onClick={() => setIsConfirmClearAllContactsOpen(true)}
                 className="text-[9px] font-black uppercase tracking-wider text-rose-500 hover:text-rose-600 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/20 px-2 py-1 rounded-lg transition active:scale-95 cursor-pointer flex items-center gap-1"
-                title="Tüm kişi ve işlemleri temizle"
+                title={isEn ? "Clear all contacts and transactions" : "Tüm kişi ve işlemleri temizle"}
               >
-                <Trash2 className="w-3 h-3" /> Sıfırla
+                <Trash2 className="w-3 h-3" /> {isEn ? "Reset" : "Sıfırla"}
               </button>
             )}
           </div>
@@ -902,7 +923,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="İsim veya telefon ile hızlı ara..."
+              placeholder={isEn ? "Quick search by name or phone..." : "İsim veya telefon ile hızlı ara..."}
               className="w-full pl-8 pr-7 py-2 bg-slate-50 dark:bg-slate-900 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
             {searchTerm && (
@@ -919,7 +940,9 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
           <div className="space-y-3 max-h-[650px] overflow-y-auto overscroll-contain pr-1">
             {filteredContacts.length === 0 ? (
               <div className="p-6 text-center text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200/50 dark:border-slate-700 font-bold text-xs italic">
-                {contacts.length === 0 ? "Henüz kişi eklenmedi. 'Rehberden Seç' veya 'Manuel' ile ekleyin." : "Arama kriterlerine uygun kişi bulunamadı."}
+                {contacts.length === 0
+                  ? (isEn ? "No contacts yet. Add one using 'From Contacts' or 'Manual'." : "Henüz kişi eklenmedi. 'Rehberden Seç' veya 'Manuel' ile ekleyin.")
+                  : (isEn ? "No contacts match your search." : "Arama kriterlerine uygun kişi bulunamadı.")}
               </div>
             ) : (
               filteredContacts.map((contact) => {
@@ -930,26 +953,44 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                 const activeTxs = cTxs.filter((t) => !t.isPaid);
                 const firstItem = activeTxs.length > 0
                   ? activeTxs[0]
-                  : { description: "borç", amount: 1000, dueDate: "2026-10-02" };
+                  : { description: isEn ? "balance" : "borç", amount: 1000, dueDate: "2026-10-02" };
                 const waPhone = contact.phone.replace(/[^0-9]/g, "");
 
-                const templates = [
-                  {
-                    title: "✍️ Nazik / Standart",
-                    desc: "Gündelik ve kibar hatırlatıcı üslubu.",
-                    text: `Merhaba ${contact.name}, umarım iyisin. Bütçe hesaplarımızı güncelliyordum da, ${firstItem.description} konusundaki ${format(firstItem.amount)} tutarındaki ödemeyi müsaitsen yapabilir misin? Çok teşekkürler!`
-                  },
-                  {
-                    title: "🤝 Samimi / Yakın Dost",
-                    desc: "Yakın arkadaşlar ve tanıdıklar için samimi dil.",
-                    text: `Selam ${contact.name} kanka, ufak bir bütçe sıkışıklığım vardı da, seninle olan ${firstItem.description} (${format(firstItem.amount)}) alacağını müsait bir anında gönderebilirsen çok memnun olurum. Sağ olasın!`
-                  },
-                  {
-                    title: "🔒 Resmi / Ticari Şablon",
-                    desc: "İş ortakları veya resmi alacak ilişkileri.",
-                    text: `Sayın ${contact.name}, sistem kayıtlarımıza göre ${firstItem.dueDate} vadeli ${firstItem.description} işlemine ait ${format(firstItem.amount)} tutarındaki alacağımız henüz tahsil edilmemiştir. İlgili tutarın hesabımıza havale edilmesini önemle rica eder, iyi çalışmalar dileriz.`
-                  }
-                ];
+                const templates = isEn
+                  ? [
+                      {
+                        title: "✍️ Polite / Standard",
+                        desc: "Friendly and courteous everyday reminder tone.",
+                        text: `Hi ${contact.name}, hope you're doing well! I was updating my budget records and wanted to check if you're able to send ${format(firstItem.amount)} for ${firstItem.description} when convenient. Thank you so much!`
+                      },
+                      {
+                        title: "🤝 Casual / Close Friend",
+                        desc: "Relaxed tone for close friends and acquaintances.",
+                        text: `Hey ${contact.name}! I'm sorting out my budget this week—whenever you have a moment, could you send over ${format(firstItem.amount)} for ${firstItem.description}? Really appreciate it!`
+                      },
+                      {
+                        title: "🔒 Formal / Business",
+                        desc: "Professional tone for business partners or formal receivables.",
+                        text: `Dear ${contact.name}, according to our records, the receivable of ${format(firstItem.amount)} for ${firstItem.description} (due ${firstItem.dueDate}) remains unpaid. We kindly request payment at your earliest convenience. Best regards.`
+                      }
+                    ]
+                  : [
+                      {
+                        title: "✍️ Nazik / Standart",
+                        desc: "Gündelik ve kibar hatırlatıcı üslubu.",
+                        text: `Merhaba ${contact.name}, umarım iyisin. Bütçe hesaplarımızı güncelliyordum da, ${firstItem.description} konusundaki ${format(firstItem.amount)} tutarındaki ödemeyi müsaitsen yapabilir misin? Çok teşekkürler!`
+                      },
+                      {
+                        title: "🤝 Samimi / Yakın Dost",
+                        desc: "Yakın arkadaşlar ve tanıdıklar için samimi dil.",
+                        text: `Selam ${contact.name} kanka, ufak bir bütçe sıkışıklığım vardı da, seninle olan ${firstItem.description} (${format(firstItem.amount)}) alacağını müsait bir anında gönderebilirsen çok memnun olurum. Sağ olasın!`
+                      },
+                      {
+                        title: "🔒 Resmi / Ticari Şablon",
+                        desc: "İş ortakları veya resmi alacak ilişkileri.",
+                        text: `Sayın ${contact.name}, sistem kayıtlarımıza göre ${firstItem.dueDate} vadeli ${firstItem.description} işlemine ait ${format(firstItem.amount)} tutarındaki alacağımız henüz tahsil edilmemiştir. İlgili tutarın hesabımıza havale edilmesini önemle rica eder, iyi çalışmalar dileriz.`
+                      }
+                    ];
 
                 return (
                   <div key={contact.id} className="space-y-2.5">
@@ -982,7 +1023,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                             }}
                             type="button"
                             className="absolute -bottom-1 -right-1 p-1 bg-slate-900 hover:bg-indigo-600 text-white rounded-full shadow-md transition cursor-pointer"
-                            title="Fotoğraf Ekle / Değiştir 📷"
+                            title={isEn ? "Add / Change Photo 📷" : "Fotoğraf Ekle / Değiştir 📷"}
                           >
                             <Camera className="w-3 h-3" />
                           </button>
@@ -1008,11 +1049,11 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                           <div className="text-[10.5px] font-mono leading-tight">
                             {totals.net !== 0 ? (
                               <span className={`font-black ${totals.net > 0 ? "text-emerald-500" : "text-rose-500"}`}>
-                                {totals.net > 0 ? "Alacak: " : "Borç: "}{format(Math.abs(totals.net))}
+                                {totals.net > 0 ? (isEn ? "Receivable: " : "Alacak: ") : (isEn ? "Debt: " : "Borç: ")}{format(Math.abs(totals.net))}
                               </span>
                             ) : (
                               <span className="text-slate-500 dark:text-slate-400 font-extrabold text-[9px] uppercase tracking-wide">
-                                DENGELİ ✔️
+                                {isEn ? "SETTLED ✔️" : "DENGELİ ✔️"}
                               </span>
                             )}
                           </div>
@@ -1029,10 +1070,10 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                               ? "bg-indigo-600 text-white border-indigo-700 shadow-indigo-600/20"
                               : "bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 dark:text-indigo-300 border-indigo-200/50"
                           }`}
-                          title="Bu kişiye borç veya alacak ekle"
+                          title={isEn ? "Add debt or receivable for this contact" : "Bu kişiye borç veya alacak ekle"}
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>{isSelected ? "Borç/Alacak Açık" : "Borç/Alacak Ekle"}</span>
+                          <span>{isSelected ? (isEn ? "Account Open" : "Borç/Alacak Açık") : (isEn ? "Add Entry" : "Borç/Alacak Ekle")}</span>
                         </button>
 
                         {/* Card Action Buttons (Photo, Edit and Delete) */}
@@ -1043,7 +1084,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                               triggerQuickPhotoUpload(contact.id);
                             }}
                             className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 transition cursor-pointer"
-                            title="Resim / Fotoğraf Ekle 📷"
+                            title={isEn ? "Add Photo 📷" : "Resim / Fotoğraf Ekle 📷"}
                           >
                             <Camera className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
                           </button>
@@ -1052,12 +1093,12 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                               e.stopPropagation();
                               setContactToEdit(contact);
                               setEditName(contact.name);
-                              setEditPhone(contact.phone === "Belirtilmemiş 📞" ? "" : contact.phone);
+                              setEditPhone(contact.phone === "Belirtilmemiş 📞" || contact.phone === "Not specified 📞" ? "" : contact.phone);
                               setEditCategory(contact.category);
                               setEditAvatarImage(contact.avatarImage || null);
                             }}
                             className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 transition cursor-pointer"
-                            title="Kişiyi Düzenle 📝"
+                            title={isEn ? "Edit Contact 📝" : "Kişiyi Düzenle 📝"}
                           >
                             <Edit className="w-3.5 h-3.5" />
                           </button>
@@ -1067,7 +1108,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                               setContactToDeleteId(contact.id);
                             }}
                             className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/20 dark:hover:bg-rose-900/30 dark:text-rose-400 transition cursor-pointer"
-                            title="Kişiyi Sil 🗑️"
+                            title={isEn ? "Delete Contact 🗑️" : "Kişiyi Sil 🗑️"}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1114,7 +1155,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                 <div>
                                   <div className="flex items-center gap-2">
                                     <span className="text-[9px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-md">
-                                      SEÇİLİ KİŞİ CARİ HESABI
+                                      {isEn ? "SELECTED CONTACT LEDGER" : "SEÇİLİ KİŞİ CARİ HESABI"}
                                     </span>
                                   </div>
                                   <h3 className="text-base font-black text-slate-900 dark:text-slate-100 mt-0.5">
@@ -1132,10 +1173,10 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                   onClick={() => triggerQuickPhotoUpload(contact.id)}
                                   type="button"
                                   className="p-1.5 px-3 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 rounded-xl transition active:scale-95 cursor-pointer flex items-center gap-1.5 text-xs font-black border border-indigo-200/50 dark:border-indigo-800"
-                                  title="Fotoğraf Ekle veya Güncelle 📷"
+                                  title={isEn ? "Add or Update Photo 📷" : "Fotoğraf Ekle veya Güncelle 📷"}
                                 >
                                   <Camera className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                                  <span>{contact.avatarImage ? "Fotoğrafı Değiştir" : "📷 Fotoğraf Ekle"}</span>
+                                  <span>{contact.avatarImage ? (isEn ? "Change Photo" : "Fotoğrafı Değiştir") : (isEn ? "📷 Add Photo" : "📷 Fotoğraf Ekle")}</span>
                                 </button>
 
                                 {contact.avatarImage && (
@@ -1143,13 +1184,13 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                     onClick={() => {
                                       const updated = contacts.map(c => c.id === contact.id ? { ...c, avatarImage: undefined } : c);
                                       saveContactsData(updated);
-                                      showLocalToast("Kişi fotoğrafı kaldırıldı 🗑️");
+                                      showLocalToast(isEn ? "Contact photo removed 🗑️" : "Kişi fotoğrafı kaldırıldı 🗑️");
                                     }}
                                     type="button"
                                     className="p-1.5 px-2 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/30 text-[10px] font-bold rounded-xl transition cursor-pointer"
-                                    title="Fotoğrafı Kaldır"
+                                    title={isEn ? "Remove Photo" : "Fotoğrafı Kaldır"}
                                   >
-                                    Kaldır ✕
+                                    {isEn ? "Remove ✕" : "Kaldır ✕"}
                                   </button>
                                 )}
 
@@ -1157,20 +1198,20 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                   onClick={() => {
                                     setContactToEdit(contact);
                                     setEditName(contact.name);
-                                    setEditPhone(contact.phone === "Belirtilmemiş 📞" ? "" : contact.phone);
+                                    setEditPhone(contact.phone === "Belirtilmemiş 📞" || contact.phone === "Not specified 📞" ? "" : contact.phone);
                                     setEditCategory(contact.category);
                                     setEditAvatarImage(contact.avatarImage || null);
                                   }}
                                   className="p-1.5 px-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl transition text-xs font-bold"
-                                  title="Bilgileri Düzenle 📝"
+                                  title={isEn ? "Edit Details 📝" : "Bilgileri Düzenle 📝"}
                                 >
-                                  <Edit className="w-3.5 h-3.5 inline mr-1" /> Düzenle
+                                  <Edit className="w-3.5 h-3.5 inline mr-1" /> {isEn ? "Edit" : "Düzenle"}
                                 </button>
 
                                 <button
                                   onClick={() => setSelectedContactId(null)}
                                   className="p-1.5 px-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 rounded-xl text-xs font-bold"
-                                  title="Kapat"
+                                  title={isEn ? "Close" : "Kapat"}
                                 >
                                   <X className="w-4 h-4" />
                                 </button>
@@ -1180,14 +1221,14 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                             {/* Balance Summary Cards */}
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                               <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50">
-                                <span className="text-[9px] font-black text-emerald-700 dark:text-emerald-400 uppercase block tracking-wider">Kişiden Alacağımız</span>
+                                <span className="text-[9px] font-black text-emerald-700 dark:text-emerald-400 uppercase block tracking-wider">{isEn ? "Receivable From Contact" : "Kişiden Alacağımız"}</span>
                                 <span className="text-base font-black text-emerald-600 dark:text-emerald-400 font-mono block mt-0.5">
                                   {format(totals.receivable)}
                                 </span>
                               </div>
 
                               <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50">
-                                <span className="text-[9px] font-black text-rose-700 dark:text-rose-400 uppercase block tracking-wider">Kişiye Borcumuz</span>
+                                <span className="text-[9px] font-black text-rose-700 dark:text-rose-400 uppercase block tracking-wider">{isEn ? "Owed To Contact" : "Kişiye Borcumuz"}</span>
                                 <span className="text-base font-black text-rose-600 dark:text-rose-400 font-mono block mt-0.5">
                                   {format(totals.payable)}
                                 </span>
@@ -1200,7 +1241,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                   ? "bg-rose-500/10 border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300"
                                   : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
                               }`}>
-                                <span className="text-[9px] font-black uppercase block tracking-wider">Net Bakiye</span>
+                                <span className="text-[9px] font-black uppercase block tracking-wider">{isEn ? "Net Balance" : "Net Bakiye"}</span>
                                 <span className="text-base font-black font-mono block mt-0.5">
                                   {totals.net > 0 ? "+" : ""}{format(totals.net)}
                                 </span>
@@ -1213,9 +1254,11 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                 <div>
                                   <h4 className="text-xs font-black uppercase tracking-wider text-indigo-950 dark:text-indigo-200 flex items-center gap-1.5">
                                     <DollarSign className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                                    {contact.name} İçin Borç / Alacak Ekle
+                                    {isEn ? `Add Debt / Receivable for ${contact.name}` : `${contact.name} İçin Borç / Alacak Ekle`}
                                   </h4>
-                                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Bu kişiye ait yeni bir alacak kaydı veya borç taahhüdü girin</p>
+                                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+                                    {isEn ? "Record a new receivable or payable entry for this contact" : "Bu kişiye ait yeni bir alacak kaydı veya borç taahhüdü girin"}
+                                  </p>
                                 </div>
 
                                 <button
@@ -1223,7 +1266,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                   type="button"
                                   className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1 transition active:scale-95 cursor-pointer shadow-md shadow-indigo-600/20"
                                 >
-                                  <Plus className="w-3.5 h-3.5" /> {isAddingTx ? "Formu Gizle" : "+ Yeni İşlem Ekle"}
+                                  <Plus className="w-3.5 h-3.5" /> {isAddingTx ? (isEn ? "Hide Form" : "Formu Gizle") : (isEn ? "+ Add Entry" : "+ Yeni İşlem Ekle")}
                                 </button>
                               </div>
 
@@ -1241,19 +1284,19 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                     >
                                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div className="space-y-1">
-                                          <label className="text-[9.5px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">İşlem Yönü</label>
+                                          <label className="text-[9.5px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">{isEn ? "Entry Type" : "İşlem Yönü"}</label>
                                           <select
                                             value={newTxType}
                                             onChange={(e) => setNewTxType(e.target.value as any)}
                                             className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-white border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold"
                                           >
-                                            <option value="receivable">🟢 Alacak Senedi (Kişiye Borç Verdim / Alacağım Var)</option>
-                                            <option value="payable">🔴 Borç Taahhüdü (Kişiden Borç Aldım / Ödeyeceğim)</option>
+                                            <option value="receivable">{isEn ? "🟢 Receivable (I lent money / They owe me)" : "🟢 Alacak Senedi (Kişiye Borç Verdim / Alacağım Var)"}</option>
+                                            <option value="payable">{isEn ? "🔴 Payable (I borrowed money / I owe them)" : "🔴 Borç Taahhüdü (Kişiden Borç Aldım / Ödeyeceğim)"}</option>
                                           </select>
                                         </div>
 
                                         <div className="space-y-1">
-                                          <label className="text-[9.5px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">Toplam Tutar (TL)</label>
+                                          <label className="text-[9.5px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">{isEn ? "Total Amount" : "Toplam Tutar (TL)"}</label>
                                           <div className="relative">
                                             <input
                                               required
@@ -1271,7 +1314,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
 
                                       {/* Quick Amount Chips */}
                                       <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-[9px] font-bold text-slate-400 uppercase">Hızlı:</span>
+                                        <span className="text-[9px] font-bold text-slate-400 uppercase">{isEn ? "Quick:" : "Hızlı:"}</span>
                                         {[100, 250, 500, 1000, 2500, 5000].map((amt) => (
                                           <button
                                             key={amt}
@@ -1286,18 +1329,18 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
 
                                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div className="space-y-1">
-                                          <label className="text-[9.5px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">Açıklama / Detay</label>
+                                          <label className="text-[9.5px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">{isEn ? "Description / Note" : "Açıklama / Detay"}</label>
                                           <input
                                             type="text"
                                             value={newTxDesc}
                                             onChange={(e) => setNewTxDesc(e.target.value)}
-                                            placeholder="Örn: Elden nakit, yemek hesabı, iş ödemesi"
+                                            placeholder={isEn ? "e.g., Cash loan, dinner split, project fee" : "Örn: Elden nakit, yemek hesabı, iş ödemesi"}
                                             className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-white placeholder-slate-400 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500 font-semibold"
                                           />
                                         </div>
 
                                         <div className="space-y-1">
-                                          <label className="text-[9.5px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">Ödeme Vadesi</label>
+                                          <label className="text-[9.5px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">{isEn ? "Due Date" : "Ödeme Vadesi"}</label>
                                           <input
                                             required
                                             type="date"
@@ -1313,14 +1356,14 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                           type="submit"
                                           className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-md shadow-indigo-600/20"
                                         >
-                                          <Check className="w-4 h-4" /> İşlemi Kaydet & Deftere Ekle
+                                          <Check className="w-4 h-4" /> {isEn ? "Save Entry to Ledger" : "İşlemi Kaydet & Deftere Ekle"}
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => setIsAddingTx(false)}
                                           className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold uppercase transition cursor-pointer"
                                         >
-                                          Kapat
+                                          {isEn ? "Close" : "Kapat"}
                                         </button>
                                       </div>
                                     </form>
@@ -1333,18 +1376,18 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                             <div className="space-y-2.5">
                               <div className="flex items-center justify-between">
                                 <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                                  📜 {contact.name} İŞLEM GEÇMİŞİ ({cTxs.length})
+                                  {isEn ? `📜 ${contact.name} HISTORY (${cTxs.length})` : `📜 ${contact.name} İŞLEM GEÇMİŞİ (${cTxs.length})`}
                                 </h4>
                               </div>
 
                               {cTxs.length === 0 ? (
                                 <div className="p-4 text-center bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-800 text-slate-500 dark:text-slate-400 space-y-2">
-                                  <p className="text-xs font-bold italic">Bu kişiye ait henüz kayıtlı borç veya alacak işlemi bulunmuyor.</p>
+                                  <p className="text-xs font-bold italic">{isEn ? "No debt or receivable entries recorded for this contact yet." : "Bu kişiye ait henüz kayıtlı borç veya alacak işlemi bulunmuyor."}</p>
                                   <button
                                     onClick={() => setIsAddingTx(true)}
                                     className="px-3 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1 shadow-sm"
                                   >
-                                    <Plus className="w-3.5 h-3.5" /> İlk İşlemi Ekle
+                                    <Plus className="w-3.5 h-3.5" /> {isEn ? "Add First Entry" : "İlk İşlemi Ekle"}
                                   </button>
                                 </div>
                               ) : (
@@ -1376,14 +1419,14 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                                 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                                                 : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
                                             }`}>
-                                              {tx.type === "receivable" ? "ALACAK" : "BORÇ"}
+                                              {tx.type === "receivable" ? (isEn ? "RECEIVABLE" : "ALACAK") : (isEn ? "PAYABLE" : "BORÇ")}
                                             </span>
                                             <h5 className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                                               {tx.description}
                                             </h5>
                                           </div>
                                           <p className="text-[9.5px] text-slate-400 font-mono mt-0.5">
-                                            Vade: {tx.dueDate} {tx.isPaid && "• Ödendi / Kapatıldı"}
+                                            {isEn ? "Due:" : "Vade:"} {tx.dueDate} {tx.isPaid && (isEn ? "• Paid / Settled" : "• Ödendi / Kapatıldı")}
                                           </p>
                                         </div>
                                       </div>
@@ -1404,10 +1447,10 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                                 ? "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
                                                 : "bg-emerald-600 hover:bg-emerald-700 text-white"
                                             }`}
-                                            title={tx.isPaid ? "Ödenmedi olarak işaretle" : "Ödendi olarak kapat"}
+                                            title={tx.isPaid ? (isEn ? "Mark as unpaid" : "Ödenmedi olarak işaretle") : (isEn ? "Mark as paid" : "Ödendi olarak kapat")}
                                           >
                                             <Check className="w-3 h-3" />
-                                            {tx.isPaid ? "Geri Al" : "Ödendi"}
+                                            {tx.isPaid ? (isEn ? "Undo" : "Geri Al") : (isEn ? "Paid" : "Ödendi")}
                                           </button>
 
                                           {/* Set Reminder */}
@@ -1415,7 +1458,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                             <button
                                               onClick={() => setReminderTx(tx)}
                                               className="p-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 transition cursor-pointer"
-                                              title="Hatırlatıcı / Alarm Kur ⏰"
+                                              title={isEn ? "Set Reminder / Alarm ⏰" : "Hatırlatıcı / Alarm Kur ⏰"}
                                             >
                                               <Bell className="w-3 h-3" />
                                             </button>
@@ -1425,7 +1468,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                           <button
                                             onClick={() => handleDeleteTx(tx.id)}
                                             className="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/20 dark:text-rose-400 transition cursor-pointer"
-                                            title="İşlemi Sil"
+                                            title={isEn ? "Delete Entry" : "İşlemi Sil"}
                                           >
                                             <Trash2 className="w-3 h-3" />
                                           </button>
@@ -1442,11 +1485,15 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                               <div className="flex items-center gap-1.5 border-b border-indigo-100/40 dark:border-indigo-950/40 pb-1.5">
                                 <BellRing className="w-3.5 h-3.5 text-indigo-500 animate-pulse" />
                                 <h4 className="text-[11px] font-black uppercase tracking-wider text-indigo-950 dark:text-indigo-200">
-                                  HAZIR ALACAK HATIRLATMA MESAJLARI (WHATSAPP)
+                                  {isEn ? "READY WHATSAPP REMINDER TEMPLATES" : "HAZIR ALACAK HATIRLATMA MESAJLARI (WHATSAPP)"}
                                 </h4>
                               </div>
                               <p className="text-[9.5px] text-slate-500 dark:text-slate-400 font-semibold leading-snug">
-                                <strong>{firstItem.description} ({format(firstItem.amount)})</strong> kaydı için hazırlanmış şablonlar:
+                                {isEn ? (
+                                  <>Templates prepared for <strong>{firstItem.description} ({format(firstItem.amount)})</strong>:</>
+                                ) : (
+                                  <><strong>{firstItem.description} ({format(firstItem.amount)})</strong> kaydı için hazırlanmış şablonlar:</>
+                                )}
                               </p>
 
                               <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
@@ -1474,13 +1521,13 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                         <button
                                           onClick={() => {
                                             navigator.clipboard.writeText(tpl.text);
-                                            showLocalToast("Kopya Başarılı! 📋");
+                                            showLocalToast(isEn ? "Copied to clipboard! 📋" : "Kopya Başarılı! 📋");
                                           }}
                                           type="button"
                                           className="flex-1 py-1.5 px-2 bg-slate-900 hover:bg-black text-white dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-[10px] font-black rounded-xl cursor-pointer transition active:scale-95 text-center flex items-center justify-center gap-1 shadow-xs"
                                         >
                                           <Copy className="w-3 h-3" />
-                                          <span>KOPYALA</span>
+                                          <span>{isEn ? "COPY" : "KOPYALA"}</span>
                                         </button>
                                         {waPhone && (
                                           <a
@@ -1489,7 +1536,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                                             rel="noreferrer"
                                             className="flex-1 py-1.5 px-2 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black rounded-xl text-center uppercase flex items-center justify-center gap-1 shadow-md shadow-emerald-600/20 active:scale-95 transition"
                                           >
-                                            WP GÖNDER 💬
+                                            {isEn ? "SEND WA 💬" : "WP GÖNDER 💬"}
                                           </a>
                                         )}
                                       </div>
@@ -1519,11 +1566,11 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
           className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between shadow-xs"
         >
           <div className="space-y-1">
-            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 tracking-wider block uppercase">Toplayacağımız Toplam Alacak</span>
+            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 tracking-wider block uppercase">{isEn ? "Total Receivables" : "Toplayacağımız Toplam Alacak"}</span>
             <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono block">
               {format(totalReceivable)}
             </span>
-            <span className="text-[9px] text-slate-500 dark:text-slate-400 font-medium block">Aktif kişi alacak kayıtlarından</span>
+            <span className="text-[9px] text-slate-500 dark:text-slate-400 font-medium block">{isEn ? "From active contact receivables" : "Aktif kişi alacak kayıtlarından"}</span>
           </div>
           <div className="p-2.5 bg-emerald-500/10 text-emerald-600 rounded-xl">
             <TrendingUp className="w-5 h-5 animate-bounce" />
@@ -1538,11 +1585,11 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
           className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between shadow-xs"
         >
           <div className="space-y-1">
-            <span className="text-[10px] font-bold text-rose-500 dark:text-rose-400 tracking-wider block uppercase">Ödeyeceğimiz Toplam Borç</span>
+            <span className="text-[10px] font-bold text-rose-500 dark:text-rose-400 tracking-wider block uppercase">{isEn ? "Total Payables" : "Ödeyeceğimiz Toplam Borç"}</span>
             <span className="text-xl font-black text-rose-500 dark:text-rose-400 font-mono block">
               {format(totalPayable)}
             </span>
-            <span className="text-[9px] text-slate-500 dark:text-slate-400 font-medium block">Aktif kişi borç ve taahhütlerden</span>
+            <span className="text-[9px] text-slate-500 dark:text-slate-400 font-medium block">{isEn ? "From active contact payables" : "Aktif kişi borç ve taahhütlerden"}</span>
           </div>
           <div className="p-2.5 bg-rose-500/10 text-rose-500 rounded-xl">
             <TrendingDown className="w-5 h-5 animate-pulse" />
@@ -1561,12 +1608,14 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
           }`}
         >
           <div className="space-y-1">
-            <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 tracking-wider block uppercase">Net Defter Durumu</span>
+            <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 tracking-wider block uppercase">{isEn ? "Net Ledger Balance" : "Net Defter Durumu"}</span>
             <span className={`text-xl font-black font-mono block ${netBalance >= 0 ? "text-emerald-500" : "text-rose-500"}`}>
               {netBalance >= 0 ? "+" : ""}{format(netBalance)}
             </span>
             <span className="text-[9px] text-slate-600 dark:text-slate-300 font-bold block">
-              {netBalance >= 0 ? "⚠️ Finansal dengemiz artı hanesinde." : "⚠️ Alacaklardan daha fazla borç mevcut."}
+              {netBalance >= 0
+                ? (isEn ? "⚠️ Your balance is positive." : "⚠️ Finansal dengemiz artı hanesinde.")
+                : (isEn ? "⚠️ Payables exceed receivables." : "⚠️ Alacaklardan daha fazla borç mevcut.")}
             </span>
           </div>
           <div className={`p-2.5 rounded-xl ${netBalance >= 0 ? "bg-emerald-500/15 text-emerald-500" : "bg-rose-500/15 text-rose-500"}`}>
@@ -1581,10 +1630,10 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
         <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/50 dark:border-slate-700 flex flex-col items-center justify-center space-y-4 shadow-xs">
           <div className="text-center">
             <h3 className="text-xs font-black uppercase tracking-widest text-slate-700 dark:text-slate-300">
-              📊 BORÇ-ALACAK DAHİLİ ORAN DURUMU
+              {isEn ? "📊 PAYABLE-RECEIVABLE RATIO" : "📊 BORÇ-ALACAK DAHİLİ ORAN DURUMU"}
             </h3>
             <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
-              Kişilere ait genel sermaye dağıtım dengesi
+              {isEn ? "Overall balance distribution across contacts" : "Kişilere ait genel sermaye dağıtım dengesi"}
             </p>
           </div>
 
@@ -1614,10 +1663,10 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
             </svg>
             <div className="absolute text-center">
               <span className="text-2xl font-black text-slate-800 dark:text-slate-100 font-mono">
-                %{receivablePercentage.toFixed(0)}
+                {isEn ? `${receivablePercentage.toFixed(0)}%` : `%${receivablePercentage.toFixed(0)}`}
               </span>
               <span className="text-[8px] font-black uppercase text-slate-500 dark:text-slate-400 block tracking-wider">
-                Alacak Oranı
+                {isEn ? "Receivable Ratio" : "Alacak Oranı"}
               </span>
             </div>
           </div>
@@ -1625,11 +1674,11 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
           <div className="flex items-center gap-5 pt-1 text-xs font-bold justify-center w-full">
             <div className="flex items-center gap-1.5">
               <span className="w-3 h-3 bg-emerald-400 rounded-full" />
-              <span className="text-slate-700 dark:text-slate-300">Alacaklar (%{receivablePercentage.toFixed(0)})</span>
+              <span className="text-slate-700 dark:text-slate-300">{isEn ? `Receivables (${receivablePercentage.toFixed(0)}%)` : `Alacaklar (%${receivablePercentage.toFixed(0)})`}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-3 h-3 bg-rose-500 rounded-full" />
-              <span className="text-slate-700 dark:text-slate-300">Borçlar (%{payablePercentage.toFixed(0)})</span>
+              <span className="text-slate-700 dark:text-slate-300">{isEn ? `Payables (${payablePercentage.toFixed(0)}%)` : `Borçlar (%${payablePercentage.toFixed(0)})`}</span>
             </div>
           </div>
         </div>
@@ -1638,10 +1687,10 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
         <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/50 dark:border-slate-700 flex flex-col justify-between space-y-4 shadow-xs">
           <div className="space-y-1">
             <h3 className="text-xs font-black uppercase tracking-widest text-slate-700 dark:text-slate-300">
-              📊 KATEGORİSEL REHBER YAPISI
+              {isEn ? "📊 CONTACTS BY CATEGORY" : "📊 KATEGORİSEL REHBER YAPISI"}
             </h3>
             <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
-              Kategorilere göre kişi rehber yoğunluğu
+              {isEn ? "Contact directory breakdown by group" : "Kategorilere göre kişi rehber yoğunluğu"}
             </p>
           </div>
 
@@ -1655,7 +1704,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                     <span className="flex items-center gap-1.5 select-none text-[11px]">
                       {getCategoryIcon(cat)} {getCategoryLabel(cat)}
                     </span>
-                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{contsInCat.length} Kişi ({pct.toFixed(0)}%)</span>
+                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{contsInCat.length} {isEn ? "Contacts" : "Kişi"} ({pct.toFixed(0)}%)</span>
                   </div>
                   <div className="h-2 w-full bg-slate-100 dark:bg-slate-900 rounded-full overflow-hidden">
                     <motion.div
@@ -1695,16 +1744,16 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
               <div className="flex items-center justify-between border-b dark:border-slate-800 pb-3">
                 <div>
                   <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5 uppercase">
-                    📱 TELEFON REHBERİNDEN SEÇ
+                    {isEn ? "📱 PICK FROM CONTACTS" : "📱 TELEFON REHBERİNDEN SEÇ"}
                   </h3>
-                  <p className="text-[10px] text-slate-400 font-bold">Kişilerinizi bir tıkla alacak/verecek dökümünüze aktarın</p>
+                  <p className="text-[10px] text-slate-400 font-bold">{isEn ? "Import contacts into your ledger in one tap" : "Kişilerinizi bir tıkla alacak/verecek dökümünüze aktarın"}</p>
                 </div>
                 <button
                   onClick={() => setIsSimulatedPickerOpen(false)}
                   type="button"
                   className="p-1 px-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 hover:text-rose-500 rounded-lg text-xs font-black cursor-pointer transition active:scale-90"
                 >
-                  KAPAT ✖
+                  {isEn ? "CLOSE ✖" : "KAPAT ✖"}
                 </button>
               </div>
 
@@ -1712,10 +1761,14 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
               <div className="p-3.5 bg-indigo-500/[0.03] dark:bg-indigo-950/25 border border-indigo-500/10 dark:border-indigo-900/30 rounded-2xl text-center space-y-2.5 font-sans">
                 <div className="space-y-1">
                   <h4 className="text-[10.5px] font-black text-indigo-700 dark:text-indigo-400 uppercase tracking-wide flex items-center justify-center gap-1">
-                    🔑 GERÇEK TELEFON REHBERİNİ İTHAL ET
+                    {isEn ? "🔑 IMPORT REAL PHONE CONTACTS" : "🔑 GERÇEK TELEFON REHBERİNİ İTHAL ET"}
                   </h4>
                   <p className="text-[9.5px] text-slate-600 dark:text-slate-400 font-semibold leading-relaxed px-1">
-                    Gerçek telefon rehberinizi aktarmak çok kolay! Telefonunuzdan <strong className="text-indigo-600 dark:text-indigo-300">Rehber'e girip "Kişileri Paylaş / Dışa Aktar" (.vcf / vCard)</strong> seçeneğiyle indirdiğiniz yedek dosyasını buraya seçin:
+                    {isEn ? (
+                      <>Export your contacts from your phone as <strong className="text-indigo-600 dark:text-indigo-300">.vcf / vCard ("Share / Export Contacts")</strong> and select the file here:</>
+                    ) : (
+                      <>Gerçek telefon rehberinizi aktarmak çok kolay! Telefonunuzdan <strong className="text-indigo-600 dark:text-indigo-300">Rehber'e girip "Kişileri Paylaş / Dışa Aktar" (.vcf / vCard)</strong> seçeneğiyle indirdiğiniz yedek dosyasını buraya seçin:</>
+                    )}
                   </p>
                 </div>
                 <button
@@ -1723,7 +1776,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                   onClick={() => vcfFileInputRef.current?.click()}
                   className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10.5px] font-black uppercase tracking-wider cursor-pointer active:scale-95 transition-all shadow-md shadow-indigo-600/20"
                 >
-                  📁 .VCF / vCard Dosyası Yükle
+                  {isEn ? "📁 Upload .VCF / vCard File" : "📁 .VCF / vCard Dosyası Yükle"}
                 </button>
               </div>
 
@@ -1734,7 +1787,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                   type="text"
                   value={simulatedSearchText}
                   onChange={(e) => setSimulatedSearchText(e.target.value)}
-                  placeholder="Rehberde ara..."
+                  placeholder={isEn ? "Search contacts..." : "Rehberde ara..."}
                   className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 rounded-xl text-xs font-semibold text-slate-800 dark:text-white placeholder-slate-400 border border-slate-200 dark:border-slate-700 focus:outline-none"
                 />
               </div>
@@ -1762,7 +1815,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
 
                         {isAlreadyAdded ? (
                           <span className="px-2.5 py-1 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-black rounded-lg uppercase tracking-wider shrink-0 flex items-center gap-1">
-                            <Check className="w-3 h-3" /> Eklendi
+                            <Check className="w-3 h-3" /> {isEn ? "Added" : "Eklendi"}
                           </span>
                         ) : (
                           <button
@@ -1770,7 +1823,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                             onClick={() => handleSimulatedSelect(sc)}
                             className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black rounded-lg uppercase tracking-wider shrink-0 transition active:scale-95 cursor-pointer shadow-xs"
                           >
-                            Hızlı Ekle ➔
+                            {isEn ? "Quick Add ➔" : "Hızlı Ekle ➔"}
                           </button>
                         )}
                       </div>
@@ -1797,10 +1850,12 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
               </div>
               <div className="space-y-1">
                 <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 uppercase">
-                  Kişiyi ve Tüm Defteri Sil
+                  {isEn ? "Delete Contact and All Records" : "Kişiyi ve Tüm Defteri Sil"}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                  Bu kişiyi sildiğinizde, kişiye ait tüm borç ve alacak kayıtları da kalıcı olarak silinecektir. Onaylıyor musunuz?
+                  {isEn
+                    ? "Deleting this contact will permanently remove all associated debt and receivable records. Do you confirm?"
+                    : "Bu kişiyi sildiğinizde, kişiye ait tüm borç ve alacak kayıtları da kalıcı olarak silinecektir. Onaylıyor musunuz?"}
                 </p>
               </div>
               <div className="flex items-center gap-2 pt-2">
@@ -1814,17 +1869,17 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                       setSelectedContactId(null);
                     }
                     setContactToDeleteId(null);
-                    showLocalToast("Kişi ve ilişkili tüm kayıtlar silindi! 🗑️");
+                    showLocalToast(isEn ? "Contact and all related records deleted! 🗑️" : "Kişi ve ilişkili tüm kayıtlar silindi! 🗑️");
                   }}
                   className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer active:scale-95 transition shadow-md shadow-rose-600/20"
                 >
-                  Evet, Sil ⚠️
+                  {isEn ? "Yes, Delete ⚠️" : "Evet, Sil ⚠️"}
                 </button>
                 <button
                   onClick={() => setContactToDeleteId(null)}
                   className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
                 >
-                  Vazgeç
+                  {isEn ? "Cancel" : "Vazgeç"}
                 </button>
               </div>
             </motion.div>
@@ -1847,8 +1902,8 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                   <Edit className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black uppercase tracking-wider">Kişiyi Düzenle</h3>
-                  <p className="text-[10px] text-slate-400 font-bold">Kişi fotoğrafı, ad soyad, telefon ve kategori ayarları</p>
+                  <h3 className="text-sm font-black uppercase tracking-wider">{isEn ? "Edit Contact" : "Kişiyi Düzenle"}</h3>
+                  <p className="text-[10px] text-slate-400 font-bold">{isEn ? "Update photo, full name, phone, and category" : "Kişi fotoğrafı, ad soyad, telefon ve kategori ayarları"}</p>
                 </div>
               </div>
 
@@ -1860,7 +1915,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                     return {
                       ...c,
                       name: editName.trim(),
-                      phone: editPhone.trim() || "Belirtilmemiş 📞",
+                      phone: editPhone.trim() || (isEn ? "Not specified 📞" : "Belirtilmemiş 📞"),
                       category: editCategory,
                       avatarImage: editAvatarImage || undefined
                     };
@@ -1869,7 +1924,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                 });
                 saveContactsData(updated);
                 setContactToEdit(null);
-                showLocalToast("Kişi bilgileri ve fotoğrafı başarıyla güncellendi! 💾✨");
+                showLocalToast(isEn ? "Contact details and photo updated! 💾✨" : "Kişi bilgileri ve fotoğrafı başarıyla güncellendi! 💾✨");
               }} className="space-y-3.5">
                 {/* Photo in Edit Modal */}
                 <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800">
@@ -1877,7 +1932,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                     {editAvatarImage ? (
                       <img
                         src={editAvatarImage}
-                        alt="Önizleme"
+                        alt={isEn ? "Preview" : "Önizleme"}
                         className="w-14 h-14 rounded-full object-cover border-2 border-indigo-500 shadow-sm"
                       />
                     ) : (
@@ -1889,7 +1944,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                       type="button"
                       onClick={() => editContactPhotoInputRef.current?.click()}
                       className="absolute -bottom-1 -right-1 p-1 bg-indigo-600 text-white rounded-full shadow-md hover:bg-indigo-700 transition cursor-pointer"
-                      title="Fotoğrafı Değiştir 📷"
+                      title={isEn ? "Change Photo 📷" : "Fotoğrafı Değiştir 📷"}
                     >
                       <Camera className="w-3.5 h-3.5" />
                     </button>
@@ -1903,7 +1958,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                         className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 text-[10px] font-black rounded-xl border border-indigo-200/50 dark:border-indigo-800 transition cursor-pointer flex items-center gap-1"
                       >
                         <Camera className="w-3.5 h-3.5" />
-                        {editAvatarImage ? "Fotoğrafı Değiştir" : "Fotoğraf Yükle"}
+                        {editAvatarImage ? (isEn ? "Change Photo" : "Fotoğrafı Değiştir") : (isEn ? "Upload Photo" : "Fotoğraf Yükle")}
                       </button>
                       {editAvatarImage && (
                         <button
@@ -1911,11 +1966,11 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                           onClick={() => setEditAvatarImage(null)}
                           className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 text-[10px] font-bold rounded-xl transition cursor-pointer"
                         >
-                          Fotoğrafı Kaldır
+                          {isEn ? "Remove Photo" : "Fotoğrafı Kaldır"}
                         </button>
                       )}
                     </div>
-                    <p className="text-[9px] text-slate-400 font-medium mt-1">Profil görseli veya vesikalık fotoğraf yükleyin</p>
+                    <p className="text-[9px] text-slate-400 font-medium mt-1">{isEn ? "Upload a profile image or portrait photo" : "Profil görseli veya vesikalık fotoğraf yükleyin"}</p>
                   </div>
 
                   <input
@@ -1934,39 +1989,39 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">Adı Soyadı</label>
+                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">{isEn ? "Full Name" : "Adı Soyadı"}</label>
                   <input
                     required
                     type="text"
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
-                    placeholder="Örn: Ahmet Yılmaz"
+                    placeholder={isEn ? "e.g., Alex Smith" : "Örn: Ahmet Yılmaz"}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-white placeholder-slate-400 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500 font-semibold"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">Telefon Numarası</label>
+                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">{isEn ? "Phone Number" : "Telefon Numarası"}</label>
                   <input
                     type="tel"
                     value={editPhone}
                     onChange={(e) => setEditPhone(e.target.value)}
-                    placeholder="Örn: 0532 123 4567"
+                    placeholder={isEn ? "e.g., +1 555 123 4567" : "Örn: 0532 123 4567"}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-white placeholder-slate-400 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500 font-semibold"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">Yakınlık Grubu / Kategori</label>
+                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">{isEn ? "Relationship / Category" : "Yakınlık Grubu / Kategori"}</label>
                   <select
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value as any)}
                     className="w-full px-2 py-2 bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-white border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold"
                   >
-                    <option value="friend">Arkadaş</option>
-                    <option value="family">Aile / Akraba</option>
-                    <option value="work">İş / Ticaret</option>
-                    <option value="other">Diğer</option>
+                    <option value="friend">{isEn ? "Friend" : "Arkadaş"}</option>
+                    <option value="family">{isEn ? "Family / Relative" : "Aile / Akraba"}</option>
+                    <option value="work">{isEn ? "Work / Business" : "İş / Ticaret"}</option>
+                    <option value="other">{isEn ? "Other" : "Diğer"}</option>
                   </select>
                 </div>
 
@@ -1975,14 +2030,14 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                     type="submit"
                     className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer active:scale-95 transition shadow-md shadow-indigo-600/20"
                   >
-                    Güncellemeleri Kaydet 💾
+                    {isEn ? "Save Changes 💾" : "Güncellemeleri Kaydet 💾"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setContactToEdit(null)}
                     className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
                   >
-                    Vazgeç
+                    {isEn ? "Cancel" : "Vazgeç"}
                   </button>
                 </div>
               </form>
@@ -2006,10 +2061,12 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
               </div>
               <div className="space-y-1">
                 <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 uppercase">
-                  Tüm Kişi Listesini Sıfırla
+                  {isEn ? "Reset Entire Contact List" : "Tüm Kişi Listesini Sıfırla"}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                  Tüm rehber kişilerini ve bunlara ait geçmiş borç-alacak işlemlerini tamamen temizlemek üzeresiniz. Bu işlem geri alınamaz!
+                  {isEn
+                    ? "You are about to permanently delete all contacts and their debt/receivable history. This cannot be undone!"
+                    : "Tüm rehber kişilerini ve bunlara ait geçmiş borç-alacak işlemlerini tamamen temizlemek üzeresiniz. Bu işlem geri alınamaz!"}
                 </p>
               </div>
               <div className="flex items-center gap-2 pt-2">
@@ -2017,13 +2074,13 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                   onClick={handleClearAllContacts}
                   className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer active:scale-95 transition shadow-md shadow-rose-600/20"
                 >
-                  Evet, Tümünü Sıfırla ⚠️
+                  {isEn ? "Yes, Reset All ⚠️" : "Evet, Tümünü Sıfırla ⚠️"}
                 </button>
                 <button
                   onClick={() => setIsConfirmClearAllContactsOpen(false)}
                   className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
                 >
-                  Vazgeç
+                  {isEn ? "Cancel" : "Vazgeç"}
                 </button>
               </div>
             </motion.div>
@@ -2046,21 +2103,21 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                   <Bell className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black uppercase tracking-wider">Hatırlatıcı Alarm Kur</h3>
-                  <p className="text-[10px] text-slate-400 font-bold">Ödeme vadesi için bildirim alarmı oluşturun</p>
+                  <h3 className="text-sm font-black uppercase tracking-wider">{isEn ? "Set Reminder Alarm" : "Hatırlatıcı Alarm Kur"}</h3>
+                  <p className="text-[10px] text-slate-400 font-bold">{isEn ? "Create a notification alarm for the due date" : "Ödeme vadesi için bildirim alarmı oluşturun"}</p>
                 </div>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-2xl border border-slate-100 dark:border-slate-700 space-y-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">İşlem Özeti:</span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase">{isEn ? "Entry Summary:" : "İşlem Özeti:"}</span>
                 <p className="text-xs font-black text-slate-800 dark:text-slate-100">{reminderTx.description}</p>
                 <p className="text-xs font-mono font-black text-indigo-600 dark:text-indigo-400">
-                  Tutar: {format(reminderTx.amount)} • Vade: {reminderTx.dueDate}
+                  {isEn ? `Amount: ${format(reminderTx.amount)} • Due: ${reminderTx.dueDate}` : `Tutar: ${format(reminderTx.amount)} • Vade: ${reminderTx.dueDate}`}
                 </p>
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Alarm Zamanı:</label>
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block">{isEn ? "Alarm Time:" : "Alarm Zamanı:"}</label>
                 <div className="space-y-1.5">
                   <label className="flex items-center gap-2 p-2.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-200">
                     <input
@@ -2070,7 +2127,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                       onChange={() => setReminderOption("day_before")}
                       className="text-indigo-600 focus:ring-indigo-500"
                     />
-                    <span>1 Gün Önce (Saat 09:00) ⏰</span>
+                    <span>{isEn ? "1 Day Before (09:00 AM) ⏰" : "1 Gün Önce (Saat 09:00) ⏰"}</span>
                   </label>
 
                   <label className="flex items-center gap-2 p-2.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-200">
@@ -2081,7 +2138,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                       onChange={() => setReminderOption("on_date")}
                       className="text-indigo-600 focus:ring-indigo-500"
                     />
-                    <span>Vade Gününde (Saat 09:00) 📅</span>
+                    <span>{isEn ? "On Due Date (09:00 AM) 📅" : "Vade Gününde (Saat 09:00) 📅"}</span>
                   </label>
 
                   <label className="flex items-center gap-2 p-2.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-200">
@@ -2092,7 +2149,7 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                       onChange={() => setReminderOption("custom")}
                       className="text-indigo-600 focus:ring-indigo-500"
                     />
-                    <span>Özel Tarih & Saat Seç 🕒</span>
+                    <span>{isEn ? "Pick Custom Date & Time 🕒" : "Özel Tarih & Saat Seç 🕒"}</span>
                   </label>
                 </div>
 
@@ -2120,14 +2177,14 @@ export const ContactsDebtPanel: React.FC<ContactsDebtPanelProps> = ({
                   onClick={handleSetReminderSubmit}
                   className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer active:scale-95 transition shadow-md shadow-indigo-600/20"
                 >
-                  Alarmı Kur ⏰
+                  {isEn ? "Set Alarm ⏰" : "Alarmı Kur ⏰"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setReminderTx(null)}
                   className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
                 >
-                  İptal
+                  {isEn ? "Cancel" : "İptal"}
                 </button>
               </div>
             </motion.div>

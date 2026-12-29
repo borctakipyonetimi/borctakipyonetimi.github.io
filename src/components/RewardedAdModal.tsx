@@ -36,6 +36,7 @@ import {
   showNativeRewardedAd,
   isUserAdFree
 } from "../utils/rewardedAdService";
+import { useLanguage } from "../context/LanguageContext";
 
 interface RewardedAdModalProps {
   isOpen: boolean;
@@ -96,6 +97,34 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
   onUpgradeClick,
   isPremium
 }) => {
+  const { language } = useLanguage();
+  const isEn = language === "en";
+  const previewSlides: PreviewSlide[] = isEn
+    ? [
+        {
+          badge: "BÜTÇEM PRO",
+          title: "Manage Your Debts and Installments in One Screen",
+          desc: "Automatically track upcoming and overdue due dates and balance your payment plan effortlessly.",
+          accent: "from-emerald-500/25 via-teal-500/15 to-transparent border-emerald-400/35",
+          icon: ShieldCheck
+        },
+        {
+          badge: "LIVE MARKETS",
+          title: "FX, Gold, BIST & Crypto Portfolio Tracking",
+          desc: "Instantly view average cost and live profit/loss calculated from your buy/sell records.",
+          accent: "from-amber-500/25 via-orange-500/15 to-transparent border-amber-400/35",
+          icon: Activity
+        },
+        {
+          badge: "BÜTÇEM PRO ASSISTANT",
+          title: "Your Personal Finance Coach by Your Side",
+          desc: "Get natural, data-backed answers grounded in your income, expenses, and debts.",
+          accent: "from-teal-500/25 via-cyan-500/15 to-transparent border-teal-400/35",
+          icon: Sparkles
+        }
+      ]
+    : WEB_PREVIEW_SLIDES;
+
   const [isPlayingAd, setIsPlayingAd] = useState(false);
   const [isNativeAdLoading, setIsNativeAdLoading] = useState(false);
   const [adFeedbackMessage, setAdFeedbackMessage] = useState<string | null>(null);
@@ -216,7 +245,9 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
     setIsVideoPaused(false);
     rewardVerifiedRef.current = false;
     setAdErrorMessage(
-      "Video sonuna kadar izlenmediği için özellik açılmadı. Kilidi açmak için ödüllü videoyu tamamlayın."
+      isEn
+        ? "The feature was not unlocked because the video was not watched to the end. Complete the rewarded video to unlock it."
+        : "Video sonuna kadar izlenmediği için özellik açılmadı. Kilidi açmak için ödüllü videoyu tamamlayın."
     );
   };
 
@@ -247,7 +278,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
     // 1. CAPACITOR ANDROID/IOS NATIVE ADMOB REWARDED VIDEO FLOW
     if (Capacitor.isNativePlatform()) {
       setIsNativeAdLoading(true);
-      setAdFeedbackMessage("Ödüllü video reklam yükleniyor...");
+      setAdFeedbackMessage(isEn ? "Loading rewarded video ad..." : "Ödüllü video reklam yükleniyor...");
 
       try {
         const result = await showNativeRewardedAd({
@@ -268,7 +299,9 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
               setIsNativeAdLoading(false);
               setAdFeedbackMessage(null);
               setAdErrorMessage(
-                "Reklam videosu sonuna kadar izlenmediği için özellik açılmadı. Kilidi açmak için ödüllü videoyu tamamlayın."
+                isEn
+                  ? "The feature was not unlocked because the ad video was not watched to the end. Complete the rewarded video to unlock it."
+                  : "Reklam videosu sonuna kadar izlenmediği için özellik açılmadı. Kilidi açmak için ödüllü videoyu tamamlayın."
               );
             }
           },
@@ -286,7 +319,9 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
             setIsNativeAdLoading(false);
             setAdFeedbackMessage(null);
             setAdErrorMessage(
-              "Ödüllü video reklam şu anda yüklenemedi. Lütfen internet bağlantınızı kontrol edip tekrar deneyin."
+              isEn
+                ? "The rewarded video ad could not be loaded right now. Please check your internet connection and try again."
+                : "Ödüllü video reklam şu anda yüklenemedi. Lütfen internet bağlantınızı kontrol edip tekrar deneyin."
             );
           }
         });
@@ -295,7 +330,9 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
           setIsNativeAdLoading(false);
           setAdFeedbackMessage(null);
           setAdErrorMessage(
-            "Ödüllü video reklam şu anda başlatılamadı. Lütfen birkaç saniye sonra tekrar deneyin."
+            isEn
+              ? "The rewarded video ad could not be started right now. Please try again in a few seconds."
+              : "Ödüllü video reklam şu anda başlatılamadı. Lütfen birkaç saniye sonra tekrar deneyin."
           );
         }
         return;
@@ -306,7 +343,9 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
           setIsNativeAdLoading(false);
           setAdFeedbackMessage(null);
           setAdErrorMessage(
-            "Ödüllü video reklam şu anda yüklenemedi. Lütfen tekrar deneyin."
+            isEn
+              ? "The rewarded video ad could not be loaded right now. Please try again."
+              : "Ödüllü video reklam şu anda yüklenemedi. Lütfen tekrar deneyin."
           );
         }
         return;
@@ -374,120 +413,235 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
     icon: React.ElementType;
     color: string;
     badge: string;
-  }> = {
-    trial7days: {
-      title: "7 Gün Reklamsız & Sınırsız PRO Kullanım",
-      shortName: "7 Günlük Reklamsız Deneme",
-      desc: "E-posta hesabınızla giriş yaptınız! Tek seferlik 1 ödüllü video izleyerek 7 gün boyunca tüm reklamları kaldırın ve tüm PRO özelliklerin kilidini açın.",
-      icon: Sparkles,
-      color: "from-emerald-500 via-teal-500 to-cyan-600",
-      badge: "1 VİDEO İLE 7 GÜN REKLAMSIZ"
-    },
-    report: {
-      title: "Finansal Rapor & CSV İndirme",
-      shortName: "Finansal Rapor",
-      desc: "Tüm gelir, gider, basit/kurumsal borçlar, taksitler ve kişi cari hesaplarını içeren filtreli finansal raporu CSV formatında tek tuşla indirin.",
-      icon: FileSpreadsheet,
-      color: "from-emerald-600 via-teal-600 to-green-700",
-      badge: "SADECE FİNANSAL RAPOR KİLİDİ"
-    },
-    ai: {
-      title: "Bütçem Pro Asistan · Akıllı Finans Koçu",
-      shortName: "Bütçem Pro Asistan",
-      desc: "Gelir, gider, borç ve portföy verilerinize entegre kişisel finans koçluğu ve aylık analiz raporları.",
-      icon: BrainCircuit,
-      color: "from-emerald-600 via-teal-600 to-emerald-700",
-      badge: "SADECE BÜTÇEM PRO ASİSTAN KİLİDİ"
-    },
-    export: {
-      title: "Veri Dışa Aktarma & Yedekleme",
-      shortName: "Veri Yedeği Alma",
-      desc: "Tüm borç, taksit, gelir ve bütçe kayıtlarınızı JSON, CSV, WhatsApp ve Google Drive formatlarında tek tuşla indirin ve paylaşın.",
-      icon: Download,
-      color: "from-blue-600 via-cyan-600 to-teal-600",
-      badge: "SADECE DIŞA AKTARMA KİLİDİ"
-    },
-    import: {
-      title: "Veri İçe Aktarma & Geri Yükleme",
-      shortName: "İçe Aktarma",
-      desc: "Daha önce aldığınız JSON yedek dosyalarını veya yedek kodlarını sisteme yükleyerek tüm verilerinizi anında geri getirin.",
-      icon: Upload,
-      color: "from-emerald-600 via-teal-600 to-cyan-700",
-      badge: "SADECE İÇE AKTARMA KİLİDİ"
-    },
-    debts: {
-      title: "Borç Yönetimi PRO Araçları",
-      shortName: "Borçlar Pro Araçları",
-      desc: "Borç şablonu kaydetme/yükleme, fatura tarama (AI), yazdırma, PDF rapor alma ve ödeme hatırlatıcı alarmı özelliklerini 24 saat boyunca açın.",
-      icon: Zap,
-      color: "from-indigo-600 via-blue-600 to-cyan-600",
-      badge: "BORÇLAR PRO KİLİDİ"
-    },
-    expenses: {
-      title: "Gider & AI Fiş Tarama Araçları",
-      shortName: "Giderler Pro Araçları",
-      desc: "Yapay zeka ile fiş tarama, otomatik doldurma ve gider hatırlatma alarmı özelliklerini 24 saat boyunca kullanın.",
-      icon: Sparkles,
-      color: "from-rose-600 via-pink-600 to-orange-600",
-      badge: "GİDERLER PRO KİLİDİ"
-    },
-    installments: {
-      title: "Taksit Planı PRO Araçları",
-      shortName: "Taksitler Pro Araçları",
-      desc: "Taksit planlarını JSON/CSV dışa aktarma, yedekten geri yükleme, yazdırma ve PDF rapor oluşturma araçlarını 24 saatliğine açın.",
-      icon: FileSpreadsheet,
-      color: "from-violet-600 via-indigo-600 to-blue-700",
-      badge: "TAKSİTLER PRO KİLİDİ"
-    },
-    incomes: {
-      title: "Gelir Şablonları & Tahsilat Alarmları",
-      shortName: "Gelirler Pro Araçları",
-      desc: "Gelir şablonu saklama/yükleme ve gelir tahsilat hatırlatıcı alarmı özelliklerini 24 saat boyunca sınırsız kullanın.",
-      icon: Gift,
-      color: "from-emerald-600 via-green-600 to-teal-700",
-      badge: "GELİRLER PRO KİLİDİ"
-    },
-    contacts: {
-      title: "Kişi Alacak & Verecek Cari Takibi",
-      shortName: "Kişi Cari Takibi",
-      desc: "Kişilere verdiğiniz ve aldığınız borçları kişi bazlı cari hesaplarla takip etme bölümünü 24 saatliğine açın.",
-      icon: ShieldCheck,
-      color: "from-sky-600 via-indigo-600 to-purple-700",
-      badge: "CARİ TAKİP KİLİDİ"
-    },
-    tools: {
-      title: "Finansal Analiz & Hesaplayıcılar",
-      shortName: "Finansal Analiz",
-      desc: "Bütçe sağlığı, interaktif grafikler, mali hesaplayıcılar ve ödeme takvimine 24 saat boyunca sınırsız erişin.",
-      icon: Activity,
-      color: "from-indigo-600 via-purple-600 to-pink-600",
-      badge: "FİNANSAL ANALİZ KİLİDİ"
-    },
-    alarms: {
-      title: "Akıllı Ödeme Alarmları & Bildirimler",
-      shortName: "Bildirimler & Alarmlar",
-      desc: "Vade uyarıları, ödeme hatırlatma alarmları ve bildirim yönetimi panelini 24 saat boyunca kullanın.",
-      icon: AlertCircle,
-      color: "from-amber-500 via-orange-600 to-rose-600",
-      badge: "ALARM & BİLDİRİM KİLİDİ"
-    },
-    kumbara: {
-      title: "Kumbara & Birikim Yönetimi (PRO)",
-      shortName: "Kumbara & Birikim",
-      desc: "Hedef kumbaraları oluşturma, yatırım ve birikim takibi ile giderlerden otomatik ana para düşümü özelliğini 24 saat boyunca açın.",
-      icon: Vault,
-      color: "from-emerald-600 via-teal-600 to-amber-500",
-      badge: "KUMBARA PRO KİLİDİ"
-    },
-    any: {
-      title: "Kısıtlı Finansal Özellik",
-      shortName: "Seçili Özellik",
-      desc: "Ödüllü video reklamı sonuna kadar izleyerek bu özelliği 24 saat boyunca sınırsız kullanın.",
-      icon: Gift,
-      color: "from-amber-500 to-orange-600",
-      badge: "24 SAATLİK ERİŞİM"
-    }
-  };
+  }> = isEn
+    ? {
+        trial7days: {
+          title: "7 Days Ad-Free & Unlimited PRO Access",
+          shortName: "7-Day Ad-Free Trial",
+          desc: "You signed in with your email account! Watch 1 one-time rewarded video to remove all ads and unlock every PRO feature for 7 days.",
+          icon: Sparkles,
+          color: "from-emerald-500 via-teal-500 to-cyan-600",
+          badge: "1 VIDEO = 7 DAYS AD-FREE"
+        },
+        report: {
+          title: "Financial Report & CSV Export",
+          shortName: "Financial Report",
+          desc: "Download a filtered CSV financial report covering all income, expenses, direct/corporate debts, installments, and contact ledgers in one tap.",
+          icon: FileSpreadsheet,
+          color: "from-emerald-600 via-teal-600 to-green-700",
+          badge: "FINANCIAL REPORT UNLOCK ONLY"
+        },
+        ai: {
+          title: "Bütçem Pro Assistant · Smart Finance Coach",
+          shortName: "Bütçem Pro Assistant",
+          desc: "Personal finance coaching and monthly analysis reports integrated directly with your income, expenses, debts, and portfolio.",
+          icon: BrainCircuit,
+          color: "from-emerald-600 via-teal-600 to-emerald-700",
+          badge: "ASSISTANT UNLOCK ONLY"
+        },
+        export: {
+          title: "Data Export & Backup",
+          shortName: "Data Backup",
+          desc: "Download and share all your debts, installments, income, and budget records as JSON, CSV, WhatsApp, or Google Drive backups.",
+          icon: Download,
+          color: "from-blue-600 via-cyan-600 to-teal-600",
+          badge: "EXPORT UNLOCK ONLY"
+        },
+        import: {
+          title: "Data Import & Restore",
+          shortName: "Data Import",
+          desc: "Upload your saved JSON backup files or backup codes to instantly restore all of your records.",
+          icon: Upload,
+          color: "from-emerald-600 via-teal-600 to-cyan-700",
+          badge: "IMPORT UNLOCK ONLY"
+        },
+        debts: {
+          title: "Debt Management PRO Tools",
+          shortName: "Debts Pro Tools",
+          desc: "Unlock debt template save/load, AI invoice scanning, printing, PDF reports, and payment reminder alarms for 24 hours.",
+          icon: Zap,
+          color: "from-indigo-600 via-blue-600 to-cyan-600",
+          badge: "DEBTS PRO UNLOCK"
+        },
+        expenses: {
+          title: "Expense & AI Receipt Scan Tools",
+          shortName: "Expenses Pro Tools",
+          desc: "Use AI receipt scanning, autofill, and expense reminder alarms for 24 hours.",
+          icon: Sparkles,
+          color: "from-rose-600 via-pink-600 to-orange-600",
+          badge: "EXPENSES PRO UNLOCK"
+        },
+        installments: {
+          title: "Installment Plan PRO Tools",
+          shortName: "Installments Pro Tools",
+          desc: "Unlock JSON/CSV export, backup restore, printing, and PDF report generation for installment plans for 24 hours.",
+          icon: FileSpreadsheet,
+          color: "from-violet-600 via-indigo-600 to-blue-700",
+          badge: "INSTALLMENTS PRO UNLOCK"
+        },
+        incomes: {
+          title: "Income Templates & Collection Alarms",
+          shortName: "Income Pro Tools",
+          desc: "Enjoy unlimited income template save/load and collection reminder alarms for 24 hours.",
+          icon: Gift,
+          color: "from-emerald-600 via-green-600 to-teal-700",
+          badge: "INCOME PRO UNLOCK"
+        },
+        contacts: {
+          title: "Contacts Receivable & Payable Ledger",
+          shortName: "Contacts Ledger",
+          desc: "Unlock contact-based tracking for money you have lent to or borrowed from others for 24 hours.",
+          icon: ShieldCheck,
+          color: "from-sky-600 via-indigo-600 to-purple-700",
+          badge: "CONTACTS UNLOCK"
+        },
+        tools: {
+          title: "Financial Analysis & Calculators",
+          shortName: "Financial Analysis",
+          desc: "Get unlimited access to budget health, interactive charts, financial calculators, and payment calendar for 24 hours.",
+          icon: Activity,
+          color: "from-indigo-600 via-purple-600 to-pink-600",
+          badge: "ANALYSIS UNLOCK"
+        },
+        alarms: {
+          title: "Smart Payment Alarms & Notifications",
+          shortName: "Notifications & Alarms",
+          desc: "Use due date alerts, payment reminder alarms, and the notification center for 24 hours.",
+          icon: AlertCircle,
+          color: "from-amber-500 via-orange-600 to-rose-600",
+          badge: "ALARMS UNLOCK"
+        },
+        kumbara: {
+          title: "Piggy Bank & Savings Manager (PRO)",
+          shortName: "Piggy Bank & Savings",
+          desc: "Unlock savings goals, investment tracking, and automatic expense deduction from savings balances for 24 hours.",
+          icon: Vault,
+          color: "from-emerald-600 via-teal-600 to-amber-500",
+          badge: "PIGGY BANK PRO UNLOCK"
+        },
+        any: {
+          title: "Locked Financial Feature",
+          shortName: "Selected Feature",
+          desc: "Watch the rewarded video ad to the end to unlock this feature for 24 hours.",
+          icon: Gift,
+          color: "from-amber-500 to-orange-600",
+          badge: "24-HOUR ACCESS"
+        }
+      }
+    : {
+        trial7days: {
+          title: "7 Gün Reklamsız & Sınırsız PRO Kullanım",
+          shortName: "7 Günlük Reklamsız Deneme",
+          desc: "E-posta hesabınızla giriş yaptınız! Tek seferlik 1 ödüllü video izleyerek 7 gün boyunca tüm reklamları kaldırın ve tüm PRO özelliklerin kilidini açın.",
+          icon: Sparkles,
+          color: "from-emerald-500 via-teal-500 to-cyan-600",
+          badge: "1 VİDEO İLE 7 GÜN REKLAMSIZ"
+        },
+        report: {
+          title: "Finansal Rapor & CSV İndirme",
+          shortName: "Finansal Rapor",
+          desc: "Tüm gelir, gider, basit/kurumsal borçlar, taksitler ve kişi cari hesaplarını içeren filtreli finansal raporu CSV formatında tek tuşla indirin.",
+          icon: FileSpreadsheet,
+          color: "from-emerald-600 via-teal-600 to-green-700",
+          badge: "SADECE FİNANSAL RAPOR KİLİDİ"
+        },
+        ai: {
+          title: "Bütçem Pro Asistan · Akıllı Finans Koçu",
+          shortName: "Bütçem Pro Asistan",
+          desc: "Gelir, gider, borç ve portföy verilerinize entegre kişisel finans koçluğu ve aylık analiz raporları.",
+          icon: BrainCircuit,
+          color: "from-emerald-600 via-teal-600 to-emerald-700",
+          badge: "SADECE BÜTÇEM PRO ASİSTAN KİLİDİ"
+        },
+        export: {
+          title: "Veri Dışa Aktarma & Yedekleme",
+          shortName: "Veri Yedeği Alma",
+          desc: "Tüm borç, taksit, gelir ve bütçe kayıtlarınızı JSON, CSV, WhatsApp ve Google Drive formatlarında tek tuşla indirin ve paylaşın.",
+          icon: Download,
+          color: "from-blue-600 via-cyan-600 to-teal-600",
+          badge: "SADECE DIŞA AKTARMA KİLİDİ"
+        },
+        import: {
+          title: "Veri İçe Aktarma & Geri Yükleme",
+          shortName: "İçe Aktarma",
+          desc: "Daha önce aldığınız JSON yedek dosyalarını veya yedek kodlarını sisteme yükleyerek tüm verilerinizi anında geri getirin.",
+          icon: Upload,
+          color: "from-emerald-600 via-teal-600 to-cyan-700",
+          badge: "SADECE İÇE AKTARMA KİLİDİ"
+        },
+        debts: {
+          title: "Borç Yönetimi PRO Araçları",
+          shortName: "Borçlar Pro Araçları",
+          desc: "Borç şablonu kaydetme/yükleme, fatura tarama (AI), yazdırma, PDF rapor alma ve ödeme hatırlatıcı alarmı özelliklerini 24 saat boyunca açın.",
+          icon: Zap,
+          color: "from-indigo-600 via-blue-600 to-cyan-600",
+          badge: "BORÇLAR PRO KİLİDİ"
+        },
+        expenses: {
+          title: "Gider & AI Fiş Tarama Araçları",
+          shortName: "Giderler Pro Araçları",
+          desc: "Yapay zeka ile fiş tarama, otomatik doldurma ve gider hatırlatma alarmı özelliklerini 24 saat boyunca kullanın.",
+          icon: Sparkles,
+          color: "from-rose-600 via-pink-600 to-orange-600",
+          badge: "GİDERLER PRO KİLİDİ"
+        },
+        installments: {
+          title: "Taksit Planı PRO Araçları",
+          shortName: "Taksitler Pro Araçları",
+          desc: "Taksit planlarını JSON/CSV dışa aktarma, yedekten geri yükleme, yazdırma ve PDF rapor oluşturma araçlarını 24 saatliğine açın.",
+          icon: FileSpreadsheet,
+          color: "from-violet-600 via-indigo-600 to-blue-700",
+          badge: "TAKSİTLER PRO KİLİDİ"
+        },
+        incomes: {
+          title: "Gelir Şablonları & Tahsilat Alarmları",
+          shortName: "Gelirler Pro Araçları",
+          desc: "Gelir şablonu saklama/yükleme ve gelir tahsilat hatırlatıcı alarmı özelliklerini 24 saat boyunca sınırsız kullanın.",
+          icon: Gift,
+          color: "from-emerald-600 via-green-600 to-teal-700",
+          badge: "GELİRLER PRO KİLİDİ"
+        },
+        contacts: {
+          title: "Kişi Alacak & Verecek Cari Takibi",
+          shortName: "Kişi Cari Takibi",
+          desc: "Kişilere verdiğiniz ve aldığınız borçları kişi bazlı cari hesaplarla takip etme bölümünü 24 saatliğine açın.",
+          icon: ShieldCheck,
+          color: "from-sky-600 via-indigo-600 to-purple-700",
+          badge: "CARİ TAKİP KİLİDİ"
+        },
+        tools: {
+          title: "Finansal Analiz & Hesaplayıcılar",
+          shortName: "Finansal Analiz",
+          desc: "Bütçe sağlığı, interaktif grafikler, mali hesaplayıcılar ve ödeme takvimine 24 saat boyunca sınırsız erişin.",
+          icon: Activity,
+          color: "from-indigo-600 via-purple-600 to-pink-600",
+          badge: "FİNANSAL ANALİZ KİLİDİ"
+        },
+        alarms: {
+          title: "Akıllı Ödeme Alarmları & Bildirimler",
+          shortName: "Bildirimler & Alarmlar",
+          desc: "Vade uyarıları, ödeme hatırlatma alarmları ve bildirim yönetimi panelini 24 saat boyunca kullanın.",
+          icon: AlertCircle,
+          color: "from-amber-500 via-orange-600 to-rose-600",
+          badge: "ALARM & BİLDİRİM KİLİDİ"
+        },
+        kumbara: {
+          title: "Kumbara & Birikim Yönetimi (PRO)",
+          shortName: "Kumbara & Birikim",
+          desc: "Hedef kumbaraları oluşturma, yatırım ve birikim takibi ile giderlerden otomatik ana para düşümü özelliğini 24 saat boyunca açın.",
+          icon: Vault,
+          color: "from-emerald-600 via-teal-600 to-amber-500",
+          badge: "KUMBARA PRO KİLİDİ"
+        },
+        any: {
+          title: "Kısıtlı Finansal Özellik",
+          shortName: "Seçili Özellik",
+          desc: "Ödüllü video reklamı sonuna kadar izleyerek bu özelliği 24 saat boyunca sınırsız kullanın.",
+          icon: Gift,
+          color: "from-amber-500 to-orange-600",
+          badge: "24 SAATLİK ERİŞİM"
+        }
+      };
 
   const featureInfo = featureTitleMap[targetFeature] || featureTitleMap.any;
   const FeatureIcon = featureInfo.icon;
@@ -505,7 +659,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
         <div className="relative z-30 flex items-center justify-between w-full px-4 sm:px-6 py-3 bg-gradient-to-b from-[#0f172a] via-[#0f172a]/70 to-transparent">
           <div className="flex items-center gap-2 sm:gap-3">
             <span className="px-2.5 py-1 bg-amber-500 text-black text-[11px] sm:text-xs font-black uppercase rounded-lg tracking-wider flex items-center gap-1.5 shadow-md">
-              <Film className="w-3.5 h-3.5 text-black" /> ÖDÜLLÜ VİDEO REKLAM
+              <Film className="w-3.5 h-3.5 text-black" /> {isEn ? "REWARDED VIDEO AD" : "ÖDÜLLÜ VİDEO REKLAM"}
             </span>
           </div>
 
@@ -515,7 +669,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
               type="button"
               onClick={toggleMute}
               className="p-2 text-white bg-[#0f172a]/80 hover:bg-[#0f172a] rounded-xl border border-white/20 transition cursor-pointer"
-              title={isMuted ? "Sesi Aç" : "Sesi Kapat"}
+              title={isMuted ? (isEn ? "Unmute" : "Sesi Aç") : (isEn ? "Mute" : "Sesi Kapat")}
             >
               {isMuted ? <VolumeX className="w-4 h-4 text-amber-400" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
             </button>
@@ -529,13 +683,19 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
               {adFinished ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-white" />
-                  <span>ÖDÜL HAZIR!</span>
+                  <span>{isEn ? "REWARD READY!" : "ÖDÜL HAZIR!"}</span>
                 </>
               ) : (
                 <>
                   <Clock className="w-4 h-4 text-amber-400" />
                   <span>
-                    {remainingSeconds !== null ? `Kalan: ${formatSecondsMMSS(remainingSeconds)}` : "Yükleniyor..."}
+                    {remainingSeconds !== null
+                      ? isEn
+                        ? `Left: ${formatSecondsMMSS(remainingSeconds)}`
+                        : `Kalan: ${formatSecondsMMSS(remainingSeconds)}`
+                      : isEn
+                        ? "Loading..."
+                        : "Yükleniyor..."}
                   </span>
                 </>
               )}
@@ -547,7 +707,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
                 type="button"
                 onClick={handleCloseWebVideoEarly}
                 className="p-2 text-slate-200 bg-[#0f172a]/80 hover:bg-rose-600 rounded-xl border border-white/20 transition cursor-pointer"
-                title="Videoyu Kapat (Ödül verilmez)"
+                title={isEn ? "Close video (no reward)" : "Videoyu Kapat (Ödül verilmez)"}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -570,10 +730,10 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
         >
           {(() => {
             const slideIdx = Math.min(
-              WEB_PREVIEW_SLIDES.length - 1,
-              Math.floor(elapsedMs / ((WEB_PREVIEW_DURATION_SEC * 1000) / WEB_PREVIEW_SLIDES.length))
+              previewSlides.length - 1,
+              Math.floor(elapsedMs / ((WEB_PREVIEW_DURATION_SEC * 1000) / previewSlides.length))
             );
-            const activeSlide = WEB_PREVIEW_SLIDES[slideIdx];
+            const activeSlide = previewSlides[slideIdx];
             const SlideIcon = activeSlide.icon;
             return (
               <div className="relative w-full max-w-md mx-auto">
@@ -593,7 +753,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
 
                   {/* Slide indicator bars */}
                   <div className="mt-6 flex items-center justify-center gap-2">
-                    {WEB_PREVIEW_SLIDES.map((_, idx) => (
+                    {previewSlides.map((_, idx) => (
                       <div
                         key={idx}
                         className={`h-1.5 rounded-full transition-all duration-300 ${
@@ -608,7 +768,9 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
                   </div>
 
                   <p className="mt-4 text-[10px] text-slate-400 font-medium">
-                    Web ön izleme modu • Android APK’da gerçek Google AdMob videosu oynatılır
+                    {isEn
+                      ? "Web preview mode • Real Google AdMob video plays in Android APK"
+                      : "Web ön izleme modu • Android APK’da gerçek Google AdMob videosu oynatılır"}
                   </p>
                 </div>
               </div>
@@ -621,7 +783,9 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
                 <div className="w-16 h-16 rounded-full bg-amber-500 text-black flex items-center justify-center shadow-xl">
                   <Play className="w-8 h-8 fill-current ml-1" />
                 </div>
-                <span className="text-xs font-bold text-amber-200">Devam etmek için dokunun</span>
+                <span className="text-xs font-bold text-amber-200">
+                  {isEn ? "Tap to resume" : "Devam etmek için dokunun"}
+                </span>
               </div>
             </div>
           )}
@@ -639,9 +803,15 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
             <p className="text-[11px] text-slate-300 font-medium">
               {adFinished
                 ? targetFeature === "trial7days"
-                  ? "Tebrikler! Video tamamlandı. Ödülünüzü alarak 7 gün boyunca reklamsız & sınırsız PRO kullanıma geçebilirsiniz."
-                  : "Tebrikler! Reklam tamamlandı. Ödülünüzü alarak özelliği 24 saatliğine aktif edebilirsiniz."
-                : "Ödülü kazanmak için videoyu sonuna kadar izleyin. Erken kapatırsanız özellik açılmaz."}
+                  ? isEn
+                    ? "Congratulations! Video complete. Claim your reward for 7 days of ad-free & unlimited PRO access."
+                    : "Tebrikler! Video tamamlandı. Ödülünüzü alarak 7 gün boyunca reklamsız & sınırsız PRO kullanıma geçebilirsiniz."
+                  : isEn
+                    ? "Congratulations! Ad complete. Claim your reward to unlock this feature for 24 hours."
+                    : "Tebrikler! Reklam tamamlandı. Ödülünüzü alarak özelliği 24 saatliğine aktif edebilirsiniz."
+                : isEn
+                  ? "Watch the video to the end to earn the reward. Closing early will not unlock the feature."
+                  : "Ödülü kazanmak için videoyu sonuna kadar izleyin. Erken kapatırsanız özellik açılmaz."}
             </p>
           </div>
 
@@ -653,7 +823,11 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
                 className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-600 hover:to-teal-600 text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-lg shadow-emerald-500/30 flex items-center justify-center gap-2 animate-bounce cursor-pointer"
               >
                 <Award className="w-5 h-5" />
-                <span>{targetFeature === "trial7days" ? "7 GÜN REKLAMSIZ BAŞLAT" : "ÖDÜLÜ AL & KİLİDİ AÇ"}</span>
+                <span>
+                  {targetFeature === "trial7days"
+                    ? isEn ? "START 7 DAYS AD-FREE" : "7 GÜN REKLAMSIZ BAŞLAT"
+                    : isEn ? "CLAIM REWARD & UNLOCK" : "ÖDÜLÜ AL & KİLİDİ AÇ"}
+                </span>
               </button>
             ) : (
               <button
@@ -663,7 +837,13 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
               >
                 <Clock className="w-4 h-4 text-slate-400" />
                 <span>
-                  {remainingSeconds !== null ? `Video devam ediyor (${formatSecondsMMSS(remainingSeconds)})` : "Video hazırlanıyor..."}
+                  {remainingSeconds !== null
+                    ? isEn
+                      ? `Video playing (${formatSecondsMMSS(remainingSeconds)})`
+                      : `Video devam ediyor (${formatSecondsMMSS(remainingSeconds)})`
+                    : isEn
+                      ? "Preparing video..."
+                      : "Video hazırlanıyor..."}
                 </span>
               </button>
             )}
@@ -711,7 +891,12 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
             </div>
             <div>
               <span className="px-2.5 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-black uppercase rounded-full tracking-wider border border-amber-500/20 inline-flex items-center gap-1">
-                <Zap className="w-3 h-3" /> {targetFeature === "trial7days" ? featureInfo.badge : `${featureInfo.badge} (1 GÜN)`}
+                <Zap className="w-3 h-3" />{" "}
+                {targetFeature === "trial7days"
+                  ? featureInfo.badge
+                  : isEn
+                    ? `${featureInfo.badge} (1 DAY)`
+                    : `${featureInfo.badge} (1 GÜN)`}
               </span>
               <h3 className="text-lg font-black text-slate-900 dark:text-white mt-1.5">
                 {featureInfo.title}
@@ -742,15 +927,32 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
           <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-700/70 space-y-2">
             <div className="text-[10px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-indigo-500 shrink-0" />
-              <span>ÖDÜLLÜ VİDEO REKLAM KURALI:</span>
+              <span>{isEn ? "REWARDED VIDEO AD RULE:" : "ÖDÜLLÜ VİDEO REKLAM KURALI:"}</span>
             </div>
             <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium leading-relaxed">
               {targetFeature === "trial7days" ? (
+                isEn ? (
+                  <>
+                    When you watch the rewarded video ad to the end and the reward is confirmed,{" "}
+                    <strong className="text-slate-900 dark:text-slate-200 font-bold">
+                      all ads will be removed and every PRO feature will unlock for 7 days.
+                    </strong>
+                  </>
+                ) : (
+                  <>
+                    Ödüllü video reklamı sonuna kadar izlenip ödül onaylandığında hesabınız için{" "}
+                    <strong className="text-slate-900 dark:text-slate-200 font-bold">
+                      7 gün boyunca tüm reklamlar kapanır ve tüm PRO özellikler sınırsız açılır.
+                    </strong>
+                  </>
+                )
+              ) : isEn ? (
                 <>
-                  Ödüllü video reklamı sonuna kadar izlenip ödül onaylandığında hesabınız için{" "}
+                  When you watch the rewarded video ad to the end and the reward is confirmed,{" "}
                   <strong className="text-slate-900 dark:text-slate-200 font-bold">
-                    7 gün boyunca tüm reklamlar kapanır ve tüm PRO özellikler sınırsız açılır.
-                  </strong>
+                    only {featureInfo.shortName}
+                  </strong>{" "}
+                  will be unlocked for 24 hours (1 full day). Closing the video early will not unlock it.
                 </>
               ) : (
                 <>
@@ -769,7 +971,9 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
             <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 rounded-xl flex items-center justify-between text-xs">
               <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-bold">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{featureInfo.shortName} Süreniz Aktif:</span>
+                <span>
+                  {isEn ? `${featureInfo.shortName} Pass Active:` : `${featureInfo.shortName} Süreniz Aktif:`}
+                </span>
               </div>
               <span className="font-mono font-black text-emerald-600 dark:text-emerald-400">
                 {activePassTime}
@@ -788,17 +992,17 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
               {isNativeAdLoading ? (
                 <>
                   <Activity className="w-4 h-4 text-slate-950 animate-spin" />
-                  <span>Ödüllü Video Yükleniyor...</span>
+                  <span>{isEn ? "Loading Rewarded Video..." : "Ödüllü Video Yükleniyor..."}</span>
                 </>
               ) : (
                 <>
                   <PlayCircle className="w-4 h-4 text-slate-950 fill-current" />
                   <span>
                     {adErrorMessage
-                      ? "Ödüllü Videoyu Tekrar Dene"
+                      ? isEn ? "Retry Rewarded Video" : "Ödüllü Videoyu Tekrar Dene"
                       : targetFeature === "trial7days"
-                        ? "Ödüllü Video İzle & 7 Gün Reklamsız Aç"
-                        : "Ödüllü Video İzle & Aç (24 Saat)"}
+                        ? isEn ? "Watch Video & Unlock 7 Days Ad-Free" : "Ödüllü Video İzle & 7 Gün Reklamsız Aç"
+                        : isEn ? "Watch Rewarded Video & Unlock (24h)" : "Ödüllü Video İzle & Aç (24 Saat)"}
                   </span>
                 </>
               )}
@@ -814,7 +1018,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
                 className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 font-bold text-xs rounded-2xl transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>Reklamsız & Sınırsız PRO'ya Geç</span>
+                <span>{isEn ? "Upgrade to Ad-Free & Unlimited PRO" : "Reklamsız & Sınırsız PRO'ya Geç"}</span>
               </button>
             )}
           </div>

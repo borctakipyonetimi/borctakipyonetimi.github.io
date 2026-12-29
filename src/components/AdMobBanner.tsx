@@ -25,6 +25,7 @@ import {
   getCurrentInlineAdSessionId
 } from "../utils/rewardedAdService";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 
 let inlineSlotSeqCounter = 0;
 
@@ -49,9 +50,13 @@ export const AdMobBanner: React.FC<AdMobBannerProps> = ({
   active = true,
   className = "",
   onUpgradeClick,
-  upgradeLabel = "Reklamları Kaldır 💎 Bütçem Pro'ya Geç"
+  upgradeLabel
 }) => {
   const auth = useAuth();
+  const { language } = useLanguage();
+  const isEn = language === "en";
+  const effectiveUpgradeLabel =
+    upgradeLabel ?? (isEn ? "Remove Ads 💎 Go Bütçem Pro" : "Reklamları Kaldır 💎 Bütçem Pro'ya Geç");
   const isNative = Capacitor.isNativePlatform();
   const rawReactId = useId();
   const cleanReactId = rawReactId.replace(/[^a-zA-Z0-9_-]/g, "");
@@ -799,7 +804,7 @@ export const AdMobBanner: React.FC<AdMobBannerProps> = ({
               onClick={onUpgradeClick}
               className="px-2 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-amber-500 hover:text-amber-600 dark:text-amber-400 text-[9px] font-black rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1 uppercase tracking-tight"
             >
-              {upgradeLabel}
+              {effectiveUpgradeLabel}
             </button>
           </div>
         )}
@@ -830,7 +835,7 @@ export const AdMobBanner: React.FC<AdMobBannerProps> = ({
               onClick={onUpgradeClick}
               className="px-2 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-amber-500 hover:text-amber-600 dark:text-amber-400 text-[9px] font-black rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1 uppercase tracking-tight"
             >
-              {upgradeLabel}
+              {effectiveUpgradeLabel}
             </button>
           </div>
         )}
@@ -913,7 +918,7 @@ export const AdMobBanner: React.FC<AdMobBannerProps> = ({
             onClick={onUpgradeClick}
             className="px-2 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-amber-500 hover:text-amber-600 dark:text-amber-400 text-[9px] font-black rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1 uppercase tracking-tight"
           >
-            {upgradeLabel}
+            {effectiveUpgradeLabel}
           </button>
         </div>
       )}

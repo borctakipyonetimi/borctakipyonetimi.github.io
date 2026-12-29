@@ -11,75 +11,119 @@ export type CompanionMood = "idle" | "wave" | "jump" | "wink" | "spin" | "bubble
 export interface CompanionOption {
   id: CompanionId;
   name: string;
+  nameEn: string;
   accent: string;
   notes: string[];
+  notesEn: string[];
 }
 
 export const ASSISTANT_COMPANIONS: CompanionOption[] = [
   {
     id: "robot",
     name: "Robot",
+    nameEn: "Robot",
     accent: "#06B6D4",
     notes: [
       "Merhaba! Ben buradayım ✨",
       "Uzun basıp Asistanı açabilirsin!",
       "Harcama analizi için hazırım 🤖",
       "Bütçeni birlikte takip edelim 💙"
+    ],
+    notesEn: [
+      "Hello! I'm right here ✨",
+      "Long-press to open the Assistant!",
+      "Ready to analyze your spending 🤖",
+      "Let's track your budget together 💙"
     ]
   },
   {
     id: "cat",
     name: "Kedi",
+    nameEn: "Cat",
     accent: "#0EA5E9",
     notes: [
       "Miyav! Bütçen güvende mi? 🐾",
       "Tıkla, patimle selam vereyim!",
       "Uzun basıp Asistanı açabilirsin 😸",
       "Bugün tasarruf günü olsun ✨"
+    ],
+    notesEn: [
+      "Meow! Is your budget safe? 🐾",
+      "Tap me for a paw wave!",
+      "Long-press to open the Assistant 😸",
+      "Let's make today a saving day ✨"
     ]
   },
   {
     id: "bunny",
     name: "Tavşan",
+    nameEn: "Bunny",
     accent: "#14B8A6",
     notes: [
       "Zıp zıp! Birikimler büyüyor 🥕",
       "Uzun basıp Asistanı açabilirsin!",
       "Harcamaları kontrol edelim mi? 💙",
       "Sevgiyle buradayım ✨"
+    ],
+    notesEn: [
+      "Hop hop! Your savings are growing 🥕",
+      "Long-press to open the Assistant!",
+      "Shall we check your expenses? 💙",
+      "Always here with love ✨"
     ]
   },
   {
     id: "bear",
     name: "Ayıcık",
+    nameEn: "Bear",
     accent: "#D97706",
     notes: [
       "Sarılayım mı? Harika gidiyorsun 🧸",
       "Borçlarını unutmam, buradayım!",
       "Uzun basıp Asistanı açabilirsin 🍯",
       "Biraz birikim yapmaya ne dersin?"
+    ],
+    notesEn: [
+      "Need a hug? You're doing great 🧸",
+      "I won't forget your due dates!",
+      "Long-press to open the Assistant 🍯",
+      "How about saving a little today?"
     ]
   },
   {
     id: "penguin",
     name: "Penguen",
+    nameEn: "Penguin",
     accent: "#2563EB",
     notes: [
       "Cik! Bütçen buz gibi net 🐧",
       "Kanat çırptım, sana selam!",
       "Uzun basıp Asistanı açabilirsin ❄️",
       "Giderlerini beraber planlayalım!"
+    ],
+    notesEn: [
+      "Squawk! Your budget is crystal clear 🐧",
+      "Flapping my wings to say hi!",
+      "Long-press to open the Assistant ❄️",
+      "Let's plan your expenses together!"
     ]
   },
   {
     id: "dog",
     name: "Köpekçik",
+    nameEn: "Puppy",
     accent: "#F59E0B",
     notes: [
       "Hav hav! Her zaman yanındayım 🐶",
       "Kuyruk sallıyorum, çok mutluyum!",
       "Uzun basıp Asistanı açabilirsin!",
       "Ödemeleri vaktinde yakalayalım ✨"
+    ],
+    notesEn: [
+      "Woof woof! Always by your side 🐶",
+      "Wagging my tail, so happy to help!",
+      "Long-press to open the Assistant!",
+      "Let's catch every payment on time ✨"
     ]
   }
 ];

@@ -39,6 +39,7 @@ import {
   checkUserTrialUsedInFirestore
 } from "../utils/deviceSessionService";
 import { sendWelcomeEmail } from "../utils/newsletterService";
+import { useLanguage } from "../context/LanguageContext";
 
 export type LoginPortalTab = "premium" | "guest_trial";
 
@@ -82,6 +83,8 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
   initialTab = "premium",
   initialSubMode
 }) => {
+  const { language } = useLanguage();
+  const isEn = language === "en";
   // Ana Sekme: "premium" (Premium Üye Girişi / Kaydı) veya "guest_trial" (7 Günlük Ücretsiz Deneme / Misafir)
   const [activeTab, setActiveTab] = useState<LoginPortalTab>(initialTab);
 
@@ -135,6 +138,27 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
   if (!isOpen) return null;
 
   const formatAuthError = (errCode: string, defaultMsg: string): string => {
+    if (isEn) {
+      switch (errCode) {
+        case "auth/invalid-email":
+          return "Invalid email address format. Please check and try again.";
+        case "auth/user-not-found":
+          return "No account found with this email. Please use 'Create New Account' to sign up.";
+        case "auth/wrong-password":
+        case "auth/invalid-credential":
+          return "Incorrect email or password. Please check your password or use 'Forgot Password'.";
+        case "auth/email-already-in-use":
+          return "An account with this email already exists. Please use 'Sign In' with your password.";
+        case "auth/weak-password":
+          return "Password is too weak. Please choose at least 6 characters for security.";
+        case "auth/too-many-requests":
+          return "Too many failed attempts. Please wait a few minutes and try again.";
+        case "auth/network-request-failed":
+          return "No internet connection. Please check your network.";
+        default:
+          return defaultMsg || "An error occurred. Please try again.";
+      }
+    }
     switch (errCode) {
       case "auth/invalid-email":
         return "Geçersiz e-posta adresi formatı. Lütfen kontrol edin.";
@@ -164,7 +188,11 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
 
     const targetEmail = email.trim().toLowerCase();
     if (!targetEmail || !targetEmail.includes("@")) {
-      setError("Lütfen geçerli bir e-posta adresi girin (örn: ornek@gmail.com).");
+      setError(
+        isEn
+          ? "Please enter a valid email address (e.g. name@gmail.com)."
+          : "Lütfen geçerli bir e-posta adresi girin (örn: ornek@gmail.com)."
+      );
       return;
     }
 
@@ -173,17 +201,22 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
       setIsLoading(true);
       setError("");
       setSuccessMsg("");
-      setSyncLogs([
-        "Firebase Güvenli Kimlik Doğrulama Servisine Bağlanılıyor...",
-        "Şifre sıfırlama bağlantısı oluşturuluyor..."
-      ]);
+      setSyncLogs(
+        isEn
+          ? ["Connecting to Firebase Secure Authentication...", "Generating password reset link..."]
+          : ["Firebase Güvenli Kimlik Doğrulama Servisine Bağlanılıyor...", "Şifre sıfırlama bağlantısı oluşturuluyor..."]
+      );
 
       try {
         await sendPasswordResetEmail(auth, targetEmail);
-        setSuccessMsg(`Şifre sıfırlama bağlantısı (${targetEmail}) adresine başarıyla gönderildi! Lütfen gelen kutunuzu ve spam/gereksiz klasörünü kontrol edin.`);
+        setSuccessMsg(
+          isEn
+            ? `Password reset link sent to (${targetEmail})! Please check your inbox and spam folder.`
+            : `Şifre sıfırlama bağlantısı (${targetEmail}) adresine başarıyla gönderildi! Lütfen gelen kutunuzu ve spam/gereksiz klasörünü kontrol edin.`
+        );
         setSyncLogs(prev => [
           ...prev,
-          "✅ Sıfırlama e-postası başarıyla gönderildi."
+          isEn ? "✅ Reset email sent successfully." : "✅ Sıfırlama e-postası başarıyla gönderildi."
         ]);
         setIsLoading(false);
       } catch (err: any) {
@@ -195,22 +228,31 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
 
     // Şifre uzunluk kontrolü
     if (!password || password.length < 6) {
-      setError("Şifreniz en az 6 karakter uzunluğunda olmalıdır.");
+      setError(
+        isEn
+          ? "Your password must be at least 6 characters long."
+          : "Şifreniz en az 6 karakter uzunluğunda olmalıdır."
+      );
       return;
     }
 
     // Kayıt modlarında şifre eşleşme kontrolü (Premium Kayıt & Misafir Kayıt)
     const isRegistering = (activeTab === "premium" && premiumSubMode === "register") || (activeTab === "guest_trial" && guestSubMode === "register");
     if (isRegistering && password !== confirmPassword) {
-      setError("Girdiğiniz şifreler birbiriyle eşleşmiyor. Lütfen her iki alana da aynı şifreyi yazın.");
+      setError(
+        isEn
+          ? "Passwords do not match. Please enter the same password in both fields."
+          : "Girdiğiniz şifreler birbiriyle eşleşmiyor. Lütfen her iki alana da aynı şifreyi yazın."
+      );
       return;
     }
 
     setIsLoading(true);
-    setSyncLogs([
-      "Firebase Güvenli Kimlik Doğrulama Bağlantısı Kuruluyor...",
-      "Kullanıcı kimliği işleniyor..."
-    ]);
+    setSyncLogs(
+      isEn
+        ? ["Connecting to Firebase Secure Authentication...", "Processing user credentials..."]
+        : ["Firebase Güvenli Kimlik Doğrulama Bağlantısı Kuruluyor...", "Kullanıcı kimliği işleniyor..."]
+    );
 
     try {
       // -------------------------------------------------------------
@@ -219,8 +261,8 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
       if (activeTab === "premium" && premiumSubMode === "register") {
         setSyncLogs(prev => [
           ...prev,
-          "Firebase Auth ile yeni kullanıcı hesabı oluşturuluyor...",
-          "Firestore kullanıcı dokümanı (isPremium: false) hazırlanıyor..."
+          isEn ? "Creating new user account with Firebase Auth..." : "Firebase Auth ile yeni kullanıcı hesabı oluşturuluyor...",
+          isEn ? "Preparing Firestore user profile..." : "Firestore kullanıcı dokümanı (isPremium: false) hazırlanıyor..."
         ]);
 
         // 1. Firebase Auth ile yeni kullanıcı oluştur
@@ -274,8 +316,8 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
 
         setSyncLogs(prev => [
           ...prev,
-          "✅ Hesap başarıyla oluşturuldu!",
-          "🚀 Satın Alma ve Abonelik Planlarına Yönlendiriliyorsunuz..."
+          isEn ? "✅ Account created successfully!" : "✅ Hesap başarıyla oluşturuldu!",
+          isEn ? "🚀 Redirecting to Plans & Checkout..." : "🚀 Satın Alma ve Abonelik Planlarına Yönlendiriliyorsunuz..."
         ]);
 
         setIsLoading(false);
@@ -286,7 +328,9 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
           isPremium: false,
           isGuest: false,
           isPendingPayment: true,
-          trialMessage: "Hesabınız oluşturuldu! Aboneliğinizi tamamlamak için lütfen bir plan seçin.",
+          trialMessage: isEn
+            ? "Account created! Please select a plan to complete your subscription."
+            : "Hesabınız oluşturuldu! Aboneliğinizi tamamlamak için lütfen bir plan seçin.",
           createdAt: nowIso
         });
 
@@ -300,7 +344,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
       // AKIŞ 2: PREMIUM ÜYE GİRİŞİ (E-Posta & Şifre ile Giriş)
       // -------------------------------------------------------------
       if (activeTab === "premium" && premiumSubMode === "login") {
-        setSyncLogs(prev => [...prev, "Cihaz donanım kimliği taranıyor..."]);
+        setSyncLogs(prev => [...prev, isEn ? "Scanning device hardware ID..." : "Cihaz donanım kimliği taranıyor..."]);
         
         // 1. Firebase Auth ile giriş yap
         const credential = await signInWithEmailAndPassword(auth, targetEmail, password);
@@ -405,9 +449,9 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
 
           setSyncLogs(prev => [
             ...prev,
-            `Giriş Doğrulandı: ${cleanUserEmail}`,
-            "⚠️ Aktif Premium Lisans Bulunamadı",
-            "🚀 Satın Alma ve Abonelik Planlarına Yönlendiriliyorsunuz..."
+            isEn ? `Login Verified: ${cleanUserEmail}` : `Giriş Doğrulandı: ${cleanUserEmail}`,
+            isEn ? "⚠️ No Active Premium License Found" : "⚠️ Aktif Premium Lisans Bulunamadı",
+            isEn ? "🚀 Redirecting to Plans & Checkout..." : "🚀 Satın Alma ve Abonelik Planlarına Yönlendiriliyorsunuz..."
           ]);
 
           localStorage.setItem("currentUser", cleanUserEmail);
@@ -451,8 +495,12 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
             trialEndDate: storedTrialEnd || undefined,
             daysRemaining: daysLeft,
             trialMessage: isTrialActiveNow
-              ? `🎁 7 Günlük Ücretsiz Denemeniz Aktif (${daysLeft} gün kaldı). Dilerseniz avantajlı paket seçebilirsiniz.`
-              : "⚠️ Bu hesap için aktif bir Premium abonelik bulunmamaktadır. Devam etmek için lütfen bir paket seçin.",
+              ? (isEn
+                  ? `🎁 Your 7-Day Free Trial is Active (${daysLeft} day(s) left). You can upgrade anytime.`
+                  : `🎁 7 Günlük Ücretsiz Denemeniz Aktif (${daysLeft} gün kaldı). Dilerseniz avantajlı paket seçebilirsiniz.`)
+              : (isEn
+                  ? "⚠️ No active Premium subscription found for this account. Please choose a plan to continue."
+                  : "⚠️ Bu hesap için aktif bir Premium abonelik bulunmamaktadır. Devam etmek için lütfen bir paket seçin."),
             createdAt: determinedCreatedAt || undefined
           });
 
@@ -465,9 +513,9 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
         // LİSANSLI GERÇEK PREMİUM KULLANICI -> Ana Sayfaya Aç
         setSyncLogs(prev => [
           ...prev,
-          `Giriş Doğrulandı: ${cleanUserEmail}`,
-          "👑 Lisanslı Premium Üyelik Doğrulandı",
-          "Güvenlik ve oturum kaydı işleniyor..."
+          isEn ? `Login Verified: ${cleanUserEmail}` : `Giriş Doğrulandı: ${cleanUserEmail}`,
+          isEn ? "👑 Licensed Premium Membership Verified" : "👑 Lisanslı Premium Üyelik Doğrulandı",
+          isEn ? "Saving security and session record..." : "Güvenlik ve oturum kaydı işleniyor..."
         ]);
 
         try {
@@ -518,10 +566,14 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
           const checkTrial = await checkUserTrialUsedInFirestore(targetEmail);
           if (checkTrial.hasUsedTrial) {
             setIsLoading(false);
-            setError("Bu e-posta adresi için 7 günlük ücretsiz deneme hakkı daha önce kullanılmıştır. Lütfen mevcut şifrenizle giriş yapın veya bir Premium plan seçin.");
+            setError(
+              isEn
+                ? "The 7-day free trial has already been used for this email address. Please sign in with your password or choose a Premium plan."
+                : "Bu e-posta adresi için 7 günlük ücretsiz deneme hakkı daha önce kullanılmıştır. Lütfen mevcut şifrenizle giriş yapın veya bir Premium plan seçin."
+            );
             return;
           }
-          setSyncLogs(prev => [...prev, "E-posta hesabınız oluşturuluyor..."]);
+          setSyncLogs(prev => [...prev, isEn ? "Creating your email account..." : "E-posta hesabınız oluşturuluyor..."]);
           const credential = await createUserWithEmailAndPassword(auth, targetEmail, password);
           const user = credential.user;
           if (user.metadata?.creationTime) {
@@ -574,10 +626,12 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
             hasUsedTrial: false,
             requiresTrialVideo: true,
             createdAt: determinedCreatedAt,
-            trialMessage: "🎬 Hesabınız oluşturuldu! 7 gün reklamsız & sınırsız kullanım için şimdi 1 ödüllü video izleyin."
+            trialMessage: isEn
+              ? "🎬 Account created! Watch 1 rewarded video now for 7 days of ad-free & unlimited access."
+              : "🎬 Hesabınız oluşturuldu! 7 gün reklamsız & sınırsız kullanım için şimdi 1 ödüllü video izleyin."
           });
         } else {
-          setSyncLogs(prev => [...prev, "Hesabınız doğrulanıyor..."]);
+          setSyncLogs(prev => [...prev, isEn ? "Verifying your account..." : "Hesabınız doğrulanıyor..."]);
           const credential = await signInWithEmailAndPassword(auth, targetEmail, password);
           const user = credential.user;
           const cleanUserEmail = (user.email || targetEmail).trim().toLowerCase();
@@ -665,7 +719,9 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
               hasUsedTrial: false,
               requiresTrialVideo: true,
               createdAt: determinedCreatedAt,
-              trialMessage: "🎬 7 gün boyunca reklamsız & sınırsız kullanım için 1 ödüllü video izleyin."
+              trialMessage: isEn
+                ? "🎬 Watch 1 rewarded video for 7 days of ad-free & unlimited access."
+                : "🎬 7 gün boyunca reklamsız & sınırsız kullanım için 1 ödüllü video izleyin."
             });
           } else if (isTrialExpired) {
             onLoginSuccess(cleanUserEmail, {
@@ -676,7 +732,9 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
               trialStartDate: storedTrialStart || undefined,
               trialEndDate: storedTrialEnd || undefined,
               createdAt: determinedCreatedAt,
-              trialMessage: "⚠️ 7 günlük ücretsiz deneme süreniz bitmiştir. Reklamlı/ödüllü modda veya paket seçerek devam edebilirsiniz."
+              trialMessage: isEn
+                ? "⚠️ Your 7-day free trial has ended. You can continue with ads/rewards or pick a plan."
+                : "⚠️ 7 günlük ücretsiz deneme süreniz bitmiştir. Reklamlı/ödüllü modda veya paket seçerek devam edebilirsiniz."
             });
           } else {
             const daysLeft = Math.max(1, Math.min(7, Math.ceil((endMs - Date.now()) / (1000 * 60 * 60 * 24))));
@@ -688,7 +746,9 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
               trialStartDate: storedTrialStart || undefined,
               trialEndDate: storedTrialEnd || undefined,
               daysRemaining: daysLeft,
-              trialMessage: `🎁 7 Günlük Ücretsiz Denemeniz Aktif! (${daysLeft} gün kaldı - Tüm PRO özellikler açık ve reklamsız)`,
+              trialMessage: isEn
+                ? `🎁 Your 7-Day Free Trial is Active! (${daysLeft} day(s) left - All PRO features unlocked & ad-free)`
+                : `🎁 7 Günlük Ücretsiz Denemeniz Aktif! (${daysLeft} gün kaldı - Tüm PRO özellikler açık ve reklamsız)`,
               createdAt: determinedCreatedAt
             });
           }
@@ -744,14 +804,18 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
               </div>
               <div>
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 block">
-                  Bütçem Pro • Hesap & Oturum Merkezi
+                  {isEn ? "Budget Pro • Account & Login Center" : "Bütçem Pro • Hesap & Oturum Merkezi"}
                 </span>
                 <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100">
                   {isForgotMode
-                    ? "Şifre Sıfırlama"
+                    ? (isEn ? "Reset Password" : "Şifre Sıfırlama")
                     : activeTab === "premium"
-                    ? (premiumSubMode === "register" ? "Yeni Premium Hesap Oluştur" : "Premium Üye Girişi")
-                    : (guestSubMode === "register" ? "Misafir Kaydı (7 Gün Deneme)" : "Misafir Girişi")}
+                    ? (premiumSubMode === "register"
+                        ? (isEn ? "Create New Premium Account" : "Yeni Premium Hesap Oluştur")
+                        : (isEn ? "Premium Member Login" : "Premium Üye Girişi"))
+                    : (guestSubMode === "register"
+                        ? (isEn ? "Guest Sign Up (7-Day Trial)" : "Misafir Kaydı (7 Gün Deneme)")
+                        : (isEn ? "Guest Sign In" : "Misafir Girişi"))}
                 </h2>
               </div>
             </div>
@@ -772,10 +836,12 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
               <div className="p-3 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-cyan-500/10 border border-indigo-500/20 rounded-2xl text-left space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-black text-indigo-600 dark:text-indigo-400">
                   <SparklesIcon className="w-3.5 h-3.5" />
-                  <span>Bütçem Pro ile Finansal Özgürlük</span>
+                  <span>{isEn ? "Financial Freedom with Budget Pro" : "Bütçem Pro ile Finansal Özgürlük"}</span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
-                  Borçlarınızı çığ ve kartopu stratejileriyle eritin, aylık otomatik PDF raporları alın ve tüm varlıklarınızı güvenli bulut altyapısıyla tek ekranda yönetin.
+                  {isEn
+                    ? "Pay off debts faster with avalanche & snowball strategies, generate monthly PDF reports, and manage all your assets in one secure cloud app."
+                    : "Borçlarınızı çığ ve kartopu stratejileriyle eritin, aylık otomatik PDF raporları alın ve tüm varlıklarınızı güvenli bulut altyapısıyla tek ekranda yönetin."}
                 </p>
               </div>
             )}
@@ -786,10 +852,12 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                 <ShieldIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
                 <div className="text-left space-y-0.5">
                   <div className="text-xs font-black text-indigo-750 dark:text-indigo-300">
-                    Şifre Sıfırlama Bağlantısı
+                    {isEn ? "Password Reset Link" : "Şifre Sıfırlama Bağlantısı"}
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
-                    Kayıtlı e-posta adresinizi girin. E-postanıza güvenli bir şifre sıfırlama bağlantısı gönderilecektir.
+                    {isEn
+                      ? "Enter your registered email address. We will send a secure password reset link to your inbox."
+                      : "Kayıtlı e-posta adresinizi girin. E-postanıza güvenli bir şifre sıfırlama bağlantısı gönderilecektir."}
                   </p>
                 </div>
               </div>
@@ -816,10 +884,10 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                 >
                   <div className="flex items-center gap-1.5">
                     <CrownIcon className="w-4 h-4" />
-                    <span>👑 Premium Üyelik</span>
+                    <span>{isEn ? "👑 Premium" : "👑 Premium Üyelik"}</span>
                   </div>
                   <span className={`text-[10px] font-bold ${activeTab === "premium" ? "text-slate-950/80" : "text-slate-400 dark:text-slate-500"}`}>
-                    Kayıt & Giriş (PRO)
+                    {isEn ? "Sign Up & Login (PRO)" : "Kayıt & Giriş (PRO)"}
                   </span>
                 </button>
 
@@ -840,10 +908,10 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                 >
                   <div className="flex items-center gap-1.5">
                     <SparklesIcon className="w-4 h-4" />
-                    <span>🎁 Misafir (7 Gün Deneme)</span>
+                    <span>{isEn ? "🎁 Guest (7-Day Trial)" : "🎁 Misafir (7 Gün Deneme)"}</span>
                   </div>
                   <span className={`text-[10px] font-bold ${activeTab === "guest_trial" ? "text-white/90" : "text-slate-400 dark:text-slate-500"}`}>
-                    Ücretsiz Deneme Kayıt & Giriş
+                    {isEn ? "Free Trial Sign Up & Login" : "Ücretsiz Deneme Kayıt & Giriş"}
                   </span>
                 </button>
               </div>
@@ -870,7 +938,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                     }`}
                   >
                     <LogInIcon className="w-3.5 h-3.5" />
-                    <span>Giriş Yap</span>
+                    <span>{isEn ? "Sign In" : "Giriş Yap"}</span>
                   </button>
                   <button
                     type="button"
@@ -886,7 +954,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                     }`}
                   >
                     <UserPlusIcon className="w-3.5 h-3.5" />
-                    <span>Yeni Hesap Aç</span>
+                    <span>{isEn ? "Create Account" : "Yeni Hesap Aç"}</span>
                   </button>
                 </div>
 
@@ -894,14 +962,18 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                   <SmartphoneIcon className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   <div className="text-left space-y-0.5">
                     <div className="text-xs font-black text-amber-700 dark:text-amber-300">
-                      {premiumSubMode === "register" 
-                        ? "1. Adım: Hesap Oluşturma, 2. Adım: Plan Seçimi" 
-                        : "Tek Cihaz Korumalı Premium Giriş"}
+                      {premiumSubMode === "register"
+                        ? (isEn ? "Step 1: Create Account, Step 2: Choose Plan" : "1. Adım: Hesap Oluşturma, 2. Adım: Plan Seçimi")
+                        : (isEn ? "Single-Device Protected Premium Login" : "Tek Cihaz Korumalı Premium Giriş")}
                     </div>
                     <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80 font-medium leading-relaxed">
                       {premiumSubMode === "register"
-                        ? "Başka bir cihaza geçtiğinizde şifrenizle girebilmeniz için önce hesabınızı oluşturun, ardından doğrudan abonelik ve ödeme sayfasına yönlendirileceksiniz."
-                        : "Premium hesabınız bu cihaza bağlanır. Başka bir cihaza geçtiğinizde şifrenizle giriş yaparak lisansınızı kullanmaya devam edebilirsiniz."}
+                        ? (isEn
+                            ? "Create your account first so you can sign in on any device later, then you will be taken straight to subscription checkout."
+                            : "Başka bir cihaza geçtiğinizde şifrenizle girebilmeniz için önce hesabınızı oluşturun, ardından doğrudan abonelik ve ödeme sayfasına yönlendirileceksiniz.")
+                        : (isEn
+                            ? "Your Premium account binds to this device. You can switch devices anytime by signing in with your password."
+                            : "Premium hesabınız bu cihaza bağlanır. Başka bir cihaza geçtiğinizde şifrenizle giriş yaparak lisansınızı kullanmaya devam edebilirsiniz.")}
                     </p>
                   </div>
                 </div>
@@ -926,7 +998,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                     }`}
                   >
                     <UserPlusIcon className="w-3.5 h-3.5" />
-                    <span>Yeni Kayıt Ol</span>
+                    <span>{isEn ? "Sign Up" : "Yeni Kayıt Ol"}</span>
                   </button>
                   <button
                     type="button"
@@ -942,7 +1014,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                     }`}
                   >
                     <LogInIcon className="w-3.5 h-3.5" />
-                    <span>Giriş Yap</span>
+                    <span>{isEn ? "Sign In" : "Giriş Yap"}</span>
                   </button>
                 </div>
 
@@ -950,10 +1022,12 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                   <SparklesIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <div className="text-left space-y-0.5">
                     <div className="text-xs font-black text-emerald-700 dark:text-emerald-300">
-                      E-Posta Kaydı + 1 Video → 7 Gün Reklamsız Deneme
+                      {isEn ? "Email Sign Up + 1 Video → 7 Days Ad-Free" : "E-Posta Kaydı + 1 Video → 7 Gün Reklamsız Deneme"}
                     </div>
                     <p className="text-[11px] text-emerald-900/80 dark:text-emerald-200/80 font-medium leading-relaxed">
-                      E-posta ve şifrenizle kayıt olup giriş yaptıktan sonra 1 ödüllü video izleyerek 7 gün boyunca tüm reklamları kapatabilir ve PRO özellikleri sınırsız kullanabilirsiniz.
+                      {isEn
+                        ? "After signing up with your email and password, watch 1 rewarded video to remove all ads and unlock all PRO features for 7 days."
+                        : "E-posta ve şifrenizle kayıt olup giriş yaptıktan sonra 1 ödüllü video izleyerek 7 gün boyunca tüm reklamları kapatabilir ve PRO özellikleri sınırsız kullanabilirsiniz."}
                     </p>
                   </div>
                 </div>
@@ -986,7 +1060,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                 {/* E-Posta Alanı */}
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                    E-Posta Adresi
+                    {isEn ? "Email Address" : "E-Posta Adresi"}
                   </label>
                   <div className="relative">
                     <input
@@ -995,7 +1069,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="ornek@gmail.com"
+                      placeholder={isEn ? "you@gmail.com" : "ornek@gmail.com"}
                       className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-600 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
                     />
                     <div className="absolute left-3.5 top-3 text-slate-400">
@@ -1009,7 +1083,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                        Şifre
+                        {isEn ? "Password" : "Şifre"}
                       </label>
                       {((activeTab === "premium" && premiumSubMode === "login") ||
                         (activeTab === "guest_trial" && guestSubMode === "login")) && (
@@ -1026,7 +1100,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                               : "text-indigo-600 dark:text-indigo-400"
                           }`}
                         >
-                          Şifremi Unuttum?
+                          {isEn ? "Forgot Password?" : "Şifremi Unuttum?"}
                         </button>
                       )}
                     </div>
@@ -1037,7 +1111,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="En az 6 karakter"
+                        placeholder={isEn ? "At least 6 characters" : "En az 6 karakter"}
                         className="w-full pl-10 pr-10 py-2.5 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-600 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
                       />
                       <div className="absolute left-3.5 top-3 text-slate-400">
@@ -1061,7 +1135,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                 ) && (
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                      Şifre Tekrarı
+                      {isEn ? "Confirm Password" : "Şifre Tekrarı"}
                     </label>
                     <div className="relative">
                       <input
@@ -1070,7 +1144,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                         required
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Şifrenizi tekrar girin"
+                        placeholder={isEn ? "Re-enter your password" : "Şifrenizi tekrar girin"}
                         className={`w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-600 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 text-sm font-medium ${
                           activeTab === "premium" ? "focus:ring-amber-500" : "focus:ring-emerald-500"
                         }`}
@@ -1116,9 +1190,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                       isForgotMode
                         ? "bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/20"
                         : activeTab === "premium"
-                        ? (premiumSubMode === "register"
-                            ? "bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 hover:from-amber-600 hover:to-amber-700 text-slate-950 shadow-amber-500/25"
-                            : "bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 hover:from-amber-600 hover:to-amber-700 text-slate-950 shadow-amber-500/25")
+                        ? "bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 hover:from-amber-600 hover:to-amber-700 text-slate-950 shadow-amber-500/25"
                         : guestSubMode === "register"
                         ? "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-500/20"
                         : "bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white shadow-indigo-500/20"
@@ -1127,31 +1199,31 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                     {isForgotMode ? (
                       <>
                         <MailIcon className="w-4 h-4" />
-                        <span>Sıfırlama Bağlantısı Gönder</span>
+                        <span>{isEn ? "Send Reset Link" : "Sıfırlama Bağlantısı Gönder"}</span>
                       </>
                     ) : activeTab === "premium" ? (
                       premiumSubMode === "register" ? (
                         <>
                           <CrownIcon className="w-4 h-4 text-slate-950" />
-                          <span>✨ Kaydol ve Ödemeye Geç</span>
+                          <span>{isEn ? "✨ Sign Up & Go to Checkout" : "✨ Kaydol ve Ödemeye Geç"}</span>
                           <ArrowRightIcon className="w-4 h-4 text-slate-950" />
                         </>
                       ) : (
                         <>
                           <CrownIcon className="w-4 h-4 text-slate-950" />
-                          <span>👑 Premium Üye Girişi Yap</span>
+                          <span>{isEn ? "👑 Premium Member Sign In" : "👑 Premium Üye Girişi Yap"}</span>
                           <ArrowRightIcon className="w-4 h-4 text-slate-950" />
                         </>
                       )
                     ) : guestSubMode === "register" ? (
                       <>
                         <SparklesIcon className="w-4 h-4" />
-                        <span>🚀 Kaydol & 1 Video ile 7 Gün Aç</span>
+                        <span>{isEn ? "🚀 Sign Up & Unlock 7 Days" : "🚀 Kaydol & 1 Video ile 7 Gün Aç"}</span>
                       </>
                     ) : (
                       <>
                         <LogInIcon className="w-4 h-4" />
-                        <span>🚀 Hesaba Giriş Yap</span>
+                        <span>{isEn ? "🚀 Sign In to Account" : "🚀 Hesaba Giriş Yap"}</span>
                       </>
                     )}
                   </button>
@@ -1164,7 +1236,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                       <>
                         <div className="text-center">
                           <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                            Henüz bir Premium üyeliğiniz yok mu?
+                            {isEn ? "Don't have a Premium membership yet?" : "Henüz bir Premium üyeliğiniz yok mu?"}
                           </span>
                         </div>
                         <button
@@ -1178,11 +1250,13 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                           className="w-full py-3 px-4 bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-amber-500/20 hover:from-amber-500/30 hover:to-amber-500/30 border border-amber-500/40 text-amber-900 dark:text-amber-200 rounded-xl text-xs font-black transition flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-[0.98]"
                         >
                           <UserPlusIcon className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                          <span>✨ Yeni Premium Hesap Oluştur (Kayıt Ol)</span>
+                          <span>{isEn ? "✨ Create New Premium Account" : "✨ Yeni Premium Hesap Oluştur (Kayıt Ol)"}</span>
                           <ArrowRightIcon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                         </button>
                         <p className="text-[10.5px] text-center text-slate-500 dark:text-slate-400 leading-snug">
-                          🔒 Hesabınızı e-posta ve şifrenizle oluşturduktan sonra doğrudan Satın Alma Sayfasına yönlendirileceksiniz.
+                          {isEn
+                            ? "🔒 After creating your account with email & password, you will go straight to Checkout."
+                            : "🔒 Hesabınızı e-posta ve şifrenizle oluşturduktan sonra doğrudan Satın Alma Sayfasına yönlendirileceksiniz."}
                         </p>
                       </>
                     ) : (
@@ -1197,7 +1271,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                           className="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer flex items-center justify-center gap-1.5 mx-auto"
                         >
                           <LogInIcon className="w-3.5 h-3.5" />
-                          <span>Zaten bir hesabınız var mı? Giriş Yapın</span>
+                          <span>{isEn ? "Already have an account? Sign In" : "Zaten bir hesabınız var mı? Giriş Yapın"}</span>
                         </button>
                       </div>
                     )}
@@ -1215,7 +1289,7 @@ export const ProviderLoginModal: React.FC<ProviderLoginModalProps> = ({
                       }}
                       className="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                     >
-                      ← Giriş Ekranına Dön
+                      {isEn ? "← Back to Sign In" : "← Giriş Ekranına Dön"}
                     </button>
                   </div>
                 )}

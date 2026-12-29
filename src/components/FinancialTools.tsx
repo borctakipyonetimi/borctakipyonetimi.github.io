@@ -997,11 +997,15 @@ export function FinancialTools({
   }, [loanAmount, loanTerm, loanMonthlyRate, kkdfRate, bsmvRate]);
 
   const handleAddLoanToInstallments = () => {
+    const isEn = language === "en";
     if (!onSaveInstallment) {
-      alert("Taksit planı kaydedilemedi.");
+      setLoanAddedToast(isEn ? "Failed to save installment plan." : "Taksit planı kaydedilemedi.");
+      setTimeout(() => setLoanAddedToast(""), 4000);
       return;
     }
-    const typeLabel = loanType === "personal" ? "İhtiyaç Kredisi" : loanType === "housing" ? "Konut Kredisi" : loanType === "vehicle" ? "Taşıt Kredisi" : "Ticari Kredi";
+    const typeLabel = isEn
+      ? (loanType === "personal" ? "Personal Loan" : loanType === "housing" ? "Mortgage Loan" : loanType === "vehicle" ? "Auto Loan" : "Commercial Loan")
+      : (loanType === "personal" ? "İhtiyaç Kredisi" : loanType === "housing" ? "Konut Kredisi" : loanType === "vehicle" ? "Taşıt Kredisi" : "Ticari Kredi");
     const loanName = `${typeLabel} (${format(safeNumber(loanAmount))})`;
     onSaveInstallment({
       name: loanName,
@@ -1010,7 +1014,9 @@ export function FinancialTools({
       paidInstallmentCount: 0,
       firstDueDate: new Date().toISOString().slice(0, 10)
     });
-    setLoanAddedToast(`✅ '${loanName}' planı taksitli borçlarınıza başarıyla eklendi!`);
+    setLoanAddedToast(isEn
+      ? `✅ '${loanName}' plan was successfully added to your installments!`
+      : `✅ '${loanName}' planı taksitli borçlarınıza başarıyla eklendi!`);
     setTimeout(() => setLoanAddedToast(""), 4000);
   };
 
@@ -1059,7 +1065,9 @@ export function FinancialTools({
     // Dynamic current saved amount from available cash
     setEmergencyCurrentSaved(Math.max(0, safeNumber(assetCash)));
 
-    setEmergencySavedToast("⚡ Gerçek bütçe, harcama ve taksit verileriniz hesaplayıcıya aktarıldı!");
+    setEmergencySavedToast(language === "en"
+      ? "⚡ Your real budget, expense, and installment data have been synced to the calculator!"
+      : "⚡ Gerçek bütçe, harcama ve taksit verileriniz hesaplayıcıya aktarıldı!");
     setTimeout(() => setEmergencySavedToast(""), 3500);
   };
 
@@ -1132,7 +1140,9 @@ export function FinancialTools({
     setLiabPersonalDebts(Math.round(contactPay));
     setAssetReceivables(Math.round(contactRec));
 
-    setNetWorthSyncToast("⚡ Uygulamadaki gerçek borç, taksit, nakit ve kişi alacakları Net Varlık tablosuna aktarıldı!");
+    setNetWorthSyncToast(language === "en"
+      ? "⚡ Your real debts, installments, cash, and contact receivables have been synced to Net Worth!"
+      : "⚡ Uygulamadaki gerçek borç, taksit, nakit ve kişi alacakları Net Varlık tablosuna aktarıldı!");
     setTimeout(() => setNetWorthSyncToast(""), 3500);
   };
 
@@ -1147,9 +1157,14 @@ export function FinancialTools({
       .replace(/'/g, "&#39;");
 
   const downloadAuditPdfReport = async (silentStatus: boolean = false): Promise<boolean> => {
+    const isEn = language === "en";
+    const locale = isEn ? "en-US" : "tr-TR";
     setIsGeneratingPdf(true);
     if (!silentStatus) {
-      setReportStatusMessage({ type: "info", text: "PDF Denetim Raporu hazırlanıyor..." });
+      setReportStatusMessage({
+        type: "info",
+        text: isEn ? "Preparing PDF Audit Report..." : "PDF Denetim Raporu hazırlanıyor..."
+      });
     }
     try {
       const doc = new jsPDF({
@@ -1169,18 +1184,22 @@ export function FinancialTools({
       doc.setTextColor(255, 255, 255);
       doc.setFont("Helvetica", "bold");
       doc.setFontSize(15);
-      doc.text("BUTCEM PRO - RESMI FINANSAL DENETIM RAPORU", 15, 16);
+      doc.text(isEn ? "BUTCEM PRO - OFFICIAL FINANCIAL AUDIT REPORT" : "BUTCEM PRO - RESMI FINANSAL DENETIM RAPORU", 15, 16);
 
       doc.setFont("Helvetica", "normal");
       doc.setFontSize(8);
       doc.setTextColor(203, 213, 225);
       doc.text(
-        safePdfText(`Belge Seri No: ${docId} | Olusturma Tarihi: ${new Date().toLocaleDateString("tr-TR")} ${new Date().toLocaleTimeString("tr-TR")}`),
+        safePdfText(isEn
+          ? `Document Serial No: ${docId} | Generated: ${new Date().toLocaleDateString(locale)} ${new Date().toLocaleTimeString(locale)}`
+          : `Belge Seri No: ${docId} | Olusturma Tarihi: ${new Date().toLocaleDateString(locale)} ${new Date().toLocaleTimeString(locale)}`),
         15,
         25
       );
       doc.text(
-        safePdfText(`Kullanici: ${currentUser || "Yerel Profil"} | Durum: ONAYLI FINANSAL DOSYA`),
+        safePdfText(isEn
+          ? `User: ${currentUser || "Local Profile"} | Status: APPROVED FINANCIAL FILE`
+          : `Kullanici: ${currentUser || "Yerel Profil"} | Durum: ONAYLI FINANSAL DOSYA`),
         15,
         31
       );
@@ -1189,13 +1208,20 @@ export function FinancialTools({
       doc.setFontSize(11);
       doc.setFont("Helvetica", "bold");
       doc.setTextColor(15, 23, 42);
-      doc.text(safePdfText("1. GENEL GOSTERGELER VE DETAYLI FINANSAL OZET"), 15, 48);
+      doc.text(safePdfText(isEn ? "1. KEY INDICATORS AND DETAILED FINANCIAL SUMMARY" : "1. GENEL GOSTERGELER VE DETAYLI FINANSAL OZET"), 15, 48);
 
       doc.setDrawColor(203, 213, 225);
       doc.setLineWidth(0.4);
       doc.line(15, 51, 195, 51);
 
-      const kpis = [
+      const kpis = isEn ? [
+        { label: "MONTHLY NET INCOME", val: formatPdf(monthlyIncome), color: [16, 185, 129] },
+        { label: "ANNUAL INCOME (12 MO)", val: formatPdf(annualIncome), color: [16, 185, 129] },
+        { label: "MONTHLY EXPENSE & INST.", val: formatPdf(monthlyExpense + totalMonthlyInstallmentLoad), color: [244, 63, 94] },
+        { label: "MONTHLY NET BALANCE", val: formatPdf(monthlyIncome - (monthlyExpense + totalMonthlyInstallmentLoad)), color: [14, 165, 233] },
+        { label: "BANK & INSTALLMENT DEBT", val: formatPdf(bankAndInstallmentDebt), color: [245, 158, 11] },
+        { label: "HEALTH SCORE", val: `${healthScore} / 100`, color: [99, 102, 241] }
+      ] : [
         { label: "AYLIK NET GELIR", val: formatPdf(monthlyIncome), color: [16, 185, 129] },
         { label: "YILLIK GELIR (12 AY)", val: formatPdf(annualIncome), color: [16, 185, 129] },
         { label: "AYLIK GIDER VE TAKSIT", val: formatPdf(monthlyExpense + totalMonthlyInstallmentLoad), color: [244, 63, 94] },
@@ -1234,7 +1260,9 @@ export function FinancialTools({
       doc.setFontSize(11);
       doc.setFont("Helvetica", "bold");
       doc.setTextColor(15, 23, 42);
-      doc.text(safePdfText(`2. BANKA VEYA KREDI KARTI BORCLARI (${cleanDebts.length} Kalem)`), 15, tableY);
+      doc.text(safePdfText(isEn
+        ? `2. BANK & CREDIT CARD DEBTS (${cleanDebts.length} Items)`
+        : `2. BANKA VEYA KREDI KARTI BORCLARI (${cleanDebts.length} Kalem)`), 15, tableY);
       doc.setDrawColor(203, 213, 225);
       doc.line(15, tableY + 3, 195, tableY + 3);
       tableY += 9;
@@ -1243,7 +1271,7 @@ export function FinancialTools({
         doc.setFont("Helvetica", "italic");
         doc.setFontSize(8.5);
         doc.setTextColor(100, 116, 139);
-        doc.text(safePdfText("Kayitli aktif banka borcu bulunmuyor."), 15, tableY);
+        doc.text(safePdfText(isEn ? "No active bank debts recorded." : "Kayitli aktif banka borcu bulunmuyor."), 15, tableY);
         tableY += 8;
       } else {
         doc.setFont("Helvetica", "bold");
@@ -1251,9 +1279,9 @@ export function FinancialTools({
         doc.setFillColor(241, 245, 249);
         doc.rect(15, tableY - 3.5, 180, 6.5, "F");
         doc.setTextColor(71, 85, 105);
-        doc.text(safePdfText("Borc Adi / Kategori"), 18, tableY + 1);
-        doc.text(safePdfText("Durum"), 105, tableY + 1);
-        doc.text(safePdfText("Odenen / Kalan / Toplam"), 135, tableY + 1);
+        doc.text(safePdfText(isEn ? "Debt Name / Category" : "Borc Adi / Kategori"), 18, tableY + 1);
+        doc.text(safePdfText(isEn ? "Status" : "Durum"), 105, tableY + 1);
+        doc.text(safePdfText(isEn ? "Paid / Remaining / Total" : "Odenen / Kalan / Toplam"), 135, tableY + 1);
         tableY += 8;
 
         cleanDebts.forEach((d) => {
@@ -1267,17 +1295,17 @@ export function FinancialTools({
           doc.setFont("Helvetica", "bold");
           doc.setFontSize(8);
           doc.setTextColor(30, 41, 59);
-          const nameStr = safePdfText(`${d.name} (${d.category || "Genel"})`);
+          const nameStr = safePdfText(`${d.name} (${d.category || (isEn ? "General" : "Genel")})`);
           doc.text(nameStr.length > 38 ? nameStr.slice(0, 36) + ".." : nameStr, 18, tableY);
 
           doc.setFont("Helvetica", "normal");
           doc.setFontSize(7.5);
           if (isPaid) {
             doc.setTextColor(16, 185, 129);
-            doc.text(safePdfText("ODENDI"), 105, tableY);
+            doc.text(safePdfText(isEn ? "PAID" : "ODENDI"), 105, tableY);
           } else {
             doc.setTextColor(239, 68, 68);
-            doc.text(safePdfText("AKTIF"), 105, tableY);
+            doc.text(safePdfText(isEn ? "ACTIVE" : "AKTIF"), 105, tableY);
           }
 
           doc.setTextColor(51, 65, 85);
@@ -1298,7 +1326,9 @@ export function FinancialTools({
       doc.setFontSize(11);
       doc.setFont("Helvetica", "bold");
       doc.setTextColor(15, 23, 42);
-      doc.text(safePdfText(`3. TAKSITLI BORCLAR VE KREDILER (${cleanInstallments.length} Kalem)`), 15, tableY);
+      doc.text(safePdfText(isEn
+        ? `3. INSTALLMENT DEBTS AND LOANS (${cleanInstallments.length} Items)`
+        : `3. TAKSITLI BORCLAR VE KREDILER (${cleanInstallments.length} Kalem)`), 15, tableY);
       doc.setDrawColor(203, 213, 225);
       doc.line(15, tableY + 3, 195, tableY + 3);
       tableY += 9;
@@ -1307,7 +1337,7 @@ export function FinancialTools({
         doc.setFont("Helvetica", "italic");
         doc.setFontSize(8.5);
         doc.setTextColor(100, 116, 139);
-        doc.text(safePdfText("Kayitli taksitli borc bulunmuyor."), 15, tableY);
+        doc.text(safePdfText(isEn ? "No installment debts recorded." : "Kayitli taksitli borc bulunmuyor."), 15, tableY);
         tableY += 8;
       } else {
         doc.setFont("Helvetica", "bold");
@@ -1315,9 +1345,9 @@ export function FinancialTools({
         doc.setFillColor(241, 245, 249);
         doc.rect(15, tableY - 3.5, 180, 6.5, "F");
         doc.setTextColor(71, 85, 105);
-        doc.text(safePdfText("Taksit Adi"), 18, tableY + 1);
-        doc.text(safePdfText("Taksit Durumu"), 105, tableY + 1);
-        doc.text(safePdfText("Kalan Tutar / Toplam"), 140, tableY + 1);
+        doc.text(safePdfText(isEn ? "Installment Plan" : "Taksit Adi"), 18, tableY + 1);
+        doc.text(safePdfText(isEn ? "Progress" : "Taksit Durumu"), 105, tableY + 1);
+        doc.text(safePdfText(isEn ? "Remaining / Total" : "Kalan Tutar / Toplam"), 140, tableY + 1);
         tableY += 8;
 
         cleanInstallments.forEach((inst) => {
@@ -1338,7 +1368,7 @@ export function FinancialTools({
           doc.setFont("Helvetica", "normal");
           doc.setFontSize(7.5);
           doc.setTextColor(79, 70, 229);
-          doc.text(`${inst.paidInstallmentCount || 0}/${inst.installmentCount} Taksit`, 105, tableY);
+          doc.text(`${inst.paidInstallmentCount || 0}/${inst.installmentCount} ${isEn ? "Inst." : "Taksit"}`, 105, tableY);
 
           doc.setTextColor(51, 65, 85);
           doc.text(`${formatPdf(rem)} / ${formatPdf(inst.totalAmount)}`, 140, tableY);
@@ -1358,7 +1388,9 @@ export function FinancialTools({
       doc.setFontSize(11);
       doc.setFont("Helvetica", "bold");
       doc.setTextColor(15, 23, 42);
-      doc.text(safePdfText(`4. KISI BAZLI BORC VE ALACAKLAR (CARI) (${cleanContactTxs.length} Islem)`), 15, tableY);
+      doc.text(safePdfText(isEn
+        ? `4. CONTACT DEBTS & RECEIVABLES (${cleanContactTxs.length} Entries)`
+        : `4. KISI BAZLI BORC VE ALACAKLAR (CARI) (${cleanContactTxs.length} Islem)`), 15, tableY);
       doc.setDrawColor(203, 213, 225);
       doc.line(15, tableY + 3, 195, tableY + 3);
       tableY += 9;
@@ -1367,7 +1399,7 @@ export function FinancialTools({
         doc.setFont("Helvetica", "italic");
         doc.setFontSize(8.5);
         doc.setTextColor(100, 116, 139);
-        doc.text(safePdfText("Kayitli kisi borcu veya alacagi bulunmuyor."), 15, tableY);
+        doc.text(safePdfText(isEn ? "No contact debts or receivables recorded." : "Kayitli kisi borcu veya alacagi bulunmuyor."), 15, tableY);
         tableY += 8;
       } else {
         cleanContactTxs.forEach((tx) => {
@@ -1375,8 +1407,12 @@ export function FinancialTools({
             doc.addPage();
             tableY = 22;
           }
-          const typeLabel = tx.type === "payable" ? "Borc (Verecek)" : "Alacak";
-          const statusLabel = tx.isPaid ? "Odendi" : "Bekliyor";
+          const typeLabel = isEn
+            ? (tx.type === "payable" ? "Payable" : "Receivable")
+            : (tx.type === "payable" ? "Borc (Verecek)" : "Alacak");
+          const statusLabel = isEn
+            ? (tx.isPaid ? "Paid" : "Pending")
+            : (tx.isPaid ? "Odendi" : "Bekliyor");
 
           doc.setFont("Helvetica", "bold");
           doc.setFontSize(8);
@@ -1407,7 +1443,7 @@ export function FinancialTools({
       doc.setFont("Helvetica", "bold");
       doc.setFontSize(10.5);
       doc.setTextColor(79, 70, 229);
-      doc.text(safePdfText("5. FINANSAL SAGLIK VE ASISTAN STRATEJISI"), 15, tableY);
+      doc.text(safePdfText(isEn ? "5. FINANCIAL HEALTH AND ASSISTANT STRATEGY" : "5. FINANSAL SAGLIK VE ASISTAN STRATEJISI"), 15, tableY);
       doc.setDrawColor(203, 213, 225);
       doc.line(15, tableY + 3, 195, tableY + 3);
       tableY += 8;
@@ -1426,23 +1462,31 @@ export function FinancialTools({
       doc.setFontSize(7);
       doc.setTextColor(148, 163, 184);
       doc.text(
-        safePdfText("Butcem Pro Guvenli Finansal Takip Sistemi • Yerel ve Gizli Denetim Raporu"),
+        safePdfText(isEn
+          ? "Butcem Pro Secure Financial Tracking System - Local & Private Audit Report"
+          : "Butcem Pro Guvenli Finansal Takip Sistemi • Yerel ve Gizli Denetim Raporu"),
         15,
         285
       );
 
-      const fileName = `Butcem_Pro_Denetim_Raporu_${docId}.pdf`;
+      const fileName = isEn
+        ? `Butcem_Pro_Audit_Report_${docId}.pdf`
+        : `Butcem_Pro_Denetim_Raporu_${docId}.pdf`;
       const savedOk = await savePdfDocument(doc, fileName);
 
       if (savedOk) {
         setReportStatusMessage({
           type: "success",
-          text: `PDF Denetim Raporu (${fileName}) başarıyla hazırlandı!`
+          text: isEn
+            ? `PDF Audit Report (${fileName}) has been generated successfully!`
+            : `PDF Denetim Raporu (${fileName}) başarıyla hazırlandı!`
         });
       } else {
         setReportStatusMessage({
           type: "error",
-          text: "PDF dosyası kaydedilemedi veya paylaşım iptal edildi."
+          text: isEn
+            ? "PDF file could not be saved or sharing was canceled."
+            : "PDF dosyası kaydedilemedi veya paylaşım iptal edildi."
         });
       }
       return savedOk;
@@ -1450,7 +1494,9 @@ export function FinancialTools({
       console.error("PDF generation error:", err);
       setReportStatusMessage({
         type: "error",
-        text: "PDF oluşturulurken bir hata meydana geldi: " + (err?.message || "Bilinmeyen hata")
+        text: isEn
+          ? "An error occurred while generating PDF: " + (err?.message || "Unknown error")
+          : "PDF oluşturulurken bir hata meydana geldi: " + (err?.message || "Bilinmeyen hata")
       });
       return false;
     } finally {
@@ -1459,38 +1505,40 @@ export function FinancialTools({
   };
 
   const buildAuditReportHtml = (): string => {
+    const isEn = language === "en";
+    const locale = isEn ? "en-US" : "tr-TR";
     const docId = `BP-${Date.now().toString().slice(-6)}`;
-    const dateNow = `${new Date().toLocaleDateString("tr-TR")} ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`;
+    const dateNow = `${new Date().toLocaleDateString(locale)} ${new Date().toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`;
     const debtRows = cleanDebts.length === 0
-      ? `<tr><td colspan="4" style="padding:10px;color:#64748b;font-style:italic;">Kayıtlı banka borcu bulunmuyor.</td></tr>`
+      ? `<tr><td colspan="4" style="padding:10px;color:#64748b;font-style:italic;">${isEn ? "No bank debts recorded." : "Kayıtlı banka borcu bulunmuyor."}</td></tr>`
       : cleanDebts.map((d) => {
           const rem = Math.max(0, safeNumber(d.amount) - safeNumber(d.paid));
           return `<tr>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;">${escapeAuditHtml(d.name)} <span style="color:#64748b;font-weight:400;">(${escapeAuditHtml(d.category || "Genel")})</span></td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;color:${rem === 0 ? "#059669" : "#e11d48"};">${rem === 0 ? "ÖDENDİ" : "AKTİF"}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;">${escapeAuditHtml(d.name)} <span style="color:#64748b;font-weight:400;">(${escapeAuditHtml(d.category || (isEn ? "General" : "Genel"))})</span></td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;color:${rem === 0 ? "#059669" : "#e11d48"};">${rem === 0 ? (isEn ? "PAID" : "ÖDENDİ") : (isEn ? "ACTIVE" : "AKTİF")}</td>
             <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;">${escapeAuditHtml(format(safeNumber(d.paid)))}</td>
             <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${escapeAuditHtml(format(rem))} / ${escapeAuditHtml(format(safeNumber(d.amount)))}</td>
           </tr>`;
         }).join("");
 
     const instRows = cleanInstallments.length === 0
-      ? `<tr><td colspan="3" style="padding:10px;color:#64748b;font-style:italic;">Kayıtlı taksitli borç bulunmuyor.</td></tr>`
+      ? `<tr><td colspan="3" style="padding:10px;color:#64748b;font-style:italic;">${isEn ? "No installment debts recorded." : "Kayıtlı taksitli borç bulunmuyor."}</td></tr>`
       : cleanInstallments.map((inst) => {
           const count = Math.max(1, safeNumber(inst.installmentCount) || 1);
           const monthly = safeNumber(inst.totalAmount) / count;
           const rem = Math.max(0, safeNumber(inst.totalAmount) - safeNumber(inst.paidInstallmentCount) * monthly);
           return `<tr>
             <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;">${escapeAuditHtml(inst.name)}</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#4f46e5;font-weight:700;">${safeNumber(inst.paidInstallmentCount)} / ${count} Taksit</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#4f46e5;font-weight:700;">${safeNumber(inst.paidInstallmentCount)} / ${count} ${isEn ? "Inst." : "Taksit"}</td>
             <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${escapeAuditHtml(format(rem))} / ${escapeAuditHtml(format(safeNumber(inst.totalAmount)))}</td>
           </tr>`;
         }).join("");
 
     const contactRows = cleanContactTxs.length === 0
-      ? `<tr><td colspan="3" style="padding:10px;color:#64748b;font-style:italic;">Kayıtlı kişi borcu veya alacağı bulunmuyor.</td></tr>`
+      ? `<tr><td colspan="3" style="padding:10px;color:#64748b;font-style:italic;">${isEn ? "No contact debts or receivables recorded." : "Kayıtlı kişi borcu veya alacağı bulunmuyor."}</td></tr>`
       : cleanContactTxs.map((tx) => `<tr>
-          <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;">${escapeAuditHtml(tx.contactName)} (${tx.type === "payable" ? "Borç" : "Alacak"})</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;color:${tx.isPaid ? "#059669" : "#d97706"};">${tx.isPaid ? "Ödendi" : "Bekliyor"}</td>
+          <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;">${escapeAuditHtml(tx.contactName)} (${tx.type === "payable" ? (isEn ? "Payable" : "Borç") : (isEn ? "Receivable" : "Alacak")})</td>
+          <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;color:${tx.isPaid ? "#059669" : "#d97706"};">${tx.isPaid ? (isEn ? "Paid" : "Ödendi") : (isEn ? "Pending" : "Bekliyor")}</td>
           <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${escapeAuditHtml(format(safeNumber(tx.amount)))}</td>
         </tr>`).join("");
 
@@ -1498,79 +1546,79 @@ export function FinancialTools({
       <div style="max-width:860px;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;background:#fff;padding:16px;">
         <div style="background:#1e293b;color:#fff;padding:18px 20px;border-radius:12px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
-            <div style="font-size:18px;font-weight:900;letter-spacing:0.3px;">BÜTÇEM PRO • RESMİ FİNANSAL DENETİM RAPORU</div>
-            <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">Seri No: ${escapeAuditHtml(docId)} • Düzenleme: ${escapeAuditHtml(dateNow)} • Kullanıcı: ${escapeAuditHtml(currentUser || "Yerel Profil")}</div>
+            <div style="font-size:18px;font-weight:900;letter-spacing:0.3px;">${isEn ? "BÜTÇEM PRO • OFFICIAL FINANCIAL AUDIT REPORT" : "BÜTÇEM PRO • RESMİ FİNANSAL DENETİM RAPORU"}</div>
+            <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">${isEn ? "Serial No" : "Seri No"}: ${escapeAuditHtml(docId)} • ${isEn ? "Issued" : "Düzenleme"}: ${escapeAuditHtml(dateNow)} • ${isEn ? "User" : "Kullanıcı"}: ${escapeAuditHtml(currentUser || (isEn ? "Local Profile" : "Yerel Profil"))}</div>
           </div>
-          <div style="background:#10b981;color:#fff;padding:5px 10px;border-radius:8px;font-size:10px;font-weight:900;">✓ ONAYLI DOSYA</div>
+          <div style="background:#10b981;color:#fff;padding:5px 10px;border-radius:8px;font-size:10px;font-weight:900;">${isEn ? "✓ APPROVED FILE" : "✓ ONAYLI DOSYA"}</div>
         </div>
 
-        <h3 style="font-size:12px;text-transform:uppercase;color:#334155;border-bottom:2px solid #cbd5e1;padding-bottom:6px;margin:14px 0 10px;">1. Genel Finansal Göstergeler</h3>
+        <h3 style="font-size:12px;text-transform:uppercase;color:#334155;border-bottom:2px solid #cbd5e1;padding-bottom:6px;margin:14px 0 10px;">${isEn ? "1. Key Financial Indicators" : "1. Genel Finansal Göstergeler"}</h3>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px;">
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;">
-            <div style="font-size:10px;color:#64748b;font-weight:800;">AYLIK NET GELİR</div>
+            <div style="font-size:10px;color:#64748b;font-weight:800;">${isEn ? "MONTHLY NET INCOME" : "AYLIK NET GELİR"}</div>
             <div style="font-size:14px;font-weight:900;color:#059669;margin-top:4px;">${escapeAuditHtml(format(monthlyIncome))}</div>
           </div>
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;">
-            <div style="font-size:10px;color:#64748b;font-weight:800;">AYLIK GİDER VE TAKSİT</div>
+            <div style="font-size:10px;color:#64748b;font-weight:800;">${isEn ? "MONTHLY EXPENSE & INST." : "AYLIK GİDER VE TAKSİT"}</div>
             <div style="font-size:14px;font-weight:900;color:#e11d48;margin-top:4px;">${escapeAuditHtml(format(monthlyExpense + totalMonthlyInstallmentLoad))}</div>
           </div>
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;">
-            <div style="font-size:10px;color:#64748b;font-weight:800;">SAĞLIK SKORU</div>
+            <div style="font-size:10px;color:#64748b;font-weight:800;">${isEn ? "HEALTH SCORE" : "SAĞLIK SKORU"}</div>
             <div style="font-size:14px;font-weight:900;color:#4f46e5;margin-top:4px;">${healthScore} / 100</div>
           </div>
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;">
-            <div style="font-size:10px;color:#64748b;font-weight:800;">YILLIK GELİR (12 AY)</div>
+            <div style="font-size:10px;color:#64748b;font-weight:800;">${isEn ? "ANNUAL INCOME (12 MO)" : "YILLIK GELİR (12 AY)"}</div>
             <div style="font-size:14px;font-weight:900;color:#059669;margin-top:4px;">${escapeAuditHtml(format(annualIncome))}</div>
           </div>
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;">
-            <div style="font-size:10px;color:#64748b;font-weight:800;">AYLIK NET BAKİYE</div>
+            <div style="font-size:10px;color:#64748b;font-weight:800;">${isEn ? "MONTHLY NET BALANCE" : "AYLIK NET BAKİYE"}</div>
             <div style="font-size:14px;font-weight:900;color:#0284c7;margin-top:4px;">${escapeAuditHtml(format(monthlyIncome - (monthlyExpense + totalMonthlyInstallmentLoad)))}</div>
           </div>
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;">
-            <div style="font-size:10px;color:#64748b;font-weight:800;">BANKA &amp; TAKSİT BORCU</div>
+            <div style="font-size:10px;color:#64748b;font-weight:800;">${isEn ? "BANK & INSTALLMENT DEBT" : "BANKA &amp; TAKSİT BORCU"}</div>
             <div style="font-size:14px;font-weight:900;color:#d97706;margin-top:4px;">${escapeAuditHtml(format(bankAndInstallmentDebt))}</div>
           </div>
         </div>
 
-        <h3 style="font-size:12px;text-transform:uppercase;color:#334155;border-bottom:2px solid #cbd5e1;padding-bottom:6px;margin:14px 0 8px;">2. Banka ve Kredi Kartı Borçları (${cleanDebts.length} Kalem)</h3>
+        <h3 style="font-size:12px;text-transform:uppercase;color:#334155;border-bottom:2px solid #cbd5e1;padding-bottom:6px;margin:14px 0 8px;">${isEn ? `2. Bank & Credit Card Debts (${cleanDebts.length} Items)` : `2. Banka ve Kredi Kartı Borçları (${cleanDebts.length} Kalem)`}</h3>
         <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;">
           <thead>
             <tr style="background:#f1f5f9;color:#475569;text-align:left;">
-              <th style="padding:8px 10px;">Borç Adı / Kategori</th>
-              <th style="padding:8px 10px;">Durum</th>
-              <th style="padding:8px 10px;text-align:right;">Ödenen</th>
-              <th style="padding:8px 10px;text-align:right;">Kalan / Toplam</th>
+              <th style="padding:8px 10px;">${isEn ? "Debt Name / Category" : "Borç Adı / Kategori"}</th>
+              <th style="padding:8px 10px;">${isEn ? "Status" : "Durum"}</th>
+              <th style="padding:8px 10px;text-align:right;">${isEn ? "Paid" : "Ödenen"}</th>
+              <th style="padding:8px 10px;text-align:right;">${isEn ? "Remaining / Total" : "Kalan / Toplam"}</th>
             </tr>
           </thead>
           <tbody>${debtRows}</tbody>
         </table>
 
-        <h3 style="font-size:12px;text-transform:uppercase;color:#334155;border-bottom:2px solid #cbd5e1;padding-bottom:6px;margin:14px 0 8px;">3. Taksitli Borçlar ve Krediler (${cleanInstallments.length} Kalem)</h3>
+        <h3 style="font-size:12px;text-transform:uppercase;color:#334155;border-bottom:2px solid #cbd5e1;padding-bottom:6px;margin:14px 0 8px;">${isEn ? `3. Installment Debts & Loans (${cleanInstallments.length} Items)` : `3. Taksitli Borçlar ve Krediler (${cleanInstallments.length} Kalem)`}</h3>
         <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;">
           <thead>
             <tr style="background:#f1f5f9;color:#475569;text-align:left;">
-              <th style="padding:8px 10px;">Taksit Planı</th>
-              <th style="padding:8px 10px;">İlerleme</th>
-              <th style="padding:8px 10px;text-align:right;">Kalan / Toplam</th>
+              <th style="padding:8px 10px;">${isEn ? "Installment Plan" : "Taksit Planı"}</th>
+              <th style="padding:8px 10px;">${isEn ? "Progress" : "İlerleme"}</th>
+              <th style="padding:8px 10px;text-align:right;">${isEn ? "Remaining / Total" : "Kalan / Toplam"}</th>
             </tr>
           </thead>
           <tbody>${instRows}</tbody>
         </table>
 
-        <h3 style="font-size:12px;text-transform:uppercase;color:#334155;border-bottom:2px solid #cbd5e1;padding-bottom:6px;margin:14px 0 8px;">4. Kişi Bazlı Borç ve Alacaklar (${cleanContactTxs.length} İşlem)</h3>
+        <h3 style="font-size:12px;text-transform:uppercase;color:#334155;border-bottom:2px solid #cbd5e1;padding-bottom:6px;margin:14px 0 8px;">${isEn ? `4. Contact Debts & Receivables (${cleanContactTxs.length} Entries)` : `4. Kişi Bazlı Borç ve Alacaklar (${cleanContactTxs.length} İşlem)`}</h3>
         <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;">
           <thead>
             <tr style="background:#f1f5f9;color:#475569;text-align:left;">
-              <th style="padding:8px 10px;">Kişi / Tür</th>
-              <th style="padding:8px 10px;">Durum</th>
-              <th style="padding:8px 10px;text-align:right;">Tutar</th>
+              <th style="padding:8px 10px;">${isEn ? "Contact / Type" : "Kişi / Tür"}</th>
+              <th style="padding:8px 10px;">${isEn ? "Status" : "Durum"}</th>
+              <th style="padding:8px 10px;text-align:right;">${isEn ? "Amount" : "Tutar"}</th>
             </tr>
           </thead>
           <tbody>${contactRows}</tbody>
         </table>
 
         <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-top:14px;">
-          <div style="font-size:11px;font-weight:900;color:#4f46e5;margin-bottom:4px;">5. FİNANSAL SAĞLIK VE ASİSTAN STRATEJİSİ</div>
+          <div style="font-size:11px;font-weight:900;color:#4f46e5;margin-bottom:4px;">${isEn ? "5. FINANCIAL HEALTH & ASSISTANT STRATEGY" : "5. FİNANSAL SAĞLIK VE ASİSTAN STRATEJİSİ"}</div>
           <div style="font-size:12px;color:#334155;line-height:1.5;">${escapeAuditHtml(advice.desc)}</div>
         </div>
       </div>
@@ -3156,22 +3204,22 @@ export function FinancialTools({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="px-2.5 py-1 bg-indigo-600 text-white font-black text-[10px] rounded-lg tracking-wider uppercase flex items-center gap-1">
-                      <ShieldCheck className="w-3 h-3" /> RESMİ DENETİM RAPORU
+                      <ShieldCheck className="w-3 h-3" /> {language === "en" ? "OFFICIAL AUDIT REPORT" : "RESMİ DENETİM RAPORU"}
                     </span>
                     <span className="text-[10px] font-bold text-slate-400 font-mono">
-                      SERİ NO: BP-{Date.now().toString().slice(-6)}
+                      {language === "en" ? "SERIAL NO" : "SERİ NO"}: BP-{Date.now().toString().slice(-6)}
                     </span>
                   </div>
                   <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-2">
-                    📊 BÜTÇEM PRO FİNANSAL BORÇ VE BÜTÇE DENETİM RAPORU
+                    {language === "en" ? "📊 BÜTÇEM PRO FINANCIAL DEBT & BUDGET AUDIT REPORT" : "📊 BÜTÇEM PRO FİNANSAL BORÇ VE BÜTÇE DENETİM RAPORU"}
                   </h1>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
-                    Rapor Düzenleme Tarihi: {new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })} {new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
+                    {language === "en" ? "Report Generated" : "Rapor Düzenleme Tarihi"}: {new Date().toLocaleDateString(language === "en" ? "en-US" : "tr-TR", { day: "numeric", month: "long", year: "numeric" })} {new Date().toLocaleTimeString(language === "en" ? "en-US" : "tr-TR", { hour: "2-digit", minute: "2-digit" })}
                   </p>
                 </div>
                 <div className="text-right sm:self-center">
                   <span className="px-3 py-1.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-400 font-black text-[10px] rounded-xl tracking-widest uppercase border border-emerald-300/40 inline-flex items-center gap-1">
-                    ✓ ONAYLI FİNANSAL DOSYA
+                    {language === "en" ? "✓ APPROVED FINANCIAL FILE" : "✓ ONAYLI FİNANSAL DOSYA"}
                   </span>
                 </div>
               </div>

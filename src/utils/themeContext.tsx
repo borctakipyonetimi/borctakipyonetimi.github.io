@@ -172,6 +172,35 @@ export const COLOR_THEMES: ColorTheme[] = [
   },
 ];
 
+const THEME_EN_NAMES: Record<string, { name: string; label: string }> = {
+  purple: { name: "PURPLE", label: "PURPLE (Violet)" },
+  green: { name: "GREEN", label: "GREEN (Emerald)" },
+  blue: { name: "BLUE", label: "BLUE (Ocean)" },
+  pink: { name: "PINK", label: "PINK (Neon Pink)" },
+  orange: { name: "AMBER", label: "AMBER (Gold/Orange)" },
+  cyan: { name: "CYAN", label: "CYAN (Cyber Cyan)" },
+  coral: { name: "CORAL", label: "CORAL (Coral Red)" },
+  indigo: { name: "INDIGO", label: "INDIGO (Deep Indigo)" },
+  yellow: { name: "YELLOW", label: "YELLOW (Bright Yellow)" },
+  copper: { name: "COPPER", label: "COPPER (Metallic Copper)" },
+  slate: { name: "SLATE", label: "SLATE (Graphite Slate)" },
+  sunset: { name: "SUNSET", label: "SUNSET (Orange · Pink)" },
+  "gold-navy": { name: "NAVY-GOLD", label: "NAVY-GOLD (Navy · Gold)" },
+  "emerald-gold": { name: "EMERALD-GOLD", label: "EMERALD-GOLD (Emerald · Gold)" },
+  "ocean-mint": { name: "OCEAN-MINT", label: "OCEAN-MINT (Blue · Mint)" },
+  "copper-teal": { name: "COPPER-TEAL", label: "COPPER-TEAL (Copper · Teal)" },
+};
+
+export const getLocalizedThemeName = (theme: ColorTheme, language?: string): string => {
+  if (language === "en") return THEME_EN_NAMES[theme.id]?.name || theme.name;
+  return theme.name;
+};
+
+export const getLocalizedThemeLabel = (theme: ColorTheme, language?: string): string => {
+  if (language === "en") return THEME_EN_NAMES[theme.id]?.label || theme.label;
+  return theme.label;
+};
+
 export const getThemeById = (id?: string): ColorTheme => {
   const defaultTheme = COLOR_THEMES.find((t) => t.id === "indigo") || COLOR_THEMES[7];
   if (!id || id === "default") return defaultTheme;
