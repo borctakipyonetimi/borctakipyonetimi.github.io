@@ -111,9 +111,15 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const lastSyncedUidRef = useRef<string | null>(null);
   const userChoseExplicitlyRef = useRef<boolean>(false);
 
-  // Sync <html lang="" dir=""> and notify non-React listeners whenever language changes
+  // Sync <html lang="" dir="">, global storage key, and notify non-React listeners whenever language changes
   useEffect(() => {
     const meta = getLanguageMeta(language);
+    try {
+      localStorage.setItem(GLOBAL_LANG_KEY, meta.code);
+      localStorage.setItem(LEGACY_LANG_KEY, meta.code);
+    } catch {
+      // ignore storage errors
+    }
     if (typeof document !== "undefined") {
       document.documentElement.lang = meta.code;
       document.documentElement.dir = meta.dir;
@@ -131,6 +137,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     const stored = readStoredLanguage(activeEmail, activeUid);
     if (stored && !userChoseExplicitlyRef.current) {
+      writeStoredLanguage(stored, activeEmail, activeUid);
       setLanguageState((prev) => (prev === stored ? prev : stored));
     }
 

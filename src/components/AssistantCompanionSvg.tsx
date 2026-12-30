@@ -6,7 +6,7 @@
 import React from "react";
 
 export type CompanionId = "robot" | "cat" | "bunny" | "bear" | "penguin" | "dog";
-export type CompanionMood = "idle" | "wave" | "jump" | "wink" | "spin" | "bubble" | "heart" | "dizzy" | "point";
+export type CompanionMood = "idle" | "wave" | "jump" | "wink" | "spin" | "bubble" | "heart" | "dizzy" | "point" | "celebrate";
 
 export interface CompanionOption {
   id: CompanionId;
@@ -172,16 +172,16 @@ const CompanionFaceExpressions: React.FC<CompanionEyesProps> = ({
         cy={y + 5.8}
         rx="2.9"
         ry="1.6"
-        fill={mood === "heart" ? "#F43F5E" : cheekColor}
-        opacity={mood === "heart" ? 0.72 : isDarkVisor ? 0.52 : 0.42}
+        fill={mood === "heart" || mood === "celebrate" ? "#F43F5E" : cheekColor}
+        opacity={mood === "heart" || mood === "celebrate" ? 0.72 : isDarkVisor ? 0.52 : 0.42}
       />
       <ellipse
         cx={rightX + 4.8}
         cy={y + 5.8}
         rx="2.9"
         ry="1.6"
-        fill={mood === "heart" ? "#F43F5E" : cheekColor}
-        opacity={mood === "heart" ? 0.72 : isDarkVisor ? 0.52 : 0.42}
+        fill={mood === "heart" || mood === "celebrate" ? "#F43F5E" : cheekColor}
+        opacity={mood === "heart" || mood === "celebrate" ? 0.72 : isDarkVisor ? 0.52 : 0.42}
       />
 
       {mood === "heart" ? (
@@ -225,7 +225,7 @@ const CompanionFaceExpressions: React.FC<CompanionEyesProps> = ({
             fill="none"
           />
         </>
-      ) : mood === "jump" || mood === "spin" ? (
+      ) : mood === "jump" || mood === "spin" || mood === "celebrate" ? (
         <>
           <path
             d={`M${leftX - 3.5} ${y + 0.8} Q${leftX} ${y - 3.8} ${leftX + 3.5} ${y + 0.8}`}
@@ -272,7 +272,7 @@ const CompanionFaceExpressions: React.FC<CompanionEyesProps> = ({
           strokeLinecap="round"
           fill="none"
         />
-      ) : mood === "jump" || mood === "spin" ? (
+      ) : mood === "jump" || mood === "spin" || mood === "celebrate" ? (
         <path
           d={`M${cx - 4} ${sy - 0.3} Q${cx} ${sy + 4.2} ${cx + 4} ${sy - 0.3}`}
           stroke={smileColor}
@@ -305,8 +305,11 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
   className = "w-[58px] h-[64px]"
 }) => {
   const isWaving = mood === "wave";
+  const isCelebrating = mood === "celebrate";
   const isPointing = mood === "point";
   const isDizzy = mood === "dizzy";
+  const leftArmClass = isPointing ? "robot-point-arm" : isCelebrating ? "robot-wave-arm-left" : "";
+  const rightArmClass = isCelebrating ? "robot-wave-arm-celebrate" : isWaving ? "robot-wave-arm" : "";
 
   return (
     <svg
@@ -363,6 +366,17 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
         </g>
       )}
 
+      {/* Festive sparkles halo when celebrating a paid debt! */}
+      {isCelebrating && (
+        <g>
+          <path d="M12 16 L13.4 19.6 L17 21 L13.4 22.4 L12 26 L10.6 22.4 L7 21 L10.6 19.6 Z" fill="#FACC15" />
+          <path d="M68 14 L69.5 18 L73.5 19.5 L69.5 21 L68 25 L66.5 21 L62.5 19.5 L66.5 18 Z" fill="#10B981" />
+          <circle cx="22" cy="9" r="2.2" fill="#F43F5E" />
+          <circle cx="58" cy="8" r="2.4" fill="#38BDF8" />
+          <path d="M40 3 L41.2 6 L44.2 7.2 L41.2 8.4 L40 11.4 L38.8 8.4 L35.8 7.2 L38.8 6 Z" fill="#F59E0B" />
+        </g>
+      )}
+
       {id === "robot" && (
         <g>
           <line x1="40" y1="19" x2="40" y2="10" stroke="url(#cBotAccent)" strokeWidth="3.2" strokeLinecap="round" />
@@ -370,11 +384,11 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
           <circle cx="38.8" cy="7.2" r="1.4" fill="#FFFFFF" opacity="0.85" />
           <rect x="11" y="31" width="6.5" height="14" rx="3.2" fill="url(#cBotAccent)" />
           <rect x="62.5" y="31" width="6.5" height="14" rx="3.2" fill="url(#cBotAccent)" />
-          <g className={isPointing ? "robot-point-arm" : ""}>
+          <g className={leftArmClass}>
             <rect x="16" y="55" width="8.5" height="16" rx="4.2" transform="rotate(14 20 57)" fill="url(#cBotAccent)" />
             <circle cx="17.5" cy="70" r="3.4" fill="#E0F2FE" />
           </g>
-          <g className={isWaving ? "robot-wave-arm" : ""}>
+          <g className={rightArmClass}>
             <rect x="55.5" y="55" width="8.5" height="16" rx="4.2" transform="rotate(-14 60 57)" fill="url(#cBotAccent)" />
             <circle cx="62.5" cy="70" r="3.4" fill="#E0F2FE" />
           </g>
@@ -409,10 +423,10 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
           {/* Little Tail */}
           <path d="M57 69 Q69 65 66 54" stroke="#0284C7" strokeWidth="5" strokeLinecap="round" fill="none" />
           {/* Paws */}
-          <g className={isPointing ? "robot-point-arm" : ""}>
+          <g className={leftArmClass}>
             <rect x="15" y="55" width="9" height="15" rx="4.5" transform="rotate(14 19 57)" fill="#0284C7" />
           </g>
-          <g className={isWaving ? "robot-wave-arm" : ""}>
+          <g className={rightArmClass}>
             <rect x="56" y="55" width="9" height="15" rx="4.5" transform="rotate(-14 60 57)" fill="#0284C7" />
           </g>
           {/* Chubby Body */}
@@ -442,10 +456,10 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
           <ellipse cx="51" cy="18" rx="6.5" ry="14.5" transform="rotate(10 51 18)" fill="url(#cBunnyGrad)" stroke="#14B8A6" strokeWidth="2" />
           <ellipse cx="51" cy="19" rx="3.4" ry="9.5" transform="rotate(10 51 19)" fill="#99F6E4" />
           {/* Arms */}
-          <g className={isPointing ? "robot-point-arm" : ""}>
+          <g className={leftArmClass}>
             <ellipse cx="19" cy="61" rx="5" ry="8" transform="rotate(20 19 61)" fill="#99F6E4" stroke="#14B8A6" strokeWidth="1.8" />
           </g>
-          <g className={isWaving ? "robot-wave-arm" : ""}>
+          <g className={rightArmClass}>
             <ellipse cx="61" cy="61" rx="5" ry="8" transform="rotate(-20 61 61)" fill="#99F6E4" stroke="#14B8A6" strokeWidth="1.8" />
           </g>
           {/* Body */}
@@ -470,10 +484,10 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
           <circle cx="58" cy="24" r="8" fill="#D97706" />
           <circle cx="58" cy="24" r="4.5" fill="#FEF3C7" />
           {/* Arms */}
-          <g className={isPointing ? "robot-point-arm" : ""}>
+          <g className={leftArmClass}>
             <ellipse cx="18" cy="62" rx="5.2" ry="8.5" transform="rotate(20 18 62)" fill="#D97706" />
           </g>
-          <g className={isWaving ? "robot-wave-arm" : ""}>
+          <g className={rightArmClass}>
             <ellipse cx="62" cy="62" rx="5.2" ry="8.5" transform="rotate(-20 62 62)" fill="#D97706" />
           </g>
           {/* Body */}
@@ -494,10 +508,10 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
       {id === "penguin" && (
         <g>
           {/* Flippers */}
-          <g className={isPointing ? "robot-point-arm" : ""}>
+          <g className={leftArmClass}>
             <ellipse cx="18" cy="57" rx="5.2" ry="13" transform="rotate(24 18 57)" fill="#1E3A8A" />
           </g>
-          <g className={isWaving ? "robot-wave-arm" : ""}>
+          <g className={rightArmClass}>
             <ellipse cx="62" cy="57" rx="5.2" ry="13" transform="rotate(-24 62 57)" fill="#1E3A8A" />
           </g>
           {/* Orange Feet */}
@@ -526,10 +540,10 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
           {/* Little Wagging Tail */}
           <path d="M56 68 Q68 62 65 52" stroke="#B45309" strokeWidth="5.5" strokeLinecap="round" fill="none" />
           {/* Paws */}
-          <g className={isPointing ? "robot-point-arm" : ""}>
+          <g className={leftArmClass}>
             <ellipse cx="19" cy="63" rx="4.8" ry="8" transform="rotate(18 19 63)" fill="#D97706" />
           </g>
-          <g className={isWaving ? "robot-wave-arm" : ""}>
+          <g className={rightArmClass}>
             <ellipse cx="61" cy="63" rx="4.8" ry="8" transform="rotate(-18 61 63)" fill="#D97706" />
           </g>
           {/* Body */}
@@ -546,7 +560,7 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
           <ellipse cx="40" cy="45" rx="11.5" ry="8.5" fill="#FFFFFF" opacity="0.95" />
           <ellipse cx="40" cy="42.5" rx="3.4" ry="2.4" fill="#1E293B" />
           {/* Cute tongue peeking out on happy moods */}
-          {(mood === "heart" || mood === "jump" || mood === "wave" || mood === "point") && (
+          {(mood === "heart" || mood === "jump" || mood === "wave" || mood === "point" || mood === "celebrate") && (
             <ellipse cx="40" cy="49.5" rx="2.6" ry="3.2" fill="#FB7185" />
           )}
           <CompanionFaceExpressions mood={mood} leftX={32} rightX={48} y={37} eyeColor="#1E293B" smileColor="#1E293B" smileY={46.8} />

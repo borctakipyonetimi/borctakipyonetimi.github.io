@@ -15,7 +15,9 @@ import {
 } from "./AssistantCompanionSvg";
 import {
   getActiveMascotPerch,
+  MASCOT_CELEBRATE_EVENT,
   MASCOT_PERCH_EVENT,
+  type MascotCelebrateDetail,
   type MascotPerchDetail
 } from "../utils/mascotPerch";
 import { useLanguage } from "../context/LanguageContext";
@@ -81,6 +83,8 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
   const [noteText, setNoteText] = useState<string>("");
   const [showHearts, setShowHearts] = useState(false);
   const [heartBurstKey, setHeartBurstKey] = useState(0);
+  const [showSparkles, setShowSparkles] = useState(false);
+  const [sparkleBurstKey, setSparkleBurstKey] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [perchDetail, setPerchDetail] = useState<MascotPerchDetail | null>(() => getActiveMascotPerch());
@@ -101,6 +105,8 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
   const tapTimesRef = useRef<number[]>([]);
   const actionTimerRef = useRef<number | null>(null);
   const heartTimerRef = useRef<number | null>(null);
+  const sparkleTimerRef = useRef<number | null>(null);
+  const celebrateUntilRef = useRef<number>(0);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef<boolean>(false);
   const pointerDownRef = useRef<{
@@ -244,6 +250,7 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
     return () => {
       if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
       if (heartTimerRef.current) window.clearTimeout(heartTimerRef.current);
+      if (sparkleTimerRef.current) window.clearTimeout(sparkleTimerRef.current);
       if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
       if (returnTimerRef.current) window.clearTimeout(returnTimerRef.current);
     };
@@ -274,6 +281,13 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
           heartTimerRef.current = window.setTimeout(() => setShowHearts(false), 1450);
         }
 
+        if (mood === "celebrate") {
+          setSparkleBurstKey((k) => k + 1);
+          setShowSparkles(true);
+          if (sparkleTimerRef.current) window.clearTimeout(sparkleTimerRef.current);
+          sparkleTimerRef.current = window.setTimeout(() => setShowSparkles(false), 2600);
+        }
+
         if (bubbleOverride) {
           setNoteText(bubbleOverride);
         } else if (mood === "bubble") {
@@ -297,6 +311,7 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
                   : 1200);
 
         actionTimerRef.current = window.setTimeout(() => {
+          celebrateUntilRef.current = 0;
           setAction("idle");
           setNoteText("");
         }, hold);
@@ -356,7 +371,7 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
         const isNewModal = lastPerchIdRef.current !== detail.id;
         lastPerchIdRef.current = detail.id;
         setPerchDetail(detail);
-        if (isNewModal) {
+        if (isNewModal && Date.now() >= celebrateUntilRef.current) {
           if (actionTimerRef.current) {
             window.clearTimeout(actionTimerRef.current);
             actionTimerRef.current = null;
@@ -386,6 +401,65 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
       window.removeEventListener(MASCOT_PERCH_EVENT, handlePerch);
     };
   }, [playMood]);
+
+  // Listen for debt/installment payment celebrations so the mascot cheers with the debt name
+  useEffect(() => {
+    const handleCelebrate = (evt: Event) => {
+      const detail = (evt as CustomEvent<MascotCelebrateDetail>).detail;
+      const rawName = detail?.debtName?.trim();
+      const name = rawName || (isEn ? "my debt" : "borcum");
+      const kind = detail?.kind || "debt";
+
+      const trPool =
+        kind === "installment"
+          ? [
+              `${name} taksitimi ödedim, yaşasın! 🎉`,
+              `Harika! ${name} taksiti ödendi, süper! ✨`
+            ]
+          : kind === "partial"
+            ? [
+                `${name} borcumdan ödeme yaptım, yaşasın! 💪🎉`,
+                `Harika! ${name} borcum biraz daha azaldı! ✨`
+              ]
+            : [
+                `${name} borcumu ödedim, yaşasın! 🎉`,
+                `Yaşasın! ${name} borcum bitti, harikayım! 🥳`,
+                `Süper! ${name} borcumu kapattım! ✨🎉`
+              ];
+
+      const enPool =
+        kind === "installment"
+          ? [
+              `Paid my ${name} installment, hooray! 🎉`,
+              `Awesome! ${name} installment is paid! ✨`
+            ]
+          : kind === "partial"
+            ? [
+                `Made a payment toward ${name}, yay! 💪🎉`,
+                `Nice! ${name} balance is going down! ✨`
+              ]
+            : [
+                `I paid off my ${name} debt, hooray! 🎉`,
+                `Yay! ${name} is all paid off! 🥳`,
+                `Woohoo! Cleared my ${name} debt! ✨🎉`
+              ];
+
+      const pool = isEn ? enPool : trPool;
+      const message = pool[Math.floor(Math.random() * pool.length)];
+
+      setMenuOpen(false);
+      celebrateUntilRef.current = Date.now() + 4600;
+      try {
+        if (navigator.vibrate) navigator.vibrate([25, 40, 35]);
+      } catch {}
+      playMood("celebrate", message, 4500);
+    };
+
+    window.addEventListener(MASCOT_CELEBRATE_EVENT, handleCelebrate);
+    return () => {
+      window.removeEventListener(MASCOT_CELEBRATE_EVENT, handleCelebrate);
+    };
+  }, [isEn, playMood]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -515,19 +589,21 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
 
   const bodyMotionClass = isDragging
     ? ""
-    : effectiveMood === "jump"
-      ? "robot-anim-jump"
-      : effectiveMood === "wink"
-        ? "robot-anim-wink"
-        : effectiveMood === "spin"
-          ? "robot-anim-spin"
-          : effectiveMood === "dizzy"
-            ? "robot-anim-dizzy"
-            : effectiveMood === "heart"
-              ? "robot-anim-heart"
-              : effectiveMood === "point"
-                ? "robot-anim-point"
-                : "robot-idle-float";
+    : effectiveMood === "celebrate"
+      ? "robot-anim-celebrate"
+      : effectiveMood === "jump"
+        ? "robot-anim-jump"
+        : effectiveMood === "wink"
+          ? "robot-anim-wink"
+          : effectiveMood === "spin"
+            ? "robot-anim-spin"
+            : effectiveMood === "dizzy"
+              ? "robot-anim-dizzy"
+              : effectiveMood === "heart"
+                ? "robot-anim-heart"
+                : effectiveMood === "point"
+                  ? "robot-anim-point"
+                  : "robot-idle-float";
 
   const robotNode = (
     <div
@@ -583,25 +659,70 @@ export const FloatingAssistantRobot: React.FC<FloatingAssistantRobotProps> = ({
         </div>
       )}
 
+      {/* Joyful Sparkles Burst on paid debt celebration */}
+      {showSparkles && (
+        <div
+          key={sparkleBurstKey}
+          className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 w-20 h-14"
+        >
+          <span
+            className="robot-float-sparkle absolute left-0 bottom-1 text-amber-400"
+            style={{ ["--sx" as any]: "-14px", ["--sx2" as any]: "-24px" }}
+          >
+            <Sparkles className="w-4 h-4 fill-amber-300" />
+          </span>
+          <span
+            className="robot-float-sparkle absolute left-7 bottom-2 text-emerald-500"
+            style={{ animationDelay: "120ms", ["--sx" as any]: "0px", ["--sx2" as any]: "3px" }}
+          >
+            <Sparkles className="w-5 h-5 fill-emerald-300" />
+          </span>
+          <span
+            className="robot-float-sparkle absolute right-0 bottom-0 text-sky-400"
+            style={{ animationDelay: "220ms", ["--sx" as any]: "12px", ["--sx2" as any]: "22px" }}
+          >
+            <Sparkles className="w-4 h-4 fill-sky-300" />
+          </span>
+          <span
+            className="robot-float-heart absolute left-3 bottom-0 text-rose-500"
+            style={{ animationDelay: "320ms", ["--hx" as any]: "-10px", ["--hx2" as any]: "-18px" }}
+          >
+            <Heart className="w-3.5 h-3.5 fill-rose-500" />
+          </span>
+          <span
+            className="robot-float-sparkle absolute right-4 bottom-2 text-yellow-400"
+            style={{ animationDelay: "460ms", ["--sx" as any]: "8px", ["--sx2" as any]: "14px" }}
+          >
+            <Sparkles className="w-3.5 h-3.5 fill-yellow-300" />
+          </span>
+        </div>
+      )}
+
       {/* Speech Bubble Note */}
       {noteText && !menuOpen && (
         <div
-          className={`robot-bubble-pop pointer-events-none absolute bottom-full mb-2 w-max max-w-[190px] rounded-2xl bg-white/95 dark:bg-slate-900/95 border px-3 py-1.5 text-[11px] font-bold shadow-lg backdrop-blur-md leading-snug ${
-            action === "dizzy"
-              ? "border-amber-300 dark:border-amber-500/60 text-amber-800 dark:text-amber-200 shadow-amber-500/15"
-              : action === "heart"
-                ? "border-rose-300 dark:border-rose-500/60 text-rose-700 dark:text-rose-200 shadow-rose-500/15"
-                : "border-cyan-300/80 dark:border-cyan-500/50 text-slate-800 dark:text-cyan-100 shadow-cyan-500/15"
+          className={`robot-bubble-pop pointer-events-none absolute bottom-full mb-2 w-max ${
+            action === "celebrate" ? "max-w-[235px]" : "max-w-[190px]"
+          } rounded-2xl bg-white/95 dark:bg-slate-900/95 border px-3 py-1.5 text-[11px] font-bold shadow-lg backdrop-blur-md leading-snug ${
+            action === "celebrate"
+              ? "border-emerald-400 dark:border-emerald-400/70 text-emerald-800 dark:text-emerald-200 shadow-emerald-500/20 ring-1 ring-amber-300/60"
+              : action === "dizzy"
+                ? "border-amber-300 dark:border-amber-500/60 text-amber-800 dark:text-amber-200 shadow-amber-500/15"
+                : action === "heart"
+                  ? "border-rose-300 dark:border-rose-500/60 text-rose-700 dark:text-rose-200 shadow-rose-500/15"
+                  : "border-cyan-300/80 dark:border-cyan-500/50 text-slate-800 dark:text-cyan-100 shadow-cyan-500/15"
           } ${isOnRightHalf ? "right-0 text-right" : "left-0 text-left"}`}
         >
           {noteText}
           <span
             className={`absolute -bottom-1.5 w-2.5 h-2.5 rotate-45 bg-white dark:bg-slate-900 border-r border-b ${
-              action === "dizzy"
-                ? "border-amber-300 dark:border-amber-500/60"
-                : action === "heart"
-                  ? "border-rose-300 dark:border-rose-500/60"
-                  : "border-cyan-300/80 dark:border-cyan-500/50"
+              action === "celebrate"
+                ? "border-emerald-400 dark:border-emerald-400/70"
+                : action === "dizzy"
+                  ? "border-amber-300 dark:border-amber-500/60"
+                  : action === "heart"
+                    ? "border-rose-300 dark:border-rose-500/60"
+                    : "border-cyan-300/80 dark:border-cyan-500/50"
             } ${isOnRightHalf ? "right-5" : "left-5"}`}
           />
         </div>

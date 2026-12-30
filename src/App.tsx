@@ -171,6 +171,7 @@ import { isPassActive, isTemporaryPassActive, getTemporaryPassDaysRemaining, get
 import { FloatingQuickAdd } from "./components/FloatingQuickAdd";
 import { FloatingAssistantRobot } from "./components/FloatingAssistantRobot";
 import { VALID_COMPANION_IDS, type CompanionId } from "./components/AssistantCompanionSvg";
+import { emitMascotCelebrate } from "./utils/mascotPerch";
 import { PublicLanding } from "./components/PublicLanding";
 import { PublicBlog } from "./components/PublicBlog";
 import { generateMonthlyPdfReport } from "./utils/annualPdfReport";
@@ -208,6 +209,7 @@ import {
   saveAndroidNativeImageToGallery,
   shareAndroidNativeBackupFile,
   openAndroidGoogleDrive,
+  localizeAlarmTitle,
   REMINDER_NOTIFICATION_CHANNEL_ID,
   REMINDER_NOTIFICATION_SOUND
 } from "./utils/androidAlarmBridge";
@@ -1727,14 +1729,16 @@ export default function App() {
         type: "SYNC_PUSH_SETTINGS",
         enabled: pushNotificationsEnabled,
         frequency: pushFrequency,
-        days: nextDays
+        days: nextDays,
+        language
       });
     }
 
     if (pushNotificationsEnabled) {
       rescheduleAllNotifications(debtsRef.current || debts || [], installmentDebtsRef.current || installmentDebts || [], {
         frequency: pushFrequency,
-        allowedDays: nextDays
+        allowedDays: nextDays,
+        language
       }).catch(() => {});
     }
 
@@ -1798,7 +1802,8 @@ export default function App() {
         type: "SYNC_PUSH_SETTINGS",
         enabled: enabled,
         frequency: pushFrequency,
-        days: pushNotificationDays
+        days: pushNotificationDays,
+        language
       });
     }
 
@@ -1806,7 +1811,8 @@ export default function App() {
       await requestNotificationPermission();
       rescheduleAllNotifications(debtsRef.current || debts || [], installmentDebtsRef.current || installmentDebts || [], {
         frequency: pushFrequency,
-        allowedDays: pushNotificationDays
+        allowedDays: pushNotificationDays,
+        language
       }).catch(() => {});
       triggerToast(language === "en" ? "Push Notifications Enabled 🔔" : "Push Bildirimleri Aktifleştirildi 🔔");
     } else {
@@ -1825,7 +1831,8 @@ export default function App() {
         type: "SYNC_PUSH_SETTINGS",
         enabled: pushNotificationsEnabled,
         frequency: val,
-        days: pushNotificationDays
+        days: pushNotificationDays,
+        language
       });
     }
 
@@ -1833,7 +1840,8 @@ export default function App() {
     if (pushNotificationsEnabled) {
       rescheduleAllNotifications(debtsRef.current || debts || [], installmentDebtsRef.current || installmentDebts || [], {
         frequency: val,
-        allowedDays: pushNotificationDays
+        allowedDays: pushNotificationDays,
+        language
       }).catch(() => {});
     }
 
@@ -2100,6 +2108,7 @@ export default function App() {
           enabled: savedPushEnabled,
           frequency: savedPushFreq,
           days: savedNotificationDays,
+          language: getStoredAppLanguage(),
           sonGenelBildirimZamani: savedLastGenTime,
           sonGundeIkiBildirimZamani: savedTwiceDailyTime
         });
@@ -2246,7 +2255,8 @@ export default function App() {
           alarms: alarmsRef.current,
           debts: debtsRef.current,
           installmentDebts: installmentDebtsRef.current,
-          user: currentUser || "anonymous"
+          user: currentUser || "anonymous",
+          language
         })
       });
 
@@ -2255,7 +2265,8 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           subscription,
-          delaySeconds: 10
+          delaySeconds: 10,
+          language
         })
       });
 
@@ -2376,9 +2387,10 @@ export default function App() {
         triggerToast(language === "en" ? "Device Notification Permission Granted 🔔" : "Cihaz Bildirim İzni Verildi 🔔");
         rescheduleAllNotifications(debtsRef.current || debts || [], installmentDebtsRef.current || installmentDebts || [], {
           frequency: pushFrequency,
-          allowedDays: pushNotificationDays
+          allowedDays: pushNotificationDays,
+          language
         }).catch(() => {});
-        scheduleSpecialDayNotifications().catch(() => {});
+        scheduleSpecialDayNotifications({ language }).catch(() => {});
         try {
           sendSystemNotification(
             language === "en" ? "Instant Notifications Active!" : "Anlık Bildirimler Aktif!",
@@ -2411,7 +2423,7 @@ export default function App() {
         
         if (permission === "granted") {
           triggerToast(language === "en" ? "Phone Notification Permission Granted 🔔" : "Telefon Bildirim İzni Verildi 🔔");
-          scheduleSpecialDayNotifications().catch(() => {});
+          scheduleSpecialDayNotifications({ language }).catch(() => {});
           try {
             sendSystemNotification(
               language === "en" ? "Instant Notifications Active!" : "Anlık Bildirimler Aktif!",
@@ -2533,11 +2545,12 @@ export default function App() {
     }
 
     // 2. Net, profesyonel bildirim metni - Çiftleme ve başlık tekrarlarını engelliyoruz
-    const todayStr = new Date().toLocaleDateString("tr-TR");
+    const isEnNotif = getStoredAppLanguage() === "en";
+    const todayStr = new Date().toLocaleDateString(isEnNotif ? "en-US" : "tr-TR");
     const rawResolvedName = (userProfileName && userProfileName.trim())
       || (localStorage.getItem("user_profile_name") || "").trim()
       || (currentUser && currentUser !== "Varsayılan Kullanıcı" ? currentUser : "");
-    const safeUser = rawResolvedName ? rawResolvedName.toUpperCase() : "SERKAN SAĞLAM";
+    const safeUser = rawResolvedName ? rawResolvedName.toUpperCase() : (isEnNotif ? "VALUED USER" : "DEĞERLİ KULLANICI");
 
     // Eğer mesaj özel bir bayram/resmi gün kutlamasıysa veya body zaten özel formatlanmışsa doğrudan kullan
     const isSpecialGreeting = Boolean(
@@ -2559,7 +2572,15 @@ export default function App() {
         title.includes("15 Temmuz") ||
         title.includes("30 Ağustos") ||
         title.includes("23 Nisan") ||
-        title.includes("19 Mayıs")
+        title.includes("19 Mayıs") ||
+        title.includes("Republic Day") ||
+        title.includes("Happy New Year") ||
+        title.includes("Eid") ||
+        title.includes("Teachers' Day") ||
+        title.includes("Women's Day") ||
+        title.includes("Victory Day") ||
+        title.includes("Youth and Sports") ||
+        title.includes("National Sovereignty")
       )) ||
       (body && (
         body.includes("Bayram") ||
@@ -2570,7 +2591,8 @@ export default function App() {
         body.includes("Mübarek") ||
         body.includes("Anıyoruz") ||
         body.includes("Mutlu Yıllar") ||
-        body.includes("Bütçem Pro ailesi")
+        body.includes("Bütçem Pro ailesi") ||
+        body.includes("Budget Pro family")
       ))
     );
 
@@ -2578,14 +2600,18 @@ export default function App() {
       body && (
         body.startsWith("👤") ||
         body.startsWith("SN.") ||
+        body.startsWith("DEAR") ||
         body.includes("AKTİF BORÇ LİSTENİZ") ||
+        body.includes("ACTIVE DEBT LIST") ||
         body.includes("B001")
       )
     );
 
     const officialSmsMessage = isAlreadyFormatted
       ? body
-      : `👤 SN. ${safeUser}\n📅 Rapor Tarihi: ${todayStr}\n\n${body ? `${body}\n\n` : ""}⚠️ Vade gecikme faizlerinden korunmak için ödemelerinizi zamanında yapmanızı rica ederiz. İyi günler dileriz. B001`;
+      : isEnNotif
+        ? `👤 DEAR ${safeUser}\n📅 Report Date: ${todayStr}\n\n${body ? `${body}\n\n` : ""}⚠️ Please make your payments on time to avoid late fees. Have a great day.`
+        : `👤 SN. ${safeUser}\n📅 Rapor Tarihi: ${todayStr}\n\n${body ? `${body}\n\n` : ""}⚠️ Vade gecikme faizlerinden korunmak için ödemelerinizi zamanında yapmanızı rica ederiz. İyi günler dileriz. B001`;
 
     // Sabit ve benzersiz borç / alarm ID'si (Android işletim sistemi aynı ID'ye sahip alarmları ezer, ekranda tek mesaj gösterir)
     const fixedNotifId = alarmOrDebtId !== undefined && alarmOrDebtId !== null && !isNaN(Number(alarmOrDebtId))
@@ -2610,7 +2636,7 @@ export default function App() {
       const isGranted = hasNotification && (Notification.permission === "granted" || (Notification as any).permission === "granted");
 
       if (isGranted) {
-        const systemNotifTitle = title || "📊 Bütçem Pro: Güncel Vade Özeti";
+        const systemNotifTitle = title || (isEnNotif ? "📊 Budget Pro: Current Due Summary" : "📊 Bütçem Pro: Güncel Vade Özeti");
         const systemNotifBody = officialSmsMessage;
         const appIcon = window.location.origin + "/notification-icon.png";
         let dynamicIcon = appIcon;
@@ -2677,7 +2703,7 @@ export default function App() {
               requireInteraction: true,
               silent: false,
               timestamp: Date.now(),
-              actions: [{ action: "open_app", title: "Ödemeyi Gör" }],
+              actions: [{ action: "open_app", title: isEnNotif ? "View Payment" : "Ödemeyi Gör" }],
               data: { url: "/?tab=debts", alarmId: fixedNotifId }
             } as any).then(() => {
               sentWithSW = true;
@@ -2802,7 +2828,7 @@ export default function App() {
     window.addEventListener("focus", handleVisibilityOrFocus);
 
     // Tüm özel gün alarmlarını OS kuyruğuna planla (allowWhileIdle / Exact Alarm fallback)
-    scheduleSpecialDayNotifications().catch((err) => {
+    scheduleSpecialDayNotifications({ language: getStoredAppLanguage() }).catch((err) => {
       console.warn("[App.tsx] scheduleSpecialDayNotifications hatası:", err);
     });
 
@@ -2861,7 +2887,8 @@ export default function App() {
           alarms: targetAlarms,
           debts: targetDebts,
           installmentDebts: targetInsts,
-          user: currentUser || "anonymous"
+          user: currentUser || "anonymous",
+          language: getStoredAppLanguage()
         })
       });
       console.log("[Push Client] Handshake with background push database successful.");
@@ -2908,7 +2935,8 @@ export default function App() {
             alarms: targetAlarms,
             debts: targetDebts,
             installmentDebts: targetInsts,
-            user: currentUser || "anonymous"
+            user: currentUser || "anonymous",
+            language: getStoredAppLanguage()
           })
         });
       }
@@ -2950,11 +2978,12 @@ export default function App() {
       }
 
       // Android 8.0+ Bildirim kanalını başlat ve Capacitor bildirim izinlerini kontrol et
-      initCapacitorNotificationChannel().catch(() => {});
+      const bootLang = getStoredAppLanguage();
+      initCapacitorNotificationChannel(bootLang).catch(() => {});
       requestCapacitorNotificationPermission()
         .then((granted) => {
           if (granted) {
-            scheduleSpecialDayNotifications().catch(() => {});
+            scheduleSpecialDayNotifications({ language: bootLang }).catch(() => {});
           }
         })
         .catch(() => {});
@@ -3033,7 +3062,8 @@ export default function App() {
             type: "SYNC_ALL_DATA",
             alarms: alarmsRef.current,
             debts: debtsRef.current,
-            installmentDebts: installmentDebtsRef.current
+            installmentDebts: installmentDebtsRef.current,
+            language: getStoredAppLanguage()
           });
         }
 
@@ -3177,11 +3207,12 @@ export default function App() {
             dueAlarms.forEach((a) => {
               const nextId = currentNotifs.length > 0 ? Math.max(...currentNotifs.map((n) => n.id)) + 1 : 1;
               const isEnNow = getStoredAppLanguage() === "en";
+              const localizedAlarmTitle = localizeAlarmTitle(a.title, isEnNow ? "en" : "tr");
               const newNotif: NotificationItem = {
                 id: nextId,
                 title: isEnNow
-                  ? `⏰ REMINDER: ${a.title} (Due Date Reached)`
-                  : `⏰ HATIRLATICI SİNYALİ: ${a.title} (Ödeme Tarihi Geldi)`,
+                  ? `⏰ REMINDER: ${localizedAlarmTitle} (Due Date Reached)`
+                  : `⏰ HATIRLATICI SİNYALİ: ${localizedAlarmTitle} (Ödeme Tarihi Geldi)`,
                 date: new Date(nowTime).toISOString(),
                 isRead: false
               };
@@ -3190,11 +3221,11 @@ export default function App() {
               const fixedAlarmId = Math.abs(Number(a.debtId || a.id));
               sendSystemNotification(
                 isEnNow ? "Payment Due! ⏰" : "Ödeme Zamanı Geldi! ⏰",
-                `${a.title}`,
+                `${localizedAlarmTitle}`,
                 false,
                 fixedAlarmId
               );
-              triggerToast(isEnNow ? `⏰ Reminder: ${a.title}` : `⏰ Hatırlatıcı Sinyali: ${a.title}`);
+              triggerToast(isEnNow ? `⏰ Reminder: ${localizedAlarmTitle}` : `⏰ Hatırlatıcı Sinyali: ${localizedAlarmTitle}`);
             });
           }
 
@@ -4910,7 +4941,8 @@ export default function App() {
       navigator.serviceWorker.controller.postMessage({
         type: "SYNC_ALL_DATA",
         debts: updatedDebts,
-        installmentDebts: updatedInstallments
+        installmentDebts: updatedInstallments,
+        language: getStoredAppLanguage()
       });
     }
   };
@@ -4957,6 +4989,9 @@ export default function App() {
           sonGecikmeBildirimZamani?: number;
         }
 
+        const isEnPeriodic = getStoredAppLanguage() === "en";
+        const periodicLocale = isEnPeriodic ? "en-US" : "tr-TR";
+        const periodicCurrency = isEnPeriodic ? "TRY" : "TL";
         const scannedItems: ScannedDebtItem[] = [];
 
         currentDebts.forEach((d) => {
@@ -4971,7 +5006,7 @@ export default function App() {
             scannedItems.push({
               itemType: "debt",
               originalId: d.id,
-              name: d.name || "Borç",
+              name: d.name || (isEnPeriodic ? "Debt" : "Borç"),
               category: d.category || "",
               amount: (Number(d.amount) || 0) - (Number(d.paid) || 0),
               daysLeft: diffDays,
@@ -4995,7 +5030,9 @@ export default function App() {
             scannedItems.push({
               itemType: "installment",
               originalId: inst.id,
-              name: `${inst.name || "Taksit"} (${(Number(inst.paidInstallmentCount) || 0) + 1}/${inst.installmentCount}. Taksit)`,
+              name: isEnPeriodic
+                ? `${inst.name || "Installment"} (Installment ${(Number(inst.paidInstallmentCount) || 0) + 1}/${inst.installmentCount})`
+                : `${inst.name || "Taksit"} (${(Number(inst.paidInstallmentCount) || 0) + 1}/${inst.installmentCount}. Taksit)`,
               category: "taksit",
               amount: perInst,
               daysLeft: diffDays,
@@ -5008,8 +5045,10 @@ export default function App() {
         const rawPeriodicName = (userProfileName && userProfileName.trim())
           || (localStorage.getItem("user_profile_name") || "").trim()
           || (currentUser && currentUser !== "Varsayılan Kullanıcı" ? currentUser : "");
-        const safePeriodicUser = rawPeriodicName ? rawPeriodicName.toUpperCase() : "SERKAN SAĞLAM";
-        const dateFormatted = now.toLocaleDateString("tr-TR");
+        const safePeriodicUser = rawPeriodicName
+          ? rawPeriodicName.toUpperCase()
+          : (isEnPeriodic ? "VALUED USER" : "DEĞERLİ KULLANICI");
+        const dateFormatted = now.toLocaleDateString(periodicLocale);
 
         // --- 1.5. Adım: Seçili günlerde sabah 09:00'dan itibaren günde 1 defa genel borç raporu gönderimi ---
         const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -5017,7 +5056,7 @@ export default function App() {
 
         if (lastMorningReportKey !== todayKey && scannedItems.length > 0) {
           const totalRemainingAll = scannedItems.reduce((acc, cur) => acc + (Number(cur.amount) || 0), 0);
-          const totalFormatted = Math.round(totalRemainingAll).toLocaleString("tr-TR");
+          const totalFormatted = Math.round(totalRemainingAll).toLocaleString(periodicLocale);
           const overdueMorning = scannedItems.filter((item) => item.daysLeft < 0);
           const dueTodayMorning = scannedItems.filter((item) => item.daysLeft === 0);
           const upcomingMorning = scannedItems.filter((item) => item.daysLeft > 0 && item.daysLeft <= 3);
@@ -5025,30 +5064,54 @@ export default function App() {
 
           let morningStatusText = "";
           if (overdueMorning.length > 0) {
-            morningStatusText += `🚨 Vadesi Geciken: ${overdueMorning.length} adet (${Math.round(overdueMorning.reduce((a, c) => a + c.amount, 0)).toLocaleString("tr-TR")} TL)\n`;
+            const overdueAmt = Math.round(overdueMorning.reduce((a, c) => a + c.amount, 0)).toLocaleString(periodicLocale);
+            morningStatusText += isEnPeriodic
+              ? `🚨 Overdue: ${overdueMorning.length} item(s) (${overdueAmt} ${periodicCurrency})\n`
+              : `🚨 Vadesi Geciken: ${overdueMorning.length} adet (${overdueAmt} ${periodicCurrency})\n`;
           }
           if (dueTodayMorning.length > 0) {
-            morningStatusText += `⚠️ Bugün Ödenecek: ${dueTodayMorning.length} adet (${Math.round(dueTodayMorning.reduce((a, c) => a + c.amount, 0)).toLocaleString("tr-TR")} TL)\n`;
+            const dueAmt = Math.round(dueTodayMorning.reduce((a, c) => a + c.amount, 0)).toLocaleString(periodicLocale);
+            morningStatusText += isEnPeriodic
+              ? `⚠️ Due Today: ${dueTodayMorning.length} item(s) (${dueAmt} ${periodicCurrency})\n`
+              : `⚠️ Bugün Ödenecek: ${dueTodayMorning.length} adet (${dueAmt} ${periodicCurrency})\n`;
           }
           if (upcomingMorning.length > 0) {
-            morningStatusText += `⏳ 3 Gün İçinde Yaklaşan: ${upcomingMorning.length} adet (${Math.round(upcomingMorning.reduce((a, c) => a + c.amount, 0)).toLocaleString("tr-TR")} TL)\n`;
+            const upAmt = Math.round(upcomingMorning.reduce((a, c) => a + c.amount, 0)).toLocaleString(periodicLocale);
+            morningStatusText += isEnPeriodic
+              ? `⏳ Due in 3 Days: ${upcomingMorning.length} item(s) (${upAmt} ${periodicCurrency})\n`
+              : `⏳ 3 Gün İçinde Yaklaşan: ${upcomingMorning.length} adet (${upAmt} ${periodicCurrency})\n`;
           }
           if (overdueMorning.length === 0 && dueTodayMorning.length === 0 && upcomingMorning.length === 0) {
             if (futureMorning.length > 0) {
-              morningStatusText += `✨ Bugün acil bir ödemeniz bulunmamaktadır.\n🗓️ Sıradaki en yakın ödemeniz: ${futureMorning[0].name} (${futureMorning[0].daysLeft} gün sonra - ${Math.round(futureMorning[0].amount).toLocaleString("tr-TR")} TL)\n`;
+              const nextAmt = Math.round(futureMorning[0].amount).toLocaleString(periodicLocale);
+              morningStatusText += isEnPeriodic
+                ? `✨ You have no urgent payments today.\n🗓️ Next upcoming payment: ${futureMorning[0].name} (in ${futureMorning[0].daysLeft} days - ${nextAmt} ${periodicCurrency})\n`
+                : `✨ Bugün acil bir ödemeniz bulunmamaktadır.\n🗓️ Sıradaki en yakın ödemeniz: ${futureMorning[0].name} (${futureMorning[0].daysLeft} gün sonra - ${nextAmt} ${periodicCurrency})\n`;
             } else {
-              morningStatusText += `✨ Tüm borçlarınız güncel ve kontrol altındadır.\n`;
+              morningStatusText += isEnPeriodic
+                ? `✨ All your debts are up to date and under control.\n`
+                : `✨ Tüm borçlarınız güncel ve kontrol altındadır.\n`;
             }
           }
 
-          const sabahBildirimBasligi = "📊 Bütçem Pro: Günlük Sabah Borç Raporu 🌅";
-          const sabahBildirimIcerigi = `👤 SN. ${safePeriodicUser}\n` +
-            `📅 Rapor Tarihi: ${dateFormatted} (Sabah 09:00 Özeti)\n\n` +
-            `📌 GENEL BORÇ & TAKSİT DURUMU:\n` +
-            `• Toplam Aktif Borç/Taksit: ${scannedItems.length} adet\n` +
-            `• Toplam Kalan Borç Bakiyesi: ${totalFormatted} TL\n\n` +
-            `${morningStatusText}\n` +
-            `💡 Mali durumunuzu erkenden planlamanız için iyi günler dileriz. Bütçem Pro`;
+          const sabahBildirimBasligi = isEnPeriodic
+            ? "📊 Budget Pro: Daily Morning Debt Report 🌅"
+            : "📊 Bütçem Pro: Günlük Sabah Borç Raporu 🌅";
+          const sabahBildirimIcerigi = isEnPeriodic
+            ? `👤 DEAR ${safePeriodicUser}\n` +
+              `📅 Report Date: ${dateFormatted} (09:00 Morning Summary)\n\n` +
+              `📌 DEBT & INSTALLMENT OVERVIEW:\n` +
+              `• Total Active Debts/Installments: ${scannedItems.length}\n` +
+              `• Total Remaining Balance: ${totalFormatted} ${periodicCurrency}\n\n` +
+              `${morningStatusText}\n` +
+              `💡 Have a great day planning your finances early. Budget Pro`
+            : `👤 SN. ${safePeriodicUser}\n` +
+              `📅 Rapor Tarihi: ${dateFormatted} (Sabah 09:00 Özeti)\n\n` +
+              `📌 GENEL BORÇ & TAKSİT DURUMU:\n` +
+              `• Toplam Aktif Borç/Taksit: ${scannedItems.length} adet\n` +
+              `• Toplam Kalan Borç Bakiyesi: ${totalFormatted} ${periodicCurrency}\n\n` +
+              `${morningStatusText}\n` +
+              `💡 Mali durumunuzu erkenden planlamanız için iyi günler dileriz. Bütçem Pro`;
 
           sendSystemNotification(
             sabahBildirimBasligi,
@@ -5086,34 +5149,50 @@ export default function App() {
 
         if (allActionable.length > 0) {
           const totalDue = allActionable.reduce((acc, cur) => acc + cur.amount, 0);
-          const toplamMiktar = Math.round(totalDue).toLocaleString("tr-TR");
-          const dateFormatted = now.toLocaleDateString("tr-TR");
+          const toplamMiktar = Math.round(totalDue).toLocaleString(periodicLocale);
+          const dateFormatted = now.toLocaleDateString(periodicLocale);
 
           const rawPeriodicName = (userProfileName && userProfileName.trim())
             || (localStorage.getItem("user_profile_name") || "").trim()
             || (currentUser && currentUser !== "Varsayılan Kullanıcı" ? currentUser : "");
-          const safePeriodicUser = rawPeriodicName ? rawPeriodicName.toUpperCase() : "SERKAN SAĞLAM";
+          const safePeriodicUser = rawPeriodicName
+            ? rawPeriodicName.toUpperCase()
+            : (isEnPeriodic ? "VALUED USER" : "DEĞERLİ KULLANICI");
 
           const borcListesiMetni = allActionable
             .map((item) => {
               const emoji = getDebtCategoryEmoji(item.name, item.category);
-              const statusText =
-                item.daysLeft === 0
+              const statusText = isEnPeriodic
+                ? item.daysLeft === 0
+                  ? "Due TODAY"
+                  : item.daysLeft < 0
+                    ? `${Math.abs(item.daysLeft)} day(s) overdue`
+                    : `${item.daysLeft} day(s) left`
+                : item.daysLeft === 0
                   ? "Vadesi BUGÜN"
                   : item.daysLeft < 0
-                  ? `${Math.abs(item.daysLeft)} gün gecikti`
-                  : `${item.daysLeft} gün kaldı`;
-              return `${emoji} ${item.name}: ${Math.round(item.amount).toLocaleString("tr-TR")} TL (${statusText})`;
+                    ? `${Math.abs(item.daysLeft)} gün gecikti`
+                    : `${item.daysLeft} gün kaldı`;
+              return `${emoji} ${item.name}: ${Math.round(item.amount).toLocaleString(periodicLocale)} ${periodicCurrency} (${statusText})`;
             })
             .join("\n");
 
-          const bildirimBasligi = "📊 Bütçem Pro: Güncel Vade Özeti";
-          const bildirimIcerigi = `👤 SN. ${safePeriodicUser}\n` +
-            `📅 Rapor Tarihi: ${dateFormatted}\n\n` +
-            `📌 AKTİF BORÇ LİSTENİZ:\n` +
-            `${borcListesiMetni}\n\n` +
-            `💰 Toplam Geciken/Vadesi Gelen: ${toplamMiktar} TL\n\n` +
-            `⚠️ Vade gecikme faizlerinden korunmak için ödemelerinizi zamanında yapmanızı rica ederiz. İyi günler dileriz. B001`;
+          const bildirimBasligi = isEnPeriodic
+            ? "📊 Budget Pro: Current Due Summary"
+            : "📊 Bütçem Pro: Güncel Vade Özeti";
+          const bildirimIcerigi = isEnPeriodic
+            ? `👤 DEAR ${safePeriodicUser}\n` +
+              `📅 Report Date: ${dateFormatted}\n\n` +
+              `📌 ACTIVE DEBT LIST:\n` +
+              `${borcListesiMetni}\n\n` +
+              `💰 Total Overdue/Due Soon: ${toplamMiktar} ${periodicCurrency}\n\n` +
+              `⚠️ Please make your payments on time to avoid late fees. Have a great day.`
+            : `👤 SN. ${safePeriodicUser}\n` +
+              `📅 Rapor Tarihi: ${dateFormatted}\n\n` +
+              `📌 AKTİF BORÇ LİSTENİZ:\n` +
+              `${borcListesiMetni}\n\n` +
+              `💰 Toplam Geciken/Vadesi Gelen: ${toplamMiktar} ${periodicCurrency}\n\n` +
+              `⚠️ Vade gecikme faizlerinden korunmak için ödemelerinizi zamanında yapmanızı rica ederiz. İyi günler dileriz. B001`;
 
           sendSystemNotification(
             bildirimBasligi,
@@ -5213,6 +5292,18 @@ export default function App() {
       return;
     }
 
+    if (typeof window !== "undefined" && "serviceWorker" in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({
+        type: "SYNC_PUSH_SETTINGS",
+        enabled: pushNotificationsEnabled,
+        frequency: pushFrequency,
+        days: pushNotificationDays,
+        language
+      });
+    }
+
+    initCapacitorNotificationChannel(language).catch(() => {});
+
     const timer = setTimeout(() => {
       const uName = (userProfileName && userProfileName.trim())
         || (currentUser && currentUser !== "Varsayılan Kullanıcı" ? currentUser : "")
@@ -5220,14 +5311,17 @@ export default function App() {
       rescheduleAllNotifications(debts, installmentDebts, {
         frequency: pushFrequency,
         allowedDays: pushNotificationDays,
-        userName: uName
+        userName: uName,
+        language
       }).catch((err) => {
         console.warn("[App.tsx] rescheduleAllNotifications hatası:", err);
       });
-    }, 2500);
+      scheduleSpecialDayNotifications({ language }).catch(() => {});
+      syncAlarmsWithPushServer();
+    }, 1500);
 
     return () => clearTimeout(timer);
-  }, [debts, installmentDebts, pushFrequency, pushNotificationDays, pushNotificationsEnabled]);
+  }, [debts, installmentDebts, pushFrequency, pushNotificationDays, pushNotificationsEnabled, language]);
 
   // General persistent workspace saver (local + Firebase Firestore sync)
   const saveAllToUser = async (
@@ -6240,7 +6334,7 @@ export default function App() {
     // 1. Otomatik Hatırlatıcı Kurulumu (Şablondan Yükleme):
     // Şablondan yeni ay için borçlar yüklendiğinde her borç için otomatik bildirim kurulması mantığını (scheduleNotification) tetikle
     createdDebts.forEach((debt) => {
-      scheduleNotification(debt, { frequency: pushFrequency, allowedDays: pushNotificationDays }).catch((err) => {
+      scheduleNotification(debt, { frequency: pushFrequency, allowedDays: pushNotificationDays, language }).catch((err) => {
         console.warn("[handleSaveDebtBulk] scheduleNotification hatası:", err);
       });
     });
@@ -6432,9 +6526,9 @@ export default function App() {
       if (trigMs > Date.now()) {
         const remaining = (effectiveAmount - effectivePaid).toLocaleString(activeLocale);
         const dateFormatted = new Date(dueDate).toLocaleDateString(activeLocale);
-        const richTitle = language === "en" ? "🚨 Bütçem Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
+        const richTitle = language === "en" ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
         const richBody = language === "en"
-          ? `💰 Debt: ${debtName}\n💵 Amount: ${remaining} TL\n📅 Due Date: ${dateFormatted}\n⚠️ Status: Please check to avoid late fees!`
+          ? `💰 Debt: ${debtName}\n💵 Amount: ${remaining} TRY\n📅 Due Date: ${dateFormatted}\n⚠️ Status: Please check to avoid late fees!`
           : `💰 Borç: ${debtName}\n💵 Miktar: ${remaining} TL\n📅 Son Tarih: ${dateFormatted}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
 
         scheduleCapacitorAlarm(
@@ -6444,7 +6538,7 @@ export default function App() {
           richBody,
           {
             borcAdi: debtName,
-            miktar: `${remaining} TL`,
+            miktar: `${remaining} ${language === "en" ? "TRY" : "TL"}`,
             tarih: dateFormatted,
             durum: language === "en" ? "Please check to avoid late fees!" : "Gecikmemesi için lütfen kontrol edin!"
           }
@@ -6483,7 +6577,7 @@ export default function App() {
     }
 
     if (shouldSetAlarm && dueDate && effectivePaid < effectiveAmount && savedDebt) {
-      scheduleNotification(savedDebt, { frequency: pushFrequency, allowedDays: pushNotificationDays }).catch(() => {});
+      scheduleNotification(savedDebt, { frequency: pushFrequency, allowedDays: pushNotificationDays, language }).catch(() => {});
     }
 
     const isNewDebt = !debtData.id;
@@ -6518,6 +6612,12 @@ export default function App() {
     }
     if (shouldCelebrate) {
       triggerConfetti();
+    }
+    if (shouldCelebrate || madeDebtPayment) {
+      emitMascotCelebrate({
+        debtName,
+        kind: shouldCelebrate ? "debt" : "partial"
+      });
     }
   };
 
@@ -6610,16 +6710,16 @@ export default function App() {
       // Ödeme geri alındığında (Ödenmedi yapıldığında) eğer vade tarihi varsa alarmı tekrar kur
       if (targetDebt?.dueDate) {
         const unpaidTargetDebt = { ...targetDebt, paid: 0 };
-        scheduleNotification(unpaidTargetDebt, { frequency: pushFrequency, allowedDays: pushNotificationDays }).catch(() => {});
+        scheduleNotification(unpaidTargetDebt, { frequency: pushFrequency, allowedDays: pushNotificationDays, language }).catch(() => {});
 
         const trig = parseAlarmDateToMillis(targetDebt.dueDate) || parseLocalOrUTCString(targetDebt.dueDate).getTime();
         if (trig && trig > Date.now()) {
           const activeLocale = language === "en" ? "en-US" : "tr-TR";
           const remaining = targetDebt.amount.toLocaleString(activeLocale);
           const dateFormatted = new Date(targetDebt.dueDate).toLocaleDateString(activeLocale);
-          const richTitle = language === "en" ? "🚨 Bütçem Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
+          const richTitle = language === "en" ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
           const richBody = language === "en"
-            ? `💰 Debt: ${targetDebt.name}\n💵 Remaining: ${remaining} TL\n📅 Due Date: ${dateFormatted}\n⚠️ Status: Please check to avoid late fees!`
+            ? `💰 Debt: ${targetDebt.name}\n💵 Remaining: ${remaining} TRY\n📅 Due Date: ${dateFormatted}\n⚠️ Status: Please check to avoid late fees!`
             : `💰 Borç: ${targetDebt.name}\n💵 Kalan Tutar: ${remaining} TL\n📅 Son Tarih: ${dateFormatted}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
 
           scheduleCapacitorAlarm(
@@ -6629,7 +6729,7 @@ export default function App() {
             richBody,
             {
               borcAdi: targetDebt.name,
-              miktar: `${remaining} TL`,
+              miktar: `${remaining} ${language === "en" ? "TRY" : "TL"}`,
               tarih: dateFormatted,
               durum: language === "en" ? "Please check to avoid late fees!" : "Gecikmemesi için lütfen kontrol edin!"
             }
@@ -6712,6 +6812,9 @@ export default function App() {
 
     if (isNowPaid) {
       triggerToast(language === "en" ? "Debt marked as paid!" : "Borç ödendi olarak işaretlendi!");
+    }
+    if (isNowPaid && targetDebt) {
+      emitMascotCelebrate({ debtName: targetDebt.name, kind: "debt" });
     }
     if (shouldCelebrate) {
       triggerConfetti();
@@ -7216,12 +7319,17 @@ export default function App() {
           const nextDate = new Date(y, (m - 1) + nextIdx, d, 9, 0, 0, 0);
           const trig = nextDate.getTime();
           const nextDateStr = formatLocalDateOnly(nextDate);
+          const instLocale = language === "en" ? "en-US" : "tr-TR";
           const perMonth = targetInst.installmentCount ? Math.round(Number(targetInst.totalAmount || 0) / Number(targetInst.installmentCount)) : 0;
-          const miktar = `${perMonth.toLocaleString("tr-TR")} TL`;
-          const borcAdi = `${targetInst.name} (${nextIdx + 1}/${targetInst.installmentCount}. Taksit)`;
-          const tarih = nextDate.toLocaleDateString("tr-TR");
-          const richTitle = "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
-          const richBody = `💰 Borç: ${borcAdi}\n💵 Miktar: ${miktar}\n📅 Son Tarih: ${tarih}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
+          const miktar = `${perMonth.toLocaleString(instLocale)} ${language === "en" ? "TRY" : "TL"}`;
+          const borcAdi = language === "en"
+            ? `${targetInst.name} (Installment ${nextIdx + 1}/${targetInst.installmentCount})`
+            : `${targetInst.name} (${nextIdx + 1}/${targetInst.installmentCount}. Taksit)`;
+          const tarih = nextDate.toLocaleDateString(instLocale);
+          const richTitle = language === "en" ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
+          const richBody = language === "en"
+            ? `💰 Debt: ${borcAdi}\n💵 Amount: ${miktar}\n📅 Due Date: ${tarih}\n⚠️ Status: Please check to avoid late fees!`
+            : `💰 Borç: ${borcAdi}\n💵 Miktar: ${miktar}\n📅 Son Tarih: ${tarih}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
 
           cancelCapacitorAlarm(800000 + targetInst.id).catch(() => {});
           if (trig > Date.now()) {
@@ -7234,7 +7342,7 @@ export default function App() {
                 borcAdi,
                 miktar,
                 tarih,
-                durum: "Gecikmemesi için lütfen kontrol edin!"
+                durum: language === "en" ? "Please check to avoid late fees!" : "Gecikmemesi için lütfen kontrol edin!"
               }
             ).catch(() => {});
             scheduleAndroidDebtAlarm(
@@ -7301,6 +7409,9 @@ export default function App() {
     );
     syncAlarmsWithPushServer(updatedAlarms, debts, updated);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, debts, updated);
+    if (completedInstallmentPlan && targetInst) {
+      emitMascotCelebrate({ debtName: targetInst.name, kind: "debt" });
+    }
     if (isNewInstallment && completedInstallmentPlan) {
       triggerConfetti();
       triggerToast(language === "en" ? "Installment plan saved and completed!" : "Taksit planı kaydedildi ve tamamlandı!");
@@ -7416,12 +7527,12 @@ export default function App() {
           const nextDateStr = formatLocalDateOnly(nextDate);
           const activeLocale = language === "en" ? "en-US" : "tr-TR";
           const perMonth = targetInst.installmentCount ? Math.round(Number(targetInst.totalAmount || 0) / Number(targetInst.installmentCount)) : 0;
-          const miktar = `${perMonth.toLocaleString(activeLocale)} TL`;
+          const miktar = `${perMonth.toLocaleString(activeLocale)} ${language === "en" ? "TRY" : "TL"}`;
           const borcAdi = language === "en"
             ? `${targetInst.name} (Installment ${nextIdx + 1}/${targetInst.installmentCount})`
             : `${targetInst.name} (${nextIdx + 1}/${targetInst.installmentCount}. Taksit)`;
           const tarih = nextDate.toLocaleDateString(activeLocale);
-          const richTitle = language === "en" ? "🚨 Bütçem Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
+          const richTitle = language === "en" ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
           const richBody = language === "en"
             ? `💰 Debt: ${borcAdi}\n💵 Amount: ${miktar}\n📅 Due Date: ${tarih}\n⚠️ Status: Please check to avoid late fees!`
             : `💰 Borç: ${borcAdi}\n💵 Miktar: ${miktar}\n📅 Son Tarih: ${tarih}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
@@ -7502,6 +7613,12 @@ export default function App() {
     syncAlarmsWithPushServer(updatedAlarms, debts, updated);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, debts, updated);
 
+    if (targetInst && !wasCompleted) {
+      emitMascotCelebrate({
+        debtName: targetInst.name,
+        kind: completedInstallmentPlan ? "debt" : "installment"
+      });
+    }
     if (completedInstallmentPlan) {
       triggerConfetti();
       triggerToast(language === "en" ? "Installment plan completed!" : "Taksit planı tamamlandı!");
@@ -7552,10 +7669,10 @@ export default function App() {
         if (trig > Date.now()) {
           scheduleCapacitorAlarm(
             800000 + targetInst.id,
-            language === "en" ? "🚨 Bütçem Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!",
+            language === "en" ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!",
             trig,
             language === "en"
-              ? `💰 Debt: ${borcAdi}\n💵 Amount: ${perMonth.toLocaleString(activeLocale)} TL\n📅 Due Date: ${nextDate.toLocaleDateString(activeLocale)}`
+              ? `💰 Debt: ${borcAdi}\n💵 Amount: ${perMonth.toLocaleString(activeLocale)} TRY\n📅 Due Date: ${nextDate.toLocaleDateString(activeLocale)}`
               : `💰 Borç: ${borcAdi}\n💵 Miktar: ${perMonth.toLocaleString(activeLocale)} TL\n📅 Son Tarih: ${nextDate.toLocaleDateString(activeLocale)}`
           ).catch(() => {});
         }
@@ -7778,7 +7895,7 @@ export default function App() {
 
     // Reschedule alarms for reset unpaid debts
     try {
-      rescheduleAllNotifications(updatedDebts, updatedInstallments, { frequency: pushFrequency, allowedDays: pushNotificationDays }).catch(() => {});
+      rescheduleAllNotifications(updatedDebts, updatedInstallments, { frequency: pushFrequency, allowedDays: pushNotificationDays, language }).catch(() => {});
       syncAllDebtsAndAlarmsToAndroid(alarms, updatedDebts, updatedInstallments);
     } catch (alarmErr) {
       console.warn("Alarm rescheduling error after reset:", alarmErr);
@@ -7822,9 +7939,12 @@ export default function App() {
 
     // Atomically create a Notification Item to be stored in the "Bildirim Paneli" list
     const newNotifId = currentNotifs.length > 0 ? Math.max(...currentNotifs.map((n) => n.id)) + 1 : 1;
+    const alarmLocale = language === "en" ? "en-US" : "tr-TR";
     const newNotif: NotificationItem = {
       id: newNotifId,
-      title: `⏰ Ödeme Hatırlatıcısı Kuruldu - ${titleString} (${dateString ? new Date(dateString).toLocaleDateString("tr-TR") : "Tarih Belirtilmedi"})`,
+      title: language === "en"
+        ? `⏰ Payment Reminder Set - ${titleString} (${dateString ? new Date(dateString).toLocaleDateString(alarmLocale) : "Date Not Set"})`
+        : `⏰ Ödeme Hatırlatıcısı Kuruldu - ${titleString} (${dateString ? new Date(dateString).toLocaleDateString(alarmLocale) : "Tarih Belirtilmedi"})`,
       date: dateString || new Date().toISOString(),
       isRead: false
     };
@@ -7850,16 +7970,21 @@ export default function App() {
     if (alarmDateObj.getTime() > Date.now()) {
       const safeAlarmId = Math.abs(Number(newA.debtId || newA.id));
       try {
-        initCapacitorNotificationChannel().catch(() => {});
-        const dateFormatted = alarmDateObj.toLocaleString("tr-TR", {
+        initCapacitorNotificationChannel(language).catch(() => {});
+        const dateFormatted = alarmDateObj.toLocaleString(alarmLocale, {
           year: "numeric",
           month: "2-digit",
           day: "2-digit",
           hour: "2-digit",
           minute: "2-digit"
         });
-        const richTitle = "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
-        const richBody = `💰 Borç: ${titleString || "Ödeme"}\n📅 Son Tarih: ${dateFormatted}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
+        const richTitle = language === "en" ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
+        const richBody = language === "en"
+          ? `💰 Debt: ${titleString || "Payment"}\n📅 Due Date: ${dateFormatted}\n⚠️ Status: Please check to avoid late fees!`
+          : `💰 Borç: ${titleString || "Ödeme"}\n📅 Son Tarih: ${dateFormatted}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
+        const summaryCopy = language === "en"
+          ? "Don't forget to check your payment details."
+          : "Ödeme detaylarınızı kontrol etmeyi unutmayın.";
 
         LocalNotifications.schedule({
           notifications: [
@@ -7868,7 +7993,7 @@ export default function App() {
               title: richTitle,
               body: richBody,
               largeBody: richBody,
-              summaryText: "Ödeme detaylarınızı kontrol etmeyi unutmayın.",
+              summaryText: summaryCopy,
               schedule: {
                 at: new Date(alarmDateObj.getTime()),
                 allowWhileIdle: true,
@@ -7882,7 +8007,7 @@ export default function App() {
               iconColor: '#10B981',
               autoCancel: true,
               android: {
-                summaryText: 'Ödeme detaylarınızı kontrol etmeyi unutmayın.',
+                summaryText: summaryCopy,
                 priority: 'max',
                 visibility: 'public'
               },
@@ -7901,9 +8026,11 @@ export default function App() {
       // Also schedule alarm into native Android AlarmManager bridge
       scheduleAndroidDebtAlarm(
         safeAlarmId,
-        "🚨 Bütçem Pro: Ödeme Hatırlatıcı!",
+        language === "en" ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!",
         alarmDateObj.getTime(),
-        `💰 Borç: ${titleString || "Ödeme"}\n📅 Son Tarih: ${alarmDateObj.toLocaleString("tr-TR")}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`
+        language === "en"
+          ? `💰 Debt: ${titleString || "Payment"}\n📅 Due Date: ${alarmDateObj.toLocaleString(alarmLocale)}\n⚠️ Status: Please check to avoid late fees!`
+          : `💰 Borç: ${titleString || "Ödeme"}\n📅 Son Tarih: ${alarmDateObj.toLocaleString(alarmLocale)}\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`
       );
     }
     
@@ -7914,7 +8041,8 @@ export default function App() {
           type: "SYNC_ALL_DATA",
           alarms: updated,
           debts: debtsRef.current,
-          installmentDebts: installmentDebtsRef.current
+          installmentDebts: installmentDebtsRef.current,
+          language
         });
       }
       syncAlarmsWithPushServer(updated, debtsRef.current, installmentDebtsRef.current);
@@ -7923,8 +8051,10 @@ export default function App() {
 
     // Trigger OS alert sounds/visuals (persist is false here because we saved it already in the line above)
     sendSystemNotification(
-      "Ödeme Hatırlatıcısı Kuruldu! ⏰",
-      `"${titleString}" başlıklı alarmınız kuruldu.`,
+      language === "en" ? "Payment Reminder Set! ⏰" : "Ödeme Hatırlatıcısı Kuruldu! ⏰",
+      language === "en"
+        ? `Alarm "${titleString}" has been set.`
+        : `"${titleString}" başlıklı alarmınız kuruldu.`,
       false
     );
   };
@@ -8039,7 +8169,8 @@ export default function App() {
           type: "SYNC_ALL_DATA",
           alarms: updated,
           debts: debtsRef.current,
-          installmentDebts: installmentDebtsRef.current
+          installmentDebts: installmentDebtsRef.current,
+          language
         });
       }
       syncAlarmsWithPushServer(updated, debtsRef.current, installmentDebtsRef.current);
@@ -8078,9 +8209,9 @@ export default function App() {
   const handleTestBackgroundAlarm = async () => {
     try {
       // 1. Capacitor LocalNotifications doğrudan test (Android 13/14 Doze & Kilit Ekranı)
-      const testTitle = language === "en" ? "🚨 Bütçem Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
+      const testTitle = language === "en" ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!";
       const testBody = language === "en"
-        ? `💰 Debt: Sample Rent & Bill Payment\n💵 Amount: 15,000 TL\n📅 Due Date: Today\n⚠️ Status: Please check to avoid late fees!`
+        ? `💰 Debt: Sample Rent & Bill Payment\n💵 Amount: 15,000 TRY\n📅 Due Date: Today\n⚠️ Status: Please check to avoid late fees!`
         : `💰 Borç: Örnek Kira & Fatura Ödemesi\n💵 Miktar: 15.000 TL\n📅 Son Tarih: Bugün\n⚠️ Durum: Gecikmemesi için lütfen kontrol edin!`;
       const capOk = await scheduleCapacitorAlarm(
         777777,
@@ -8089,7 +8220,7 @@ export default function App() {
         testBody,
         {
           borcAdi: language === "en" ? "Sample Rent & Bill Payment" : "Örnek Kira & Fatura Ödemesi",
-          miktar: language === "en" ? "15,000 TL" : "15.000 TL",
+          miktar: language === "en" ? "15,000 TRY" : "15.000 TL",
           tarih: language === "en" ? "Today" : "Bugün",
           durum: language === "en" ? "Please check to avoid late fees!" : "Gecikmemesi için lütfen kontrol edin!"
         }
@@ -8116,7 +8247,7 @@ export default function App() {
             await fetch(getApiUrl("/api/send-test-push"), {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ subscription: sub, delaySeconds: 5 })
+              body: JSON.stringify({ subscription: sub, delaySeconds: 5, language })
             });
             return;
           }
@@ -8158,7 +8289,8 @@ export default function App() {
               body: JSON.stringify({
                 subscription: sub,
                 debts: debtsRef.current,
-                installmentDebts: installmentDebtsRef.current
+                installmentDebts: installmentDebtsRef.current,
+                language
               })
             });
             const data = await res.json();
@@ -12626,7 +12758,7 @@ export default function App() {
                                 <div className="space-y-1 flex-1 min-w-0">
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <span className="font-bold text-slate-800 dark:text-slate-100 text-xs truncate">
-                                      🔔 {a.title}
+                                      🔔 {localizeAlarmTitle(a.title, language)}
                                     </span>
                                     {diffDays !== null && (
                                       <span

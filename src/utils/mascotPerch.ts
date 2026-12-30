@@ -28,6 +28,22 @@ interface StackEntry {
 }
 
 export const MASCOT_PERCH_EVENT = "butcem-mascot-perch";
+export const MASCOT_CELEBRATE_EVENT = "butcem-mascot-celebrate";
+
+export interface MascotCelebrateDetail {
+  debtName: string;
+  kind?: "debt" | "installment" | "partial";
+  amount?: number;
+}
+
+export function emitMascotCelebrate(detail: MascotCelebrateDetail): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent<MascotCelebrateDetail>(MASCOT_CELEBRATE_EVENT, {
+      detail
+    })
+  );
+}
 
 const perchStack: StackEntry[] = [];
 

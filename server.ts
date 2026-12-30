@@ -2989,6 +2989,7 @@ interface PushSubscriptionRecord {
   installmentDebts?: any[];
   user: string;
   frequency?: string;
+  language?: "tr" | "en";
   lastOverduePushTime?: number;
   lastDueTodayPushDate?: string;
   updatedAt?: number;
@@ -3336,10 +3337,13 @@ function analyzeUserDebts(debts: any[] = [], installmentDebts: any[] = []) {
 
 // REST route to subscribe/register device with current alarms AND debts
 app.post("/api/push-register", (req, res) => {
-  const { subscription, alarms, debts, installmentDebts, user, frequency } = req.body;
+  const { subscription, alarms, debts, installmentDebts, user, frequency, language } = req.body;
   if (!subscription || !subscription.endpoint) {
     return res.status(400).json({ error: "Geçersiz abonelik bilgisi" });
   }
+
+  const normalizedLang: "tr" | "en" | undefined =
+    language === "en" ? "en" : language === "tr" ? "tr" : undefined;
 
   // Use cryptographic hash of endpoint to reliably identify device subscription
   const endpointHash = crypto.createHash("md5").update(subscription.endpoint).digest("hex");
@@ -3350,6 +3354,7 @@ app.post("/api/push-register", (req, res) => {
     installmentDebts: [],
     user: user || "anonymous",
     frequency: frequency || "2",
+    language: normalizedLang || "tr",
     lastOverduePushTime: 0,
     lastDueTodayPushDate: ""
   };
@@ -3366,11 +3371,12 @@ app.post("/api/push-register", (req, res) => {
     installmentDebts: cleanInstallmentDebts,
     user: user || existing.user || "anonymous",
     frequency: frequency || existing.frequency || "2",
+    language: normalizedLang || existing.language || "tr",
     updatedAt: Date.now()
   };
 
   saveSubscriptionsToFile();
-  console.log(`[Push Server] Registered/updated subscription for user: ${user}. Total alarms: ${cleanAlarms.length}, Total debts: ${cleanDebts.length}`);
+  console.log(`[Push Server] Registered/updated subscription for user: ${user}. Total alarms: ${cleanAlarms.length}, Total debts: ${cleanDebts.length}, lang: ${subscriptionsMap[endpointHash].language}`);
   res.json({
     success: true,
     message: "Abonelik ve alarmlar başarıyla sunucuya kaydedildi.",
@@ -3396,34 +3402,46 @@ app.get("/api/push-status", (req, res) => {
 
 // REST route to trigger an instant overdue check push (manual trigger or test)
 app.post("/api/trigger-overdue-push", async (req, res) => {
-  const { subscription, debts, installmentDebts } = req.body;
+  const { subscription, debts, installmentDebts, language } = req.body;
   if (!subscription || !subscription.endpoint) {
     return res.status(400).json({ error: "Geçersiz abonelik bilgisi" });
   }
 
+  const isEn = language === "en";
+  const locale = isEn ? "en-US" : "tr-TR";
   const { overdueDebts, dueTodayDebts } = analyzeUserDebts(debts, installmentDebts);
 
   if (overdueDebts.length === 0 && dueTodayDebts.length === 0) {
     return res.json({
       success: true,
-      message: "Gecikmiş veya vadesi bugün olan herhangi bir borç bulunamadı.",
+      message: isEn
+        ? "No overdue debts or payments due today were found."
+        : "Gecikmiş veya vadesi bugün olan herhangi bir borç bulunamadı.",
       hasOverdue: false
     });
   }
 
-  let title = "Bütçem Pro: Borç Hatırlatması ⏰";
+  let title = isEn ? "Budget Pro: Debt Reminder ⏰" : "Bütçem Pro: Borç Hatırlatması ⏰";
   let body = "";
 
   if (overdueDebts.length > 0) {
     const totalOverdue = overdueDebts.reduce((sum, d) => sum + d.remaining, 0);
     const topDebt = overdueDebts[0];
-    title = `⚠️ Gecikmiş Borç Uyarısı (${overdueDebts.length} Adet)`;
-    body = `Vadesi geçmiş borcunuz var: "${topDebt.name}" (₺${topDebt.remaining.toLocaleString("tr-TR")}, ${topDebt.daysLate} gün gecikmeli). Toplam geciken: ₺${totalOverdue.toLocaleString("tr-TR")}.`;
+    title = isEn
+      ? `⚠️ Overdue Debt Alert (${overdueDebts.length})`
+      : `⚠️ Gecikmiş Borç Uyarısı (${overdueDebts.length} Adet)`;
+    body = isEn
+      ? `You have an overdue debt: "${topDebt.name}" (₺${topDebt.remaining.toLocaleString(locale)}, ${topDebt.daysLate} days overdue). Total overdue: ₺${totalOverdue.toLocaleString(locale)}.`
+      : `Vadesi geçmiş borcunuz var: "${topDebt.name}" (₺${topDebt.remaining.toLocaleString(locale)}, ${topDebt.daysLate} gün gecikmeli). Toplam geciken: ₺${totalOverdue.toLocaleString(locale)}.`;
   } else if (dueTodayDebts.length > 0) {
     const totalDue = dueTodayDebts.reduce((sum, d) => sum + d.amount, 0);
     const topDebt = dueTodayDebts[0];
-    title = `🚨 Bugün Vadesi Gelen Ödemeniz Var!`;
-    body = `"${topDebt.name}" için ₺${topDebt.amount.toLocaleString("tr-TR")} ödemesinin son günü bugün. Toplam: ₺${totalDue.toLocaleString("tr-TR")}.`;
+    title = isEn
+      ? "🚨 You Have a Payment Due Today!"
+      : "🚨 Bugün Vadesi Gelen Ödemeniz Var!";
+    body = isEn
+      ? `Payment of ₺${topDebt.amount.toLocaleString(locale)} for "${topDebt.name}" is due today. Total: ₺${totalDue.toLocaleString(locale)}.`
+      : `"${topDebt.name}" için ₺${topDebt.amount.toLocaleString(locale)} ödemesinin son günü bugün. Toplam: ₺${totalDue.toLocaleString(locale)}.`;
   }
 
   const payload = JSON.stringify({
@@ -3441,28 +3459,36 @@ app.post("/api/trigger-overdue-push", async (req, res) => {
       headers: { "Urgency": "high" },
       TTL: 86400
     });
-    return res.json({ success: true, message: "Geçmiş borç bildirimi başarıyla telefona gönderildi!" });
+    return res.json({
+      success: true,
+      message: isEn
+        ? "Overdue debt notification sent to your device!"
+        : "Geçmiş borç bildirimi başarıyla telefona gönderildi!"
+    });
   } catch (err: any) {
     console.error("[Push Server] Error in trigger-overdue-push:", err);
-    return res.status(500).json({ error: err.message || "Bildirim iletilemedi" });
+    return res.status(500).json({ error: err.message || (isEn ? "Could not deliver notification" : "Bildirim iletilemedi") });
   }
 });
 
 // REST route to trigger a delayed test push notification for lockscreen diagnostics
 app.post("/api/send-test-push", async (req, res) => {
-  const { subscription, delaySeconds } = req.body;
+  const { subscription, delaySeconds, language } = req.body;
   if (!subscription || !subscription.endpoint) {
     return res.status(400).json({ error: "Geçersiz abonelik bilgisi" });
   }
 
+  const isEn = language === "en";
   const delay = Math.max(1, parseInt(delaySeconds, 10) || 5);
   const delayMs = delay * 1000;
   console.log(`[Push Server] Scheduled diagnostic test notification in ${delay} seconds.`);
 
   setTimeout(async () => {
     const payload = JSON.stringify({
-      title: "Bütçem Pro Alarm Sinyali ⏰",
-      body: "Harika! Telefon kapalıyken bile Web Push ve Service Worker bildirim sistemi kusursuz çalışıyor! 🔔",
+      title: isEn ? "Budget Pro Alarm Signal ⏰" : "Bütçem Pro Alarm Sinyali ⏰",
+      body: isEn
+        ? "Awesome! Web Push and Service Worker notifications are working smoothly even when your phone is locked! 🔔"
+        : "Harika! Telefon kapalıyken bile Web Push ve Service Worker bildirim sistemi kusursuz çalışıyor! 🔔",
       tag: "test-push-alarm-" + Date.now(),
       icon: "/notification-icon.png",
       badge: "/notification-icon.png",
@@ -3481,7 +3507,12 @@ app.post("/api/send-test-push", async (req, res) => {
     }
   }, delayMs);
 
-  res.json({ success: true, message: `Test bildirimi ${delay} saniye içinde gönderilecek. Telefonunuzu kilitleyebilirsiniz!` });
+  res.json({
+    success: true,
+    message: isEn
+      ? `Test notification will be sent in ${delay} seconds. You can lock your phone now!`
+      : `Test bildirimi ${delay} saniye içinde gönderilecek. Telefonunuzu kilitleyebilirsiniz!`
+  });
 });
 
 // ==========================================
@@ -4923,11 +4954,23 @@ setInterval(async () => {
           details.alarms = remainingAlarms;
 
           // Send a high-priority lockscreen push notification for each triggered alarm!
+          const isEnSub = details.language === "en";
           for (const alarm of triggeredAlarms) {
-            const alarmTitle = alarm.title || "Ödeme / Borç Hatırlatması";
+            const rawAlarmTitle = alarm.title || (isEnSub ? "Payment / Debt Reminder" : "Ödeme / Borç Hatırlatması");
+            const alarmTitle = isEnSub
+              ? String(rawAlarmTitle)
+                  .replace(/^Borç Son Ödeme Tarihi:\s*/i, "Debt Due Date: ")
+                  .replace(/^Taksit Son Ödeme:\s*/i, "Installment Due: ")
+                  .replace(/\((\d+)\/(\d+)\.\s*Taksit\)/gi, "(Installment $1/$2)")
+              : String(rawAlarmTitle)
+                  .replace(/^Debt Due Date:\s*/i, "Borç Son Ödeme Tarihi: ")
+                  .replace(/^Installment Due:\s*/i, "Taksit Son Ödeme: ")
+                  .replace(/\(Installment\s+(\d+)\/(\d+)\)/gi, "($1/$2. Taksit)");
             const payload = JSON.stringify({
-              title: "Bütçem Pro: Ödeme Vakti Geldi! ⏰",
-              body: `${alarmTitle} - Hatırlatıcı zamanı geldi!`,
+              title: isEnSub ? "Budget Pro: Payment Due! ⏰" : "Bütçem Pro: Ödeme Vakti Geldi! ⏰",
+              body: isEnSub
+                ? `${alarmTitle} - It's time for your reminder!`
+                : `${alarmTitle} - Hatırlatıcı zamanı geldi!`,
               alarmId: alarm.id,
               type: "alarm",
               tag: `alarm-${alarm.id || Date.now()}`,
@@ -4987,23 +5030,37 @@ setInterval(async () => {
         const closeUpcoming = (upcomingDebts || []).filter(d => d.daysLeft <= 3);
 
         if (overdueDebts.length > 0 || dueTodayDebts.length > 0 || closeUpcoming.length > 0) {
-          let title = "Bütçem Pro: Ödeme Hatırlatıcı ⏰";
+          const isEnSub = details.language === "en";
+          const subLocale = isEnSub ? "en-US" : "tr-TR";
+          let title = isEnSub ? "Budget Pro: Payment Reminder ⏰" : "Bütçem Pro: Ödeme Hatırlatıcı ⏰";
           let body = "";
 
           if (overdueDebts.length > 0) {
             const totalOverdue = overdueDebts.reduce((sum, d) => sum + (Number(d.remaining) || 0), 0);
             const topDebt = overdueDebts[0];
-            title = `⚠️ Gecikmiş Borç Uyarısı (${overdueDebts.length} Adet)`;
-            body = `Ödemesi geçen borcunuz var: "${topDebt.name}" (₺${Math.round(topDebt.remaining).toLocaleString("tr-TR")}, ${topDebt.daysLate} gün gecikti). Toplam Geciken: ₺${Math.round(totalOverdue).toLocaleString("tr-TR")}.`;
+            title = isEnSub
+              ? `⚠️ Overdue Debt Alert (${overdueDebts.length})`
+              : `⚠️ Gecikmiş Borç Uyarısı (${overdueDebts.length} Adet)`;
+            body = isEnSub
+              ? `You have an overdue debt: "${topDebt.name}" (₺${Math.round(topDebt.remaining).toLocaleString(subLocale)}, ${topDebt.daysLate} days overdue). Total overdue: ₺${Math.round(totalOverdue).toLocaleString(subLocale)}.`
+              : `Ödemesi geçen borcunuz var: "${topDebt.name}" (₺${Math.round(topDebt.remaining).toLocaleString(subLocale)}, ${topDebt.daysLate} gün gecikti). Toplam Geciken: ₺${Math.round(totalOverdue).toLocaleString(subLocale)}.`;
           } else if (dueTodayDebts.length > 0) {
             const totalDue = dueTodayDebts.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
             const topDebt = dueTodayDebts[0];
-            title = `🚨 Bugün Vadesi Gelen Ödemeniz Var!`;
-            body = `"${topDebt.name}" için ₺${Math.round(topDebt.amount).toLocaleString("tr-TR")} tutarındaki ödemenizin vadesi bugün! Toplam: ₺${Math.round(totalDue).toLocaleString("tr-TR")}.`;
+            title = isEnSub
+              ? "🚨 You Have a Payment Due Today!"
+              : "🚨 Bugün Vadesi Gelen Ödemeniz Var!";
+            body = isEnSub
+              ? `Payment of ₺${Math.round(topDebt.amount).toLocaleString(subLocale)} for "${topDebt.name}" is due today! Total: ₺${Math.round(totalDue).toLocaleString(subLocale)}.`
+              : `"${topDebt.name}" için ₺${Math.round(topDebt.amount).toLocaleString(subLocale)} tutarındaki ödemenizin vadesi bugün! Toplam: ₺${Math.round(totalDue).toLocaleString(subLocale)}.`;
           } else if (closeUpcoming.length > 0) {
             const topUpcoming = closeUpcoming[0];
-            title = `⏰ Yaklaşan Ödeme: "${topUpcoming.name}"`;
-            body = `"${topUpcoming.name}" ödemenize ${topUpcoming.daysLeft} gün kaldı (₺${Math.round(topUpcoming.remaining).toLocaleString("tr-TR")}).`;
+            title = isEnSub
+              ? `⏰ Upcoming Payment: "${topUpcoming.name}"`
+              : `⏰ Yaklaşan Ödeme: "${topUpcoming.name}"`;
+            body = isEnSub
+              ? `Your "${topUpcoming.name}" payment is due in ${topUpcoming.daysLeft} days (₺${Math.round(topUpcoming.remaining).toLocaleString(subLocale)}).`
+              : `"${topUpcoming.name}" ödemenize ${topUpcoming.daysLeft} gün kaldı (₺${Math.round(topUpcoming.remaining).toLocaleString(subLocale)}).`;
           }
 
           const payload = JSON.stringify({

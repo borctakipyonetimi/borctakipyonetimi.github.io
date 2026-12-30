@@ -8,7 +8,7 @@
  */
 
 import { LocalNotifications } from "@capacitor/local-notifications";
-import { getStoredAppLanguage } from "./i18nFormat";
+import { getStoredAppLanguage, type SupportedLanguage } from "./i18nFormat";
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
@@ -184,10 +184,11 @@ let isRequestingPermission = false;
 /**
  * Android 8.0+ için yüksek öncelikli özel sesli/titreşimli bildirim kanalını yapılandırır.
  */
-export async function initCapacitorNotificationChannel(): Promise<void> {
+export async function initCapacitorNotificationChannel(lang?: SupportedLanguage): Promise<void> {
   if (IS_NOTIFICATIONS_ISOLATED) return;
   if (typeof window === "undefined" || !isCapacitorAvailable()) return;
   try {
+    const isEn = (lang || getStoredAppLanguage()) === "en";
     if (typeof (LocalNotifications as any)?.deleteChannel === "function") {
       await LocalNotifications.deleteChannel({ id: "debt_reminders" }).catch(() => {});
       await LocalNotifications.deleteChannel({ id: "butcem_pro_alarms" }).catch(() => {});
@@ -195,8 +196,8 @@ export async function initCapacitorNotificationChannel(): Promise<void> {
     if (typeof (LocalNotifications as any)?.createChannel === "function") {
       await LocalNotifications.createChannel({
         id: REMINDER_NOTIFICATION_CHANNEL_ID,
-        name: getStoredAppLanguage() === "en" ? "Debt and Payment Reminders" : "Borç ve Ödeme Hatırlatıcıları",
-        description: getStoredAppLanguage() === "en"
+        name: isEn ? "Debt and Payment Reminders" : "Borç ve Ödeme Hatırlatıcıları",
+        description: isEn
           ? "System notifications and reminders for upcoming debts and installments"
           : "Vadesi gelen borçlar ve taksitler için sistem bildirimleri ve hatırlatıcıları",
         importance: 5,
@@ -210,6 +211,27 @@ export async function initCapacitorNotificationChannel(): Promise<void> {
   } catch (e) {
     // Graceful degradation
   }
+}
+
+/**
+ * Localizes known system-generated alarm title prefixes to match the active app language.
+ */
+export function localizeAlarmTitle(rawTitle: string, lang?: SupportedLanguage): string {
+  if (!rawTitle) return rawTitle;
+  const isEn = (lang || getStoredAppLanguage()) === "en";
+  let result = rawTitle;
+  if (isEn) {
+    result = result
+      .replace(/^Borç Son Ödeme Tarihi:\s*/i, "Debt Due Date: ")
+      .replace(/^Taksit Son Ödeme:\s*/i, "Installment Due: ")
+      .replace(/\((\d+)\/(\d+)\.\s*Taksit\)/gi, "(Installment $1/$2)");
+  } else {
+    result = result
+      .replace(/^Debt Due Date:\s*/i, "Borç Son Ödeme Tarihi: ")
+      .replace(/^Installment Due:\s*/i, "Taksit Son Ödeme: ")
+      .replace(/\(Installment\s+(\d+)\/(\d+)\)/gi, "($1/$2. Taksit)");
+  }
+  return result;
 }
 
 /**
@@ -571,8 +593,9 @@ export function scheduleAndroidDebtAlarm(
   message?: string
 ): boolean {
   if (IS_NOTIFICATIONS_ISOLATED) return false;
-  const safeTitle = title.trim() || "Ödeme Hatırlatması ⏰";
-  const safeMessage = message?.trim() || `Vadesi gelen borcunuz: ${safeTitle}`;
+  const isEn = getStoredAppLanguage() === "en";
+  const safeTitle = title.trim() || (isEn ? "Payment Reminder ⏰" : "Ödeme Hatırlatması ⏰");
+  const safeMessage = message?.trim() || (isEn ? `Upcoming debt payment: ${safeTitle}` : `Vadesi gelen borcunuz: ${safeTitle}`);
   
   // Geçmiş tarihlere alarm kurulmaz
   if (triggerAtMillis <= Date.now()) {
@@ -722,7 +745,7 @@ export function syncAllAlarmsToAndroid(
 
     if (triggerMillis && triggerMillis > now) {
       const isEn = getStoredAppLanguage() === "en";
-      const alarmTitle = alarm.title || (isEn ? "Payment Reminder" : "Ödeme Hatırlatması");
+      const alarmTitle = localizeAlarmTitle(alarm.title || "", isEn ? "en" : "tr") || (isEn ? "Payment Reminder" : "Ödeme Hatırlatması");
       const tarih = alarm.date
         ? new Date(alarm.date).toLocaleString(isEn ? "en-US" : "tr-TR")
         : (isEn ? "Scheduled Time" : "Belirtilen Zaman");

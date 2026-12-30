@@ -19,7 +19,7 @@
 
 import { Debt, InstallmentDebt } from "../types";
 import { parseDateParts } from "./dateUtils";
-import { getStoredAppLanguage } from "./i18nFormat";
+import { getStoredAppLanguage, type SupportedLanguage } from "./i18nFormat";
 import {
   initCapacitorNotificationChannel,
   scheduleAndroidDebtAlarm,
@@ -130,8 +130,15 @@ function getStorageKey(debtId: number | string): string {
 /**
  * Dinamik bildirim metinlerini ve başlıklarını üretir.
  */
-function getReminderCopy(debtName: string, remainingFormatted: string, dateFormatted: string, dayOffset: number, isOverdueDebt = false) {
-  const isEn = getStoredAppLanguage() === "en";
+function getReminderCopy(
+  debtName: string,
+  remainingFormatted: string,
+  dateFormatted: string,
+  dayOffset: number,
+  isOverdueDebt = false,
+  lang?: SupportedLanguage
+) {
+  const isEn = (lang || getStoredAppLanguage()) === "en";
   if (isEn) {
     let title = "🚨 Budget Pro: Payment Reminder!";
     let statusText = "Please check to avoid late fees!";
@@ -229,6 +236,7 @@ export interface ScheduleNotificationOptions {
   nowMs?: number;
   userName?: string;
   isInstallment?: boolean;
+  language?: SupportedLanguage;
 }
 
 /**
@@ -255,7 +263,8 @@ export function buildDebtNotificationItems(
   const dateParts = parseDateParts(debt.dueDate);
   if (!dateParts) return [];
 
-  const isEn = getStoredAppLanguage() === "en";
+  const activeLang: SupportedLanguage = options?.language || getStoredAppLanguage();
+  const isEn = activeLang === "en";
   const locale = isEn ? "en-US" : "tr-TR";
   const debtId = debt.id || 1;
   const debtName = debt.name?.trim() || (isEn ? "Payment" : "Ödeme");
@@ -297,7 +306,8 @@ export function buildDebtNotificationItems(
           remainingFormatted,
           dueDateFormatted,
           offset,
-          offset > 0
+          offset > 0,
+          activeLang
         );
 
         items.push({
@@ -323,7 +333,7 @@ export function buildDebtNotificationItems(
             debtId: Number(debtId),
             isInstallment: isInstallmentItem,
             borcAdi: debtName,
-            miktar: `${remainingFormatted} TL`,
+            miktar: `${remainingFormatted} ${isEn ? "TRY" : "TL"}`,
             tarih: dueDateFormatted,
             durum: statusText,
             dayOffset: offset
@@ -353,7 +363,8 @@ export function buildDebtNotificationItems(
           remainingFormatted,
           dueDateFormatted,
           totalLate,
-          true
+          true,
+          activeLang
         );
 
         items.push({
@@ -379,7 +390,7 @@ export function buildDebtNotificationItems(
             debtId: Number(debtId),
             isInstallment: isInstallmentItem,
             borcAdi: debtName,
-            miktar: `${remainingFormatted} TL`,
+            miktar: `${remainingFormatted} ${isEn ? "TRY" : "TL"}`,
             tarih: dueDateFormatted,
             durum: statusText,
             dayOffset: totalLate
@@ -420,7 +431,10 @@ export function buildInstallmentNotificationItems(
   nextDue.setMonth(nextDue.getMonth() + paid);
   const nextDueDateStr = `${nextDue.getFullYear()}-${String(nextDue.getMonth() + 1).padStart(2, '0')}-${String(nextDue.getDate()).padStart(2, '0')}`;
   const perAmount = (Number(inst.totalAmount) || 0) / count;
-  const instTitle = `${inst.name || "Taksit"} (${paid + 1}/${count}. Taksit)`;
+  const activeLang: SupportedLanguage = options?.language || getStoredAppLanguage();
+  const instTitle = activeLang === "en"
+    ? `${inst.name || "Installment"} (Installment ${paid + 1}/${count})`
+    : `${inst.name || "Taksit"} (${paid + 1}/${count}. Taksit)`;
 
   return buildDebtNotificationItems(
     {
@@ -478,7 +492,7 @@ export function buildWeekdayMorningReportItems(
       if (!dateParts) return;
       const dueDate = new Date(dateParts.year, dateParts.month, dateParts.day, 0, 0, 0, 0);
       activeItems.push({
-        name: d.name || (getStoredAppLanguage() === "en" ? "Debt" : "Borç"),
+        name: d.name || ((options?.language || getStoredAppLanguage()) === "en" ? "Debt" : "Borç"),
         amount: remaining,
         dueDate
       });
@@ -504,7 +518,7 @@ export function buildWeekdayMorningReportItems(
       nextDue.setMonth(nextDue.getMonth() + paid);
 
       const perAmount = (Number(inst.totalAmount) || 0) / count;
-      const isEn = getStoredAppLanguage() === "en";
+      const isEn = (options?.language || getStoredAppLanguage()) === "en";
       const instTitle = isEn
         ? `${inst.name || "Installment"} (Installment ${paid + 1}/${count})`
         : `${inst.name || "Taksit"} (${paid + 1}/${count}. Taksit)`;
@@ -520,7 +534,7 @@ export function buildWeekdayMorningReportItems(
   // Aktif borç yoksa alarm üretmeye gerek yok
   if (activeItems.length === 0) return [];
 
-  const isEnMorning = getStoredAppLanguage() === "en";
+  const isEnMorning = (options?.language || getStoredAppLanguage()) === "en";
   const rawUserName = options?.userName?.trim()
     || (typeof window !== "undefined" ? localStorage.getItem("user_profile_name") : "")?.trim()
     || (isEnMorning ? "VALUED USER" : "DEĞERLİ KULLANICIMIZ");
@@ -544,7 +558,7 @@ export function buildWeekdayMorningReportItems(
     }
 
     const targetStart = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate(), 0, 0, 0, 0).getTime();
-    const dateFormatted = targetDate.toLocaleDateString("tr-TR");
+    const dateFormatted = targetDate.toLocaleDateString(isEnMorning ? "en-US" : "tr-TR");
 
     // Hedef gün bazında durum analizi
     const overdueMorning: MorningDebtSummaryItem[] = [];
@@ -955,7 +969,7 @@ export async function rescheduleAllNotifications(
 
     // 4c. Önemli ve Resmi/Dini Günler (29 Ekim, 23 Nisan, 30 Ağustos vb.) alarmlarını derle
     try {
-      const specialDayItems = buildSpecialDayNotificationItems({ nowMs: options?.nowMs });
+      const specialDayItems = buildSpecialDayNotificationItems({ nowMs: options?.nowMs, language: options?.language });
       if (specialDayItems.length > 0) {
         allItems.push(...specialDayItems);
       }
@@ -1220,7 +1234,10 @@ export async function cancelSubscriptionExpiryNotifications(): Promise<void> {
 /**
  * Abonelik bitiş tarihine son 7 gün kala her gün saat 10:00'da hatırlatıcı bildirim kurar.
  */
-export async function scheduleSubscriptionExpiryNotifications(expiryDateStr?: string | null): Promise<number[]> {
+export async function scheduleSubscriptionExpiryNotifications(
+  expiryDateStr?: string | null,
+  lang?: SupportedLanguage
+): Promise<number[]> {
   if (typeof window === "undefined") return [];
   
   await cancelSubscriptionExpiryNotifications();
@@ -1250,7 +1267,7 @@ export async function scheduleSubscriptionExpiryNotifications(expiryDateStr?: st
       }
 
       const notifId = 990000 + dayBefore;
-      const isEnSub = getStoredAppLanguage() === "en";
+      const isEnSub = (lang || getStoredAppLanguage()) === "en";
       const title = isEnSub
         ? `🚨 Budget Pro: Your Subscription Expires in ${dayBefore} ${dayBefore === 1 ? "Day" : "Days"}!`
         : `🚨 Bütçem Pro: Aboneliğinizin Bitmesine ${dayBefore} Gün Kaldı!`;

@@ -19,7 +19,7 @@ import {
   REMINDER_NOTIFICATION_SOUND,
   scheduleAndroidDebtAlarm
 } from "./androidAlarmBridge";
-import { getStoredAppLanguage } from "./i18nFormat";
+import { getStoredAppLanguage, type SupportedLanguage } from "./i18nFormat";
 
 export interface SpecialDayDateRef {
   month: number; // 1 - 12
@@ -317,8 +317,13 @@ const SPECIAL_DAYS_EN: Record<string, { name: string; title: string; message: st
   }
 };
 
-export function resolveSpecialDayForYear(specialDay: SpecialDay, year: number, bayramDayNumber?: number): SpecialDay {
-  const isEn = getStoredAppLanguage() === "en";
+export function resolveSpecialDayForYear(
+  specialDay: SpecialDay,
+  year: number,
+  bayramDayNumber?: number,
+  lang?: SupportedLanguage
+): SpecialDay {
+  const isEn = (lang || getStoredAppLanguage()) === "en";
   const enEntry = isEn ? SPECIAL_DAYS_EN[specialDay.id] : undefined;
   const republicYearCount = Math.max(1, year - 1923);
   const name = enEntry?.name || specialDay.name;
@@ -483,7 +488,7 @@ export function getSpecialDayNotificationId(specialDay: SpecialDay, year: number
 /**
  * Önümüzdeki 1 yıl içindeki tüm önemli günler için OS seviyesinde bildirim şablonlarını derler.
  */
-export function buildSpecialDayNotificationItems(options?: { nowMs?: number }): LocalNotificationSchema[] {
+export function buildSpecialDayNotificationItems(options?: { nowMs?: number; language?: SupportedLanguage }): LocalNotificationSchema[] {
   const now = options?.nowMs ? new Date(options.nowMs) : new Date();
   const currentYear = now.getFullYear();
   const years = [currentYear, currentYear + 1];
@@ -492,7 +497,7 @@ export function buildSpecialDayNotificationItems(options?: { nowMs?: number }): 
   for (const year of years) {
     for (const sd of SPECIAL_DAYS) {
       const triggerDates = getSpecialDayDatesForYear(sd, year, 9, 0);
-      const resolved = resolveSpecialDayForYear(sd, year);
+      const resolved = resolveSpecialDayForYear(sd, year, undefined, options?.language);
 
       for (const triggerDate of triggerDates) {
         // Sadece gelecekteki (veya bugünün saat 09:00 öncesindeki) alarmları planla
@@ -547,10 +552,10 @@ export function buildSpecialDayNotificationItems(options?: { nowMs?: number }): 
  * Cihazın işletim sistemi bildirim kuyruğuna (Capacitor LocalNotifications / AlarmManager)
  * tüm özel gün alarmlarını kaydeder. Exact alarm izni yoksa güvenli fallback (exact: false) uygular.
  */
-export async function scheduleSpecialDayNotifications(): Promise<number> {
+export async function scheduleSpecialDayNotifications(options?: { language?: SupportedLanguage }): Promise<number> {
   if (IS_NOTIFICATIONS_ISOLATED) return 0;
   try {
-    const items = buildSpecialDayNotificationItems();
+    const items = buildSpecialDayNotificationItems({ language: options?.language });
     if (items.length === 0) return 0;
 
     if (typeof window === "undefined" || !isCapacitorAvailable()) {

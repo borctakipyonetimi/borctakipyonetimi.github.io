@@ -10,7 +10,7 @@ let activeAlarms = [];
 let activeDebts = [];
 let activeInstallments = [];
 let alarmTimers = [];
-let pushSettings = { enabled: true, frequency: "2", days: [1, 2, 3, 4, 5, 6, 0] };
+let pushSettings = { enabled: true, frequency: "2", days: [1, 2, 3, 4, 5, 6, 0], language: "tr" };
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -394,12 +394,14 @@ function rescheduleAlarms() {
 
     const delay = alarmTime - now;
 
+    const isSwEn = pushSettings && pushSettings.language === "en";
+
     // 1. Check if Notification Triggers are natively supported (PWA offline scheduled notifications when closed)
     if (delay > 0 && 'showTrigger' in self.Notification.prototype && typeof self.TimestampTrigger !== 'undefined') {
       try {
         const notifIcon = resolveNotificationIcon(alarm.title, alarm.body, appIcon);
-        self.registration.showNotification(alarm.title || "🚨 Bütçem Pro: Ödeme Hatırlatıcı!", {
-          body: alarm.body || alarm.title || "Planlanmış ödeme hatırlatıcı zamanı!",
+        self.registration.showNotification(alarm.title || (isSwEn ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!"), {
+          body: alarm.body || alarm.title || (isSwEn ? "Scheduled payment reminder time!" : "Planlanmış ödeme hatırlatıcı zamanı!"),
           icon: notifIcon,
           badge: appIcon,
           image: notifIcon,
@@ -409,7 +411,7 @@ function rescheduleAlarms() {
           requireInteraction: !alarm.silent,
           silent: !!alarm.silent,
           timestamp: alarmTime,
-          actions: [{ action: "open_app", title: "Uygulamayı Aç" }],
+          actions: [{ action: "open_app", title: isSwEn ? "Open App" : "Uygulamayı Aç" }],
           data: { url: "/?tab=notifications" },
           showTrigger: new self.TimestampTrigger(alarmTime)
         });
@@ -423,8 +425,8 @@ function rescheduleAlarms() {
     if (delay > 0 && delay < 24 * 60 * 60 * 1000) {
       const timerId = setTimeout(() => {
         const notifIcon = resolveNotificationIcon(alarm.title, alarm.body, appIcon);
-        self.registration.showNotification(alarm.title || "🚨 Bütçem Pro: Ödeme Hatırlatıcı!", {
-          body: alarm.body || alarm.title || "Hatırlatıcı zamanı geldi! ⏰",
+        self.registration.showNotification(alarm.title || (isSwEn ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!"), {
+          body: alarm.body || alarm.title || (isSwEn ? "Reminder time has arrived! ⏰" : "Hatırlatıcı zamanı geldi! ⏰"),
           icon: notifIcon,
           badge: appIcon,
           image: notifIcon,
@@ -434,7 +436,7 @@ function rescheduleAlarms() {
           requireInteraction: !alarm.silent,
           silent: !!alarm.silent,
           timestamp: Date.now(),
-          actions: [{ action: "open_app", title: "Uygulamayı Aç" }],
+          actions: [{ action: "open_app", title: isSwEn ? "Open App" : "Uygulamayı Aç" }],
           data: { url: "/?tab=notifications" }
         });
 
@@ -740,14 +742,16 @@ async function handleBackgroundSync(tag) {
   const filteredActiveAlarms = (activeAlarms || []).filter((a) => !isAlarmLinkedToPaidItem(a));
   const allCurrentAlarms = [...filteredActiveAlarms, ...buildAutoDebtAlarms()];
 
+  const isSwEn = pushSettings && pushSettings.language === "en";
+  const swLocale = isSwEn ? "en-US" : "tr-TR";
   if (Array.isArray(allCurrentAlarms)) {
     allCurrentAlarms.forEach((alarm) => {
       if (!alarm || !alarm.date) return;
       const alarmTime = alarm.timestamp || parseDateRobust(alarm.date);
       if (!isNaN(alarmTime) && alarmTime <= now && (now - alarmTime < 2 * 60 * 60 * 1000)) {
         const safeAlarmId = Math.abs(Number(alarm.debtId || alarm.id)) || 1;
-        self.registration.showNotification(alarm.title || "Bütçem Pro Hatırlatıcı ⏰", {
-          body: alarm.body || alarm.title || "Vadesi gelen ödeme / alarm hatırlatması!",
+        self.registration.showNotification(alarm.title || (isSwEn ? "Budget Pro Reminder ⏰" : "Bütçem Pro Hatırlatıcı ⏰"), {
+          body: alarm.body || alarm.title || (isSwEn ? "Upcoming payment / alarm reminder!" : "Vadesi gelen ödeme / alarm hatırlatması!"),
           icon: appIcon,
           badge: appIcon,
           image: appIcon,
@@ -756,7 +760,7 @@ async function handleBackgroundSync(tag) {
           renotify: false,
           requireInteraction: !alarm.silent,
           silent: !!alarm.silent,
-          actions: [{ action: "open_app", title: "Uygulamayı Aç" }],
+          actions: [{ action: "open_app", title: isSwEn ? "Open App" : "Uygulamayı Aç" }],
           data: { url: "/?tab=notifications", alarmId: safeAlarmId }
         });
         triggeredAlarmCount++;
@@ -827,7 +831,9 @@ async function handleBackgroundSync(tag) {
         if (!isNaN(bDate.getTime())) {
           bDate.setMonth(bDate.getMonth() + paid);
           const dueTime = new Date(bDate.getFullYear(), bDate.getMonth(), bDate.getDate()).getTime();
-          const instTitle = `${inst.title || inst.name || "Taksit"} (${paid + 1}/${count}. Taksit)`;
+          const instTitle = isSwEn
+            ? `${inst.title || inst.name || "Installment"} (Installment ${paid + 1}/${count})`
+            : `${inst.title || inst.name || "Taksit"} (${paid + 1}/${count}. Taksit)`;
 
           if (dueTime >= todayStart && dueTime < todayEnd) {
             dueTodayList.push({ name: instTitle, category: "taksit", amount: perInst });
@@ -849,22 +855,29 @@ async function handleBackgroundSync(tag) {
     const overdueTotal = overdueList.reduce((s, d) => s + (Number(d.amount) || 0), 0);
     const overdueSummary = overdueList.slice(0, 3).map(d => {
       const emoji = getDebtCategoryEmoji(d.name, d.category);
-      return `${emoji} ${d.name}: ${Math.round(Number(d.amount)).toLocaleString("tr-TR")} TL (${d.daysLate} gün gecikti)`;
+      return isSwEn
+        ? `${emoji} ${d.name}: ${Math.round(Number(d.amount)).toLocaleString(swLocale)} TRY (${d.daysLate}d overdue)`
+        : `${emoji} ${d.name}: ${Math.round(Number(d.amount)).toLocaleString(swLocale)} TL (${d.daysLate} gün gecikti)`;
     }).join("\n");
 
-    await self.registration.showNotification("⚠️ Bütçem Pro: Vadesi Geçmiş Ödemeler", {
-      body: `Ödenmemiş vadesi geçmiş ${overdueList.length} adet borcunuz bulunmaktadır:\n${overdueSummary}\nToplam Geciken: ${Math.round(overdueTotal).toLocaleString("tr-TR")} TL\nFaiz ve cezalardan kaçınmak için kontrol ediniz.`,
-      icon: appIcon,
-      badge: appIcon,
-      image: appIcon,
-      vibrate: [], // Sessiz, titreşimsiz
-      tag: "butcempro-silent-overdue-reminder",
-      renotify: false,
-      requireInteraction: false,
-      silent: true, // Sessizce gün içinde hatırlatma
-      actions: [{ action: "open_app", title: "Borçları Gör" }],
-      data: { url: "/?tab=debts" }
-    });
+    await self.registration.showNotification(
+      isSwEn ? "⚠️ Budget Pro: Overdue Payments" : "⚠️ Bütçem Pro: Vadesi Geçmiş Ödemeler",
+      {
+        body: isSwEn
+          ? `You have ${overdueList.length} unpaid overdue debt(s):\n${overdueSummary}\nTotal Overdue: ${Math.round(overdueTotal).toLocaleString(swLocale)} TRY\nPlease check to avoid late fees and interest.`
+          : `Ödenmemiş vadesi geçmiş ${overdueList.length} adet borcunuz bulunmaktadır:\n${overdueSummary}\nToplam Geciken: ${Math.round(overdueTotal).toLocaleString(swLocale)} TL\nFaiz ve cezalardan kaçınmak için kontrol ediniz.`,
+        icon: appIcon,
+        badge: appIcon,
+        image: appIcon,
+        vibrate: [], // Sessiz, titreşimsiz
+        tag: "butcempro-silent-overdue-reminder",
+        renotify: false,
+        requireInteraction: false,
+        silent: true, // Sessizce gün içinde hatırlatma
+        actions: [{ action: "open_app", title: isSwEn ? "View Debts" : "Borçları Gör" }],
+        data: { url: "/?tab=debts" }
+      }
+    );
   }
 
   // --- 7. VADESİ BUGÜN VEYA SON 3 GÜN KALAN BORÇLARIN GENEL ÖZETİ ---
@@ -872,29 +885,42 @@ async function handleBackgroundSync(tag) {
   if (activeAlerts.length > 0) {
     const topItems = activeAlerts.slice(0, 4);
     const totalDue = activeAlerts.reduce((s, d) => s + (Number(d.amount) || 0), 0);
-    const toplamMiktar = Math.round(totalDue).toLocaleString("tr-TR");
-    const dateFormatted = today.toLocaleDateString("tr-TR");
+    const toplamMiktar = Math.round(totalDue).toLocaleString(swLocale);
+    const dateFormatted = today.toLocaleDateString(swLocale);
 
     const userProfile = await loadCachedUserProfile();
     const rawName = (userProfile && userProfile.name ? userProfile.name.trim() : "") || (userProfile && userProfile.email ? userProfile.email.trim() : "");
-    const safeUser = rawName ? rawName.toUpperCase() : "BÜTÇEM PRO KULLANICISI";
+    const safeUser = rawName ? rawName.toUpperCase() : (isSwEn ? "BUDGET PRO USER" : "BÜTÇEM PRO KULLANICISI");
 
     const borcListesiMetni = topItems
       .map((d) => {
         const emoji = getDebtCategoryEmoji(d.name, d.category);
-        const statusText = d.daysLeft ? `Son ${d.daysLeft} gün` : "Vadesi BUGÜN";
-        return `${emoji} ${d.name}: ${Math.round(Number(d.amount)).toLocaleString("tr-TR")} TL (${statusText})`;
+        const statusText = d.daysLeft
+          ? (isSwEn ? `${d.daysLeft}d left` : `Son ${d.daysLeft} gün`)
+          : (isSwEn ? "Due TODAY" : "Vadesi BUGÜN");
+        return isSwEn
+          ? `${emoji} ${d.name}: ${Math.round(Number(d.amount)).toLocaleString(swLocale)} TRY (${statusText})`
+          : `${emoji} ${d.name}: ${Math.round(Number(d.amount)).toLocaleString(swLocale)} TL (${statusText})`;
       })
-      .concat(activeAlerts.length > topItems.length ? [`...ve ${activeAlerts.length - topItems.length} adet daha`] : [])
+      .concat(activeAlerts.length > topItems.length ? [isSwEn ? `...and ${activeAlerts.length - topItems.length} more` : `...ve ${activeAlerts.length - topItems.length} adet daha`] : [])
       .join("\n");
 
-    const bildirimBasligi = "📊 Bütçem Pro: Yaklaşan Ödeme Bildirimi";
-    const bildirimIcerigi = `👤 SN. ${safeUser}\n` +
-      `📅 Tarih: ${dateFormatted}\n\n` +
-      `📌 YAKLAŞAN / BUGÜNKÜ ÖDEMELERİNİZ:\n` +
-      `${borcListesiMetni}\n\n` +
-      `💰 Toplam Tutar: ${toplamMiktar} TL\n\n` +
-      `⚠️ Son ödeme tarihini kaçırmamak için ödemenizi yapmayı unutmayınız.`;
+    const bildirimBasligi = isSwEn
+      ? "📊 Budget Pro: Upcoming Payment Alert"
+      : "📊 Bütçem Pro: Yaklaşan Ödeme Bildirimi";
+    const bildirimIcerigi = isSwEn
+      ? `👤 DEAR ${safeUser}\n` +
+        `📅 Date: ${dateFormatted}\n\n` +
+        `📌 UPCOMING / TODAY'S PAYMENTS:\n` +
+        `${borcListesiMetni}\n\n` +
+        `💰 Total Amount: ${toplamMiktar} TRY\n\n` +
+        `⚠️ Please make your payment on time to avoid missing the due date.`
+      : `👤 SN. ${safeUser}\n` +
+        `📅 Tarih: ${dateFormatted}\n\n` +
+        `📌 YAKLAŞAN / BUGÜNKÜ ÖDEMELERİNİZ:\n` +
+        `${borcListesiMetni}\n\n` +
+        `💰 Toplam Tutar: ${toplamMiktar} TL\n\n` +
+        `⚠️ Son ödeme tarihini kaçırmamak için ödemenizi yapmayı unutmayınız.`;
 
     await self.registration.showNotification(bildirimBasligi, {
       body: bildirimIcerigi,
@@ -906,7 +932,7 @@ async function handleBackgroundSync(tag) {
       renotify: false,
       requireInteraction: true,
       silent: false,
-      actions: [{ action: "open_app", title: "Ödemeyi Gör" }],
+      actions: [{ action: "open_app", title: isSwEn ? "View Payment" : "Ödemeyi Gör" }],
       data: { url: "/?tab=debts" }
     });
   }
@@ -958,6 +984,10 @@ self.addEventListener("message", (event) => {
       activeAlarms = event.data.alarms;
       saveAlarmsToCache(activeAlarms);
     }
+    if (event.data.language === "en" || event.data.language === "tr") {
+      pushSettings = { ...pushSettings, language: event.data.language };
+      savePushSettingsToCache(pushSettings);
+    }
     rescheduleAlarms();
   }
 
@@ -980,10 +1010,12 @@ self.addEventListener("message", (event) => {
   }
 
   if (event.data.type === "SYNC_PUSH_SETTINGS") {
+    const nextLang = event.data.language === "en" ? "en" : event.data.language === "tr" ? "tr" : ((pushSettings && pushSettings.language) || "tr");
     pushSettings = {
       enabled: event.data.enabled !== false,
       frequency: event.data.frequency || "2",
-      days: normalizeSwNotificationDays(event.data.days || (pushSettings && pushSettings.days))
+      days: normalizeSwNotificationDays(event.data.days || (pushSettings && pushSettings.days)),
+      language: nextLang
     };
     savePushSettingsToCache(pushSettings);
     if (event.data.sonGenelBildirimZamani) {
