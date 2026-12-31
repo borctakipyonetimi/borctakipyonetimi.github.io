@@ -238,6 +238,19 @@ import {
   DEFAULT_NOTIFICATION_DAYS,
   getNotificationDays
 } from "./utils/notificationScheduler";
+import { SpecialDayBanner } from "./components/SpecialDayBanner";
+import {
+  getTodaySpecialDays,
+  getSpecialDayUserScope,
+  isSpecialDaysEnabled,
+  setSpecialDaysEnabledStorage,
+  getStoredUserBirthdayMMDD,
+  setStoredUserBirthdayMMDD,
+  isSpecialDayDismissedToday,
+  dismissSpecialDayToday,
+  isValidMMDD,
+  type SpecialDay as SpecialDayItem,
+} from "./utils/specialDays";
 
 // Capacitor resmi OneSignal başlatma motoru (Web ortamında güvenle bekletilir, Android/iOS cihazda çalışır)
 if (typeof OneSignal !== "undefined" && OneSignal && typeof OneSignal.initialize === "function") {
@@ -2140,22 +2153,105 @@ export default function App() {
   const [testPushStatus, setTestPushStatus] = useState<string>("");
   const [isPushSubscribed, setIsPushSubscribed] = useState<boolean>(false);
 
-  // Bugün Önemli Gün / Resmi Tatil Durumu (29 Ekim vb.)
-  const [activeSpecialDay, setActiveSpecialDay] = useState<any>(() => {
-    if (typeof window !== "undefined") {
-      return getTodaySpecialDay();
+  // Özel Günler, Yılbaşı (31 Aralık–1 Ocak), Doğum Günü (MM-DD) & Resmi/Dini Bayram Durumu
+  const specialDayUserScope = useMemo(
+    () => getSpecialDayUserScope(currentUser || authCtx?.user?.email, authCtx?.user?.uid),
+    [currentUser, authCtx?.user?.email, authCtx?.user?.uid]
+  );
+  const [specialDaysEnabled, setSpecialDaysEnabled] = useState<boolean>(() =>
+    isSpecialDaysEnabled(getSpecialDayUserScope(currentUser || authCtx?.user?.email, authCtx?.user?.uid))
+  );
+  const [userBirthdayMMDD, setUserBirthdayMMDD] = useState<string | null>(() =>
+    getStoredUserBirthdayMMDD(getSpecialDayUserScope(currentUser || authCtx?.user?.email, authCtx?.user?.uid))
+  );
+  const [specialDayTick, setSpecialDayTick] = useState<number>(0);
+  const lastLoadedSpecialPrefUidRef = useRef<string | null>(null);
+
+  // Kullanıcı değiştiğinde yerel ayarları yükle ve oturum açıksa Firestore profiliyle eşitle
+  useEffect(() => {
+    setSpecialDaysEnabled(isSpecialDaysEnabled(specialDayUserScope));
+    setUserBirthdayMMDD(getStoredUserBirthdayMMDD(specialDayUserScope));
+
+    const uid = authCtx?.user?.uid || auth.currentUser?.uid;
+    if (!uid || !auth.currentUser || auth.currentUser.isAnonymous) {
+      lastLoadedSpecialPrefUidRef.current = null;
+      return;
     }
-    return null;
-  });
-  const [showSpecialDayBanner, setShowSpecialDayBanner] = useState<boolean>(() => {
-    if (typeof window !== "undefined") {
-      const todaySd = getTodaySpecialDay();
-      if (!todaySd) return false;
-      const todayStr = getLocalDateString();
-      return localStorage.getItem(`special_banner_dismissed_${todayStr}_${todaySd.id}`) !== "true";
+    if (lastLoadedSpecialPrefUidRef.current === uid) return;
+    lastLoadedSpecialPrefUidRef.current = uid;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const snap = await getDoc(doc(firestore, "users", uid));
+        if (cancelled || !snap.exists()) return;
+        const data = snap.data();
+        if (typeof data?.specialDaysEnabled === "boolean") {
+          setSpecialDaysEnabled(data.specialDaysEnabled);
+          setSpecialDaysEnabledStorage(data.specialDaysEnabled, specialDayUserScope);
+        }
+        if (typeof data?.userBirthdayMMDD === "string") {
+          const validBday = isValidMMDD(data.userBirthdayMMDD) ? data.userBirthdayMMDD : null;
+          setUserBirthdayMMDD(validBday);
+          setStoredUserBirthdayMMDD(validBday, specialDayUserScope);
+        }
+      } catch (err) {
+        console.warn("[SpecialDays] Firestore pref load skipped:", (err as Error)?.message || err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [specialDayUserScope, authCtx?.user?.uid]);
+
+  const handleToggleSpecialDays = useCallback((nextEnabled: boolean) => {
+    setSpecialDaysEnabled(nextEnabled);
+    setSpecialDaysEnabledStorage(nextEnabled, specialDayUserScope);
+    const uid = auth.currentUser?.uid || authCtx?.user?.uid;
+    if (uid && auth.currentUser && !auth.currentUser.isAnonymous) {
+      setDoc(doc(firestore, "users", uid), { specialDaysEnabled: nextEnabled }, { merge: true }).catch(() => {});
     }
-    return false;
-  });
+    if (nextEnabled) {
+      scheduleSpecialDayNotifications({
+        language,
+        enabled: true,
+        birthdayMMDD: userBirthdayMMDD,
+        userName: userProfileName
+      }).catch(() => {});
+    }
+  }, [specialDayUserScope, authCtx?.user?.uid, language, userBirthdayMMDD, userProfileName]);
+
+  const handleSaveUserBirthday = useCallback((mmdd: string | null) => {
+    const clean = mmdd && isValidMMDD(mmdd) ? mmdd : null;
+    setUserBirthdayMMDD(clean);
+    setStoredUserBirthdayMMDD(clean, specialDayUserScope);
+    setSpecialDayTick((t) => t + 1);
+    const uid = auth.currentUser?.uid || authCtx?.user?.uid;
+    if (uid && auth.currentUser && !auth.currentUser.isAnonymous) {
+      setDoc(doc(firestore, "users", uid), { userBirthdayMMDD: clean || "" }, { merge: true }).catch(() => {});
+    }
+    scheduleSpecialDayNotifications({
+      language,
+      enabled: specialDaysEnabled,
+      birthdayMMDD: clean,
+      userName: userProfileName
+    }).catch(() => {});
+  }, [specialDayUserScope, authCtx?.user?.uid, language, specialDaysEnabled, userProfileName]);
+
+  const visibleSpecialDays = useMemo<SpecialDayItem[]>(() => {
+    if (!specialDaysEnabled || typeof window === "undefined") return [];
+    const todayList = getTodaySpecialDays(new Date(), language, {
+      birthdayMMDD: userBirthdayMMDD,
+      userName: userProfileName
+    });
+    return todayList.filter((sd) => !isSpecialDayDismissedToday(sd.id, specialDayUserScope));
+  }, [specialDaysEnabled, language, userBirthdayMMDD, userProfileName, specialDayUserScope, specialDayTick]);
+
+  const handleDismissSpecialDayToday = useCallback((specialDayId: string) => {
+    dismissSpecialDayToday(specialDayId, specialDayUserScope);
+    setSpecialDayTick((t) => t + 1);
+  }, [specialDayUserScope]);
 
   const triggerDiagnosticTestPush = async () => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
@@ -2782,45 +2878,43 @@ export default function App() {
     setToastMessage("");
   };
 
-  // Önemli Günler ve Resmi/Dini Bayramlar (10 Kasım, 24 Kasım Öğretmenler Günü, 29 Ekim vb.) Otomatik Bildirim ve Tebrik Sistemi
+  // Önemli Günler, Yılbaşı (31 Aralık–1 Ocak), Doğum Günü ve Resmi/Dini Bayramlar Otomatik Bildirim ve Gün Değişimi Kontrolü
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     const runSpecialDayCheck = () => {
       try {
-        const activeSdLang = getStoredAppLanguage();
-        const todaySd = getTodaySpecialDay(undefined, activeSdLang);
-        setActiveSpecialDay(todaySd);
+        setSpecialDayTick((t) => t + 1);
+        if (!specialDaysEnabled) return;
 
-        if (todaySd) {
-          const todayStr = getLocalDateString();
-          const isDismissed = localStorage.getItem(`special_banner_dismissed_${todayStr}_${todaySd.id}`) === "true";
-          setShowSpecialDayBanner(!isDismissed);
-        } else {
-          setShowSpecialDayBanner(false);
-        }
-
+        const activeSdLang = language || getStoredAppLanguage();
         checkAndTriggerTodaySpecialDayNotification((title, body, id, sd) => {
           sendSystemNotification(title, body, true, id);
-          triggerToast(`${sd?.emoji || "🇹🇷"} ${title}`, 5000);
-          try {
-            confetti({
-              particleCount: 60,
-              spread: 75,
-              origin: { y: 0.6 }
-            });
-          } catch (_) {}
-        }, activeSdLang);
+          triggerToast(`${sd?.emoji || "🎉"} ${title}`, 5000);
+          // Anma günlerinde (10 Kasım, 18 Mart, 15 Temmuz) ve milli bayramlarda konfeti patlatma
+          if (sd?.category !== "commemoration" && sd?.category !== "national") {
+            try {
+              confetti({
+                particleCount: 45,
+                spread: 70,
+                origin: { y: 0.55 },
+                disableForReducedMotion: true
+              });
+            } catch (_) {}
+          }
+        }, activeSdLang, {
+          enabled: specialDaysEnabled,
+          userScope: specialDayUserScope,
+          birthdayMMDD: userBirthdayMMDD,
+          userName: userProfileName
+        });
       } catch (err) {
         console.warn("[App.tsx] Özel gün kontrol uyarısı:", err);
       }
     };
 
-    // Açılışta hemen ve ardından 1.5 saniye sonra kontrol et
     runSpecialDayCheck();
     const initialTimer = setTimeout(runSpecialDayCheck, 1500);
-
-    // Her 30 dakikada bir arka plan kontrolü yap
     const intervalTimer = setInterval(runSpecialDayCheck, 30 * 60 * 1000);
 
     const handleVisibilityOrFocus = () => {
@@ -2831,8 +2925,12 @@ export default function App() {
     document.addEventListener("visibilitychange", handleVisibilityOrFocus);
     window.addEventListener("focus", handleVisibilityOrFocus);
 
-    // Tüm özel gün alarmlarını OS kuyruğuna planla (allowWhileIdle / Exact Alarm fallback)
-    scheduleSpecialDayNotifications({ language: getStoredAppLanguage() }).catch((err) => {
+    scheduleSpecialDayNotifications({
+      language: language || getStoredAppLanguage(),
+      enabled: specialDaysEnabled,
+      birthdayMMDD: userBirthdayMMDD,
+      userName: userProfileName
+    }).catch((err) => {
       console.warn("[App.tsx] scheduleSpecialDayNotifications hatası:", err);
     });
 
@@ -2842,7 +2940,7 @@ export default function App() {
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
       window.removeEventListener("focus", handleVisibilityOrFocus);
     };
-  }, []);
+  }, [specialDaysEnabled, language, userBirthdayMMDD, specialDayUserScope, userProfileName]);
 
   // Robust client-side Web Push subscription manager
   const registerPushSubscription = async (
@@ -12096,35 +12194,13 @@ export default function App() {
           </div>
         )}
 
-        {/* Özel Gün ve Milli/Dini Bayram Tebrik Kartı */}
-        {activeSpecialDay && showSpecialDayBanner && (
-          <div className="relative mb-3.5 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-red-600 via-red-700 to-rose-800 text-white shadow-lg border border-red-500/40 flex items-start sm:items-center justify-between gap-3 overflow-hidden">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="text-2xl sm:text-3xl filter drop-shadow-sm select-none shrink-0">
-                {activeSpecialDay.emoji || "🇹🇷"}
-              </span>
-              <div className="min-w-0">
-                <h4 className="text-xs sm:text-sm font-black tracking-wide text-white flex items-center gap-1.5 flex-wrap">
-                  <span>{activeSpecialDay.title}</span>
-                </h4>
-                <p className="text-[11px] sm:text-xs text-red-100 font-medium leading-relaxed mt-0.5">
-                  {activeSpecialDay.message}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setShowSpecialDayBanner(false);
-                const todayStr = getLocalDateString();
-                localStorage.setItem(`special_banner_dismissed_${todayStr}_${activeSpecialDay.id}`, "true");
-              }}
-              className="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition shrink-0 cursor-pointer"
-              title={language === "en" ? "Close" : "Kapat"}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+        {/* Özel Günler, Yılbaşı (31 Aralık–1 Ocak), Doğum Günü ve Resmi/Dini Bayram Tebrik Kartı */}
+        {visibleSpecialDays.length > 0 && (
+          <SpecialDayBanner
+            specialDays={visibleSpecialDays}
+            onDismissToday={handleDismissSpecialDayToday}
+            colorTheme={colorTheme}
+          />
         )}
 
         {activeTab === "overview" && (
@@ -13511,6 +13587,10 @@ export default function App() {
             setShowAssistantRobot={setShowAssistantRobot}
             assistantCompanionId={assistantCompanionId}
             onSelectAssistantCompanion={handleSelectAssistantCompanion}
+            specialDaysEnabled={specialDaysEnabled}
+            onToggleSpecialDays={handleToggleSpecialDays}
+            userBirthdayMMDD={userBirthdayMMDD}
+            onSaveUserBirthday={handleSaveUserBirthday}
           />
         )}
 

@@ -1078,6 +1078,36 @@ html.ad-transition-dark-lock header[data-app-header="true"] {
   will-change: transform, opacity;
 }
 
+@keyframes special-twinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.15) rotate(18deg);
+  }
+}
+
+@keyframes special-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+.special-twinkle {
+  animation: special-twinkle 3s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.special-float {
+  animation: special-float 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .robot-idle-float,
   .robot-idle-shadow,
@@ -1098,7 +1128,9 @@ html.ad-transition-dark-lock header[data-app-header="true"] {
   .robot-pointer-nudge,
   .robot-eye-blink,
   .robot-antenna-glow,
-  .robot-bubble-pop {
+  .robot-bubble-pop,
+  .special-twinkle,
+  .special-float {
     animation: none !important;
   }
 }

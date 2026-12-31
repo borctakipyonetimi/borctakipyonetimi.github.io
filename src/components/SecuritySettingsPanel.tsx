@@ -46,13 +46,20 @@ import {
   LayoutGrid,
   Gauge,
   Compass,
-  Globe
+  Globe,
+  PartyPopper,
+  Cake
 } from "lucide-react";
 import { isPassActive } from "../utils/rewardedAdService";
 import { useFeatureAccess } from "./FeatureAccessBadge";
 import { downloadFileWithCustomName } from "../utils/fileDownloadHelper";
 import { ASSISTANT_COMPANIONS, CompanionAvatar, type CompanionId } from "./AssistantCompanionSvg";
 import { useLanguage } from "../context/LanguageContext";
+import {
+  formatMMDDLabel,
+  getDaysInMonthForBirthday,
+  isValidMMDD,
+} from "../utils/specialDays";
 
 interface SecuritySettingsPanelProps {
   language?: string;
@@ -95,6 +102,10 @@ interface SecuritySettingsPanelProps {
   setShowAssistantRobot?: (show: boolean) => void;
   assistantCompanionId?: CompanionId;
   onSelectAssistantCompanion?: (id: CompanionId) => void;
+  specialDaysEnabled?: boolean;
+  onToggleSpecialDays?: (enabled: boolean) => void;
+  userBirthdayMMDD?: string | null;
+  onSaveUserBirthday?: (mmdd: string | null) => void;
 }
 
 export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
@@ -137,13 +148,32 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
   setShowAssistantRobot,
   assistantCompanionId = "robot",
   onSelectAssistantCompanion,
+  specialDaysEnabled = true,
+  onToggleSpecialDays,
+  userBirthdayMMDD = null,
+  onSaveUserBirthday,
 }) => {
   const exportAccess = useFeatureAccess("export", isPremium);
   const importAccess = useFeatureAccess("import", isPremium);
-  const { language: activeLanguage, setLanguage: setAppLanguage, availableLanguages, meta: activeLangMeta, tKey } = useLanguage();
+  const { language: activeLanguage, setLanguage: setAppLanguage, availableLanguages, meta: activeLangMeta, tKey, getMonthName } = useLanguage();
   const isEn = activeLanguage === "en";
-  type SettingsView = "home" | "language" | "pin" | "theme" | "companion" | "marquee" | "cloud_sync" | "backup_name";
+  type SettingsView = "home" | "language" | "pin" | "theme" | "companion" | "marquee" | "cloud_sync" | "backup_name" | "birthday";
   const [currentView, setCurrentView] = useState<SettingsView>("home");
+  const [bdayMonth, setBdayMonth] = useState<number>(() => {
+    if (userBirthdayMMDD && isValidMMDD(userBirthdayMMDD)) return Number(userBirthdayMMDD.split("-")[0]);
+    return 1;
+  });
+  const [bdayDay, setBdayDay] = useState<number>(() => {
+    if (userBirthdayMMDD && isValidMMDD(userBirthdayMMDD)) return Number(userBirthdayMMDD.split("-")[1]);
+    return 1;
+  });
+
+  useEffect(() => {
+    if (userBirthdayMMDD && isValidMMDD(userBirthdayMMDD)) {
+      setBdayMonth(Number(userBirthdayMMDD.split("-")[0]));
+      setBdayDay(Number(userBirthdayMMDD.split("-")[1]));
+    }
+  }, [userBirthdayMMDD]);
 
   // Delete Account State
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -642,6 +672,12 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
       icon: <FileJson className="w-5 h-5" />,
       iconBg: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
     },
+    birthday: {
+      title: tKey("setting_birthday"),
+      subtitle: tKey("setting_birthday_subtitle"),
+      icon: <Cake className="w-5 h-5" />,
+      iconBg: "bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400",
+    },
   };
 
   return (
@@ -852,6 +888,63 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                     </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+              )}
+
+              {/* Özel Gün Kutlamaları Toggle */}
+              {onToggleSpecialDays && (
+                <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
+                      <PartyPopper className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                        {tKey("setting_special_days")}
+                      </div>
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                        {tKey("setting_special_days_desc")}
+                      </div>
+                    </div>
+                  </div>
+                  {renderToggle(
+                    Boolean(specialDaysEnabled),
+                    () => {
+                      const next = !specialDaysEnabled;
+                      onToggleSpecialDays(next);
+                      onSuccessToast(next ? tKey("setting_special_days_on_toast") : tKey("setting_special_days_off_toast"));
+                    },
+                    tKey("setting_special_days"),
+                    "bg-amber-500"
+                  )}
+                </div>
+              )}
+
+              {/* Doğum Günü (İsteğe Bağlı, MM-DD) */}
+              {onSaveUserBirthday && specialDaysEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setCurrentView("birthday")}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400 border border-fuchsia-500/20 flex items-center justify-center shrink-0">
+                      <Cake className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                        {tKey("setting_birthday")}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-sm font-bold text-slate-500 dark:text-slate-300">
+                      {userBirthdayMMDD && isValidMMDD(userBirthdayMMDD)
+                        ? formatMMDDLabel(userBirthdayMMDD, activeLanguage)
+                        : tKey("setting_birthday_not_set")}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </div>
                 </button>
               )}
 
@@ -1276,6 +1369,109 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           </div>
         </div>
       )}
+
+      {/* ============================================================ */}
+      {/* FOCUSED SUB-VIEW: DOĞUM GÜNÜ (MM-DD, İSTEĞE BAĞLI)            */}
+      {/* ============================================================ */}
+      {currentView === "birthday" && onSaveUserBirthday && (() => {
+        const maxDays = getDaysInMonthForBirthday(bdayMonth);
+        const safeDay = Math.min(bdayDay, maxDays);
+        const previewMMDD = `${String(bdayMonth).padStart(2, "0")}-${String(safeDay).padStart(2, "0")}`;
+        return (
+          <div className="space-y-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-5 shadow-xs">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400 border border-fuchsia-500/20 flex items-center justify-center shrink-0">
+                  <Cake className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-base font-black text-slate-900 dark:text-white">
+                    {formatMMDDLabel(previewMMDD, activeLanguage)}
+                  </div>
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {tKey("setting_birthday_subtitle")}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1.5">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    {tKey("setting_birthday_month")}
+                  </span>
+                  <select
+                    value={bdayMonth}
+                    onChange={(e) => {
+                      const nextM = Number(e.target.value);
+                      setBdayMonth(nextM);
+                      const limit = getDaysInMonthForBirthday(nextM);
+                      if (bdayDay > limit) setBdayDay(limit);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-fuchsia-500"
+                  >
+                    {Array.from({ length: 12 }, (_, idx) => (
+                      <option key={idx + 1} value={idx + 1}>
+                        {getMonthName(idx, "long")}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="space-y-1.5">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    {tKey("setting_birthday_day")}
+                  </span>
+                  <select
+                    value={safeDay}
+                    onChange={(e) => setBdayDay(Number(e.target.value))}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-fuchsia-500"
+                  >
+                    {Array.from({ length: maxDays }, (_, idx) => (
+                      <option key={idx + 1} value={idx + 1}>
+                        {idx + 1}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSaveUserBirthday(previewMMDD);
+                    onSuccessToast(tKey("setting_birthday_saved_toast"));
+                    setCurrentView("home");
+                  }}
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-sm font-black transition cursor-pointer active:scale-[0.98]"
+                >
+                  {tKey("setting_birthday_save")}
+                </button>
+                {userBirthdayMMDD && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSaveUserBirthday(null);
+                      onSuccessToast(tKey("setting_birthday_cleared_toast"));
+                      setCurrentView("home");
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold transition cursor-pointer"
+                  >
+                    {tKey("setting_birthday_clear")}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 bg-fuchsia-50 dark:bg-fuchsia-950/25 border border-fuchsia-200/70 dark:border-fuchsia-900/40 rounded-2xl flex items-start gap-3">
+              <Shield className="w-4 h-4 text-fuchsia-600 dark:text-fuchsia-400 shrink-0 mt-0.5" />
+              <p className="text-xs font-medium text-fuchsia-900 dark:text-fuchsia-200 leading-relaxed">
+                {tKey("setting_birthday_privacy_note")}
+              </p>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ============================================================ */}
       {/* FOCUSED SUB-VIEW: KARAKTER SEÇİMİ                             */}
