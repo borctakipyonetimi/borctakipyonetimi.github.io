@@ -210,6 +210,8 @@ import {
   shareAndroidNativeBackupFile,
   openAndroidGoogleDrive,
   localizeAlarmTitle,
+  localizeNotificationText,
+  setAndroidAppLanguage,
   REMINDER_NOTIFICATION_CHANNEL_ID,
   REMINDER_NOTIFICATION_SOUND
 } from "./utils/androidAlarmBridge";
@@ -2785,7 +2787,8 @@ export default function App() {
 
     const runSpecialDayCheck = () => {
       try {
-        const todaySd = getTodaySpecialDay();
+        const activeSdLang = getStoredAppLanguage();
+        const todaySd = getTodaySpecialDay(undefined, activeSdLang);
         setActiveSpecialDay(todaySd);
 
         if (todaySd) {
@@ -2806,7 +2809,7 @@ export default function App() {
               origin: { y: 0.6 }
             });
           } catch (_) {}
-        });
+        }, activeSdLang);
       } catch (err) {
         console.warn("[App.tsx] Özel gün kontrol uyarısı:", err);
       }
@@ -4792,6 +4795,10 @@ export default function App() {
       paid: number;
     }[] = [];
 
+    const isEnUpcoming = language === "en";
+    const upcomingLocale = isEnUpcoming ? "en-US" : "tr-TR";
+    const upcomingCurr = isEnUpcoming ? "TRY" : "TL";
+
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -4809,12 +4816,20 @@ export default function App() {
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
         if (diffDays <= 3) {
+          const remainingFormatted = (debt.amount - debt.paid).toLocaleString(upcomingLocale);
+          const absDays = Math.abs(diffDays);
           list.push({
             id: `upcoming-debt-${debt.id}`,
-            title: `Borç Ödemesi: ${debt.name}`,
+            title: isEnUpcoming ? `Debt Payment: ${debt.name}` : `Borç Ödemesi: ${debt.name}`,
             desc: diffDays < 0 
-              ? `Vadesi ${Math.abs(diffDays)} gün geçti! Ödenmesi gereken kalan tutar: ${(debt.amount - debt.paid).toLocaleString("tr-TR")} TL`
-              : `Son ödeme tarihine ${diffDays === 0 ? "BUGÜN" : `${diffDays} gün`} kaldı! Kalan Tutar: ${(debt.amount - debt.paid).toLocaleString("tr-TR")} TL`,
+              ? (isEnUpcoming
+                  ? `Overdue by ${absDays} ${absDays === 1 ? "day" : "days"}! Remaining balance: ${remainingFormatted} ${upcomingCurr}`
+                  : `Vadesi ${absDays} gün geçti! Ödenmesi gereken kalan tutar: ${remainingFormatted} ${upcomingCurr}`)
+              : (isEnUpcoming
+                  ? (diffDays === 0
+                      ? `Due TODAY! Remaining: ${remainingFormatted} ${upcomingCurr}`
+                      : `${diffDays} ${diffDays === 1 ? "day" : "days"} left until due date! Remaining: ${remainingFormatted} ${upcomingCurr}`)
+                  : `Son ödeme tarihine ${diffDays === 0 ? "BUGÜN" : `${diffDays} gün`} kaldı! Kalan Tutar: ${remainingFormatted} ${upcomingCurr}`),
             dueDate: debt.dueDate,
             daysLeft: diffDays,
             type: "upcoming",
@@ -4842,6 +4857,8 @@ export default function App() {
 
         if (diffDays <= 3) {
           const perInstallmentAmount = inst.totalAmount / inst.installmentCount;
+          const perInstFormatted = perInstallmentAmount.toLocaleString(upcomingLocale);
+          const absDays = Math.abs(diffDays);
           
           let dateStr = inst.firstDueDate;
           try {
@@ -4850,10 +4867,18 @@ export default function App() {
 
           list.push({
             id: `upcoming-inst-${inst.id}`,
-            title: `${inst.name} (Taksit ${inst.paidInstallmentCount + 1}/${inst.installmentCount})`,
+            title: isEnUpcoming
+              ? `${inst.name} (Installment ${inst.paidInstallmentCount + 1}/${inst.installmentCount})`
+              : `${inst.name} (Taksit ${inst.paidInstallmentCount + 1}/${inst.installmentCount})`,
             desc: diffDays < 0
-              ? `Vadesi ${Math.abs(diffDays)} gün geçti! Taksit Tutarı: ${perInstallmentAmount.toLocaleString("tr-TR")} TL`
-              : `Son ödeme tarihine ${diffDays === 0 ? "BUGÜN" : `${diffDays} gün`} kaldı! Taksit Tutarı: ${perInstallmentAmount.toLocaleString("tr-TR")} TL`,
+              ? (isEnUpcoming
+                  ? `Overdue by ${absDays} ${absDays === 1 ? "day" : "days"}! Installment amount: ${perInstFormatted} ${upcomingCurr}`
+                  : `Vadesi ${absDays} gün geçti! Taksit Tutarı: ${perInstFormatted} ${upcomingCurr}`)
+              : (isEnUpcoming
+                  ? (diffDays === 0
+                      ? `Due TODAY! Installment amount: ${perInstFormatted} ${upcomingCurr}`
+                      : `${diffDays} ${diffDays === 1 ? "day" : "days"} left until due date! Installment amount: ${perInstFormatted} ${upcomingCurr}`)
+                  : `Son ödeme tarihine ${diffDays === 0 ? "BUGÜN" : `${diffDays} gün`} kaldı! Taksit Tutarı: ${perInstFormatted} ${upcomingCurr}`),
             dueDate: dateStr,
             daysLeft: diffDays,
             type: "upcoming",
@@ -5302,6 +5327,7 @@ export default function App() {
       });
     }
 
+    setAndroidAppLanguage(language);
     initCapacitorNotificationChannel(language).catch(() => {});
 
     const timer = setTimeout(() => {
@@ -12646,7 +12672,7 @@ export default function App() {
                                       ) : (
                                         <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 font-mono text-[9px] font-black rounded uppercase shrink-0">ALARM</span>
                                       )}
-                                      <span className="break-words">💌 {n.title}</span>
+                                      <span className="break-words">💌 {localizeNotificationText(n.title, language)}</span>
                                     </span>
                                     <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                                       {!isRead ? (
@@ -12673,7 +12699,7 @@ export default function App() {
                                   </div>
                                   {isExpanded && (detailBody || n.date) && (
                                     <div className="pt-2 border-t border-slate-100 dark:border-slate-700/50 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
-                                      {detailBody && <p className="leading-relaxed">{detailBody}</p>}
+                                      {detailBody && <p className="leading-relaxed">{localizeNotificationText(detailBody, language)}</p>}
                                       {n.date && (
                                         <p className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
                                           {new Date(n.date).toLocaleString(language === "en" ? "en-US" : "tr-TR")}

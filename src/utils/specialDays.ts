@@ -397,7 +397,7 @@ function matchMultiDayHoliday(target: Date, startYear: number, startRef: Special
  * Belirtilen bir tarihin (varsayılan: bugün) önemli gün olup olmadığını kontrol eder.
  * Ay-gün eşleşmesi, yıl dönümü metni ve çok günlük dini bayram aralıklarını dinamik olarak çözer.
  */
-export function getTodaySpecialDay(testDate?: Date): SpecialDay | null {
+export function getTodaySpecialDay(testDate?: Date, lang?: SupportedLanguage): SpecialDay | null {
   const target = testDate || new Date();
   const year = target.getFullYear();
   const month = target.getMonth() + 1; // 1 - 12
@@ -406,7 +406,7 @@ export function getTodaySpecialDay(testDate?: Date): SpecialDay | null {
   for (const sd of SPECIAL_DAYS) {
     if (sd.isFixed) {
       if (sd.month === month && sd.day === day) {
-        return resolveSpecialDayForYear(sd, year);
+        return resolveSpecialDayForYear(sd, year, undefined, lang);
       }
     } else {
       const duration = Math.max(1, sd.durationDays || 1);
@@ -419,7 +419,7 @@ export function getTodaySpecialDay(testDate?: Date): SpecialDay | null {
         for (const ref of refs) {
           const dayNum = matchMultiDayHoliday(target, y, ref, duration);
           if (dayNum !== null) {
-            return resolveSpecialDayForYear(sd, year, dayNum);
+            return resolveSpecialDayForYear(sd, year, dayNum, lang);
           }
         }
       }
@@ -428,7 +428,7 @@ export function getTodaySpecialDay(testDate?: Date): SpecialDay | null {
       if (!hasDefinedMapForCurrentYear) {
         const hijriDayNum = getHijriHolidayDayNumber(sd.id, target);
         if (hijriDayNum !== null) {
-          return resolveSpecialDayForYear(sd, year, hijriDayNum);
+          return resolveSpecialDayForYear(sd, year, hijriDayNum, lang);
         }
       }
     }
@@ -562,7 +562,7 @@ export async function scheduleSpecialDayNotifications(options?: { language?: Sup
       return 0;
     }
 
-    await initCapacitorNotificationChannel().catch(() => {});
+    await initCapacitorNotificationChannel(options?.language).catch(() => {});
 
     // İzin kontrolü: İzin yoksa sessizce çık (arka planda çökme/hata üretmez)
     try {
@@ -617,11 +617,12 @@ export async function scheduleSpecialDayNotifications(options?: { language?: Sup
  * ve henüz gönderilmediyse anında kullanıcıya iletir.
  */
 export function checkAndTriggerTodaySpecialDayNotification(
-  sendNotificationFn: (title: string, body: string, id: number, specialDay: SpecialDay) => void
+  sendNotificationFn: (title: string, body: string, id: number, specialDay: SpecialDay) => void,
+  lang?: SupportedLanguage
 ): boolean {
   try {
     const now = new Date();
-    const todaySpecialDay = getTodaySpecialDay(now);
+    const todaySpecialDay = getTodaySpecialDay(now, lang);
     if (!todaySpecialDay) return false;
 
     const todayDateStr = getLocalDateString(now);

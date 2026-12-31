@@ -140,12 +140,37 @@ function isAllowedSwNotificationDay(dateOrMs) {
   return allowedDays.includes(d.getDay());
 }
 
+function localizeSwAlarmTitle(rawTitle, isSwEn) {
+  if (!rawTitle) return rawTitle;
+  let result = String(rawTitle);
+  if (isSwEn) {
+    result = result
+      .replace(/^Borç Son Ödeme Tarihi:\s*/i, "Debt Due Date: ")
+      .replace(/^Taksit Son Ödeme:\s*/i, "Installment Due: ")
+      .replace(/^Borç Ödemesi:\s*/i, "Debt Payment: ")
+      .replace(/\((\d+)\/(\d+)\.\s*Taksit\)/gi, "(Installment $1/$2)")
+      .replace(/\(Taksit\s+(\d+)\/(\d+)\)/gi, "(Installment $1/$2)")
+      .replace(/Vadesi gelen ödemeniz:\s*/gi, "Upcoming payment: ");
+  } else {
+    result = result
+      .replace(/^Debt Due Date:\s*/i, "Borç Son Ödeme Tarihi: ")
+      .replace(/^Installment Due:\s*/i, "Taksit Son Ödeme: ")
+      .replace(/^Debt Payment:\s*/i, "Borç Ödemesi: ")
+      .replace(/\(Installment\s+(\d+)\/(\d+)\)/gi, "($1/$2. Taksit)")
+      .replace(/Upcoming payment:\s*/gi, "Vadesi gelen ödemeniz: ");
+  }
+  return result;
+}
+
 function buildAutoDebtAlarms() {
   const autoAlarms = [];
   const now = Date.now();
   const today = new Date();
   const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
   const hours = getSwNotificationHours(pushSettings && pushSettings.frequency);
+  const isSwEn = pushSettings && pushSettings.language === "en";
+  const swLocale = isSwEn ? "en-US" : "tr-TR";
+  const swCurr = isSwEn ? "TRY" : "TL";
 
   // 1. Normal Borçlar İçin Otomatik Alarm
   if (Array.isArray(activeDebts)) {
@@ -159,7 +184,8 @@ function buildAutoDebtAlarms() {
       if (debt.dueDate) {
         const dueTime = parseDateRobust(debt.dueDate);
         if (!isNaN(dueTime)) {
-          const debtName = debt.name || "Borç";
+          const debtName = debt.name || (isSwEn ? "Debt" : "Borç");
+          const amtText = `${Math.round(remaining).toLocaleString(swLocale)} ${swCurr}`;
 
           if (dueTime < todayStart) {
             // Vadesi geçmiş borç: Seçili günler için alarm üret
@@ -171,11 +197,16 @@ function buildAutoDebtAlarms() {
                 const targetDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset, hour, 0, 0, 0);
                 const triggerTime = targetDate.getTime();
                 if (triggerTime > now) {
+                  const lateDays = daysLate + dayOffset;
                   autoAlarms.push({
                     id: `auto-overdue-${debt.id || Math.random()}-${dayOffset}-${hour}`,
                     debtId: debt.id,
-                    title: `⚠️ Gecikmiş Borç: ${debtName} (${daysLate + dayOffset} gün gecikti)`,
-                    body: `${debtName} ödemeniz vadesini geçti. Tutar: ${Math.round(remaining).toLocaleString("tr-TR")} TL. Faiz işlememesi için ödeyiniz.`,
+                    title: isSwEn
+                      ? `⚠️ Overdue Debt: ${debtName} (${lateDays} ${lateDays === 1 ? "day" : "days"} overdue)`
+                      : `⚠️ Gecikmiş Borç: ${debtName} (${lateDays} gün gecikti)`,
+                    body: isSwEn
+                      ? `Your ${debtName} payment is overdue. Amount: ${amtText}. Please pay soon to avoid late fees.`
+                      : `${debtName} ödemeniz vadesini geçti. Tutar: ${amtText}. Faiz işlememesi için ödeyiniz.`,
                     date: new Date(triggerTime).toISOString(),
                     timestamp: triggerTime,
                     isAuto: true,
@@ -194,10 +225,18 @@ function buildAutoDebtAlarms() {
                 const triggerTime = targetDate.getTime();
 
                 if (triggerTime > now) {
-                  const title = dayOffset === 0
-                    ? `🚨 Son Ödeme Günü Bugün! (${debtName})`
-                    : `⏰ Son ${dayOffset} Gün Kaldı! (${debtName})`;
-                  const body = `${debtName} için son ${dayOffset === 0 ? "gün bugün" : dayOffset + " gün kaldı"}. Tutar: ${Math.round(remaining).toLocaleString("tr-TR")} TL`;
+                  const title = isSwEn
+                    ? (dayOffset === 0
+                        ? `🚨 Due Date Is Today! (${debtName})`
+                        : `⏰ ${dayOffset} ${dayOffset === 1 ? "Day" : "Days"} Left! (${debtName})`)
+                    : (dayOffset === 0
+                        ? `🚨 Son Ödeme Günü Bugün! (${debtName})`
+                        : `⏰ Son ${dayOffset} Gün Kaldı! (${debtName})`);
+                  const body = isSwEn
+                    ? (dayOffset === 0
+                        ? `${debtName} is due today. Amount: ${amtText}`
+                        : `${dayOffset} ${dayOffset === 1 ? "day" : "days"} left for ${debtName}. Amount: ${amtText}`)
+                    : `${debtName} için son ${dayOffset === 0 ? "gün bugün" : dayOffset + " gün kaldı"}. Tutar: ${amtText}`;
 
                   autoAlarms.push({
                     id: `auto-debt-${debt.id || Math.random()}-${dayOffset}-${hour}`,
@@ -228,13 +267,16 @@ function buildAutoDebtAlarms() {
       if (isPaid) return;
       const total = Number(inst.totalAmount) || 0;
       const perInst = count > 0 ? total / count : 0;
+      const instAmtText = `${Math.round(perInst).toLocaleString(swLocale)} ${swCurr}`;
 
       if (paid < count && inst.firstDueDate) {
         const bDate = new Date(inst.firstDueDate);
         if (!isNaN(bDate.getTime())) {
           bDate.setMonth(bDate.getMonth() + paid);
           const dueTime = new Date(bDate.getFullYear(), bDate.getMonth(), bDate.getDate()).getTime();
-          const instTitle = `${inst.title || inst.name || "Taksit"} (${paid + 1}/${count}. Taksit)`;
+          const instTitle = isSwEn
+            ? `${inst.title || inst.name || "Installment"} (Installment ${paid + 1}/${count})`
+            : `${inst.title || inst.name || "Taksit"} (${paid + 1}/${count}. Taksit)`;
 
           if (dueTime < todayStart) {
             const daysLate = Math.max(1, Math.floor((todayStart - dueTime) / (1000 * 60 * 60 * 24)));
@@ -245,11 +287,16 @@ function buildAutoDebtAlarms() {
                 const targetDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset, hour, 0, 0, 0);
                 const triggerTime = targetDate.getTime();
                 if (triggerTime > now) {
+                  const lateDays = daysLate + dayOffset;
                   autoAlarms.push({
                     id: `auto-overdue-inst-${inst.id || Math.random()}-${dayOffset}-${hour}`,
                     debtId: inst.id,
-                    title: `⚠️ Gecikmiş Taksit: ${instTitle} (${daysLate + dayOffset} gün gecikti)`,
-                    body: `${instTitle} taksit ödemeniz gecikmiştir. Tutar: ${Math.round(perInst).toLocaleString("tr-TR")} TL`,
+                    title: isSwEn
+                      ? `⚠️ Overdue Installment: ${instTitle} (${lateDays} ${lateDays === 1 ? "day" : "days"} overdue)`
+                      : `⚠️ Gecikmiş Taksit: ${instTitle} (${lateDays} gün gecikti)`,
+                    body: isSwEn
+                      ? `Your ${instTitle} payment is overdue. Amount: ${instAmtText}`
+                      : `${instTitle} taksit ödemeniz gecikmiştir. Tutar: ${instAmtText}`,
                     date: new Date(triggerTime).toISOString(),
                     timestamp: triggerTime,
                     isAuto: true,
@@ -267,10 +314,16 @@ function buildAutoDebtAlarms() {
                 const triggerTime = targetDate.getTime();
 
                 if (triggerTime > now) {
-                  const title = dayOffset === 0
-                    ? `🚨 Taksit Günü Bugün! (${instTitle})`
-                    : `⏰ Taksite Son ${dayOffset} Gün! (${instTitle})`;
-                  const body = `${instTitle} taksit ödemeniz için son gün yaklaştı. Tutar: ${Math.round(perInst).toLocaleString("tr-TR")} TL`;
+                  const title = isSwEn
+                    ? (dayOffset === 0
+                        ? `🚨 Installment Due Today! (${instTitle})`
+                        : `⏰ ${dayOffset} ${dayOffset === 1 ? "Day" : "Days"} Left for Installment! (${instTitle})`)
+                    : (dayOffset === 0
+                        ? `🚨 Taksit Günü Bugün! (${instTitle})`
+                        : `⏰ Taksite Son ${dayOffset} Gün! (${instTitle})`);
+                  const body = isSwEn
+                    ? `${instTitle} due date is approaching. Amount: ${instAmtText}`
+                    : `${instTitle} taksit ödemeniz için son gün yaklaştı. Tutar: ${instAmtText}`;
 
                   autoAlarms.push({
                     id: `auto-inst-${inst.id || Math.random()}-${dayOffset}-${hour}`,
@@ -304,8 +357,10 @@ function buildAutoDebtAlarms() {
         autoAlarms.push({
           id: `auto-weekday-morning-report-${dayOffset}`,
           debtId: 888000 + dayOffset,
-          title: "📊 Bütçem Pro: Günlük Sabah Borç Raporu 🌅",
-          body: `Günaydın! Toplam ${totalDebtsCount} adet aktif borç ve taksitinizi inceleyip günlük finansal planlamanızı yapabilirsiniz.`,
+          title: isSwEn ? "📊 Budget Pro: Daily Morning Debt Report 🌅" : "📊 Bütçem Pro: Günlük Sabah Borç Raporu 🌅",
+          body: isSwEn
+            ? `Good morning! You have ${totalDebtsCount} active debt(s) and installment(s) to review for your daily plan.`
+            : `Günaydın! Toplam ${totalDebtsCount} adet aktif borç ve taksitinizi inceleyip günlük finansal planlamanızı yapabilirsiniz.`,
           date: new Date(triggerTime).toISOString(),
           timestamp: triggerTime,
           isAuto: true,
@@ -320,18 +375,19 @@ function buildAutoDebtAlarms() {
 
 // Önemli Günler ve Resmi/Dini Bayramlar Takvimi (Service Worker Arka Plan Kontrolü)
 const SW_SPECIAL_DAYS = [
-  { id: "cumhuriyet-bayrami", month: 10, day: 29, title: "29 Ekim Cumhuriyet Bayramınız Kutlu Olsun! 🇹🇷", body: "Bütçem Pro ailesi olarak Cumhuriyetimizin kurucusu Gazi Mustafa Kemal Atatürk'ü ve silah arkadaşlarını minnetle anıyoruz. Cumhuriyetimizin 103. yılı kutlu olsun!" },
-  { id: "ataturku-anma", month: 11, day: 10, title: "10 Kasım: Sevgi, Saygı ve Özlemle Anıyoruz 🇹🇷", body: "Cumhuriyetimizin kurucusu Ulu Önder Gazi Mustafa Kemal Atatürk'ü saygı, minnet ve sonsuz özlemle anıyoruz." },
-  { id: "zafer-bayrami", month: 8, day: 30, title: "30 Ağustos Zafer Bayramınız Kutlu Olsun! 🇹🇷", body: "Büyük Zafer'in yıl dönümünde Gazi Mustafa Kemal Atatürk ve silah arkadaşlarını minnetle anıyoruz." },
-  { id: "ulusal-egemenlik", month: 4, day: 23, title: "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı Kutlu Olsun! 🇹🇷", body: "Geleceğimizin teminatı tüm çocuklarımızın bayramını kutluyor; Atatürk'ü minnetle anıyoruz." },
-  { id: "genclik-spor", month: 5, day: 19, title: "19 Mayıs Gençlik ve Spor Bayramınız Kutlu Olsun! 🇹🇷", body: "Tüm gençlerimizin 19 Mayıs Atatürk'ü Anma, Gençlik ve Spor Bayramı kutlu olsun." },
-  { id: "demokrasi-birlik", month: 7, day: 15, title: "15 Temmuz Demokrasi ve Milli Birlik Günü 🇹🇷", body: "Vatanımız uğruna can veren tüm aziz şehitlerimizi rahmet ve minnetle anıyoruz." },
-  { id: "yilbasi", month: 1, day: 1, title: "Mutlu Yıllar! Sağlık, Huzur ve Bereket Dolu Bir Yıl Dileriz 🎊", body: "Yeni yılın size ve sevdiklerinize sağlık, mutluluk ve finansal başarılar getirmesini dileriz." },
-  { id: "emek-dayanisma", month: 5, day: 1, title: "1 Mayıs Emek ve Dayanışma Günü Kutlu Olsun! 🛠️", body: "Tüm emekçilerimizin 1 Mayıs Emek ve Dayanışma Günü kutlu olsun." }
+  { id: "cumhuriyet-bayrami", month: 10, day: 29, title: "29 Ekim Cumhuriyet Bayramınız Kutlu Olsun! 🇹🇷", body: "Bütçem Pro ailesi olarak Cumhuriyetimizin kurucusu Gazi Mustafa Kemal Atatürk'ü ve silah arkadaşlarını minnetle anıyoruz. Cumhuriyetimizin 103. yılı kutlu olsun!", enTitle: "Happy Republic Day! 🇹🇷", enBody: "As the Budget Pro family, we honor Gazi Mustafa Kemal Atatürk and his comrades on Republic Day!" },
+  { id: "ataturku-anma", month: 11, day: 10, title: "10 Kasım: Sevgi, Saygı ve Özlemle Anıyoruz 🇹🇷", body: "Cumhuriyetimizin kurucusu Ulu Önder Gazi Mustafa Kemal Atatürk'ü saygı, minnet ve sonsuz özlemle anıyoruz.", enTitle: "November 10: Remembered with Love & Respect 🇹🇷", enBody: "We remember Gazi Mustafa Kemal Atatürk, founder of the Republic, with respect, gratitude, and eternal longing." },
+  { id: "zafer-bayrami", month: 8, day: 30, title: "30 Ağustos Zafer Bayramınız Kutlu Olsun! 🇹🇷", body: "Büyük Zafer'in yıl dönümünde Gazi Mustafa Kemal Atatürk ve silah arkadaşlarını minnetle anıyoruz.", enTitle: "Happy August 30 Victory Day! 🇹🇷", enBody: "On the anniversary of the Great Victory, we remember Gazi Mustafa Kemal Atatürk and all heroes with gratitude." },
+  { id: "ulusal-egemenlik", month: 4, day: 23, title: "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı Kutlu Olsun! 🇹🇷", body: "Geleceğimizin teminatı tüm çocuklarımızın bayramını kutluyor; Atatürk'ü minnetle anıyoruz.", enTitle: "Happy April 23 Children's Day! 🇹🇷", enBody: "Celebrating all children, the promise of our future, on National Sovereignty and Children's Day." },
+  { id: "genclik-spor", month: 5, day: 19, title: "19 Mayıs Gençlik ve Spor Bayramınız Kutlu Olsun! 🇹🇷", body: "Tüm gençlerimizin 19 Mayıs Atatürk'ü Anma, Gençlik ve Spor Bayramı kutlu olsun.", enTitle: "Happy May 19 Youth & Sports Day! 🇹🇷", enBody: "Celebrating all youth on May 19 Commemoration of Atatürk, Youth and Sports Day." },
+  { id: "demokrasi-birlik", month: 7, day: 15, title: "15 Temmuz Demokrasi ve Milli Birlik Günü 🇹🇷", body: "Vatanımız uğruna can veren tüm aziz şehitlerimizi rahmet ve minnetle anıyoruz.", enTitle: "July 15 Democracy & National Unity Day 🇹🇷", enBody: "We remember all martyrs with mercy and our veterans with gratitude." },
+  { id: "yilbasi", month: 1, day: 1, title: "Mutlu Yıllar! Sağlık, Huzur ve Bereket Dolu Bir Yıl Dileriz 🎊", body: "Yeni yılın size ve sevdiklerinize sağlık, mutluluk ve finansal başarılar getirmesini dileriz.", enTitle: "Happy New Year! Wishing You Health & Prosperity 🎊", enBody: "May the new year bring health, happiness, and financial success to you and your loved ones." },
+  { id: "emek-dayanisma", month: 5, day: 1, title: "1 Mayıs Emek ve Dayanışma Günü Kutlu Olsun! 🛠️", body: "Tüm emekçilerimizin 1 Mayıs Emek ve Dayanışma Günü kutlu olsun.", enTitle: "Happy May 1 Labor & Solidarity Day! 🛠️", enBody: "Celebrating all workers on Labor and Solidarity Day." }
 ];
 
 async function checkSpecialDayAndNotify() {
   try {
+    const isSwEn = pushSettings && pushSettings.language === "en";
     const now = new Date();
     const m = now.getMonth() + 1;
     const d = now.getDate();
@@ -345,8 +401,10 @@ async function checkSpecialDayAndNotify() {
 
         if (!alreadySent) {
           const appIcon = self.location.origin + "/notification-icon.png";
-          await self.registration.showNotification(sd.title, {
-            body: sd.body,
+          const sdTitle = isSwEn ? (sd.enTitle || sd.title) : sd.title;
+          const sdBody = isSwEn ? (sd.enBody || sd.body) : sd.body;
+          await self.registration.showNotification(sdTitle, {
+            body: sdBody,
             icon: appIcon,
             badge: appIcon,
             image: appIcon,
@@ -355,14 +413,14 @@ async function checkSpecialDayAndNotify() {
             renotify: false,
             requireInteraction: true,
             timestamp: Date.now(),
-            actions: [{ action: "open_app", title: "Uygulamayı Aç" }],
+            actions: [{ action: "open_app", title: isSwEn ? "Open App" : "Uygulamayı Aç" }],
             data: { url: "/?tab=overview" }
           });
 
           await cache.put(cacheKey, new Response(JSON.stringify({ sentAt: Date.now() }), {
             headers: { "Content-Type": "application/json" }
           }));
-          console.log("[SW] Özel gün bildirimi arka planda gönderildi:", sd.title);
+          console.log("[SW] Özel gün bildirimi arka planda gönderildi:", sdTitle);
         }
         break;
       }
@@ -395,13 +453,15 @@ function rescheduleAlarms() {
     const delay = alarmTime - now;
 
     const isSwEn = pushSettings && pushSettings.language === "en";
+    const locAlarmTitle = localizeSwAlarmTitle(alarm.title, isSwEn);
+    const locAlarmBody = localizeSwAlarmTitle(alarm.body, isSwEn);
 
     // 1. Check if Notification Triggers are natively supported (PWA offline scheduled notifications when closed)
     if (delay > 0 && 'showTrigger' in self.Notification.prototype && typeof self.TimestampTrigger !== 'undefined') {
       try {
-        const notifIcon = resolveNotificationIcon(alarm.title, alarm.body, appIcon);
-        self.registration.showNotification(alarm.title || (isSwEn ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!"), {
-          body: alarm.body || alarm.title || (isSwEn ? "Scheduled payment reminder time!" : "Planlanmış ödeme hatırlatıcı zamanı!"),
+        const notifIcon = resolveNotificationIcon(locAlarmTitle, locAlarmBody, appIcon);
+        self.registration.showNotification(locAlarmTitle || (isSwEn ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!"), {
+          body: locAlarmBody || locAlarmTitle || (isSwEn ? "Scheduled payment reminder time!" : "Planlanmış ödeme hatırlatıcı zamanı!"),
           icon: notifIcon,
           badge: appIcon,
           image: notifIcon,
@@ -424,9 +484,9 @@ function rescheduleAlarms() {
     // 2. Active background setTimeout fallback
     if (delay > 0 && delay < 24 * 60 * 60 * 1000) {
       const timerId = setTimeout(() => {
-        const notifIcon = resolveNotificationIcon(alarm.title, alarm.body, appIcon);
-        self.registration.showNotification(alarm.title || (isSwEn ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!"), {
-          body: alarm.body || alarm.title || (isSwEn ? "Reminder time has arrived! ⏰" : "Hatırlatıcı zamanı geldi! ⏰"),
+        const notifIcon = resolveNotificationIcon(locAlarmTitle, locAlarmBody, appIcon);
+        self.registration.showNotification(locAlarmTitle || (isSwEn ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!"), {
+          body: locAlarmBody || locAlarmTitle || (isSwEn ? "Reminder time has arrived! ⏰" : "Hatırlatıcı zamanı geldi! ⏰"),
           icon: notifIcon,
           badge: appIcon,
           image: notifIcon,
@@ -718,7 +778,7 @@ async function handleBackgroundSync(tag) {
     if (!linkedId) return false;
     const isInstAlarm = alarm.itemType === "installment"
       || (Number(alarm.id) >= 800000 && Number(alarm.id) < 900000)
-      || (typeof alarm.title === "string" && alarm.title.startsWith("Taksit"));
+      || (typeof alarm.title === "string" && (alarm.title.startsWith("Taksit") || alarm.title.startsWith("Installment")));
     if (isInstAlarm && Array.isArray(activeInstallments)) {
       const inst = activeInstallments.find((i) => i && Number(i.id) === Number(linkedId));
       if (inst) {
@@ -750,8 +810,10 @@ async function handleBackgroundSync(tag) {
       const alarmTime = alarm.timestamp || parseDateRobust(alarm.date);
       if (!isNaN(alarmTime) && alarmTime <= now && (now - alarmTime < 2 * 60 * 60 * 1000)) {
         const safeAlarmId = Math.abs(Number(alarm.debtId || alarm.id)) || 1;
-        self.registration.showNotification(alarm.title || (isSwEn ? "Budget Pro Reminder ⏰" : "Bütçem Pro Hatırlatıcı ⏰"), {
-          body: alarm.body || alarm.title || (isSwEn ? "Upcoming payment / alarm reminder!" : "Vadesi gelen ödeme / alarm hatırlatması!"),
+        const locTitle = localizeSwAlarmTitle(alarm.title, isSwEn);
+        const locBody = localizeSwAlarmTitle(alarm.body, isSwEn);
+        self.registration.showNotification(locTitle || (isSwEn ? "Budget Pro Reminder ⏰" : "Bütçem Pro Hatırlatıcı ⏰"), {
+          body: locBody || locTitle || (isSwEn ? "Upcoming payment / alarm reminder!" : "Vadesi gelen ödeme / alarm hatırlatması!"),
           icon: appIcon,
           badge: appIcon,
           image: appIcon,
@@ -800,15 +862,15 @@ async function handleBackgroundSync(tag) {
         const dueTime = parseDateRobust(debt.dueDate);
         if (!isNaN(dueTime)) {
           if (dueTime >= todayStart && dueTime < todayEnd) {
-            dueTodayList.push({ name: debt.name || "Borç", category: debt.category || "", amount: remaining });
+            dueTodayList.push({ name: debt.name || (isSwEn ? "Debt" : "Borç"), category: debt.category || "", amount: remaining });
           } else if (dueTime < todayStart) {
             // Vadesi geçmiş borç
             const daysLate = Math.max(1, Math.floor((todayStart - dueTime) / (1000 * 60 * 60 * 24)));
-            overdueList.push({ name: debt.name || "Borç", category: debt.category || "", amount: remaining, daysLate, isOverdue: true });
+            overdueList.push({ name: debt.name || (isSwEn ? "Debt" : "Borç"), category: debt.category || "", amount: remaining, daysLate, isOverdue: true });
           } else if (dueTime >= todayEnd && dueTime <= (todayStart + 3 * 24 * 60 * 60 * 1000)) {
             // Son 3 gün kalmış borç
             const daysLeft = Math.ceil((dueTime - todayStart) / (1000 * 60 * 60 * 24));
-            upcomingThreeDaysList.push({ name: debt.name || "Borç", category: debt.category || "", amount: remaining, daysLeft });
+            upcomingThreeDaysList.push({ name: debt.name || (isSwEn ? "Debt" : "Borç"), category: debt.category || "", amount: remaining, daysLeft });
           }
         }
       }
@@ -1051,9 +1113,15 @@ self.addEventListener("message", (event) => {
 
 // Handle push notifications received from Web Push / FCM
 self.addEventListener("push", (event) => {
+  const isSwEn = pushSettings && pushSettings.language === "en";
+  const defaultTitle = isSwEn ? "Budget Pro: Payment Due! ⏰" : "Bütçem Pro: Ödeme Vakti Geldi! ⏰";
+  const defaultBody = isSwEn
+    ? "Your scheduled debt or installment reminder is due!"
+    : "Planlanmış borç veya taksit hatırlatıcınızın zamanı geldi!";
+
   let data = {
-    title: "Bütçem Pro: Ödeme Vakti Geldi! ⏰",
-    body: "Planlanmış borç veya taksit hatırlatıcınızın zamanı geldi!",
+    title: defaultTitle,
+    body: defaultBody,
     url: "/?tab=notifications"
   };
 
@@ -1062,19 +1130,21 @@ self.addEventListener("push", (event) => {
       data = event.data.json();
     } catch (e) {
       data = {
-        title: "Bütçem Pro: Ödeme Vakti Geldi! ⏰",
-        body: event.data.text() || "Ödeme vaktiniz geldi!",
+        title: defaultTitle,
+        body: event.data.text() || (isSwEn ? "Payment time has arrived!" : "Ödeme vaktiniz geldi!"),
         url: "/?tab=notifications"
       };
     }
   }
 
   const appIcon = self.location.origin + "/notification-icon.png";
-  const dynamicIcon = resolveNotificationIcon(data.title, data.body, data.icon || appIcon);
+  const locPushTitle = localizeSwAlarmTitle(data.title, isSwEn) || defaultTitle;
+  const locPushBody = localizeSwAlarmTitle(data.body, isSwEn) || defaultBody;
+  const dynamicIcon = resolveNotificationIcon(locPushTitle, locPushBody, data.icon || appIcon);
   const targetUrl = data.url || "/?tab=notifications";
 
   const notifOptions = {
-    body: data.body || "Planlanmış alarm / ödeme hatırlatması! ⏰",
+    body: locPushBody,
     icon: dynamicIcon,
     badge: appIcon,
     image: dynamicIcon,
@@ -1085,8 +1155,8 @@ self.addEventListener("push", (event) => {
     silent: !!data.silent,
     timestamp: Date.now(),
     actions: [
-      { action: "open_app", title: "Uygulamayı Aç" },
-      { action: "dismiss", title: "Kapat" }
+      { action: "open_app", title: isSwEn ? "Open App" : "Uygulamayı Aç" },
+      { action: "dismiss", title: isSwEn ? "Dismiss" : "Kapat" }
     ],
     data: {
       url: targetUrl,
@@ -1096,7 +1166,7 @@ self.addEventListener("push", (event) => {
   };
 
   const notificationPromise = self.registration.showNotification(
-    data.title || "Bütçem Pro: Ödeme Vakti Geldi! ⏰",
+    locPushTitle,
     notifOptions
   ).then(() => {
     console.log("[Service Worker] Notification displayed successfully:", data.title);

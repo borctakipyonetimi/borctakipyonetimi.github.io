@@ -22,6 +22,7 @@ import {
   normalizeLanguage,
 } from "../utils/i18nFormat";
 import { TranslationKey, TranslationParams, t as translateText, tKey as translateKey } from "../utils/translations";
+import { setAndroidAppLanguage } from "../utils/androidAlarmBridge";
 
 export const LANGUAGE_UPDATED_EVENT = "butcem:language-changed";
 
@@ -125,6 +126,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       document.documentElement.dir = meta.dir;
     }
     if (typeof window !== "undefined") {
+      setAndroidAppLanguage(meta.code);
       window.dispatchEvent(
         new CustomEvent(LANGUAGE_UPDATED_EVENT, {
           detail: { language: meta.code, locale: meta.locale },

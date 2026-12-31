@@ -24,6 +24,7 @@ export interface AndroidBridgeInterface {
   showToast?: (message: string) => void;
   setNotificationFrequency?: (frequency: string) => void;
   setNotificationDays?: (daysJson: string) => void;
+  setAppLanguage?: (language: string) => void;
   saveBackupFile?: (fileName: string, jsonContent: string) => boolean | void;
   saveFile?: (fileName: string, content: string, mimeType?: string) => boolean | void;
   saveImageToGallery?: (fileName: string, base64Data: string, mimeType?: string) => boolean | void;
@@ -148,6 +149,21 @@ export function setAndroidNotificationDays(days: number[]): void {
 }
 
 /**
+ * Android WebView köprüsüne kullanıcının seçtiği uygulama dilini ("tr" | "en") bildirir.
+ */
+export function setAndroidAppLanguage(lang?: SupportedLanguage): void {
+  try {
+    const activeLang = (lang || getStoredAppLanguage()) === "en" ? "en" : "tr";
+    const bridge = getActiveBridge();
+    if (bridge && typeof bridge.setAppLanguage === "function") {
+      bridge.setAppLanguage(activeLang);
+    }
+  } catch (err) {
+    console.warn("[AndroidAlarmBridge] setAppLanguage hatası:", err);
+  }
+}
+
+/**
  * Android Doze modu ve pil optimizasyonunun devredışı olup olmadığını sorgular.
  */
 export function isBatteryOptimizationIgnored(): boolean {
@@ -234,6 +250,85 @@ export function localizeAlarmTitle(rawTitle: string, lang?: SupportedLanguage): 
   return result;
 }
 
+export function localizeNotificationText(rawText: string, lang?: SupportedLanguage): string {
+  if (!rawText) return rawText;
+  const isEn = (lang || getStoredAppLanguage()) === "en";
+  let result = rawText;
+
+  if (isEn) {
+    result = result
+      .replace(/^Borç Ödemesi:\s*/i, "Debt Payment: ")
+      .replace(/^Borç Son Ödeme Tarihi:\s*/i, "Debt Due Date: ")
+      .replace(/^Taksit Son Ödeme:\s*/i, "Installment Due: ")
+      .replace(/\((\d+)\/(\d+)\.\s*Taksit\)/gi, "(Installment $1/$2)")
+      .replace(/\(Taksit\s+(\d+)\/(\d+)\)/gi, "(Installment $1/$2)")
+      .replace(/⏰\s*Ödeme Hatırlatıcısı Kuruldu\s*-\s*/gi, "⏰ Payment Reminder Set - ")
+      .replace(/\(Tarih Belirtilmedi\)/gi, "(Date Not Set)")
+      .replace(/⏰\s*HATIRLATICI SİNYALİ:\s*/gi, "⏰ REMINDER: ")
+      .replace(/\(Ödeme Tarihi Geldi\)/gi, "(Due Date Reached)")
+      .replace(/Ödeme Hatırlatıcısı Kuruldu!\s*⏰/gi, "Payment Reminder Set! ⏰")
+      .replace(/Ödeme Zamanı Geldi!\s*⏰/gi, "Payment Due! ⏰")
+      .replace(/Bütçem Pro:\s*Günlük Sabah Borç Raporu/gi, "Budget Pro: Daily Morning Debt Report")
+      .replace(/⚠️\s*Vadesi Geçmiş Ödeme:\s*/gi, "⚠️ Overdue Payment: ")
+      .replace(/⚠️\s*Gecikmiş Borç:\s*/gi, "⚠️ Overdue Debt: ")
+      .replace(/⚠️\s*Gecikmiş Taksit:\s*/gi, "⚠️ Overdue Installment: ")
+      .replace(/⚠️\s*Geciken Taksit:\s*/gi, "⚠️ Overdue Installment: ")
+      .replace(/🚨\s*Son Ödeme Günü Bugün!/gi, "🚨 Due Date Is Today!")
+      .replace(/🚨\s*Taksit Günü Bugün!/gi, "🚨 Installment Due Today!")
+      .replace(/⏰\s*Son\s+(\d+)\s+Gün Kaldı!/gi, (_, d) => `⏰ ${d} ${d === "1" ? "Day" : "Days"} Left!`)
+      .replace(/⏰\s*Taksite Son\s+(\d+)\s+Gün!/gi, (_, d) => `⏰ ${d} ${d === "1" ? "Day" : "Days"} Left for Installment!`)
+      .replace(/Vadesi\s+(\d+)\s+gün geçti!\s*Ödenmesi gereken kalan tutar:/gi, (_, d) => `Overdue by ${d} ${d === "1" ? "day" : "days"}! Remaining balance:`)
+      .replace(/Vadesi\s+(\d+)\s+gün geçti!\s*Taksit Tutarı:/gi, (_, d) => `Overdue by ${d} ${d === "1" ? "day" : "days"}! Installment amount:`)
+      .replace(/Vadesi\s+(\d+)\s+gün geçti!/gi, (_, d) => `Overdue by ${d} ${d === "1" ? "day" : "days"}!`)
+      .replace(/Son ödeme tarihine\s+BUGÜN\s+kaldı!/gi, "Due TODAY!")
+      .replace(/Son ödeme tarihine\s+(\d+)\s+gün\s+kaldı!/gi, (_, d) => `${d} ${d === "1" ? "day" : "days"} left until due date!`)
+      .replace(/Kalan Tutar:/gi, "Remaining:")
+      .replace(/Taksit Tutarı:/gi, "Installment amount:")
+      .replace(/başlıklı alarmınız kuruldu\./gi, "alarm has been scheduled.")
+      .replace(/otomatik oluşturulup cihazınıza kaydedildi\./gi, "was automatically created and saved to your device.")
+      .replace(/başlıklı ödemeniz için hatırlatma zamanı geldi\./gi, "payment reminder time has arrived.")
+      .replace(/Vadesi gelen ödemeniz:/gi, "Upcoming payment:")
+      .replace(/Hoş Geldiniz!/gi, "Welcome!")
+      .replace(/Veritabanı temizlendi/gi, "Database cleared")
+      .replace(/Yedekleme/gi, "Backup")
+      .replace(/Sistem Bildirimi/gi, "System Notification")
+      .replace(/(\d[\d.,]*)\s*TL\b/g, "$1 TRY");
+  } else {
+    result = result
+      .replace(/^Debt Payment:\s*/i, "Borç Ödemesi: ")
+      .replace(/^Debt Due Date:\s*/i, "Borç Son Ödeme Tarihi: ")
+      .replace(/^Installment Due:\s*/i, "Taksit Son Ödeme: ")
+      .replace(/\(Installment\s+(\d+)\/(\d+)\)/gi, "($1/$2. Taksit)")
+      .replace(/⏰\s*Payment Reminder Set\s*-\s*/gi, "⏰ Ödeme Hatırlatıcısı Kuruldu - ")
+      .replace(/\(Date Not Set\)/gi, "(Tarih Belirtilmedi)")
+      .replace(/⏰\s*REMINDER:\s*/gi, "⏰ HATIRLATICI SİNYALİ: ")
+      .replace(/\(Due Date Reached\)/gi, "(Ödeme Tarihi Geldi)")
+      .replace(/Payment Reminder Set!\s*⏰/gi, "Ödeme Hatırlatıcısı Kuruldu! ⏰")
+      .replace(/Payment Due!\s*⏰/gi, "Ödeme Zamanı Geldi! ⏰")
+      .replace(/Budget Pro:\s*Daily Morning Debt Report/gi, "Bütçem Pro: Günlük Sabah Borç Raporu")
+      .replace(/⚠️\s*Overdue Payment:\s*/gi, "⚠️ Vadesi Geçmiş Ödeme: ")
+      .replace(/⚠️\s*Overdue Debt:\s*/gi, "⚠️ Gecikmiş Borç: ")
+      .replace(/⚠️\s*Overdue Installment:\s*/gi, "⚠️ Gecikmiş Taksit: ")
+      .replace(/🚨\s*Due Date Is Today!/gi, "🚨 Son Ödeme Günü Bugün!")
+      .replace(/🚨\s*Installment Due Today!/gi, "🚨 Taksit Günü Bugün!")
+      .replace(/⏰\s*(\d+)\s+Days?\s+Left for Installment!/gi, "⏰ Taksite Son $1 Gün!")
+      .replace(/⏰\s*(\d+)\s+Days?\s+Left!/gi, "⏰ Son $1 Gün Kaldı!")
+      .replace(/Overdue by\s+(\d+)\s+days?!\s*Remaining balance:/gi, "Vadesi $1 gün geçti! Ödenmesi gereken kalan tutar:")
+      .replace(/Overdue by\s+(\d+)\s+days?!\s*Installment amount:/gi, "Vadesi $1 gün geçti! Taksit Tutarı:")
+      .replace(/Overdue by\s+(\d+)\s+days?!/gi, "Vadesi $1 gün geçti!")
+      .replace(/Due TODAY!/gi, "Son ödeme tarihine BUGÜN kaldı!")
+      .replace(/(\d+)\s+days?\s+left until due date!/gi, "Son ödeme tarihine $1 gün kaldı!")
+      .replace(/Remaining:/gi, "Kalan Tutar:")
+      .replace(/Installment amount:/gi, "Taksit Tutarı:")
+      .replace(/alarm has been scheduled\./gi, "başlıklı alarmınız kuruldu.")
+      .replace(/was automatically created and saved to your device\./gi, "otomatik oluşturulup cihazınıza kaydedildi.")
+      .replace(/Upcoming payment:/gi, "Vadesi gelen ödemeniz:")
+      .replace(/(\d[\d.,]*)\s*TRY\b/g, "$1 TL");
+  }
+
+  return result;
+}
+
 /**
  * Capacitor yerel bildirim iznini denetler ve ister (Çakışma ve çökme korumalı).
  */
@@ -243,16 +338,17 @@ export async function requestCapacitorNotificationPermission(): Promise<boolean>
   if (isRequestingPermission) return false;
 
   try {
+    const activeLang: SupportedLanguage = getStoredAppLanguage() === "en" ? "en" : "tr";
     const check = await LocalNotifications.checkPermissions().catch(() => ({ display: "denied" }));
     if (check?.display === "granted") {
-      await initCapacitorNotificationChannel().catch(() => {});
+      await initCapacitorNotificationChannel(activeLang).catch(() => {});
       return true;
     }
 
     isRequestingPermission = true;
     try {
       const requested = await LocalNotifications.requestPermissions().catch(() => ({ display: "denied" }));
-      await initCapacitorNotificationChannel().catch(() => {});
+      await initCapacitorNotificationChannel(activeLang).catch(() => {});
       return requested?.display === "granted";
     } finally {
       isRequestingPermission = false;
@@ -327,10 +423,10 @@ export async function scheduleCapacitorAlarm(
   if (typeof window === "undefined" || !isCapacitorAvailable()) return false;
 
   try {
-    // Android bildirim kanalını hazırla
-    await initCapacitorNotificationChannel().catch(() => {});
-
     const isEn = getStoredAppLanguage() === "en";
+    // Android bildirim kanalını hazırla
+    await initCapacitorNotificationChannel(isEn ? "en" : "tr").catch(() => {});
+
     const safeId = Math.abs(Number(id)) || Math.floor(Math.random() * 100000);
     const safeTitle = title.trim() || (isEn ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!");
 
@@ -462,9 +558,9 @@ export async function sendInstantCapacitorNotification(
   if (IS_NOTIFICATIONS_ISOLATED) return false;
   if (typeof window === "undefined" || !isCapacitorAvailable()) return false;
   try {
-    await initCapacitorNotificationChannel().catch(() => {});
-    const safeId = id !== undefined && id !== null && !isNaN(Number(id)) ? Math.abs(Number(id)) : (Math.floor(Math.random() * 900000) + 100000);
     const isEn = getStoredAppLanguage() === "en";
+    await initCapacitorNotificationChannel(isEn ? "en" : "tr").catch(() => {});
+    const safeId = id !== undefined && id !== null && !isNaN(Number(id)) ? Math.abs(Number(id)) : (Math.floor(Math.random() * 900000) + 100000);
     const safeTitle = title.trim() || (isEn ? "🚨 Budget Pro: Payment Reminder!" : "🚨 Bütçem Pro: Ödeme Hatırlatıcı!");
     const safeMessage = message.trim() || (isEn ? "Scheduled payment or debt reminder." : "Planlanmış ödeme veya borç hatırlatması.");
 
@@ -693,6 +789,8 @@ export function syncAllDebtsAndAlarmsToAndroid(
   if (IS_NOTIFICATIONS_ISOLATED) return true;
   try {
     const now = Date.now();
+    // 0. Önce aktif uygulama dilini Android donanım köprüsüne senkronize et
+    setAndroidAppLanguage(getStoredAppLanguage());
 
     // 1. Manuel alarmları donanıma senkronize et
     syncAllAlarmsToAndroid(alarms || []);

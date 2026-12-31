@@ -757,7 +757,7 @@ export async function scheduleNotification(
     const items = buildDebtNotificationItems(debt, options);
     if (items.length === 0) return [];
 
-    await initCapacitorNotificationChannel().catch(() => {});
+    await initCapacitorNotificationChannel(options?.language).catch(() => {});
 
     // Güvenli paketleme ve Exact Alarm Fallback
     await safeScheduleLocalNotificationsBatch(items);
@@ -804,7 +804,7 @@ export async function scheduleInstallmentNotification(
     const items = buildInstallmentNotificationItems(inst, options);
     if (items.length === 0) return [];
 
-    await initCapacitorNotificationChannel().catch(() => {});
+    await initCapacitorNotificationChannel(options?.language).catch(() => {});
 
     await safeScheduleLocalNotificationsBatch(items);
     console.log(`[notificationScheduler] Taksit #${instId} için ${items.length} adet OS bildirimi planlandı.`);
@@ -1008,7 +1008,7 @@ export async function rescheduleAllNotifications(
     const boundedItems = allItems.slice(0, 50);
 
     // 6. Bildirim kanalını hazırla
-    await initCapacitorNotificationChannel().catch(() => {});
+    await initCapacitorNotificationChannel(options?.language).catch(() => {});
 
     // 7. Cihazın yerel bildirim kuyruğuna (OS Level Queue) güvenli paketlerle ve Exact Fallback ile kaydet
     await safeScheduleLocalNotificationsBatch(boundedItems);

@@ -48,6 +48,36 @@ public class AndroidAlarmBridge {
     private static final String KEY_UNPAID_DEBT_IDS = "unpaid_debt_ids";
     private static final String KEY_UNPAID_INST_IDS = "unpaid_inst_ids";
     private static final String KEY_HAS_SYNCED_DATA = "has_synced_alarm_data";
+    private static final String KEY_LANGUAGE = "app_language";
+
+    public static boolean isEnglish(Context ctx) {
+        if (ctx == null) return false;
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String lang = prefs.getString(KEY_LANGUAGE, "tr");
+            return "en".equalsIgnoreCase(lang);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public static String localizeAlarmTitle(String rawTitle, boolean isEn) {
+        if (rawTitle == null) return "";
+        String res = rawTitle;
+        if (isEn) {
+            res = res.replaceAll("(?i)^Borç Son Ödeme Tarihi:\\s*", "Debt Due Date: ");
+            res = res.replaceAll("(?i)^Taksit Son Ödeme:\\s*", "Installment Due: ");
+            res = res.replaceAll("(?i)^Borç Ödemesi:\\s*", "Debt Payment: ");
+            res = res.replaceAll("(?i)\\((\\d+)/(\\d+)\\.\\s*Taksit\\)", "(Installment $1/$2)");
+            res = res.replaceAll("(?i)\\(Taksit\\s+(\\d+)/(\\d+)\\)", "(Installment $1/$2)");
+        } else {
+            res = res.replaceAll("(?i)^Debt Due Date:\\s*", "Borç Son Ödeme Tarihi: ");
+            res = res.replaceAll("(?i)^Installment Due:\\s*", "Taksit Son Ödeme: ");
+            res = res.replaceAll("(?i)^Debt Payment:\\s*", "Borç Ödemesi: ");
+            res = res.replaceAll("(?i)\\(Installment\\s+(\\d+)/(\\d+)\\)", "($1/$2. Taksit)");
+        }
+        return res;
+    }
 
     public AndroidAlarmBridge(Context context, WebView webView) {
         this.context = context;
@@ -63,8 +93,11 @@ public class AndroidAlarmBridge {
                 NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
                 if (notificationManager == null) return;
 
-                CharSequence name = "Bütçem Pro Alarmları";
-                String description = "Vadesi gelen borç ve ödeme hatırlatıcı sesli alarmlar";
+                boolean isEn = isEnglish(context);
+                CharSequence name = isEn ? "Budget Pro Alarms" : "Bütçem Pro Alarmları";
+                String description = isEn
+                        ? "Audible alarms for upcoming debt and payment reminders"
+                        : "Vadesi gelen borç ve ödeme hatırlatıcı sesli alarmlar";
                 int importance = NotificationManager.IMPORTANCE_HIGH;
                 NotificationChannel channel = new NotificationChannel(CHANNEL_ID, name, importance);
                 channel.setDescription(description);
@@ -72,8 +105,10 @@ public class AndroidAlarmBridge {
                 channel.enableLights(true);
                 notificationManager.createNotificationChannel(channel);
 
-                CharSequence silentName = "Bütçem Pro Sessiz Hatırlatıcılar";
-                String silentDescription = "Vadesi geçmiş borçlar için sessiz gün içi bildirimler";
+                CharSequence silentName = isEn ? "Budget Pro Silent Reminders" : "Bütçem Pro Sessiz Hatırlatıcılar";
+                String silentDescription = isEn
+                        ? "Silent daytime reminders for overdue debts"
+                        : "Vadesi geçmiş borçlar için sessiz gün içi bildirimler";
                 NotificationChannel silentChannel = new NotificationChannel(
                         SILENT_CHANNEL_ID,
                         silentName,
@@ -110,6 +145,23 @@ public class AndroidAlarmBridge {
             if (context == null || daysJson == null || daysJson.trim().isEmpty()) return;
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             prefs.edit().putString(KEY_NOTIFICATION_DAYS, daysJson.trim()).apply();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    @JavascriptInterface
+    public void setAppLanguage(String language) {
+        try {
+            if (context == null || language == null) return;
+            String normalized = "en".equalsIgnoreCase(language.trim()) ? "en" : "tr";
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String prev = prefs.getString(KEY_LANGUAGE, "");
+            prefs.edit().putString(KEY_LANGUAGE, normalized).apply();
+            if (!normalized.equalsIgnoreCase(prev)) {
+                createNotificationChannels();
+                scheduleSpecialDaysAlarms();
+            }
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -273,11 +325,19 @@ public class AndroidAlarmBridge {
                     continue;
                 }
 
-                String title = "📊 Bütçem Pro: Günlük Sabah Borç Raporu 🌅";
-                String msg = "📌 GENEL BORÇ & TAKSİT DURUMU:\n"
-                        + "• Toplam Aktif Borç/Taksit: " + totalCount + " adet\n"
-                        + "• Toplam Kalan Borç: " + (int) totalRemaining + " TL\n\n"
-                        + "💡 Mali durumunuzu erkenden planlamanız için iyi günler dileriz.";
+                boolean isEnMorning = isEnglish(context);
+                String title = isEnMorning
+                        ? "📊 Budget Pro: Daily Morning Debt Report 🌅"
+                        : "📊 Bütçem Pro: Günlük Sabah Borç Raporu 🌅";
+                String msg = isEnMorning
+                        ? ("📌 DEBT & INSTALLMENT OVERVIEW:\n"
+                            + "• Total Active Debts/Installments: " + totalCount + "\n"
+                            + "• Total Remaining Balance: " + (int) totalRemaining + " TRY\n\n"
+                            + "💡 Wishing you a great day planning your finances early.")
+                        : ("📌 GENEL BORÇ & TAKSİT DURUMU:\n"
+                            + "• Toplam Aktif Borç/Taksit: " + totalCount + " adet\n"
+                            + "• Toplam Kalan Borç: " + (int) totalRemaining + " TL\n\n"
+                            + "💡 Mali durumunuzu erkenden planlamanız için iyi günler dileriz.");
 
                 setDebtAlarmInternal(morningAlarmId, title, triggerMs, msg, false, "morning", 0);
                 if (newScheduledIds != null) newScheduledIds.add(morningAlarmId);
@@ -593,6 +653,7 @@ public class AndroidAlarmBridge {
             Set<Integer> unpaidDebtIds = new HashSet<>();
             Set<Integer> unpaidInstIds = new HashSet<>();
 
+            boolean isEnSync = isEnglish(context);
             boolean triggeredOverdueThisCycle = false;
 
             // 1. Normal Borçları Tara
@@ -617,7 +678,7 @@ public class AndroidAlarmBridge {
                         }
 
                         unpaidDebtIds.add(debtId);
-                        String debtName = debt.optString("name", "Borç Ödemesi");
+                        String debtName = debt.optString("name", isEnSync ? "Debt Payment" : "Borç Ödemesi");
                         double remainingAmt = Math.max(0, debt.optDouble("amount", 0) - debt.optDouble("paid", 0));
                         String dueDateStr = debt.optString("dueDate", "");
                         long dueTime = parseDateToMillis(dueDateStr);
@@ -637,10 +698,16 @@ public class AndroidAlarmBridge {
                                 long triggerTime = cal.getTimeInMillis();
                                 if (triggerTime > now) {
                                     int autoAlarmId = 100000 + (debtId * 10) + dayOffset;
-                                    String alarmTitle = dayOffset == 0
-                                            ? "🚨 Son Ödeme Günü Bugün! (" + debtName + ")"
-                                            : "⏰ Son " + dayOffset + " Gün Kaldı! (" + debtName + ")";
-                                    String alarmMsg = debtName + " borcunuz için ödeme zamanı yaklaşıyor. Tutar: " + (int) remainingAmt + " TL";
+                                    String alarmTitle = isEnSync
+                                            ? (dayOffset == 0
+                                                ? "🚨 Due Date Is Today! (" + debtName + ")"
+                                                : "⏰ " + dayOffset + (dayOffset == 1 ? " Day Left! (" : " Days Left! (") + debtName + ")")
+                                            : (dayOffset == 0
+                                                ? "🚨 Son Ödeme Günü Bugün! (" + debtName + ")"
+                                                : "⏰ Son " + dayOffset + " Gün Kaldı! (" + debtName + ")");
+                                    String alarmMsg = isEnSync
+                                            ? ("Payment for " + debtName + " is due soon. Amount: " + (int) remainingAmt + " TRY")
+                                            : (debtName + " borcunuz için ödeme zamanı yaklaşıyor. Tutar: " + (int) remainingAmt + " TL");
                                     setDebtAlarmInternal(autoAlarmId, alarmTitle, triggerTime, alarmMsg, false, "debt", debtId);
                                     newScheduledIds.add(autoAlarmId);
                                 }
@@ -648,8 +715,12 @@ public class AndroidAlarmBridge {
                         } else {
                             if (lastNotifTime == 0 || (now - lastNotifTime) >= periodMs) {
                                 int overdueAlarmId = 500000 + debtId;
-                                String overdueTitle = "⚠️ Vadesi Geçmiş Ödeme: " + debtName;
-                                String overdueMsg = debtName + " borcunuzun vadesi geçmiştir. Faiz veya ceza oluşmaması için kontrol edin.";
+                                String overdueTitle = isEnSync
+                                        ? "⚠️ Overdue Payment: " + debtName
+                                        : "⚠️ Vadesi Geçmiş Ödeme: " + debtName;
+                                String overdueMsg = isEnSync
+                                        ? ("Your " + debtName + " payment is overdue. Please check to avoid late fees.")
+                                        : (debtName + " borcunuzun vadesi geçmiştir. Faiz veya ceza oluşmaması için kontrol edin.");
                                 setDebtAlarmInternal(overdueAlarmId, overdueTitle, now + 15000L, overdueMsg, true, "debt", debtId);
                                 newScheduledIds.add(overdueAlarmId);
                                 triggeredOverdueThisCycle = true;
@@ -685,7 +756,7 @@ public class AndroidAlarmBridge {
                         }
 
                         unpaidInstIds.add(instId);
-                        String title = inst.optString("title", inst.optString("name", "Taksit"));
+                        String title = inst.optString("title", inst.optString("name", isEnSync ? "Installment" : "Taksit"));
                         double total = inst.optDouble("totalAmount", 0);
                         double perInst = count > 0 ? (total / count) : 0;
                         String firstDue = inst.optString("firstDueDate", "");
@@ -697,7 +768,9 @@ public class AndroidAlarmBridge {
                         nextDueCal.add(Calendar.MONTH, paidCount);
                         long currentInstallmentDue = nextDueCal.getTimeInMillis();
 
-                        String fullTitle = title + " (" + (paidCount + 1) + "/" + count + ". Taksit)";
+                        String fullTitle = isEnSync
+                                ? (title + " (Installment " + (paidCount + 1) + "/" + count + ")")
+                                : (title + " (" + (paidCount + 1) + "/" + count + ". Taksit)");
 
                         if (currentInstallmentDue >= todayStart) {
                             for (int dayOffset = 3; dayOffset >= 0; dayOffset--) {
@@ -713,10 +786,16 @@ public class AndroidAlarmBridge {
                                 long triggerTime = cal.getTimeInMillis();
                                 if (triggerTime > now) {
                                     int autoInstId = 300000 + (instId * 10) + dayOffset;
-                                    String alarmTitle = dayOffset == 0
-                                            ? "🚨 Taksit Günü Bugün! (" + fullTitle + ")"
-                                            : "⏰ Taksite Son " + dayOffset + " Gün! (" + fullTitle + ")";
-                                    String alarmMsg = fullTitle + " ödemesi için son gün yaklaştı. Tutar: " + (int) perInst + " TL";
+                                    String alarmTitle = isEnSync
+                                            ? (dayOffset == 0
+                                                ? "🚨 Installment Due Today! (" + fullTitle + ")"
+                                                : "⏰ " + dayOffset + (dayOffset == 1 ? " Day Left for Installment! (" : " Days Left for Installment! (") + fullTitle + ")")
+                                            : (dayOffset == 0
+                                                ? "🚨 Taksit Günü Bugün! (" + fullTitle + ")"
+                                                : "⏰ Taksite Son " + dayOffset + " Gün! (" + fullTitle + ")");
+                                    String alarmMsg = isEnSync
+                                            ? (fullTitle + " due date is approaching. Amount: " + (int) perInst + " TRY")
+                                            : (fullTitle + " ödemesi için son gün yaklaştı. Tutar: " + (int) perInst + " TL");
                                     setDebtAlarmInternal(autoInstId, alarmTitle, triggerTime, alarmMsg, false, "installment", instId);
                                     newScheduledIds.add(autoInstId);
                                 }
@@ -724,8 +803,12 @@ public class AndroidAlarmBridge {
                         } else {
                             if (lastNotifTime == 0 || (now - lastNotifTime) >= periodMs) {
                                 int overdueInstId = 700000 + instId;
-                                String overdueTitle = "⚠️ Geciken Taksit: " + fullTitle;
-                                String overdueMsg = fullTitle + " taksit ödemenizin vadesi geçmiştir. Lütfen kontrol ediniz.";
+                                String overdueTitle = isEnSync
+                                        ? "⚠️ Overdue Installment: " + fullTitle
+                                        : "⚠️ Geciken Taksit: " + fullTitle;
+                                String overdueMsg = isEnSync
+                                        ? ("Your " + fullTitle + " payment is overdue. Please check.")
+                                        : (fullTitle + " taksit ödemenizin vadesi geçmiştir. Lütfen kontrol ediniz.");
                                 setDebtAlarmInternal(overdueInstId, overdueTitle, now + 20000L, overdueMsg, true, "installment", instId);
                                 newScheduledIds.add(overdueInstId);
                                 triggeredOverdueThisCycle = true;
@@ -744,19 +827,23 @@ public class AndroidAlarmBridge {
                     for (int i = 0; i < alarms.length(); i++) {
                         JSONObject alarm = alarms.getJSONObject(i);
                         int id = alarm.optInt("id", i + 1);
-                        String title = alarm.optString("title", "Ödeme Hatırlatması ⏰");
+                        String title = localizeAlarmTitle(
+                                alarm.optString("title", isEnSync ? "Payment Reminder ⏰" : "Ödeme Hatırlatması ⏰"),
+                                isEnSync
+                        );
                         int linkedId = alarm.optInt("debtId", 0);
                         String itemType = alarm.optString("itemType", "");
                         boolean isInstAlarm = "installment".equals(itemType)
                                 || (id >= 800000 && id < 900000)
-                                || title.startsWith("Taksit Son Ödeme:");
+                                || title.startsWith("Taksit Son Ödeme:")
+                                || title.startsWith("Installment Due:");
 
                         if (linkedId > 0) {
                             if (isInstAlarm && !unpaidInstIds.contains(linkedId)) {
                                 cancelledIds.add(id);
                                 continue;
                             }
-                            if (!isInstAlarm && (id >= 200000 && id < 300000 || title.startsWith("Borç Son Ödeme")) && !unpaidDebtIds.contains(linkedId)) {
+                            if (!isInstAlarm && (id >= 200000 && id < 300000 || title.startsWith("Borç Son Ödeme") || title.startsWith("Debt Due Date")) && !unpaidDebtIds.contains(linkedId)) {
                                 cancelledIds.add(id);
                                 continue;
                             }
@@ -771,7 +858,10 @@ public class AndroidAlarmBridge {
                             String kind = linkedId > 0
                                     ? (isInstAlarm ? "installment" : "debt")
                                     : "manual";
-                            setDebtAlarmInternal(id, title, timestamp, "Vadesi gelen ödemeniz: " + title, false, kind, linkedId > 0 ? linkedId : id);
+                            String manualMsg = isEnSync
+                                    ? ("Upcoming payment: " + title)
+                                    : ("Vadesi gelen ödemeniz: " + title);
+                            setDebtAlarmInternal(id, title, timestamp, manualMsg, false, kind, linkedId > 0 ? linkedId : id);
                             newScheduledIds.add(id);
                         }
                     }
@@ -820,16 +910,28 @@ public class AndroidAlarmBridge {
             int currentYear = nowCal.get(Calendar.YEAR);
             int[] years = { currentYear, currentYear + 1 };
 
-            Object[][] specialDays = new Object[][] {
-                { 10, 29, 700029, "29 Ekim Cumhuriyet Bayramınız Kutlu Olsun! 🇹🇷", "Bütçem Pro ailesi olarak Cumhuriyetimizin kurucusu Gazi Mustafa Kemal Atatürk'ü ve silah arkadaşlarını minnetle anıyoruz. Cumhuriyetimizin 103. yılı kutlu olsun!" },
-                { 11, 10, 700010, "10 Kasım: Sevgi, Saygı ve Özlemle Anıyoruz 🇹🇷", "Cumhuriyetimizin kurucusu Ulu Önder Gazi Mustafa Kemal Atatürk'ü saygı, minnet ve sonsuz özlemle anıyoruz." },
-                { 8, 30, 700030, "30 Ağustos Zafer Bayramınız Kutlu Olsun! 🇹🇷", "Büyük Zafer'in yıl dönümünde Gazi Mustafa Kemal Atatürk ve silah arkadaşlarını, aziz şehitlerimizi saygı ve rahmetle anıyoruz." },
-                { 4, 23, 700023, "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı Kutlu Olsun! 🇹🇷", "Geleceğimizin teminatı tüm çocuklarımızın ve milletimizin bayramını kutluyor; Atatürk'ü minnetle anıyoruz." },
-                { 5, 19, 700019, "19 Mayıs Atatürk'ü Anma, Gençlik ve Spor Bayramı Kutlu Olsun! 🇹🇷", "Milli mücadelenin başladığı bu anlamlı günde tüm gençlerimizin bayramını kutluyoruz." },
-                { 7, 15, 700015, "15 Temmuz Demokrasi ve Milli Birlik Günü 🇹🇷", "Vatanımız uğruna can veren tüm aziz şehitlerimizi rahmet ve minnetle anıyoruz." },
-                { 1, 1, 700001, "Mutlu Yıllar! Sağlık, Huzur ve Bereket Dolu Bir Yıl Dileriz 🎊", "Yeni yılın size ve sevdiklerinize sağlık, mutluluk ve finansal başarılar getirmesini dileriz." },
-                { 5, 1, 700005, "1 Mayıs Emek ve Dayanışma Günü Kutlu Olsun! 🛠️", "Alın teriyle çalışan tüm emekçilerimizin 1 Mayıs Emek ve Dayanışma Günü kutlu olsun." }
-            };
+            boolean isEnSpecial = isEnglish(context);
+            Object[][] specialDays = isEnSpecial
+                ? new Object[][] {
+                    { 10, 29, 700029, "Happy Republic Day! 🇹🇷", "As the Budget Pro family, we honor Gazi Mustafa Kemal Atatürk and his comrades on Republic Day!" },
+                    { 11, 10, 700010, "November 10: Remembered with Love & Respect 🇹🇷", "We remember Gazi Mustafa Kemal Atatürk, founder of the Republic, with respect, gratitude, and eternal longing." },
+                    { 8, 30, 700030, "Happy August 30 Victory Day! 🇹🇷", "On the anniversary of the Great Victory, we remember Gazi Mustafa Kemal Atatürk and all heroes with gratitude." },
+                    { 4, 23, 700023, "Happy April 23 Children's Day! 🇹🇷", "Celebrating all children, the promise of our future, on National Sovereignty and Children's Day." },
+                    { 5, 19, 700019, "Happy May 19 Youth & Sports Day! 🇹🇷", "Celebrating all youth on May 19 Commemoration of Atatürk, Youth and Sports Day." },
+                    { 7, 15, 700015, "July 15 Democracy & National Unity Day 🇹🇷", "We remember all martyrs with mercy and our veterans with gratitude." },
+                    { 1, 1, 700001, "Happy New Year! Wishing You Health & Prosperity 🎊", "May the new year bring health, happiness, and financial success to you and your loved ones." },
+                    { 5, 1, 700005, "Happy May 1 Labor & Solidarity Day! 🛠️", "Celebrating all workers on Labor and Solidarity Day." }
+                }
+                : new Object[][] {
+                    { 10, 29, 700029, "29 Ekim Cumhuriyet Bayramınız Kutlu Olsun! 🇹🇷", "Bütçem Pro ailesi olarak Cumhuriyetimizin kurucusu Gazi Mustafa Kemal Atatürk'ü ve silah arkadaşlarını minnetle anıyoruz. Cumhuriyetimizin 103. yılı kutlu olsun!" },
+                    { 11, 10, 700010, "10 Kasım: Sevgi, Saygı ve Özlemle Anıyoruz 🇹🇷", "Cumhuriyetimizin kurucusu Ulu Önder Gazi Mustafa Kemal Atatürk'ü saygı, minnet ve sonsuz özlemle anıyoruz." },
+                    { 8, 30, 700030, "30 Ağustos Zafer Bayramınız Kutlu Olsun! 🇹🇷", "Büyük Zafer'in yıl dönümünde Gazi Mustafa Kemal Atatürk ve silah arkadaşlarını, aziz şehitlerimizi saygı ve rahmetle anıyoruz." },
+                    { 4, 23, 700023, "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı Kutlu Olsun! 🇹🇷", "Geleceğimizin teminatı tüm çocuklarımızın ve milletimizin bayramını kutluyor; Atatürk'ü minnetle anıyoruz." },
+                    { 5, 19, 700019, "19 Mayıs Atatürk'ü Anma, Gençlik ve Spor Bayramı Kutlu Olsun! 🇹🇷", "Milli mücadelenin başladığı bu anlamlı günde tüm gençlerimizin bayramını kutluyoruz." },
+                    { 7, 15, 700015, "15 Temmuz Demokrasi ve Milli Birlik Günü 🇹🇷", "Vatanımız uğruna can veren tüm aziz şehitlerimizi rahmet ve minnetle anıyoruz." },
+                    { 1, 1, 700001, "Mutlu Yıllar! Sağlık, Huzur ve Bereket Dolu Bir Yıl Dileriz 🎊", "Yeni yılın size ve sevdiklerinize sağlık, mutluluk ve finansal başarılar getirmesini dileriz." },
+                    { 5, 1, 700005, "1 Mayıs Emek ve Dayanışma Günü Kutlu Olsun! 🛠️", "Alın teriyle çalışan tüm emekçilerimizin 1 Mayıs Emek ve Dayanışma Günü kutlu olsun." }
+                };
 
             for (int y : years) {
                 for (Object[] sd : specialDays) {
@@ -919,8 +1021,17 @@ public class AndroidAlarmBridge {
                     }
                 }
 
-                if (title == null) title = "Bütçem Pro Ödeme Hatırlatması ⏰";
-                if (message == null) message = "Vadesi gelen borcunuz veya alarmınız bulunmaktadır!";
+                boolean isEnRx = isEnglish(context);
+                if (title == null) {
+                    title = isEnRx ? "Budget Pro Payment Reminder ⏰" : "Bütçem Pro Ödeme Hatırlatması ⏰";
+                } else {
+                    title = localizeAlarmTitle(title, isEnRx);
+                }
+                if (message == null) {
+                    message = isEnRx
+                            ? "You have an upcoming debt or scheduled alarm!"
+                            : "Vadesi gelen borcunuz veya alarmınız bulunmaktadır!";
+                }
 
                 NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
                 if (notificationManager == null) return;
