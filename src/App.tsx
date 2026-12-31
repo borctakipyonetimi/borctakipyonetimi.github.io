@@ -150,6 +150,7 @@ import { InstallmentsList } from "./components/InstallmentsList";
 import { FollowUpMonthlyYearly } from "./components/FollowUpMonthlyYearly";
 import { KumbaraView } from "./components/KumbaraView";
 import { KumbaraLogo } from "./components/KumbaraLogo";
+import { isKumbaraExpense, reconcileKumbaraEntriesWithExpenses } from "./utils/kumbaraUtils";
 import { SplashScreen } from "./components/SplashScreen";
 import { AIChat } from "./components/AIChat";
 import { LiveMarketCenterWidget } from "./components/LiveMarketCenterWidget";
@@ -2957,6 +2958,8 @@ export default function App() {
   const paymentsRef = useRef(payments);
   const expensesRef = useRef(expenses);
   const expenseCategoriesRef = useRef(expenseCategories);
+  const kumbaraEntriesRef = useRef(kumbaraEntries);
+  const lastRecoveredKumbaraSigRef = useRef<string>("");
   const lastLocalMutationAtRef = useRef<number>(0);
 
   useEffect(() => { alarmsRef.current = alarms; }, [alarms]);
@@ -2967,6 +2970,7 @@ export default function App() {
   useEffect(() => { paymentsRef.current = payments; }, [payments]);
   useEffect(() => { expensesRef.current = expenses; }, [expenses]);
   useEffect(() => { expenseCategoriesRef.current = expenseCategories; }, [expenseCategories]);
+  useEffect(() => { kumbaraEntriesRef.current = kumbaraEntries; }, [kumbaraEntries]);
 
   // Clean device app icon notification badging / red dot on application layout mount
   useEffect(() => {
@@ -3249,7 +3253,8 @@ export default function App() {
             paymentsRef.current,
             expensesRef.current,
             expenseCategoriesRef.current,
-            true
+            true,
+            kumbaraEntriesRef.current
           );
 
           if (removedPaidCount) {
@@ -3383,7 +3388,8 @@ export default function App() {
         paymentsRef.current,
         expensesRef.current,
         expenseCategoriesRef.current,
-        true
+        true,
+        kumbaraEntriesRef.current
       );
     }
   }, [installmentDebts, debts]);
@@ -4328,7 +4334,18 @@ export default function App() {
       });
       const cleanNotifs = (data.notifications || []).filter((n: any) => !isSampleItem(n, "notif"));
       const cleanExpenses = (data.expenses || []).filter((e: any) => !isSampleItem(e, "expense"));
-      const cleanKumbara: KumbaraEntry[] = Array.isArray(data.kumbaraEntries) ? data.kumbaraEntries : [];
+      const hasCats = data.expenseCategories && Array.isArray(data.expenseCategories) && data.expenseCategories.length > 0;
+      const targetCats = hasCats ? data.expenseCategories : defaultCategories;
+      const rawKumbara: KumbaraEntry[] = Array.isArray(data.kumbaraEntries)
+        ? data.kumbaraEntries
+        : Array.isArray(data.kumbara)
+        ? data.kumbara
+        : [];
+      const { merged: cleanKumbara, recoveredCount: recoveredKumbaraCount } = reconcileKumbaraEntriesWithExpenses(
+        rawKumbara,
+        cleanExpenses,
+        targetCats
+      );
       const isEqualArray = (prev: any[], next: any[]) => {
         if (prev === next) return true;
         if (!prev || !next) return false;
@@ -4343,6 +4360,7 @@ export default function App() {
       installmentDebtsRef.current = cleanInsts;
       paymentsRef.current = cleanPayments;
       expensesRef.current = cleanExpenses;
+      kumbaraEntriesRef.current = cleanKumbara;
 
       setDebts((prev) => (isEqualArray(prev, cleanDebts) ? prev : cleanDebts));
       setIncomes((prev) => (isEqualArray(prev, cleanIncomes) ? prev : cleanIncomes));
@@ -4352,6 +4370,19 @@ export default function App() {
       setPayments((prev) => (isEqualArray(prev, cleanPayments) ? prev : cleanPayments));
       setExpenses((prev) => (isEqualArray(prev, cleanExpenses) ? prev : cleanExpenses));
       setKumbaraEntries((prev) => (isEqualArray(prev, cleanKumbara) ? prev : cleanKumbara));
+
+      // If missing Kumbara entries were recovered from orphaned Kumbara expenses, heal cloud storage once
+      if (recoveredKumbaraCount > 0 && auth.currentUser && !isAccountTerminatingRef.current) {
+        const sig = `${auth.currentUser.uid}:${cleanKumbara.map((k) => `${k.id}:${k.linkedExpenseId || ""}:${k.amount}`).join("|")}`;
+        if (lastRecoveredKumbaraSigRef.current !== sig) {
+          lastRecoveredKumbaraSigRef.current = sig;
+          const uid = auth.currentUser.uid;
+          const cleanKumbaraPayload = deepCleanForFirestore({ kumbaraEntries: cleanKumbara });
+          setDoc(doc(firestore, "users", uid), cleanKumbaraPayload, { merge: true }).catch(() => {});
+          set(ref(db, `kullanicilar/${uid}/veriler/kumbaraEntries`), veriyiTemizle(cleanKumbara)).catch(() => {});
+          set(ref(db, `users/${uid}/veriler/kumbaraEntries`), veriyiTemizle(cleanKumbara)).catch(() => {});
+        }
+      }
 
       const isSuperUser = (currentUser || auth.currentUser?.email || "").toLowerCase() === "info.borcodemetakip@gmail.com";
       const isSignedEmail = Boolean(
@@ -4382,8 +4413,6 @@ export default function App() {
         localStorage.setItem("premium_plan", data.premiumPlan);
       }
 
-      const hasCats = data.expenseCategories && Array.isArray(data.expenseCategories) && data.expenseCategories.length > 0;
-      const targetCats = hasCats ? data.expenseCategories : defaultCategories;
       setExpenseCategories((prev) => (isEqualArray(prev, targetCats) ? prev : targetCats));
 
       if (typeof data.marqueeSpeed === "number" && data.marqueeSpeed >= 20) {
@@ -4463,9 +4492,18 @@ export default function App() {
           });
           const loadedNotifs = (parsed.notifications || []).filter((n: any) => !isSampleItem(n, "notif"));
           const loadedExpenses = (parsed.expenses || []).filter((e: any) => !isSampleItem(e, "expense"));
-          const loadedKumbara: KumbaraEntry[] = Array.isArray(parsed.kumbaraEntries) ? parsed.kumbaraEntries : [];
           const hasCategories = parsed.expenseCategories && Array.isArray(parsed.expenseCategories) && parsed.expenseCategories.length > 0;
           const cleanCats = hasCategories ? parsed.expenseCategories : defaultCategories;
+          const rawLocalKumbara: KumbaraEntry[] = Array.isArray(parsed.kumbaraEntries)
+            ? parsed.kumbaraEntries
+            : Array.isArray(parsed.kumbara)
+            ? parsed.kumbara
+            : [];
+          const { merged: loadedKumbara } = reconcileKumbaraEntriesWithExpenses(
+            rawLocalKumbara,
+            loadedExpenses,
+            cleanCats
+          );
 
           debtsRef.current = loadedDebts;
           incomesRef.current = loadedIncomes;
@@ -4474,6 +4512,7 @@ export default function App() {
           installmentDebtsRef.current = loadedInstallments;
           paymentsRef.current = cleanPayments;
           expensesRef.current = loadedExpenses;
+          kumbaraEntriesRef.current = loadedKumbara;
 
           setDebts(loadedDebts);
           setIncomes(loadedIncomes);
@@ -4529,6 +4568,7 @@ export default function App() {
       setPayments([]);
       setExpenses([]);
       setExpenseCategories(defaultCategories);
+      kumbaraEntriesRef.current = [];
       setKumbaraEntries([]);
     };
 
@@ -5360,7 +5400,7 @@ export default function App() {
     updatedExpenses: Expense[],
     updatedCategories: ExpenseCategory[],
     silent: boolean = false,
-    updatedKumbaraEntries: KumbaraEntry[] = kumbaraEntries
+    updatedKumbaraEntries: KumbaraEntry[] = kumbaraEntriesRef.current
   ) => {
     const fbUser = auth.currentUser;
     const cleanEmail = fbUser?.email ? fbUser.email.toLowerCase() : (currentUser && currentUser.includes("@") ? currentUser.toLowerCase() : null);
@@ -5636,7 +5676,8 @@ export default function App() {
     const bPayments = data.payments || data.odemeler || [];
     const bExpenses = data.expenses || data.harcamalar || [];
     const bCategories = data.expenseCategories || data.kategoriler || [];
-    const bKumbara = data.kumbaraEntries || data.kumbara || [];
+    const rawBKumbara = data.kumbaraEntries || data.kumbara || [];
+    const { merged: bKumbara } = reconcileKumbaraEntriesWithExpenses(rawBKumbara, bExpenses, bCategories);
 
     setDebts(bDebts);
     setIncomes(bIncomes);
@@ -5646,6 +5687,7 @@ export default function App() {
     setPayments(bPayments);
     setExpenses(bExpenses);
     setExpenseCategories(bCategories);
+    kumbaraEntriesRef.current = bKumbara;
     setKumbaraEntries(bKumbara);
 
     saveAllToUser(
@@ -5951,13 +5993,7 @@ export default function App() {
     const totalIncome = baseTotalIncome;
     const totalExpense = filteredExpensesForStats.reduce((sum, e) => sum + e.amount, 0);
     const kumbaraTotal = filteredExpensesForStats
-      .filter((e) => {
-        if (e.isKumbara) return true;
-        const cat = expenseCategories.find((c) => c.id === e.categoryId);
-        if (cat && cat.name.toLowerCase().includes("kumbara")) return true;
-        if (typeof e.category === "string" && e.category.toLowerCase().includes("kumbara")) return true;
-        return false;
-      })
+      .filter((e) => isKumbaraExpense(e, expenseCategories))
       .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const netIncomeValue = totalIncome - totalExpense - computedThisMonthPaidBorc;
 
@@ -6976,23 +7012,29 @@ export default function App() {
 
     let updatedKumbara: KumbaraEntry[] = [];
     let updatedExpenses: Expense[] = [];
+    const currentKumbara = kumbaraEntriesRef.current;
 
     if (entryData.id) {
-      const existingEntry = kumbaraEntries.find((k) => k.id === entryData.id);
+      const existingEntry = currentKumbara.find(
+        (k) => k.id === entryData.id || (entryData.linkedExpenseId !== undefined && k.linkedExpenseId === entryData.linkedExpenseId)
+      );
       const targetExpenseId = entryData.linkedExpenseId || existingEntry?.linkedExpenseId;
+      const resolvedEntryId = existingEntry ? existingEntry.id : entryData.id;
 
       const updatedEntry: KumbaraEntry = {
-        ...(existingEntry as KumbaraEntry),
+        ...(existingEntry || {}),
         ...entryData,
-        id: entryData.id,
+        id: resolvedEntryId,
         name: trimmedName,
         type: entryType,
         amount: amt,
         date: entryDate,
+        createdAt: existingEntry?.createdAt || entryData.createdAt || entryDate,
       };
 
       const hasLinkedExpense = targetExpenseId ? expenses.some((e) => e.id === targetExpenseId) : false;
       if (hasLinkedExpense && targetExpenseId) {
+        updatedEntry.linkedExpenseId = targetExpenseId;
         updatedExpenses = expenses.map((e) =>
           e.id === targetExpenseId
             ? {
@@ -7032,9 +7074,11 @@ export default function App() {
         ];
       }
 
-      updatedKumbara = kumbaraEntries.map((k) => (k.id === entryData.id ? updatedEntry : k));
+      updatedKumbara = existingEntry
+        ? currentKumbara.map((k) => (k.id === existingEntry.id ? updatedEntry : k))
+        : [updatedEntry, ...currentKumbara];
     } else {
-      const newKumbaraId = generateId(kumbaraEntries);
+      const newKumbaraId = generateId(currentKumbara);
       const newExpenseId = generateId(expenses);
 
       const newEntry: KumbaraEntry = {
@@ -7064,13 +7108,16 @@ export default function App() {
         kumbaraType: entryType,
       };
 
-      updatedKumbara = [newEntry, ...kumbaraEntries];
+      updatedKumbara = [newEntry, ...currentKumbara];
       updatedExpenses = [...expenses, linkedExpense];
     }
 
     if (updatedCategories !== expenseCategories) {
+      expenseCategoriesRef.current = updatedCategories;
       setExpenseCategories(updatedCategories);
     }
+    kumbaraEntriesRef.current = updatedKumbara;
+    expensesRef.current = updatedExpenses;
     setKumbaraEntries(updatedKumbara);
     setExpenses(updatedExpenses);
 
@@ -7094,13 +7141,24 @@ export default function App() {
     );
   };
 
-  const handleDeleteKumbaraEntry = (id: number) => {
-    const target = kumbaraEntries.find((k) => k.id === id);
-    const updatedKumbara = kumbaraEntries.filter((k) => k.id !== id);
+  const handleDeleteKumbaraEntry = (id: number, linkedExpenseId?: number) => {
+    const currentKumbara = kumbaraEntriesRef.current;
+    const target = currentKumbara.find(
+      (k) => k.id === id || (linkedExpenseId !== undefined && k.linkedExpenseId === linkedExpenseId)
+    );
+    const resolvedExpenseId = target?.linkedExpenseId ?? linkedExpenseId;
+    const updatedKumbara = currentKumbara.filter(
+      (k) => k.id !== id && (resolvedExpenseId === undefined || k.linkedExpenseId !== resolvedExpenseId)
+    );
     const updatedExpenses = expenses.filter(
-      (e) => e.kumbaraId !== id && (!target?.linkedExpenseId || e.id !== target.linkedExpenseId)
+      (e) =>
+        e.kumbaraId !== id &&
+        (!target || e.kumbaraId !== target.id) &&
+        (resolvedExpenseId === undefined || e.id !== resolvedExpenseId)
     );
 
+    kumbaraEntriesRef.current = updatedKumbara;
+    expensesRef.current = updatedExpenses;
     setKumbaraEntries(updatedKumbara);
     setExpenses(updatedExpenses);
 
@@ -7129,7 +7187,7 @@ export default function App() {
       resolvedCategoryId = matched ? matched.id : (expenseCategories[0]?.id || 1);
     }
     let targetCatId = resolvedCategoryId || 1;
-    let updatedKumbara = kumbaraEntries;
+    let updatedKumbara = kumbaraEntriesRef.current;
 
     if (expData.id) {
       const existingExp = expenses.find((e) => e.id === expData.id);
@@ -7145,17 +7203,26 @@ export default function App() {
         }
         return e;
       });
-      if (existingExp && (existingExp.isKumbara || existingExp.kumbaraId)) {
-        updatedKumbara = kumbaraEntries.map((k) =>
-          k.id === existingExp.kumbaraId || k.linkedExpenseId === existingExp.id
-            ? {
-                ...k,
-                name: (expData.description ?? k.name).trim() || k.name,
-                amount: expData.amount ?? k.amount,
-                date: expData.date ?? k.date,
-              }
-            : k
+      const updatedExpObj = updated.find((e) => e.id === expData.id);
+      if (existingExp && (existingExp.isKumbara || existingExp.kumbaraId || isKumbaraExpense(existingExp, expenseCategories) || isKumbaraExpense(updatedExpObj, expenseCategories))) {
+        const hasExistingKumbara = updatedKumbara.some(
+          (k) => k.id === existingExp.kumbaraId || k.linkedExpenseId === existingExp.id
         );
+        if (hasExistingKumbara) {
+          updatedKumbara = updatedKumbara.map((k) =>
+            k.id === existingExp.kumbaraId || k.linkedExpenseId === existingExp.id
+              ? {
+                  ...k,
+                  name: (expData.description ?? k.name).trim() || k.name,
+                  amount: expData.amount ?? k.amount,
+                  date: expData.date ?? k.date,
+                }
+              : k
+          );
+        } else if (updatedExpObj && isKumbaraExpense(updatedExpObj, expenseCategories)) {
+          updatedKumbara = reconcileKumbaraEntriesWithExpenses(updatedKumbara, [updatedExpObj], expenseCategories).merged;
+        }
+        kumbaraEntriesRef.current = updatedKumbara;
         setKumbaraEntries(updatedKumbara);
       }
     } else {
@@ -7174,10 +7241,21 @@ export default function App() {
         kumbaraType: expData.kumbaraType,
       };
       targetCatId = newE.categoryId;
+      if (isKumbaraExpense(newE, expenseCategories) && (Number(newE.amount) || 0) > 0) {
+        const newKumbaraId = generateId(updatedKumbara);
+        newE.isKumbara = true;
+        newE.kumbaraId = newE.kumbaraId || newKumbaraId;
+        newE.kumbaraName = (newE.kumbaraName || newE.description || "Kumbara Birikimi").trim();
+        newE.kumbaraType = newE.kumbaraType || "birikim";
+        updatedKumbara = reconcileKumbaraEntriesWithExpenses(updatedKumbara, [newE], expenseCategories).merged;
+        kumbaraEntriesRef.current = updatedKumbara;
+        setKumbaraEntries(updatedKumbara);
+      }
       updated = [...expenses, newE];
     }
     const isNewExpense = !expData.id && !expData.isKumbara;
 
+    expensesRef.current = updated;
     setExpenses(updated);
     saveAllToUser(
       debts,
@@ -7202,13 +7280,15 @@ export default function App() {
   const handleDeleteExpense = (id: number) => {
     const targetExpense = expenses.find((e) => e.id === id);
     const updatedExpenses = expenses.filter((e) => e.id !== id);
-    let updatedKumbara = kumbaraEntries;
-    if (targetExpense && (targetExpense.isKumbara || targetExpense.kumbaraId)) {
-      updatedKumbara = kumbaraEntries.filter(
+    let updatedKumbara = kumbaraEntriesRef.current;
+    if (targetExpense && (targetExpense.isKumbara || targetExpense.kumbaraId || isKumbaraExpense(targetExpense, expenseCategories))) {
+      updatedKumbara = updatedKumbara.filter(
         (k) => k.id !== targetExpense.kumbaraId && k.linkedExpenseId !== id
       );
+      kumbaraEntriesRef.current = updatedKumbara;
       setKumbaraEntries(updatedKumbara);
     }
+    expensesRef.current = updatedExpenses;
     setExpenses(updatedExpenses);
     saveAllToUser(
       debts,
@@ -7989,7 +8069,9 @@ export default function App() {
       installmentDebtsRef.current,
       paymentsRef.current,
       expensesRef.current,
-      expenseCategoriesRef.current
+      expenseCategoriesRef.current,
+      false,
+      kumbaraEntriesRef.current
     );
 
     // Schedule alarm into Capacitor LocalNotifications (triggers when app is closed / phone locked)
@@ -8185,7 +8267,9 @@ export default function App() {
       installmentDebtsRef.current,
       paymentsRef.current,
       expensesRef.current,
-      expenseCategoriesRef.current
+      expenseCategoriesRef.current,
+      false,
+      kumbaraEntriesRef.current
     );
 
     // Instantly notify Service Worker, Android and Web Push daemon of deletion
@@ -8429,7 +8513,7 @@ export default function App() {
       const rawInstallments = parsed.installmentDebts || parsed.installments || parsed.installmentList || [];
       const rawPayments = parsed.payments || parsed.payments_logs || parsed.paymentList || [];
       const rawExpenses = parsed.expenses || parsed.allExpenses || parsed.expenseList || [];
-      const rawKumbara = parsed.kumbaraEntries || parsed.kumbara || [];
+      const rawKumbaraTemp = parsed.kumbaraEntries || parsed.kumbara || [];
       const rawCategoriesTemp = parsed.expenseCategories || parsed.categories || parsed.categoryList || [];
       const defaultCategories = [
         { id: 1, name: "Kira", color: "#F43F5E", icon: "🏠" },
@@ -8439,6 +8523,7 @@ export default function App() {
         { id: 5, name: "Faturalar", color: "#ef4444", icon: "⚡" }
       ];
       const rawCategories = (rawCategoriesTemp && rawCategoriesTemp.length > 0) ? rawCategoriesTemp : defaultCategories;
+      const { merged: rawKumbara } = reconcileKumbaraEntriesWithExpenses(rawKumbaraTemp, rawExpenses, rawCategories);
       
       setDebts(rawDebts);
       setIncomes(rawIncomes);
@@ -8448,6 +8533,7 @@ export default function App() {
       setPayments(rawPayments);
       setExpenses(rawExpenses);
       setExpenseCategories(rawCategories);
+      kumbaraEntriesRef.current = rawKumbara;
       setKumbaraEntries(rawKumbara);
       
       saveAllToUser(
@@ -9650,10 +9736,10 @@ export default function App() {
     }
   ], [language, trKey]);
 
-  const totalKumbaraSaved = useMemo(
-    () => kumbaraEntries.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0),
-    [kumbaraEntries]
-  );
+  const totalKumbaraSaved = useMemo(() => {
+    const { merged } = reconcileKumbaraEntriesWithExpenses(kumbaraEntries, expenses, expenseCategories);
+    return merged.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
+  }, [kumbaraEntries, expenses, expenseCategories]);
 
   // Flat sidebar items list for lookup and backwards compatibility
   const sidebarItems = useMemo(() => {
@@ -12177,6 +12263,7 @@ export default function App() {
             <KumbaraView
               kumbaraEntries={kumbaraEntries}
               expenses={expenses}
+              expenseCategories={expenseCategories}
               netBalance={statsBag.netIncome}
               totalIncome={statsBag.totalIncome}
               kumbaraTotal={statsBag.kumbaraTotal || 0}
@@ -13336,7 +13423,9 @@ export default function App() {
                 installmentDebts,
                 payments,
                 expenses,
-                expenseCategories
+                expenseCategories,
+                false,
+                kumbaraEntriesRef.current
               );
             }}
             isOfflineMode={isOfflineMode}
@@ -13383,7 +13472,9 @@ export default function App() {
                 installmentDebts,
                 payments,
                 expenses,
-                expenseCategories
+                expenseCategories,
+                false,
+                kumbaraEntriesRef.current
               );
             }}
             debts={debts}

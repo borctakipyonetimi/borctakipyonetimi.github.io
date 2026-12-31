@@ -17,9 +17,10 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { Expense, KumbaraEntry, KumbaraType } from "../types";
+import { Expense, ExpenseCategory, KumbaraEntry, KumbaraType } from "../types";
 import { useCurrency } from "../utils/CurrencyContext";
-import { parseDateParts } from "../utils/dateUtils";
+import { normalizeToYMD, parseDateParts } from "../utils/dateUtils";
+import { reconcileKumbaraEntriesWithExpenses } from "../utils/kumbaraUtils";
 import { PeriodFilter } from "./PeriodFilter";
 import { KumbaraLogo } from "./KumbaraLogo";
 import { useLanguage } from "../context/LanguageContext";
@@ -27,11 +28,12 @@ import { useLanguage } from "../context/LanguageContext";
 interface KumbaraViewProps {
   kumbaraEntries: KumbaraEntry[];
   expenses: Expense[];
+  expenseCategories?: ExpenseCategory[];
   netBalance: number;
   totalIncome: number;
   kumbaraTotal: number;
   onSaveKumbara: (entry: Partial<KumbaraEntry>) => void;
-  onDeleteKumbara: (id: number) => void;
+  onDeleteKumbara: (id: number, linkedExpenseId?: number) => void;
   onNavigate: (tab: string) => void;
   selectedMonth: number | null;
   selectedYear: number | null;
@@ -84,6 +86,8 @@ const QUICK_KUMBARA_PRESETS: Array<{ name: string; labelEn: string; type: Kumbar
 
 export const KumbaraView: React.FC<KumbaraViewProps> = ({
   kumbaraEntries,
+  expenses,
+  expenseCategories,
   netBalance,
   totalIncome,
   kumbaraTotal,
@@ -102,6 +106,7 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
   const isTr = activeLang !== "en";
 
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
+  const [editingLinkedExpenseId, setEditingLinkedExpenseId] = useState<number | undefined>(undefined);
   const [name, setName] = useState("");
   const [type, setType] = useState<KumbaraType>("birikim");
   const [amount, setAmount] = useState("");
@@ -113,6 +118,7 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
 
   const resetForm = () => {
     setEditingId(undefined);
+    setEditingLinkedExpenseId(undefined);
     setName("");
     setType("birikim");
     setAmount("");
@@ -124,11 +130,12 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
 
   const handleEdit = (entry: KumbaraEntry) => {
     setEditingId(entry.id);
+    setEditingLinkedExpenseId(entry.linkedExpenseId);
     setName(entry.name);
     setType(entry.type || "birikim");
     setAmount(String(entry.amount || ""));
     setTargetAmount(entry.targetAmount ? String(entry.targetAmount) : "");
-    setDate(entry.date ? entry.date.slice(0, 10) : new Date().toISOString().slice(0, 10));
+    setDate(normalizeToYMD(entry.date) || (entry.date ? entry.date.slice(0, 10) : new Date().toISOString().slice(0, 10)));
     setNote(entry.note || "");
     setFormError(null);
     if (typeof window !== "undefined") {
@@ -174,6 +181,7 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
 
     onSaveKumbara({
       id: editingId,
+      linkedExpenseId: editingLinkedExpenseId,
       name: trimmedName,
       type,
       amount: parsedAmount,
@@ -185,31 +193,43 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
     resetForm();
   };
 
+  // Reconcile stored entries with any Kumbara-tagged expenses (recovers past/orphaned savings)
+  const effectiveEntries = useMemo(() => {
+    return reconcileKumbaraEntriesWithExpenses(kumbaraEntries, expenses, expenseCategories).merged;
+  }, [kumbaraEntries, expenses, expenseCategories]);
+
+  const sortByDateDesc = (a: KumbaraEntry, b: KumbaraEntry) => {
+    const ka = normalizeToYMD(a.date) || a.date || "";
+    const kb = normalizeToYMD(b.date) || b.date || "";
+    if (kb !== ka) return kb.localeCompare(ka);
+    return (Number(b.id) || 0) - (Number(a.id) || 0);
+  };
+
   // All-time total saved in Kumbara
   const overallKumbaraSaved = useMemo(() => {
-    return kumbaraEntries.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
-  }, [kumbaraEntries]);
+    return effectiveEntries.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
+  }, [effectiveEntries]);
 
   // Period-filtered entries
   const periodEntries = useMemo(() => {
-    return kumbaraEntries
+    return effectiveEntries
       .filter((entry) => {
         if (selectedMonth === null || selectedYear === null) return true;
         const parts = parseDateParts(entry.date);
         if (!parts) return true;
         return parts.month === selectedMonth && parts.year === selectedYear;
       })
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [kumbaraEntries, selectedMonth, selectedYear]);
+      .sort(sortByDateDesc);
+  }, [effectiveEntries, selectedMonth, selectedYear]);
 
   const displayedHistory = useMemo(() => {
     if (showAllHistory) {
-      return [...kumbaraEntries].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      return [...effectiveEntries].sort(sortByDateDesc);
     }
     return periodEntries;
-  }, [kumbaraEntries, periodEntries, showAllHistory]);
+  }, [effectiveEntries, periodEntries, showAllHistory]);
 
-  // Grouped jars by normalized Kumbara name
+  // Grouped jars by normalized Kumbara name (all-time)
   const groupedJars = useMemo(() => {
     const map = new Map<
       string,
@@ -224,19 +244,20 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
       }
     >();
 
-    kumbaraEntries.forEach((entry) => {
+    effectiveEntries.forEach((entry) => {
       const displayName = (entry.name || "Kumbara").trim();
       const key = displayName.toLocaleLowerCase("tr-TR");
       const existing = map.get(key);
       const amt = Number(entry.amount) || 0;
+      const entryYmd = normalizeToYMD(entry.date) || entry.date || "";
       if (existing) {
         existing.total += amt;
         existing.count += 1;
         if (entry.targetAmount && entry.targetAmount > (existing.targetAmount || 0)) {
           existing.targetAmount = entry.targetAmount;
         }
-        if (entry.date && entry.date > existing.lastDate) {
-          existing.lastDate = entry.date;
+        if (entryYmd && entryYmd > existing.lastDate) {
+          existing.lastDate = entryYmd;
         }
       } else {
         map.set(key, {
@@ -246,15 +267,20 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
           total: amt,
           count: 1,
           targetAmount: entry.targetAmount,
-          lastDate: entry.date,
+          lastDate: entryYmd,
         });
       }
     });
 
     return Array.from(map.values()).sort((a, b) => b.total - a.total);
-  }, [kumbaraEntries]);
+  }, [effectiveEntries]);
 
-  const incomeAfterKumbara = Math.max(0, totalIncome - kumbaraTotal);
+  const periodKumbaraTotal = useMemo(() => {
+    const fromPeriodEntries = periodEntries.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
+    return Math.max(Number(kumbaraTotal) || 0, fromPeriodEntries);
+  }, [kumbaraTotal, periodEntries]);
+
+  const incomeAfterKumbara = Math.max(0, totalIncome - periodKumbaraTotal);
 
   return (
     <div className="space-y-5">
@@ -300,23 +326,29 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
             {format(overallKumbaraSaved)}
           </p>
           <span className="text-[11px] font-medium text-emerald-100/90">
-            {groupedJars.length} {isTr ? "farklı kumbara" : "jars"} · {kumbaraEntries.length}{" "}
-            {isTr ? "işlem" : "deposits"}
+            {groupedJars.length} {isTr ? "farklı kumbara" : "jars"} · {effectiveEntries.length}{" "}
+            {isTr ? "işlem (tüm zamanlar)" : "deposits (all-time)"}
           </span>
         </div>
 
         <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500 via-amber-600 to-orange-700 border border-amber-300/40 text-white shadow-lg shadow-amber-500/20 flex flex-col justify-between min-h-[104px]">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-amber-100">
-              {isTr ? "BU DÖNEM AKTARILAN" : "PERIOD TRANSFERRED"}
+              {selectedMonth === null || selectedYear === null
+                ? (isTr ? "TÜM DÖNEMLER AKTARILAN" : "ALL-TIME TRANSFERRED")
+                : (isTr ? "SEÇİLİ DÖNEM AKTARILAN" : "PERIOD TRANSFERRED")}
             </span>
             <TrendingUp className="w-4 h-4 text-amber-100" />
           </div>
           <p className="text-xl sm:text-2xl font-black font-mono tabular-nums tracking-tight mt-1">
-            -{format(kumbaraTotal)}
+            {periodKumbaraTotal > 0 ? `-${format(periodKumbaraTotal)}` : format(0)}
           </p>
           <span className="text-[11px] font-medium text-amber-100/90">
-            {isTr ? "Giderler → Kumbara Birikimi olarak düşüldü" : "Deducted as Kumbara Expense"}
+            {periodKumbaraTotal === 0 && overallKumbaraSaved > 0
+              ? (isTr
+                  ? `Önceki aylarda toplam ${format(overallKumbaraSaved)} birikim var`
+                  : `${format(overallKumbaraSaved)} saved in other periods`)
+              : (isTr ? "Giderler → Kumbara Birikimi olarak düşüldü" : "Deducted as Kumbara Expense")}
           </span>
         </div>
 
@@ -664,10 +696,27 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
             </div>
 
             {displayedHistory.length === 0 ? (
-              <div className="text-center py-6 text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-950/40 rounded-2xl">
-                {isTr
-                  ? "Bu dönemde henüz kumbara aktarımı bulunmuyor."
-                  : "No deposits recorded for this period."}
+              <div className="text-center py-6 px-4 text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-950/40 rounded-2xl space-y-2.5">
+                <p>
+                  {effectiveEntries.length > 0 && !showAllHistory
+                    ? (isTr
+                        ? `Seçili dönemde aktarım yok, ancak önceki/diğer aylarda ${effectiveEntries.length} adet kumbara kaydı (${format(overallKumbaraSaved)}) bulunuyor.`
+                        : `No deposits in the selected period, but there are ${effectiveEntries.length} deposit(s) (${format(overallKumbaraSaved)}) in other periods.`)
+                    : (isTr
+                        ? "Bu dönemde henüz kumbara aktarımı bulunmuyor."
+                        : "No deposits recorded for this period.")}
+                </p>
+                {effectiveEntries.length > 0 && !showAllHistory && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllHistory(true)}
+                    className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    {isTr
+                      ? `Tüm Geçmişi Göster (${effectiveEntries.length})`
+                      : `Show All History (${effectiveEntries.length})`}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -675,7 +724,12 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
                   const meta = KUMBARA_TYPE_META[entry.type] || KUMBARA_TYPE_META.birikim;
                   let formattedDate = entry.date;
                   try {
-                    formattedDate = new Date(entry.date).toLocaleDateString(locale);
+                    const parts = parseDateParts(entry.date);
+                    if (parts) {
+                      formattedDate = new Date(parts.year, parts.month, parts.day).toLocaleDateString(locale);
+                    } else {
+                      formattedDate = new Date(entry.date).toLocaleDateString(locale);
+                    }
                   } catch {}
 
                   return (
@@ -726,7 +780,7 @@ export const KumbaraView: React.FC<KumbaraViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDeleteKumbara(entry.id)}
+                          onClick={() => onDeleteKumbara(entry.id, entry.linkedExpenseId)}
                           className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 transition cursor-pointer"
                           title={isTr ? "Sil" : "Delete"}
                         >
