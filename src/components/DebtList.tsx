@@ -18,6 +18,7 @@ import { useAuth } from "../context/AuthContext";
 import ReceiptScanner from "./ReceiptScanner";
 import { DebtTimelineChart } from "./DebtTimelineChart";
 import { AnimatedDebtStatusPanel } from "./AnimatedDebtStatusPanel";
+import { SelectionTotalBar, type SelectionSummaryItem } from "./SelectionTotalBar";
 import { jsPDF } from "jspdf";
 import { t } from "../utils/translations";
 
@@ -29,7 +30,7 @@ import { downloadFileWithCustomName, savePdfDocument, printHtmlReport } from "..
 import { isAndroidAlarmBridgeAvailable, shareAndroidNativeBackupFile, saveAndroidNativeBackupFile } from "../utils/androidAlarmBridge";
 import { RewardedFeatureType } from "../utils/rewardedAdService";
 import { FeatureAccessBadge, useFeatureAccess } from "./FeatureAccessBadge";
-import { useMascotPerch } from "../utils/mascotPerch";
+
 import { useLanguage } from "../context/LanguageContext";
 
 const DEBT_CAT_EN: Record<string, string> = {
@@ -140,11 +141,19 @@ export const DebtList: React.FC<DebtListProps> = ({
     setCurrentPage(1);
     setSelectedDebtIds([]);
   }, [activeTab, sortBy, searchQuery, selectedMonth, selectedYear]);
+
+  // Silinen borçların seçim listesinde kalmasını engelle
+  useEffect(() => {
+    const validIds = new Set(debts.map((d) => d.id));
+    setSelectedDebtIds((prev) => {
+      const next = prev.filter((id) => validIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [debts]);
   
   // Edit & Add Dialog states
   const [isModalOpen, setIsModalOpen] = useState(false);
   const debtModalCardRef = useRef<HTMLDivElement | null>(null);
-  useMascotPerch(isModalOpen, debtModalCardRef);
   const [modalTitle, setModalTitle] = useState("");
 
   useEffect(() => {
@@ -894,6 +903,76 @@ export const DebtList: React.FC<DebtListProps> = ({
       setSelectedDebtIds((prev) => Array.from(new Set([...prev, ...pageIds])));
     }
   }, [paginatedDebts, selectedDebtIds]);
+
+  const handleSelectAllFiltered = useCallback(() => {
+    const allFilteredIds = filteredDebts.map((d) => d.id);
+    const allSelected =
+      allFilteredIds.length > 0 &&
+      allFilteredIds.every((id) => selectedDebtIds.includes(id));
+    if (allSelected) {
+      setSelectedDebtIds((prev) => prev.filter((id) => !allFilteredIds.includes(id)));
+    } else {
+      setSelectedDebtIds((prev) => Array.from(new Set([...prev, ...allFilteredIds])));
+    }
+  }, [filteredDebts, selectedDebtIds]);
+
+  const handleClearSelection = useCallback(() => {
+    setSelectedDebtIds([]);
+  }, []);
+
+  const selectedDebtSummary = useMemo(() => {
+    const selectedSet = new Set(selectedDebtIds);
+    const selectedRecords = debts.filter((d) => selectedSet.has(d.id));
+    let grossTotal = 0;
+    let paidTotal = 0;
+    let remainingTotal = 0;
+    let unpaidCount = 0;
+
+    const items: SelectionSummaryItem[] = selectedRecords.map((d) => {
+      const amt = Math.max(0, Number(d.amount) || 0);
+      const paid = Math.max(0, Number(d.paid) || 0);
+      const rem = Math.max(0, amt - paid);
+      grossTotal += amt;
+      paidTotal += paid;
+      remainingTotal += rem;
+      if (rem > 0) unpaidCount++;
+      const statusSuffix =
+        rem <= 0
+          ? isEn
+            ? "Paid"
+            : "Ödendi"
+          : paid > 0
+          ? isEn
+            ? `Total ${format(amt)} • Paid ${format(paid)}`
+            : `Toplam ${format(amt)} • Ödenen ${format(paid)}`
+          : d.dueDate
+          ? isEn
+            ? `Due: ${d.dueDate}`
+            : `Vade: ${d.dueDate}`
+          : undefined;
+
+      return {
+        id: d.id,
+        name: d.name,
+        amount: rem > 0 ? rem : amt,
+        secondaryLabel: statusSuffix,
+      };
+    });
+
+    return {
+      items,
+      grossTotal,
+      paidTotal,
+      remainingTotal,
+      unpaidCount,
+      allOnPageSelected:
+        paginatedDebts.length > 0 &&
+        paginatedDebts.every((d) => selectedSet.has(d.id)),
+      allFilteredSelected:
+        filteredDebts.length > 0 &&
+        filteredDebts.every((d) => selectedSet.has(d.id)),
+    };
+  }, [selectedDebtIds, debts, paginatedDebts, filteredDebts, format, isEn]);
 
   const handlePaySelected = useCallback(() => {
     if (selectedDebtIds.length === 0) return;
@@ -2087,23 +2166,84 @@ export const DebtList: React.FC<DebtListProps> = ({
                 >
                   <CheckSquare className="w-4 h-4 text-indigo-500" />
                   <span>
-                    {paginatedDebts.every(d => selectedDebtIds.includes(d.id)) && paginatedDebts.length > 0
+                    {selectedDebtSummary.allOnPageSelected
                       ? (isEn ? "Deselect Page" : "Sayfa Seçimini Kaldır")
                       : (isEn ? "Select All on Page" : "Sayfadaki Tümünü Seç")}
                   </span>
                 </button>
-                {selectedDebtIds.length > 0 && (
+                {filteredDebts.length > paginatedDebts.length && (
                   <button
                     type="button"
-                    onClick={handlePaySelected}
-                    className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-md shadow-emerald-600/30 transition cursor-pointer flex items-center gap-1.5 active:scale-95"
+                    onClick={handleSelectAllFiltered}
+                    className="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 rounded-xl text-xs font-bold border border-indigo-200 dark:border-indigo-800/60 shadow-xs transition cursor-pointer flex items-center gap-1.5"
                   >
-                    <CheckCircle2 className="w-4 h-4 text-white" />
-                    <span>{isEn ? `Pay Selected (${selectedDebtIds.length})` : `Seçilenleri Öde (${selectedDebtIds.length})`}</span>
+                    <CheckSquare className="w-4 h-4 text-indigo-500" />
+                    <span>
+                      {selectedDebtSummary.allFilteredSelected
+                        ? (isEn ? "Deselect All" : "Tüm Seçimi Kaldır")
+                        : (isEn ? `Select All (${filteredDebts.length})` : `Tümünü Seç (${filteredDebts.length})`)}
+                    </span>
                   </button>
                 )}
               </div>
             </div>
+
+            {/* Seçili Borç Toplamı Özeti */}
+            <SelectionTotalBar
+              items={selectedDebtSummary.items}
+              primaryLabel={
+                activeTab === "paid"
+                  ? isEn
+                    ? "Selected Paid Debts Total"
+                    : "Seçili Ödenen Borç Toplamı"
+                  : isEn
+                  ? "Selected Total to Pay"
+                  : "Seçili Ödenecek Borç Toplamı"
+              }
+              primaryTotal={
+                activeTab === "paid"
+                  ? selectedDebtSummary.grossTotal
+                  : selectedDebtSummary.remainingTotal
+              }
+              secondaryLabel={
+                selectedDebtSummary.paidTotal > 0 && activeTab !== "paid"
+                  ? isEn
+                    ? "Gross"
+                    : "Toplam Borç"
+                  : undefined
+              }
+              secondaryTotal={
+                selectedDebtSummary.paidTotal > 0 && activeTab !== "paid"
+                  ? selectedDebtSummary.grossTotal
+                  : undefined
+              }
+              tertiaryLabel={
+                selectedDebtSummary.paidTotal > 0 && activeTab !== "paid"
+                  ? isEn
+                    ? "Already Paid"
+                    : "Ödenen"
+                  : undefined
+              }
+              tertiaryTotal={
+                selectedDebtSummary.paidTotal > 0 && activeTab !== "paid"
+                  ? selectedDebtSummary.paidTotal
+                  : undefined
+              }
+              format={format}
+              onRemoveItem={handleToggleSelect}
+              onClearAll={handleClearSelection}
+              onPaySelected={activeTab === "unpaid" ? handlePaySelected : undefined}
+              payButtonLabel={
+                activeTab === "unpaid"
+                  ? isEn
+                    ? `Pay Selected (${selectedDebtSummary.unpaidCount})`
+                    : `Seçilenleri Öde (${selectedDebtSummary.unpaidCount})`
+                  : undefined
+              }
+              payDisabled={selectedDebtSummary.unpaidCount === 0}
+              accentVariant="emerald"
+              triggerToast={triggerToast}
+            />
 
             {/* Top Pagination Control */}
             {renderPagination("top")}
@@ -2391,7 +2531,7 @@ export const DebtList: React.FC<DebtListProps> = ({
             className="relative w-full max-w-sm sm:max-w-md bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-200/60 dark:border-slate-700/60 max-h-[86vh] overflow-y-auto m-auto"
           >
             <div className="flex items-center justify-between border-b pb-2 dark:border-slate-700">
-              <h4 data-mascot-anchor="true" className="text-base font-bold flex items-center gap-1.5 w-fit">
+              <h4 className="text-base font-bold flex items-center gap-1.5 w-fit">
                 <AlertCircle className="w-5 h-5 text-indigo-500" /> {modalTitle}
               </h4>
               <button

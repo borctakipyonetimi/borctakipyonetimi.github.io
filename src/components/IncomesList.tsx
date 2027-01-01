@@ -39,7 +39,7 @@ import { AdMobBanner } from "./AdMobBanner";
 import { useAuth } from "../context/AuthContext";
 import { RewardedFeatureType } from "../utils/rewardedAdService";
 import { FeatureAccessBadge, useFeatureAccess } from "./FeatureAccessBadge";
-import { useMascotPerch } from "../utils/mascotPerch";
+
 import {
   CategoryTileGrid,
   QuickAmountChips,
@@ -109,7 +109,6 @@ export const IncomesList: React.FC<IncomesListProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalTitle, setModalTitle] = useState(() => (isEn ? "Add Income" : "Gelir Ekle"));
   const incomeModalCardRef = useRef<HTMLDivElement | null>(null);
-  useMascotPerch(isModalOpen, incomeModalCardRef);
 
   const [selectedIncomePresetId, setSelectedIncomePresetId] = useState<string | null>("inc_salary");
   const [customIncomeCats, setCustomIncomeCats] = useState<StoredCustomIncomeCat[]>(() => loadCustomIncomeCategories());
@@ -713,7 +712,7 @@ export const IncomesList: React.FC<IncomesListProps> = ({
             className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-3xl p-5 sm:p-6 w-full max-w-md space-y-4 shadow-2xl border border-slate-200/70 dark:border-slate-700/70 max-h-[86vh] overflow-y-auto my-auto relative"
           >
             <div className="flex items-center justify-between border-b pb-2.5 dark:border-slate-700">
-              <h4 data-mascot-anchor="true" className="text-base font-black flex items-center gap-1.5 w-fit">
+              <h4 className="text-base font-black flex items-center gap-1.5 w-fit">
                 <DollarSign className="w-5 h-5 text-emerald-500" /> {modalTitle}
               </h4>
               <button

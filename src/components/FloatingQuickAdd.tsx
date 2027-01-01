@@ -23,7 +23,7 @@ import {
 import { Debt, Expense, Income, KumbaraEntry, KumbaraType } from "../types";
 import { detectProviderFromName } from "../data/providers";
 import { KumbaraLogo } from "./KumbaraLogo";
-import { useMascotPerch } from "../utils/mascotPerch";
+
 import {
   CategoryTileGrid,
   QuickAmountChips,
@@ -66,7 +66,6 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<"income" | "expense" | "debt" | "kumbara" | null>(null);
   const quickModalCardRef = useRef<HTMLDivElement | null>(null);
-  useMascotPerch(Boolean(activeModal), quickModalCardRef);
 
   // Income Form State
   const [incomeName, setIncomeName] = useState("");
@@ -524,7 +523,7 @@ export const FloatingQuickAdd: React.FC<FloatingQuickAddProps> = ({
                       {activeModal === "kumbara" && <KumbaraLogo className="w-6 h-6" />}
                     </div>
                     <div>
-                      <h3 data-mascot-anchor="true" className="text-base font-black text-slate-900 dark:text-white w-fit">
+                      <h3 className="text-base font-black text-slate-900 dark:text-white w-fit">
                         {activeModal === "income" && (isEn ? "Quick Add Income" : "Hızlı Gelir Ekle")}
                         {activeModal === "expense" && (isEn ? "Quick Add Expense" : "Hızlı Gider Ekle")}
                         {activeModal === "debt" && (isEn ? "Quick Add Debt" : "Hızlı Borç Ekle")}

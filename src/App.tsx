@@ -170,9 +170,7 @@ import { AdMobBanner } from "./components/AdMobBanner";
 import { RewardedAdModal } from "./components/RewardedAdModal";
 import { isPassActive, isTemporaryPassActive, getTemporaryPassDaysRemaining, getRemainingPassTimeFormatted, RewardedFeatureType, showNativeInterstitialAd, hideNativeBannerAd, pauseInlineNativeFeed, resumeInlineNativeFeed, clearAllInlineAdsAndBanners } from "./utils/rewardedAdService";
 import { FloatingQuickAdd } from "./components/FloatingQuickAdd";
-import { FloatingAssistantRobot } from "./components/FloatingAssistantRobot";
-import { VALID_COMPANION_IDS, type CompanionId } from "./components/AssistantCompanionSvg";
-import { emitMascotCelebrate } from "./utils/mascotPerch";
+
 import { PublicLanding } from "./components/PublicLanding";
 import { PublicBlog } from "./components/PublicBlog";
 import { generateMonthlyPdfReport } from "./utils/annualPdfReport";
@@ -2011,22 +2009,6 @@ export default function App() {
   const [showQuickAddFab, setShowQuickAddFab] = useState<boolean>(() => {
     return localStorage.getItem("show_quick_add_fab") !== "0";
   });
-  const [showAssistantRobot, setShowAssistantRobot] = useState<boolean>(() => {
-    return localStorage.getItem("show_assistant_robot") !== "0";
-  });
-  const [assistantCompanionId, setAssistantCompanionId] = useState<CompanionId>(() => {
-    try {
-      const saved = localStorage.getItem("assistant_companion_id") as CompanionId | null;
-      if (saved && VALID_COMPANION_IDS.includes(saved)) return saved;
-    } catch {}
-    return "robot";
-  });
-  const handleSelectAssistantCompanion = useCallback((id: CompanionId) => {
-    setAssistantCompanionId(id);
-    try {
-      localStorage.setItem("assistant_companion_id", id);
-    } catch {}
-  }, []);
 
   // OneSignal Environment & Active States
   const [oneSignalAppId, setOneSignalAppId] = useState<string>(() => {
@@ -6773,12 +6755,6 @@ export default function App() {
     if (shouldCelebrate) {
       triggerConfetti();
     }
-    if (shouldCelebrate || madeDebtPayment) {
-      emitMascotCelebrate({
-        debtName,
-        kind: shouldCelebrate ? "debt" : "partial"
-      });
-    }
   };
 
   const handleDeleteDebt = async (id: number) => {
@@ -6972,9 +6948,6 @@ export default function App() {
 
     if (isNowPaid) {
       triggerToast(language === "en" ? "Debt marked as paid!" : "Borç ödendi olarak işaretlendi!");
-    }
-    if (isNowPaid && targetDebt) {
-      emitMascotCelebrate({ debtName: targetDebt.name, kind: "debt" });
     }
     if (shouldCelebrate) {
       triggerConfetti();
@@ -7613,9 +7586,6 @@ export default function App() {
     );
     syncAlarmsWithPushServer(updatedAlarms, debts, updated);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, debts, updated);
-    if (completedInstallmentPlan && targetInst) {
-      emitMascotCelebrate({ debtName: targetInst.name, kind: "debt" });
-    }
     if (isNewInstallment && completedInstallmentPlan) {
       triggerConfetti();
       triggerToast(language === "en" ? "Installment plan saved and completed!" : "Taksit planı kaydedildi ve tamamlandı!");
@@ -7817,12 +7787,6 @@ export default function App() {
     syncAlarmsWithPushServer(updatedAlarms, debts, updated);
     syncAllDebtsAndAlarmsToAndroid(updatedAlarms, debts, updated);
 
-    if (targetInst && !wasCompleted) {
-      emitMascotCelebrate({
-        debtName: targetInst.name,
-        kind: completedInstallmentPlan ? "debt" : "installment"
-      });
-    }
     if (completedInstallmentPlan) {
       triggerConfetti();
       triggerToast(language === "en" ? "Installment plan completed!" : "Taksit planı tamamlandı!");
@@ -13583,10 +13547,6 @@ export default function App() {
               }
             }}
             onOpenWidgetsModal={() => setIsWidgetsModalOpen(true)}
-            showAssistantRobot={showAssistantRobot}
-            setShowAssistantRobot={setShowAssistantRobot}
-            assistantCompanionId={assistantCompanionId}
-            onSelectAssistantCompanion={handleSelectAssistantCompanion}
             specialDaysEnabled={specialDaysEnabled}
             onToggleSpecialDays={handleToggleSpecialDays}
             userBirthdayMMDD={userBirthdayMMDD}
@@ -16284,25 +16244,6 @@ export default function App() {
         />
       )}
 
-      {/* Draggable Animated AI Assistant Companion (Free toggle & picker, respects bottom banner & FAB, preserves Pro/ad rules) */}
-      {isUnlocked && showAssistantRobot && activeTab !== "aiStrategy" && (
-        <FloatingAssistantRobot
-          companionId={assistantCompanionId}
-          onSelectCompanion={handleSelectAssistantCompanion}
-          hasBottomBanner={!hasProAccess}
-          hasQuickAddFab={Boolean(showQuickAddFab && hasProAccess && activeTab !== "aiStrategy")}
-          onOpenAssistant={() => handleNavClick("aiStrategy")}
-          onHideRobot={() => {
-            setShowAssistantRobot(false);
-            localStorage.setItem("show_assistant_robot", "0");
-            triggerToast(
-              language === "tr"
-                ? "✨ Asistan arkadaşı gizlendi. Ayarlar > Hareketli Asistan Arkadaşı bölümünden tekrar açabilirsiniz."
-                : "✨ Assistant companion hidden. You can re-enable it from Settings > Animated Assistant Companion."
-            );
-          }}
-        />
-      )}
 
       {/* Dynamic Security Screen Lock Barrier */}
       {!isUnlocked && (

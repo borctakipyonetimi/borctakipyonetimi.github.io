@@ -53,7 +53,6 @@ import {
 import { isPassActive } from "../utils/rewardedAdService";
 import { useFeatureAccess } from "./FeatureAccessBadge";
 import { downloadFileWithCustomName } from "../utils/fileDownloadHelper";
-import { ASSISTANT_COMPANIONS, CompanionAvatar, type CompanionId } from "./AssistantCompanionSvg";
 import { useLanguage } from "../context/LanguageContext";
 import {
   formatMMDDLabel,
@@ -98,10 +97,6 @@ interface SecuritySettingsPanelProps {
   themeMode?: "auto" | "dark" | "light";
   onSelectThemeMode?: (mode: "auto" | "dark" | "light") => void;
   onOpenWidgetsModal?: () => void;
-  showAssistantRobot?: boolean;
-  setShowAssistantRobot?: (show: boolean) => void;
-  assistantCompanionId?: CompanionId;
-  onSelectAssistantCompanion?: (id: CompanionId) => void;
   specialDaysEnabled?: boolean;
   onToggleSpecialDays?: (enabled: boolean) => void;
   userBirthdayMMDD?: string | null;
@@ -144,10 +139,6 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
   themeMode = "auto",
   onSelectThemeMode,
   onOpenWidgetsModal,
-  showAssistantRobot = true,
-  setShowAssistantRobot,
-  assistantCompanionId = "robot",
-  onSelectAssistantCompanion,
   specialDaysEnabled = true,
   onToggleSpecialDays,
   userBirthdayMMDD = null,
@@ -157,7 +148,7 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
   const importAccess = useFeatureAccess("import", isPremium);
   const { language: activeLanguage, setLanguage: setAppLanguage, availableLanguages, meta: activeLangMeta, tKey, getMonthName } = useLanguage();
   const isEn = activeLanguage === "en";
-  type SettingsView = "home" | "language" | "pin" | "theme" | "companion" | "marquee" | "cloud_sync" | "backup_name" | "birthday";
+  type SettingsView = "home" | "language" | "pin" | "theme" | "marquee" | "cloud_sync" | "backup_name" | "birthday";
   const [currentView, setCurrentView] = useState<SettingsView>("home");
   const [bdayMonth, setBdayMonth] = useState<number>(() => {
     if (userBirthdayMMDD && isValidMMDD(userBirthdayMMDD)) return Number(userBirthdayMMDD.split("-")[0]);
@@ -583,8 +574,6 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     onSuccessToast(isEn ? "4-Digit Security PIN & Recovery Question Enabled! 🔒🛡️" : "4 Haneli Güvenlik PIN Kodu ve Kurtarma Şifresi Başarıyla Etkinleştirildi! 🔒🛡️");
   };
 
-  const activeCompanionMeta =
-    ASSISTANT_COMPANIONS.find((c) => c.id === assistantCompanionId) || ASSISTANT_COMPANIONS[0];
 
   const themeModeLabel =
     themeMode === "light"
@@ -635,12 +624,6 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
       subtitle: tKey("lang_section_desc"),
       icon: <Globe className="w-5 h-5" />,
       iconBg: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
-    },
-    companion: {
-      title: isEn ? "Companion Character" : "Karakter Seçimi",
-      subtitle: isEn ? "Pick your animated on-screen assistant" : "Ekrandaki hareketli asistan arkadaşını seç",
-      icon: <CompanionAvatar id={assistantCompanionId} className="w-7 h-8" />,
-      iconBg: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400",
     },
     theme: {
       title: tKey("setting_theme_mode"),
@@ -800,55 +783,6 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>
               </button>
-
-              {/* Maskot Toggle */}
-              {setShowAssistantRobot && (
-                <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-pink-500/15 text-pink-600 dark:text-pink-400 border border-pink-500/20 flex items-center justify-center shrink-0">
-                      <Smile className="w-5 h-5" />
-                    </div>
-                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      {tKey("setting_mascot")}
-                    </div>
-                  </div>
-                  {renderToggle(
-                    showAssistantRobot,
-                    () => {
-                      const next = !showAssistantRobot;
-                      setShowAssistantRobot(next);
-                      localStorage.setItem("show_assistant_robot", next ? "1" : "0");
-                      onSuccessToast(next ? (isEn ? "✨ Assistant companion shown" : "✨ Asistan arkadaşı gösteriliyor") : (isEn ? "✨ Assistant companion hidden" : "✨ Asistan arkadaşı gizlendi"));
-                    },
-                    isEn ? "Show/Hide Animated Assistant Companion" : "Hareketli Asistan Arkadaşını Göster/Gizle",
-                    "bg-emerald-500"
-                  )}
-                </div>
-              )}
-
-              {/* Karakter Seçimi */}
-              {setShowAssistantRobot && onSelectAssistantCompanion && (
-                <button
-                  type="button"
-                  onClick={() => setCurrentView("companion")}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/20 flex items-center justify-center shrink-0">
-                      <CompanionAvatar id={assistantCompanionId} className="w-7 h-8" />
-                    </div>
-                    <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                      {tKey("setting_mascot_char")}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-sm font-bold text-slate-500 dark:text-slate-300">
-                      {isEn ? activeCompanionMeta.nameEn : activeCompanionMeta.name}
-                    </span>
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
-                  </div>
-                </button>
-              )}
 
               {/* Tema Modu */}
               <button
@@ -1473,57 +1407,6 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
         );
       })()}
 
-      {/* ============================================================ */}
-      {/* FOCUSED SUB-VIEW: KARAKTER SEÇİMİ                             */}
-      {/* ============================================================ */}
-      {currentView === "companion" && onSelectAssistantCompanion && setShowAssistantRobot && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-xs">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {ASSISTANT_COMPANIONS.map((item) => {
-              const isSelected = item.id === assistantCompanionId;
-              const displayName = isEn ? item.nameEn : item.name;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectAssistantCompanion(item.id);
-                    if (!showAssistantRobot) {
-                      setShowAssistantRobot(true);
-                      localStorage.setItem("show_assistant_robot", "1");
-                    }
-                    onSuccessToast(
-                      isEn
-                        ? `✨ Assistant companion changed to "${displayName}"!`
-                        : `✨ Asistan karakteri "${displayName}" olarak değiştirildi!`
-                    );
-                  }}
-                  className={`relative p-4 rounded-2xl border flex flex-col items-center justify-center gap-2 transition cursor-pointer active:scale-98 ${
-                    isSelected
-                      ? "bg-sky-50 dark:bg-sky-950/50 border-sky-500 ring-2 ring-sky-500/25 shadow-xs"
-                      : "bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:border-sky-300 dark:hover:border-cyan-600"
-                  }`}
-                >
-                  {isSelected && (
-                    <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-sky-500 text-white flex items-center justify-center">
-                      <Check className="w-3 h-3 stroke-[3]" />
-                    </span>
-                  )}
-                  <CompanionAvatar id={item.id} className="w-14 h-16" />
-                  <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
-                    {displayName}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium text-center">
-            {isEn
-              ? "Tap once for fun moves, tap repeatedly for hearts and dizzy reactions! Long-press to open the Assistant."
-              : "Tek tıkta farklı hareketler, ard arda tıkta kalp ve sersemleme tepkileri! Uzun basarak Asistanı açabilirsin."}
-          </p>
-        </div>
-      )}
 
       {/* ============================================================ */}
       {/* FOCUSED SUB-VIEW: TEMA MODU                                   */}

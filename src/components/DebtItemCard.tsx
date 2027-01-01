@@ -209,7 +209,9 @@ function DebtItemCardComponent({
         WebkitBackfaceVisibility: "hidden",
         backfaceVisibility: "hidden",
       }}
-      className={`p-4 sm:p-5 rounded-3xl border ${cardTheme.border} ${cardTheme.glow} relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all duration-200 bg-gradient-to-br ${cardTheme.gradient}`}
+      className={`p-4 sm:p-5 rounded-3xl border ${cardTheme.border} ${cardTheme.glow} relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all duration-200 bg-gradient-to-br ${cardTheme.gradient} ${
+        isSelected ? "ring-2 ring-emerald-500 dark:ring-emerald-400" : ""
+      }`}
     >
       {/* Ambient background decoration */}
       <div className="absolute inset-0 bg-gradient-to-r from-white/25 via-transparent to-white/15 pointer-events-none" />

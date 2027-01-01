@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { InstallmentCardItem } from "./InstallmentCardItem";
-import { PlusCircle, CalendarDays, Wallet, Edit, Trash2, Calendar, RotateCcw, Printer, FileText, Download, Upload, Save, Folder, FileJson, CheckCircle2, Copy, X, AlertCircle } from "lucide-react";
+import { SelectionTotalBar, type SelectionSummaryItem } from "./SelectionTotalBar";
+import { PlusCircle, CalendarDays, Wallet, Edit, Trash2, Calendar, RotateCcw, Printer, FileText, Download, Upload, Save, Folder, FileJson, CheckCircle2, Copy, X, AlertCircle, CheckSquare } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { InstallmentDebt, PaymentLog } from "../types";
 import { useCurrency } from "../utils/CurrencyContext";
@@ -22,7 +23,7 @@ import { downloadFileWithCustomName, savePdfDocument, printHtmlReport } from "..
 import { isAndroidAlarmBridgeAvailable, shareAndroidNativeBackupFile, saveAndroidNativeBackupFile } from "../utils/androidAlarmBridge";
 import { RewardedFeatureType } from "../utils/rewardedAdService";
 import { FeatureAccessBadge, useFeatureAccess } from "./FeatureAccessBadge";
-import { useMascotPerch } from "../utils/mascotPerch";
+
 import { useLanguage } from "../context/LanguageContext";
 
 interface InstallmentsListProps {
@@ -74,10 +75,111 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
   const showAds = auth.shouldShowAds && !isPremium && !auth.isPremium && !auth.isTrialActive;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const instModalCardRef = useRef<HTMLDivElement | null>(null);
-  useMascotPerch(isModalOpen, instModalCardRef);
   const [modalTitle, setModalTitle] = useState("");
+  const [selectedInstallmentIds, setSelectedInstallmentIds] = useState<number[]>([]);
   const [instId, setInstId] = useState<number | undefined>(undefined);
   const [name, setName] = useState("");
+
+  // Silinen taksitlerin seçim listesinde kalmasını engelle
+  useEffect(() => {
+    const validIds = new Set(installmentDebts.map((i) => i.id));
+    setSelectedInstallmentIds((prev) => {
+      const next = prev.filter((id) => validIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [installmentDebts]);
+
+  const handleToggleSelectInstallment = useCallback((id: number) => {
+    setSelectedInstallmentIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }, []);
+
+  const handleSelectAllActiveInstallments = useCallback(() => {
+    const activeIds = installmentDebts
+      .filter((i) => i.paidInstallmentCount < i.installmentCount)
+      .map((i) => i.id);
+    const targetIds = activeIds.length > 0 ? activeIds : installmentDebts.map((i) => i.id);
+    const allSelected =
+      targetIds.length > 0 && targetIds.every((id) => selectedInstallmentIds.includes(id));
+    if (allSelected) {
+      setSelectedInstallmentIds([]);
+    } else {
+      setSelectedInstallmentIds(targetIds);
+    }
+  }, [installmentDebts, selectedInstallmentIds]);
+
+  const handleClearInstallmentSelection = useCallback(() => {
+    setSelectedInstallmentIds([]);
+  }, []);
+
+  const selectedInstallmentSummary = useMemo(() => {
+    const selectedSet = new Set(selectedInstallmentIds);
+    const selectedPlans = installmentDebts.filter((i) => selectedSet.has(i.id));
+    let monthlyTotal = 0;
+    let remainingTotal = 0;
+    let activeCount = 0;
+
+    const items: SelectionSummaryItem[] = selectedPlans.map((inst) => {
+      const singlePayment = inst.installmentCount > 0 ? inst.totalAmount / inst.installmentCount : 0;
+      const leftCount = Math.max(0, inst.installmentCount - inst.paidInstallmentCount);
+      const remaining = leftCount * singlePayment;
+      const isCompleted = leftCount === 0;
+      if (!isCompleted) {
+        monthlyTotal += singlePayment;
+        remainingTotal += remaining;
+        activeCount++;
+      }
+      return {
+        id: inst.id,
+        name: inst.name,
+        amount: isCompleted ? 0 : singlePayment,
+        secondaryLabel: isCompleted
+          ? isEn
+            ? "Completed"
+            : "Tamamlandı"
+          : isEn
+          ? `${leftCount} inst. left • Remaining: ${format(remaining)}`
+          : `${leftCount} taksit kaldı • Kalan toplam: ${format(remaining)}`,
+      };
+    });
+
+    const activeIds = installmentDebts
+      .filter((i) => i.paidInstallmentCount < i.installmentCount)
+      .map((i) => i.id);
+    const targetIds = activeIds.length > 0 ? activeIds : installmentDebts.map((i) => i.id);
+    const allTargetSelected =
+      targetIds.length > 0 && targetIds.every((id) => selectedSet.has(id));
+
+    return {
+      items,
+      monthlyTotal,
+      remainingTotal,
+      activeCount,
+      allTargetSelected,
+      hasActiveTargets: activeIds.length > 0,
+    };
+  }, [selectedInstallmentIds, installmentDebts, format, isEn]);
+
+  const handlePaySelectedInstallments = useCallback(() => {
+    if (selectedInstallmentIds.length === 0) return;
+    let paidCount = 0;
+    selectedInstallmentIds.forEach((id) => {
+      const inst = installmentDebts.find((i) => i.id === id);
+      if (inst && inst.paidInstallmentCount < inst.installmentCount) {
+        onPayInstallment(id);
+        paidCount++;
+      }
+    });
+    if (triggerToast && paidCount > 0) {
+      triggerToast(
+        isEn
+          ? `🎉 Paid 1 installment for ${paidCount} selected plan(s)!`
+          : `🎉 Seçilen ${paidCount} taksit planı için 1'er taksit ödendi!`
+      );
+    }
+    setSelectedInstallmentIds([]);
+  }, [selectedInstallmentIds, installmentDebts, onPayInstallment, triggerToast, isEn]);
   const [totalAmount, setTotalAmount] = useState("");
   const [installmentCount, setInstallmentCount] = useState("");
   const [paidInstallmentCount, setPaidInstallmentCount] = useState("0");
@@ -908,18 +1010,80 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
           {isEn ? "No active installment debt plans found." : "Kayıtlı aktif taksitli borç planı bulunmuyor."}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-2">
-          {installmentDebts.map((inst) => (
-            <InstallmentCardItem
-              key={inst.id}
-              inst={inst}
-              format={format}
-              onEdit={handleOpenEdit}
-              onDelete={onDeleteInstallment}
-              onRevert={onRevertPayment}
-              onPay={handleOpenPayModal}
-            />
-          ))}
+        <div className="space-y-3">
+          {/* Seçim Araç Çubuğu */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-indigo-100/90 dark:bg-indigo-950/50 border border-indigo-300/80 dark:border-indigo-800/50 text-indigo-900 dark:text-indigo-300 text-xs font-black shadow-xs w-fit">
+              <CalendarDays className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+              <span>
+                {isEn
+                  ? `${installmentDebts.length} Installment Plan(s)`
+                  : `Toplam ${installmentDebts.length} Taksit Planı`}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSelectAllActiveInstallments}
+              className="px-3 py-1.5 bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-600 shadow-xs transition cursor-pointer flex items-center gap-1.5 w-fit"
+            >
+              <CheckSquare className="w-4 h-4 text-indigo-500" />
+              <span>
+                {selectedInstallmentSummary.allTargetSelected
+                  ? isEn
+                    ? "Deselect All"
+                    : "Tüm Seçimi Kaldır"
+                  : selectedInstallmentSummary.hasActiveTargets
+                  ? isEn
+                    ? "Select All Active"
+                    : "Aktif Taksitlerin Tümünü Seç"
+                  : isEn
+                  ? "Select All"
+                  : "Tümünü Seç"}
+              </span>
+            </button>
+          </div>
+
+          {/* Seçili Taksit Toplamı Özeti */}
+          <SelectionTotalBar
+            items={selectedInstallmentSummary.items}
+            primaryLabel={
+              isEn
+                ? "Selected Monthly Installment Total"
+                : "Seçili Aylık Taksit Ödeme Toplamı"
+            }
+            primaryTotal={selectedInstallmentSummary.monthlyTotal}
+            secondaryLabel={isEn ? "Remaining Balance Total" : "Kalan Toplam Borç"}
+            secondaryTotal={selectedInstallmentSummary.remainingTotal}
+            format={format}
+            onRemoveItem={handleToggleSelectInstallment}
+            onClearAll={handleClearInstallmentSelection}
+            onPaySelected={handlePaySelectedInstallments}
+            payButtonLabel={
+              isEn
+                ? `Pay 1 Inst. (${selectedInstallmentSummary.activeCount})`
+                : `1 Taksit Öde (${selectedInstallmentSummary.activeCount})`
+            }
+            payDisabled={selectedInstallmentSummary.activeCount === 0}
+            accentVariant="indigo"
+            triggerToast={triggerToast}
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-2">
+            {installmentDebts.map((inst) => (
+              <InstallmentCardItem
+                key={inst.id}
+                inst={inst}
+                format={format}
+                onEdit={handleOpenEdit}
+                onDelete={onDeleteInstallment}
+                onRevert={onRevertPayment}
+                onPay={handleOpenPayModal}
+                isSelected={selectedInstallmentIds.includes(inst.id)}
+                onToggleSelect={handleToggleSelectInstallment}
+              />
+            ))}
+          </div>
         </div>
       )}
 
@@ -937,7 +1101,7 @@ export const InstallmentsList: React.FC<InstallmentsListProps> = ({
             className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-3xl p-5 sm:p-6 w-full max-w-sm sm:max-w-md space-y-4 shadow-2xl border border-slate-200/60 dark:border-slate-700/60 max-h-[86vh] overflow-y-auto my-auto relative"
           >
             <h4 className="text-base font-bold border-b pb-2 dark:border-slate-700">
-              <span data-mascot-anchor="true" className="inline-flex items-center gap-1.5 w-fit">
+              <span className="inline-flex items-center gap-1.5 w-fit">
                 <CalendarDays className="w-5 h-5 text-indigo-500" /> {modalTitle}
               </span>
             </h4>

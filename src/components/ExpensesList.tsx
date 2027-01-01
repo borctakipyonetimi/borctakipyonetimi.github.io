@@ -40,7 +40,7 @@ import { useAuth } from "../context/AuthContext";
 import { RewardedFeatureType } from "../utils/rewardedAdService";
 import { FeatureAccessBadge, useFeatureAccess } from "./FeatureAccessBadge";
 import { KumbaraLogo } from "./KumbaraLogo";
-import { useMascotPerch } from "../utils/mascotPerch";
+
 import { useLanguage } from "../context/LanguageContext";
 import {
   CategoryTileGrid,
@@ -1212,7 +1212,6 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
   const [isExpModalOpen, setIsExpModalOpen] = useState(false);
   const [expModalTitle, setExpModalTitle] = useState("");
   const expenseModalCardRef = useRef<HTMLDivElement | null>(null);
-  useMascotPerch(isExpModalOpen, expenseModalCardRef);
 
   useEffect(() => {
     if (localStorage.getItem("auto_open_add_expense") === "true") {
@@ -2627,7 +2626,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
             className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-3xl p-5 sm:p-6 w-full max-w-md space-y-4 shadow-2xl border border-slate-200/70 dark:border-slate-700/70 max-h-[86vh] overflow-y-auto my-auto relative"
           >
             <div className="flex items-center justify-between border-b pb-2.5 dark:border-slate-700">
-              <h4 data-mascot-anchor="true" className="text-base font-black flex items-center gap-1.5 w-fit">
+              <h4 className="text-base font-black flex items-center gap-1.5 w-fit">
                 <ShoppingCart className="w-5 h-5 text-rose-500" /> {expModalTitle}
               </h4>
               <button

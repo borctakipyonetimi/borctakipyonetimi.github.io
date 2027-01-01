@@ -26,7 +26,6 @@ import {
   FileJson,
   CalendarClock,
 } from "lucide-react";
-import { ASSISTANT_COMPANIONS, CompanionAvatar } from "./AssistantCompanionSvg";
 import { useLanguage } from "../context/LanguageContext";
 
 interface AppShowcaseModalProps {
@@ -300,51 +299,6 @@ function buildSlides(isEn: boolean): SlideItem[] {
       ctaAction: "widgets",
     },
     {
-      id: "assistant",
-      eyebrow: isEn ? "SMART ASSISTANT & MASCOT" : "AKILLI ASİSTAN & MASKOT",
-      title: isEn ? "Choose your cute assistant buddy" : "Sevimli asistan arkadaşını seç",
-      description: isEn
-        ? "Pick from a robot or 5 cute animal characters. Tap for playful moves, rapid-tap for hearts and dizzy reactions!"
-        : "Robot veya 5 sevimli hayvancık karakterinden istediğini seç. Tek tıkta farklı hareketler, ard arda tıkta kalp ve sersemleme tepkileri!",
-      gradient: "from-cyan-500/20 via-sky-500/15 to-pink-500/15",
-      accentText: "text-cyan-600 dark:text-cyan-400",
-      accentBg: "bg-cyan-600",
-      highlights: [
-        {
-          icon: <Sparkles className="w-4 h-4 text-cyan-500" />,
-          title: isEn ? "6 Different Characters" : "6 Farklı Karakter",
-          desc: isEn ? "Robot, Cat, Bunny, Bear, Penguin, and Puppy options." : "Robot, Kedi, Tavşan, Ayıcık, Penguen ve Köpekçik seçenekleri.",
-        },
-        {
-          icon: <Smartphone className="w-4 h-4 text-pink-500" />,
-          title: isEn ? "Draggable & Safe Positioning" : "Sürüklenebilir & Güvenli Konum",
-          desc: isEn ? "Stays out of the way of bottom ads and buttons." : "Alt reklam ve butonların üstünü kapatmadan kenarda bekler.",
-        },
-        {
-          icon: <ArrowRight className="w-4 h-4 text-sky-500" />,
-          title: isEn ? "Long-Press to Open Assistant" : "Uzun Basıp Asistanı Aç",
-          desc: isEn ? "Reach the smart assistant menu anytime with one gesture." : "Akıllı asistan menüsüne dilediğin an tek hareketle ulaş.",
-        },
-      ],
-      renderVisual: () => (
-        <div className="w-full max-w-[310px] mx-auto grid grid-cols-3 gap-2.5 py-2">
-          {ASSISTANT_COMPANIONS.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 py-2.5 px-2 flex flex-col items-center gap-1 shadow-xs"
-            >
-              <CompanionAvatar id={item.id} className="w-10 h-11" />
-              <span className="text-[10px] font-extrabold text-slate-700 dark:text-slate-200">
-                {isEn ? item.nameEn : item.name}
-              </span>
-            </div>
-          ))}
-        </div>
-      ),
-      ctaLabel: isEn ? "Open Smart Assistant" : "Akıllı Asistanı Aç",
-      ctaAction: "assistant",
-    },
-    {
       id: "security",
       eyebrow: isEn ? "SECURITY & CLOUD BACKUP" : "GÜVENLİK & BULUT YEDEKLEME",
       title: isEn ? "Encrypted data, backups always ready" : "Verilerin şifreli, yedeğin her an hazır",
@@ -419,12 +373,6 @@ function buildOverviewCards(isEn: boolean) {
       desc: isEn ? "Track expenses and debts without opening the app." : "Uygulamayı açmadan harcama ve borç takibi.",
       icon: <LayoutGrid className="w-5 h-5" />,
       cls: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
-    },
-    {
-      title: isEn ? "Mascot & Smart Assistant" : "Maskot & Akıllı Asistan",
-      desc: isEn ? "6 animated characters and quick assistant access." : "6 animasyonlu karakter ve hızlı asistan erişimi.",
-      icon: <Sparkles className="w-5 h-5" />,
-      cls: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400",
     },
     {
       title: isEn ? "PIN & Cloud Backup" : "PIN & Bulut Yedekleme",

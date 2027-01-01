@@ -4,7 +4,7 @@
  */
 
 import React, { useMemo } from "react";
-import { Edit, Trash2, RotateCcw, Wallet, AlertCircle, AlertTriangle, Clock, CheckCircle2, CalendarDays } from "lucide-react";
+import { Edit, Trash2, RotateCcw, Wallet, AlertCircle, AlertTriangle, Clock, CheckCircle2, CalendarDays, CheckSquare, Square } from "lucide-react";
 import { InstallmentDebt } from "../types";
 import { ProviderBadge } from "./ProviderBadge";
 import { getProviderById, detectProviderFromName } from "../data/providers";
@@ -62,6 +62,8 @@ export interface InstallmentCardItemProps {
   onDelete: (id: number) => void;
   onRevert?: (id: number) => void;
   onPay: (inst: InstallmentDebt) => void;
+  isSelected?: boolean;
+  onToggleSelect?: (id: number) => void;
 }
 
 function InstallmentCardItemComponent({
@@ -71,6 +73,8 @@ function InstallmentCardItemComponent({
   onDelete,
   onRevert,
   onPay,
+  isSelected = false,
+  onToggleSelect,
 }: InstallmentCardItemProps) {
   const { language, getMonthName } = useLanguage();
   const isEn = language === "en";
@@ -249,7 +253,9 @@ function InstallmentCardItemComponent({
         transform: "translateZ(0)",
       }}
       className={`relative overflow-hidden rounded-3xl p-5 border text-white bg-gradient-to-br ${cardTheme.gradient} flex flex-col justify-between min-h-[220px] select-none backdrop-blur-md transition-all duration-300 hover:-translate-y-1 ${cardTheme.border} ${cardTheme.glow} ${
-        dueDateInfo.status === "overdue"
+        isSelected
+          ? "ring-2 ring-emerald-400 shadow-xl shadow-emerald-950/40"
+          : dueDateInfo.status === "overdue"
           ? "ring-2 ring-rose-500 shadow-xl shadow-rose-950/40"
           : dueDateInfo.status === "due_today"
           ? "ring-2 ring-rose-400 shadow-xl shadow-rose-950/35"
@@ -267,6 +273,25 @@ function InstallmentCardItemComponent({
       {/* Upper Deck: Provider Logo, Name, and Badges */}
       <div className="relative z-10 flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
+          {onToggleSelect && (
+            <button
+              type="button"
+              onClick={() => onToggleSelect(inst.id)}
+              className={`p-1.5 rounded-xl transition-all cursor-pointer flex items-center justify-center shrink-0 ${
+                isSelected
+                  ? "bg-emerald-500 text-white shadow-sm ring-2 ring-emerald-200"
+                  : "bg-white/15 hover:bg-white/25 text-white/80"
+              }`}
+              title={isSelected ? (isEn ? "Deselect" : "Seçimi Kaldır") : (isEn ? "Select Installment" : "Taksiti Seç")}
+              aria-label={isSelected ? (isEn ? "Deselect" : "Seçimi Kaldır") : (isEn ? "Select Installment" : "Taksiti Seç")}
+            >
+              {isSelected ? (
+                <CheckSquare className="w-4 h-4 text-white" />
+              ) : (
+                <Square className="w-4 h-4 text-white/80" />
+              )}
+            </button>
+          )}
           {provider && (
             <ProviderBadge providerId={provider.id} size="sm" showLabel={false} className="shrink-0" />
           )}
